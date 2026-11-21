@@ -218,7 +218,7 @@ def main():
 	core, text, areas, events = OUT / "core", OUT / "text", OUT / "areas", OUT / "events"
 
 	if not args.merge_only:
-		cmd = py + [TOOLS / "convert_text.py", "--dump", handoff, "--disasm", args.disasm, "--force"]
+		cmd = py + [TOOLS / "convert_text.py", "--dump", handoff, "--disasm", args.disasm, "--rom", args.rom, "--force"]
 		if args.retranslation:
 			cmd += ["--retranslation", args.retranslation]
 		if args.names:
