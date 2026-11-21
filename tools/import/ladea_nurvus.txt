@@ -4,22 +4,94 @@
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
 #
-# Not played to the original's demands yet: Ladea Tower's floors beat a party of 16 to 17 (Flyscreamers,
-# Gy-Laguiah's 2,580 HP), so the script raises the party to 24 first (marked SCAFFOLDING), and the Nurvus Zio
-# cannot be won until an equipment use can transform its target (INTEGRATION.md, change 28).
-# SCAFFOLDING (developer command, marks the game): levels for Ladea Tower until the script grinds for them.
-dev level chaz 24
-dev level gryz 24
-dev level rika 24
-dev level demi 24
+# Gy-Laguiah is fought at the levels the party has (16 to 17, Rune 20) with the field menu's macros and the
+# battle commands (`autobattle random` leaves the event battle to the script; INTEGRATION.md, changes 44 and
+# 45). The Nurvus Zio cannot be won until an equipment use can transform its target (change 28).
+# The Land Rover to Aiedo: ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath),
+# ceramic helms for Chaz and Gryz, an Escapipe and a Telepipe for Nurvus, and a night at the supermarket's inn;
+# then back over the sand to Ladea.
+walk 47 82
+menu
+item land_rover
+walk 34 58
+walk 48 53
+walk 42 24
+face north
+talk
+buy escapipe
+buy telepipe
+leave
+walk 31 32
+walk 46 35
+walk 39 34
+face north
+talk
+buy crmc_mail 3
+buy crmc_helm 2
+leave
+menu
+equip chaz crmc_mail
+equip gryz crmc_mail
+equip rika crmc_mail
+equip chaz crmc_helm
+equip gryz crmc_helm
+close
+walk 39 40
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+menu
+item land_rover
+walk 206 139
+status
+# Macros for Gy-Laguiah (weak to water and anti-evil, Firebreath halved by the ceramic mail): Deban and War
+# Cry in the first round, then Tsu, Giwat, Gires on whoever is hurt most, and attacks.
+menu
+macro new gy
+macro step gy demi attack e0
+macro step gy chaz ability tsu e0
+macro step gy rika ability deban
+macro step gy gryz ability war_cry
+macro new gy2
+macro step gy2 demi attack e0
+macro step gy2 chaz ability tsu e0
+macro step gy2 rika ability gires
+macro step gy2 gryz attack e0
+close
 walk 46 48
 walk 56 62
 walk 60 61
+menu
+macro step gy rune ability giwat e0
+macro step gy2 rune ability giwat e0
+close
 status
 walk 46 38
 walk 64 50
 walk 30 44
+# Before the Psyco-Wand's room: Gires and Dimates on whoever the floors hurt (a member at full health refuses).
+walk 30 31
+menu
+tech rika gires chaz
+tech rika gires gryz
+tech rika gires rune
+tech rika gires rika
+item dimate chaz
+item dimate gryz
+item dimate demi
+item dimate rika
+close
+status
+autobattle random
 walk 30 28
+macro gy
+round
+fight gy2
+autobattle on
 status
 walk 30 25
 face north
@@ -40,6 +112,31 @@ talk
 status
 walk 47 49
 # Nurvus, down to B4 and Zio.
+walk 31 27
+walk 44 19
+walk 31 13
+walk 23 11
+walk 15 67
+walk 28 73
+walk 48 32
+# Out of Nurvus with the Escapipe and back to Krup with the Telepipe for a night at the inn, then the Land Rover
+# to Zio's Fort and down to B1 again.
+menu
+travel dungeon_exit escapipe
+status
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
 walk 31 27
 walk 44 19
 walk 31 13

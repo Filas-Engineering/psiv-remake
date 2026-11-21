@@ -218,14 +218,215 @@ status
 walk 21 24
 walk 26 82
 status
-# The Dezolis spaceport has risen: its ship to Kuran.
+# The Dezolis spaceport has risen. Rounds of battles on the snowfield outside it, each ended on the spaceport's
+# recovery floor; then macros for Kuran and the ship.
 walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+status
+menu
+macro new kuran
+macro step kuran chaz attack
+macro step kuran rika ability gires
+macro step kuran rune attack
+macro step kuran wren attack
+macro step kuran raja ability rever
+macro new df
+macro step df wren ability barrier_2
+macro step df rika ability deban
+macro step df chaz ability githu e0
+macro step df rune ability gifoi e0
+macro step df raja ability rever
+macro new df2
+macro step df2 wren ability flare e0
+macro step df2 chaz ability githu e0
+macro step df2 rika ability gires
+macro step df2 raja ability rever
+macro step df2 rune ability gifoi e0
+close
+set auto kuran
 walk 30 20
 face north
 talk
 travel port kuran_ship
 status
-# Kuran: down to F3 and the first Dark Force.
+# Kuran: down to F3 with the others attacking, Gires from Rika and Rever from Raja, so Chaz's and Rune's
+# techniques are left for Dark Force.
 walk 31 17
 walk 23 51
 walk 13 35
@@ -239,7 +440,24 @@ walk 18 34
 walk 47 35
 walk 46 45
 status
+# Dark Force (weak to anti-evil): Barrier and Deban in the first round, then Githu, Gifoi, Flare and Gires on
+# whoever is hurt most. Rever and Gires first on whoever Kuran's floors left down or hurt.
 walk 30 33
+menu
+tech raja rever chaz
+tech raja rever rika
+tech raja rever rune
+tech raja gires chaz
+tech raja gires rika
+tech raja gires rune
+tech raja gires raja
+close
+status
+autobattle random
 walk 25 14
+macro df
+round
+fight df2
+autobattle on
 status
 quests
