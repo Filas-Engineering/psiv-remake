@@ -44,7 +44,7 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 | | |
 |---|---|
 | Core | 5 statuses, 269 abilities (38 of them enemy skill copies, [README.md](README.md)), 26 items, 130 equipment pieces, 11 characters, 3 vehicles, 153 enemies, 531 encounters, 53 combos |
-| Game | 356 areas, 883 markers, 3,188 exit cells, 1,477 hooks (1,237 talk points, 3 map variant hooks, 237 run-event and opening hooks), 50 shops, 18 rest points, 144 chests, 848 encounter zones, 51 script files, 3,527 events, 338 flags (194 plus 144 chest flags), 22 actors, 141 prices |
+| Game | 356 areas, 883 markers, 3,188 exit cells, 1,552 hooks (1,312 talk points, 3 map variant hooks, 237 run-event and opening hooks), 50 shops, 18 rest points, 144 chests, 848 encounter zones, 51 script files, 3,527 events, 338 flags (194 plus 144 chest flags), 22 actors, 141 prices |
 | Text (en) | 1,163 game text keys, 1,867 dialogue strings |
 | Assets | 447 sounds (394 music, 53 cues) in `assets_full`; the sample's `--check-assets` on it: `OK: no problems.` |
 
@@ -115,7 +115,7 @@ Covered now and used: the damage scale (`affinity_divisor`), magic defense, inst
 
 ### Converters
 
-* Maps: 231 talk points with no cell; the 120 opened doors until change 16.
+* Maps: 156 talk points with no cell; the 120 opened doors until change 16.
 * Routes: `zio_fort.txt` needs `cut.dorin` before the Machine Center, and both scripts would hold up without `dev level` only with a party nearer the original's levels (more battles before Tonoe and Zio's Fort, gear bought with the money the route carries, items used between battles).
 * Events: the 7 item tests and the Land Rover's seat check are `item` and `party` tests; no event tests party membership otherwise. Conditions on money, the leader, a free fifth slot, map ids, music and object state stay NOTEs; 12 run-event triggers are unhooked (9 for change 24, 3 whose cells are walls in the static layout).
 * Text: name tokens and a game glossary, so the restored names can be shown.
