@@ -81,7 +81,7 @@ Results, on `build_all.py`'s `game_full` (the four imports merged, no placeholde
 | `EventFlag_X` | `story.x`; an unnamed one is `story.flag_NN` |
 | `TempEveFlag_X` | `temp.x` |
 | Chest flag *n* | `chest.NN` (hex), as `convert_maps.py` names chest flags |
-| `MusicID_X`, `SFXID_X` | `music.x`, `sfx.x` |
+| `MusicID_X`, `SFXID_X` | `music.x`, `sfx_x` (no dot: the sample reads a script's audio id only up to one) |
 | Item | The battle import's id, matched by name (`ItemID_LthrShield` is `lthrshield`) |
 | Character | `chaz` … `seth` (CharID order) |
 | Boss battle *n* (`Event_Battle_Index`) | `boss_NN` |
@@ -123,15 +123,16 @@ A handler is the code from its label to the next handler label, or to the next n
 | `GetDialogueByID` | Moves the cursor without showing anything |
 | `move.l #DialogueTreeN, d0` + `DialogueTreesToRAM` | Current tree = N |
 | `move.b #MusicID_X, (Sound_Index)` | `music play music.x` |
-| `move.b #SFXID_X, (Sound_Index)` | `sound sfx.x nowait` |
+| `move.b #SFXID_X, (Sound_Index)` | `sound sfx_x nowait` |
 | `move.b #Sound_Stop…, (Sound_Index)` | `music stop` |
-| `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` or `flee` section: a lost boss battle is a game over, as in the original |
+| `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` or `flee` section: a lost boss battle is a game over, as in the original. Zio's first battle (`boss_04`) ends on his third turn whatever happens (`EnemyAttack_Zio3`): `battle boss_04 until survive 2` with an empty `lose`, so the story goes on either way |
 | `move.w #n, (Event_Index)` | `call` that handler (bit 15: a cutscene) |
 | `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way) |
 | `loc_5A6E8` with `d0` = character, `d1` = -1 / a character | `party remove x` / `party remove x` + `party add y` |
 | `GetFreeInventorySlot` + `move.b #ItemID_X, (a0)`, or the inline scan `lea (Inventory), a0` / `tst.b (a0)+` / `bne` back / `move.b #ItemID_X, -$1(a0)` | `give x` |
 | `lea (<Char>_Stats), a0` + `move.b #ItemID_X, <slot>(a0)` (equipment an event puts on a character) | `give x`, with `NOTE(equipment)`: no script command equips, so the piece goes to the bag and the old piece stays worn |
-| A give of `ItemID_LandRover`, `ItemID_IceDigger` or `ItemID_HydroFoil` | `vehicle give <vehicle> <world> <marker>`: the marker the event warped the party to on the vehicle's world (Motavia for the Land Rover and the Hydrofoil, Dezolis for the Ice Digger), else the one its spaceport's door leads to; the Hydrofoil, which crosses only water, at the marker beside water nearest to that one |
+| A give of `ItemID_LandRover`, `ItemID_IceDigger` or `ItemID_HydroFoil` | `vehicle give <vehicle> <world> <marker>` and `give <vehicle>` (the vehicle's key item, its `call_item`): the marker the event warped the party to on the vehicle's world (Motavia for the Land Rover and the Hydrofoil, Dezolis for the Ice Digger), else the one its spaceport's door leads to; the Hydrofoil, which crosses water, at the marker beside water nearest to that one |
+| `GetItem` + `beq` / `bne` (Z set when the inventory holds the item) | `if item x` / `if not item x` |
 | `GetItem` + `clr.b (a0)` | `take x` |
 | `move.w #MapID_X, (Field_Map_Index)` + `Map_Start_X_Pos` / `Map_Start_Y_Pos` | `warp <area> <marker>`. The cell is (x / 2, y / 2 + 1), as `convert_maps.py` computes cells. The marker is the area's marker on that cell or a cell next to it |
 | `RecoverStats` | `rest` (a free heal) |
@@ -142,7 +143,7 @@ A handler is the code from its label to the next handler label, or to the next n
 | `jmp`, `bra` to a forward local label | `goto` |
 | `jmp`, `bra` to another handler | `call` + `return` |
 | Branch back (`bra -`, `dbf`) | Dropped with `NOTE(loop)`. These loops wait for an animation or count frames |
-| Conditional branch on anything else (positions, RNG, money, objects, party, items) | `NOTE(branch)` naming the test, then `if import.unknown_condition` / `goto`. The flag is never set, so the branch is not taken, but the code it leads to stays in the script |
+| Conditional branch on anything else (positions, RNG, money, objects, party) | `NOTE(branch)` naming the test, then `if import.unknown_condition` / `goto`. The flag is never set, so the branch is not taken, but the code it leads to stays in the script |
 | Drawing, VRAM, decompression, sprite, camera-scroll and object-update routines (`VInt_Prepare`, `NemDecomp`, `Field_*`, `FieldObj_*`, …) | Nothing (counted as `engine calls dropped`) |
 | `Event_UpdateObjFacing`, `Event_MoveCharacter`, `Event_MoveObject`, `Event_MoveCamera`, `Panel_Create`, `Panel_Destroy*`, `RefreshMap`, palette effects, object removal | `NOTE(face|move|camera|panel|map|palette|hide)`. The original's objects are RAM slots with no actor ids, and no cameras or panel layouts exist for them |
 | `addi/subi … (Current_Money)` | `NOTE(money)`. No script command changes money |
@@ -200,20 +201,20 @@ Results: 46 flag hooks, 9 load hooks, 181 step hooks for 24 triggers, the openin
 | Dialogue shown by handlers | 324 calls | 31 NOTEs: messages an object names at run time, handlers with no known tree and their continuations, parts missing from the assumed tree |
 | Battles | 28 | |
 | Party changes | 16 joins, 38 leaves (the opening's lineup writes leave Chaz alone) | 2 NOTEs (a macro for a character known at run time) |
-| Items | 11 taken, 2 given (Silver Tusk, Eclipse Torch), 21 equipment pieces given to the bag (Rune at Ladea Tower, Elsydeon, the Reunion's Laconian and Mahlay sets), 3 vehicles given | |
+| Items | 11 taken, 2 given (Silver Tusk, Eclipse Torch), 21 equipment pieces given to the bag (Rune at Ladea Tower, Elsydeon, the Reunion's Laconian and Mahlay sets), 3 vehicles given with their call items, 7 item tests | |
 | Warps | 43 to an existing marker | 1 needs a marker (the crash landing's camera shot) |
 | Flags | 194, plus 10 chest flags the areas declare | |
 | Actors | 22 speakers that are not characters | |
 
-NOTE counts from `report.txt`: branch 519, panel 239, face 200, move 137, loop 97, call 81, palette 62, map 54, camera 52, presentation 36, hide 35, audio 32, dialogue 31, equipment 21 (beside the gives), money 7, flag 6, party 2, item 1, warp 1.
+NOTE counts from `report.txt`: branch 514, panel 239, face 201, move 140, loop 97, call 88, palette 62, map 54, camera 52, presentation 36, hide 35, audio 33, dialogue 33, equipment 21 (beside the gives), money 7, flag 6, party 2, item 1, warp 1. Item tests: 7.
 
 ## What is lost
 
 * **Presentation.** Moves, turns, camera moves, panels and palette effects are NOTE comments. The original's actors are RAM object slots, and its panels are art indices. Neither has an id the registry can list.
-* **Conditions on anything but flags and the yes/no answer** inside a script: money, items held (Short Cake, Wood Carving, Perolymate, Pennant, Pengu-Feed), party members, map ids, music and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. The run-event triggers' own position and roll tests are hooks instead (above).
+* **Conditions on anything but flags, items held and the yes/no answer** inside a script: money, the leader (Gryz in the first slot), a free fifth party slot, map ids, music and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. The one party check, `evt.getting_land_rover` ending unless every member has a seat in its table (Chaz, Gryz, Rika, Demi; `loc_6E0D2`), is an `if party ... or party ...` return (`PARTY_SCANS`). The 7 item tests (Short Cake twice, Perolymate, Alis Sword, Pengu-Feed, Pennant, Wood Carving) are `item` tests. The run-event triggers' own position and roll tests are hooks instead (above).
 * **Money.** The format has no money command: 7 NOTEs, including the 50,000-meseta bail and the 500-meseta penguin.
 * **Equipment set by events** (Rune's gear at Ladea Tower, Elsydeon, the Reunion sets): given to the bag, since no script command equips; the member keeps the old piece on.
-* **Vehicles as items.** The original's vehicles are items used anywhere on their world; the remake's stand at a marker until boarded.
+* **Vehicles.** The original's vehicles are items used anywhere on their world: each vehicle has its key item as `call_item`. Field rules (`TileColl*Ptrs`): every vehicle crosses floor and soft ground (sand, collision $A), the Hydrofoil water, and the Ice Digger breaks barriers (ice blocks, $B; `breaks_for_good` false, since `TileColl_IceBlock` changes only the loaded layout). The converted maps have no soft ground or barriers until the maps import writes them ([INTEGRATION.md](INTEGRATION.md)); vehicles also cross collision 2 to 7, which the original's vehicles cannot. Their battle tables are not converted (`encounters` empty).
 * **Map music changes** (`Saved_Sound_Index`): NOTEs.
 * **Messages an object names at run time** (`dialogue_id(a4)` of a scripted NPC): NOTEs.
 * **Branch targets in a dialogue that a handler continues.** The cursor follows the message the handler started. If that message branched, the later parts come from the one message its branches reach with that part, or a NOTE is written.
