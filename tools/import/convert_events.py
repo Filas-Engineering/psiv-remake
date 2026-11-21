@@ -906,7 +906,10 @@ class Translator:
 		if "Current_Party_Slot" in dst:
 			self.party_slots(sc, st, src, dst, ln)
 			return
-		if re.match(r"#(TechID|SkillID)_", src) and re.match(r"(techs|skills)\+\d+\(a0\)", dst) and st["a0"] \
+		slot = re.fullmatch(r"\$([0-9A-Fa-f]+)\(a0\)", dst)
+		in_slots = slot and self.names.const.num("techs") is not None and \
+			self.names.const.num("techs") <= int(slot.group(1), 16) < self.names.const.num("skills") + 16
+		if re.match(r"#(TechID|SkillID)_", src) and (re.match(r"(techs|skills)\+\d+\(a0\)", dst) or in_slots) and st["a0"] \
 			and st["a0"][0] == "char":
 			# An ability the event writes into a character's technique or skill slots (Megid, Phonon, Wren's skills).
 			ability, sym = self.names.ability(value)
@@ -1323,6 +1326,10 @@ RYKROS_LANDING = "le_roof_room"
 # below), then runs left at 4 px a frame to x $1A0 (cell 25), sets TempEveFlag_Xanafalgue and deletes itself;
 # MapDataMan_PiataBasement leaves it out while the flag holds, and MapDataMan_NearPiataBasement clears the flag
 # until EventFlag_Igglanova. `speed` 2 matches the run against the walk.
+# Event_PickingFifthCharacter's table of companions and the dialogue tree its messages are in.
+PICK_TABLE = "loc_72182"
+PICK_TREE = 39
+
 FIELD_OBJECT_FLIGHTS = [
 	{"routine": "FieldObj_Xanafalgue", "area": "academy_basement", "object": 0, "trigger_row": 18, "to": (25, 19), "speed": 2,
 		"flag": "temp.xanafalgue", "event": "xanafalgue_flees", "manager": "MapDataMan_NearPiataBasement",
@@ -1890,6 +1897,17 @@ def main():
 		handler_scripts.append(tr.translate(lab, name, tree, False, [f"{lab}: code that handlers call or jump to (ps4.asm line {asm.lines[asm.labels[lab]].no})"]))
 		stats["fragments"] += 1
 
+	# loc_72182: the companions Event_PickingFifthCharacter offers, each a cell (its pixel position, feet one row
+	# lower), a character, the first of its messages and the flag that says it was picked.
+	picks = {}
+	start = asm.labels[PICK_TABLE]
+	rows = [ln for ln in asm.lines[start + 1:min(i for i in asm.labels.values() if i > start)] if ln.op == "dc"]
+	for k in range(0, len(rows) - 2, 3):
+		x, y = (const.num(const.resolve("#" + rows[k + i].args[0])) for i in (0, 1))
+		char, dialogue, flag = (rows[k + 2].args[i] for i in range(3))
+		picks[(x // 16, y // 16 + 1)] = {"member": CHARACTERS[const.num(const.resolve("#" + char))],
+			"dialogue": const.num(const.resolve("#" + dialogue)), "flag": names.flag("EventFlag_", const.num(const.resolve("#" + flag)))}
+
 	# NPCs and interaction areas.
 	area_scripts, wanted = [], defaultdict(list)
 	for area, extra in sorted(areas.extras.items()):
@@ -1900,7 +1918,24 @@ def main():
 				stats["npcs without a message"] += 1
 				continue
 			sc = Script(f"npc.{area}.{n}", False, [f"{area}: object {npc['object']} at {npc['at']}, message {ref}"])
-			sc.add("call", message_event(ref))
+			pick = picks.get(tuple(npc["at"])) if tree == PICK_TREE else None
+			if pick:
+				# Event_PickingFifthCharacter, for the companion on this cell (loc_72182): its greeting and question;
+				# on yes, the fifth member who leaves says goodbye (its entry's message + 3) and this one joins.
+				sc.add("call", message_event(messages.ref(tree, pick["dialogue"])))
+				sc.add("call", message_event(messages.ref(tree, pick["dialogue"] + 2)))
+				sc.add("block", [f"if not {ANSWER_FLAG}", "\treturn", "end"])
+				for other in picks.values():
+					if other is not pick:
+						sc.add("block", [f"if party {other['member']}", f"\tcall {message_event(messages.ref(tree, other['dialogue'] + 3))}",
+							f"\tparty remove {other['member']}", "end"])
+				sc.add("cmd", f"party add {pick['member']}")
+				for other in picks.values():
+					sc.add("cmd", f"clear {other['flag']}")
+				sc.add("cmd", f"set {pick['flag']}")
+				stats["fifth member picks"] += 1
+			else:
+				sc.add("call", message_event(ref))
 			area_scripts.append(sc)
 			wanted[area].append(({"id": f"npc_{n}", "at": npc["at"], "trigger": "interact", "event": sc.name}, [tuple(npc["at"])]))
 			stats["npc talk events"] += 1
