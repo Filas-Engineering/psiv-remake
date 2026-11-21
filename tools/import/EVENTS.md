@@ -110,7 +110,7 @@ Staging codes inside a text (`{panel:…}`, `{sound:…}` and the others) stay i
 
 ## Handlers (disassembly)
 
-A handler is the code from its label to the next handler label, or to the next named label that is not a `loc_`. The script follows it line by line. It tracks the immediate values in the data registers, the condition the last test left, the current dialogue tree and the dialogue cursor.
+The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`/`endif` blocks follow `ps4.options.asm` (revision 1, no bug fixes), so the Japanese-only and bug-fix code is left out. A handler is the code from its label to the next handler label, or to the next named label that is not a `loc_`. The script follows it line by line. It tracks the immediate values in the data registers, the condition the last test left, the current dialogue tree and the dialogue cursor.
 
 | Construct | Script |
 |---|---|
@@ -125,12 +125,14 @@ A handler is the code from its label to the next handler label, or to the next n
 | `move.b #MusicID_X, (Sound_Index)` | `music play music.x` |
 | `move.b #SFXID_X, (Sound_Index)` | `sound sfx_x nowait` |
 | `move.b #Sound_Stop…, (Sound_Index)` | `music stop` |
+| `move.b #MusicID_X, (Saved_Sound_Index)` (the track the map plays after battles and menus until the next map loads) | `music area music.x` |
 | `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` or `flee` section: a lost boss battle is a game over, as in the original. Zio's first battle (`boss_04`) ends on his third turn whatever happens (`EnemyAttack_Zio3`): `battle boss_04 until survive 2` with an empty `lose`, so the story goes on either way |
 | `move.w #n, (Event_Index)` | `call` that handler (bit 15: a cutscene) |
 | `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way) |
 | `loc_5A6E8` with `d0` = character, `d1` = -1 / a character | `party remove x` / `party remove x` + `party add y` |
 | `GetFreeInventorySlot` + `move.b #ItemID_X, (a0)`, or the inline scan `lea (Inventory), a0` / `tst.b (a0)+` / `bne` back / `move.b #ItemID_X, -$1(a0)` | `give x` |
 | `lea (<Char>_Stats), a0` + `move.b #ItemID_X, <slot>(a0)` (equipment an event puts on a character) | `give x` and `equip <character> x` |
+| `lea (<Char>_Stats), a0` (`Character_Stats` is Chaz's) + `move.b #TechID_X, techs+n(a0)` or `#SkillID_X, skills+n(a0)` | `learn <character> x` (Megid for Chaz, Phonon for Demi, Hijammer, Burstroc and Posibolt for Wren; the battle import lists them as the characters' `teachable`) |
 | A give of `ItemID_LandRover`, `ItemID_IceDigger` or `ItemID_HydroFoil` | `vehicle give <vehicle> <world> <marker>` and `give <vehicle>` (the vehicle's key item, its `call_item`): the marker the event warped the party to on the vehicle's world (Motavia for the Land Rover and the Hydrofoil, Dezolis for the Ice Digger), else the one its spaceport's door leads to; the Hydrofoil, which crosses water, at the marker beside water nearest to that one |
 | `GetItem` + `beq` / `bne` (Z set when the inventory holds the item) | `if item x` / `if not item x` |
 | `GetItem` + `clr.b (a0)` | `take x` |
@@ -205,16 +207,17 @@ Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hoo
 | Fragments | 4 with commands | 34 others hold only drawing |
 | NPC talk events | 829 | 116 objects name an empty message (doors, decorations and the like) |
 | Interaction area events | 639 | |
-| Handler instructions read | 14,870 | |
+| Handler instructions read | 14,844 (the English cartridge's) | |
 | Dialogue shown by handlers | 324 calls | 31 NOTEs: messages an object names at run time, handlers with no known tree and their continuations, parts missing from the assumed tree |
 | Battles | 28 | |
 | Party changes | 16 joins, 38 leaves (the opening's lineup writes leave Chaz alone) | 2 NOTEs (a macro for a character known at run time) |
 | Items | 11 taken, 2 given (Silver Tusk, Eclipse Torch), 21 equipment pieces given to the bag (Rune at Ladea Tower, Elsydeon, the Reunion's Laconian and Mahlay sets), 3 vehicles given with their call items, 7 item tests | |
+| Abilities and music | 5 abilities taught (`learn`), 24 area music changes (`music area`) | |
 | Warps | 43 to an existing marker | 1 needs a marker (the crash landing's camera shot) |
 | Flags | 194, plus 10 chest flags the areas declare | |
 | Actors | 22 speakers that are not characters | |
 
-NOTE counts from `report.txt`: branch 514, panel 239, face 201, move 140, loop 97, call 88, palette 62, map 54, camera 52, presentation 36, hide 35, audio 33, dialogue 33, equipment 21 (beside the gives), money 7, flag 6, party 2, item 1, warp 1. Item tests: 7.
+NOTE counts from `report.txt`: branch 508, panel 239, face 200, move 137, loop 96, call 86, palette 62, map 54, camera 52, presentation 36, hide 35, dialogue 30, equipment 21 (beside the gives), audio 8, flag 6, party 2, item 1, money 1, warp 1. Item tests: 7.
 
 ## What is lost
 
@@ -222,7 +225,7 @@ NOTE counts from `report.txt`: branch 514, panel 239, face 201, move 140, loop 9
 * **Conditions on anything but flags, items held and the yes/no answer** inside a script: money, the leader (Gryz in the first slot), a free fifth party slot, map ids, music and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. The one party check, `evt.getting_land_rover` ending unless every member has a seat in its table (Chaz, Gryz, Rika, Demi; `loc_6E0D2`), is an `if party ... or party ...` return (`PARTY_SCANS`). The 7 item tests (Short Cake twice, Perolymate, Alis Sword, Pengu-Feed, Pennant, Wood Carving) are `item` tests. The run-event triggers' own position and roll tests are hooks instead (above).
 * **Money.** The guild's fees, computed at run time from a table, stay a NOTE; the other six changes and both money tests are converted.
 * **Vehicles.** The original's vehicles are items used anywhere on their world: each vehicle has its key item as `call_item`. Field rules (`TileColl*Ptrs`): every vehicle crosses floor and soft ground (sand, collision $A), the Hydrofoil water, and the Ice Digger breaks barriers (ice blocks, $B; `breaks_for_good` false, since `TileColl_IceBlock` changes only the loaded layout). The converted maps have no soft ground or barriers until the maps import writes them ([INTEGRATION.md](INTEGRATION.md)); vehicles also cross collision 2 to 7, which the original's vehicles cannot. Their battle tables are not converted (`encounters` empty).
-* **Map music changes** (`Saved_Sound_Index`): NOTEs.
+* **Map music changes** to a value computed at run time, or to silence (`Sound_StopAll`): NOTEs.
 * **Messages an object names at run time** (`dialogue_id(a4)` of a scripted NPC): NOTEs.
 * **Branch targets in a dialogue that a handler continues.** The cursor follows the message the handler started. If that message branched, the later parts come from the one message its branches reach with that part, or a NOTE is written.
 * **Loops** in handlers: dropped. All of them wait for an animation or count frames.
