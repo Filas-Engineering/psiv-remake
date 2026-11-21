@@ -1,0 +1,119 @@
+# Continues tools/import/opening.txt from the Bio-plant, where Rika joins: the bridge north of Zema (open once
+# story.rika_joined is set), Aiedo, the Passageway to Kadary, the Mota spaceport, Zio's Fort with Juza and the
+# first Zio battle, Alys wounded at Krup, the Machine Center's Land Rover, and the Land Rover over the sand to
+# Ladea Tower. Battles are auto-battle; the party rests and buys titanium and carbon gear on the way.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt > RUN.txt
+#   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle --script RUN.txt --saves EMPTY_DIR
+#
+# Where it needs more than the converted data has today (tools/import/MAPS.md, "Vehicles" and "Playthrough"):
+# * Juza beats a party of this level at the remake's damage scale, so the script raises everyone to level 20
+#   with `dev level` before him (the game is marked).
+# * The first Zio battle cannot be won; the original carries on to Alys wounded either way. The event import's
+#   `battle boss_04` needs an empty `lose` section, else the script ends there at the game-over screen.
+# * The Land Rover's event stops after its first line on a branch scripts cannot test (`evt.getting_land_rover`).
+# * The Land Rover crosses sand only with `crosses: ["floor", "soft"]` in game.json's `vehicles`.
+# North over the bridge to Aiedo.
+walk 34 58
+# Aiedo: a night at the supermarket's inn, a titanium sword, slasher and dagger, carbon armor.
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 18 34
+face west
+talk
+buy titn_sword
+buy titnslashr
+buy titndagger
+leave
+walk 23 24
+face north
+talk
+buy crbn_suit 2
+buy crbn_crown
+buy crbnshield 2
+leave
+menu
+equip chaz titn_sword
+equip alys titnslashr
+equip hahn titndagger
+equip rika crbn_suit
+equip hahn crbn_suit
+equip rika crbn_crown
+equip rika crbnshield
+equip hahn crbnshield
+close
+# The Passageway to the Kadary side of Motavia.
+walk 31 32
+walk 13 53
+walk 36 53
+walk 31 31
+walk 22 81
+walk 31 36
+status
+# Kadary: a night at the inn.
+walk 48 82
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+# The Mota spaceport: its door stands from the start (exits cannot follow a flag); the ship's port stays
+# closed until story.mota_spaceport.
+walk 52 90
+walk 30 20
+walk 30 44
+# Zio's Fort: the inner court, the west tower, the east tower, the east tunnel to Juza.
+walk 56 94
+walk 47 24
+walk 27 32
+walk 19 44
+walk 29 35
+walk 76 44
+walk 23 33
+walk 16 31
+status
+dev level chaz 20
+dev level alys 20
+dev level hahn 20
+dev level rune 20
+dev level rika 20
+walk 32 20
+face north
+talk
+walk 25 19
+walk 32 23
+# Demi, Zio, and Alys wounded; the party wakes at Krup.
+walk 31 24
+wait 200
+status
+# Krup: a night at the inn, then the Machine Center south of it opens.
+walk 35 35
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+walk 115 174
+# The Machine Center: the Control Key in B1, the Land Rover below.
+walk 114 180
+walk 30 17
+walk 25 19
+face west
+talk
+walk 30 28
+walk 30 29
+status
+# The Land Rover waits on the party's cell: step off, board it, and drive over the sand to Ladea Tower,
+# which no walk reaches.
+n
+face south
+board
+walk 206 139
+status
+quests

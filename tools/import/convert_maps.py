@@ -91,6 +91,16 @@ FIRST_CONSUMABLE = 0x7D  # ItemID_Monomate; ids below are weapons and armor
 CODE_MAP_CHANGE = 1
 CODE_WATER = 9
 SOLID_CODES = {8, 9, 0xA, 0xB, 0xC}  # TileCollNormalPtrs entries that return "blocked" on foot
+# On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
+# TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
+# (TileColl_IceBlock), and standing on a whole one turns its chunk to floor (MapTransTile_IceBlock): a barrier.
+# Elsewhere $B is a counter.
+FIELD_TERRAIN = {0xA: ":", 0xB: "%"}
+
+# After copying a band of a world map's walk layer, loc_53CAE jumps through these tables (one routine per
+# band) to the chunk patches that follow the story: `GetMapLayoutChunkBG` at a chunk, then bytes written
+# around it; offsets of -$1000 and beyond reach the decoration plane, which has no collision.
+WORLD_PATCH_TABLES = {0: "loc_53CD4", 1: "loc_53CF4"}
 
 # Facing words (facing_dir): 0 down, 4 up, 8 right, $C left.
 FACINGS = {0: "south", 4: "north", 8: "east", 0xC: "west"}
@@ -207,6 +217,56 @@ def asm_table(asm: list[str], label: str, map_ids: dict[str, int]) -> list[tuple
 	return out
 
 
+def world_patches(asm: list[str], table: str) -> list[tuple[str, list[tuple[int, int, int]]]]:
+	"""The chunk patches of a world map's band routines, in band order: (EventFlag_ name, [(chunk x, chunk y,
+	chunk)]) for each `move.w #EventFlag_X, d0` / `GetMapLayoutChunkBG` block, writes to the walk layer only."""
+	start = next(i for i, line in enumerate(asm) if line.startswith(f"{table}:"))
+	routines = []
+	for line in asm[start + 1 : start + 17]:
+		m = re.match(rf"\s*dc\.w\s+(\w+)-{table}\s*$", line)
+		if not m:
+			raise SystemExit(f"{table}: expected 16 band routines, found {line.strip()!r}")
+		if m.group(1) not in routines:
+			routines.append(m.group(1))
+	out = []
+	for label in routines:
+		i = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+		flag = x = y = d0 = None
+		writes: list[tuple[int, int, int]] = []
+		for line in asm[i + 1 :]:
+			op = line.split(";")[0].strip()
+			if op == "rts":
+				break
+			if m := re.match(r"move\.w\s+#EventFlag_(\w+),\s*d0$", op):
+				if flag:
+					out.append((flag, writes))
+				flag, x, y, d0, writes = f"EventFlag_{m.group(1)}", None, None, None, []
+			elif m := re.match(r"move\.w\s+#(\$?[0-9A-Fa-f]+),\s*(d0|d1)$", op):
+				x, y = (asm_number(m.group(1)), y) if m.group(2) == "d0" else (x, asm_number(m.group(1)))
+			elif m := re.match(r"moveq\s+#(\$?[0-9A-Fa-f]+),\s*d0$", op):
+				d0 = asm_number(m.group(1))
+			elif m := re.match(r"move\.([bl])\s+(#\$?[0-9A-Fa-f]+|d0),\s*(-?\$?[0-9A-Fa-f]*)\(a1\)$", op):
+				if flag is None or x is None or y is None:
+					raise SystemExit(f"{label}: a write before its flag and chunk: {op}")
+				if m.group(2) == "d0" and d0 is None:
+					raise SystemExit(f"{label}: d0 holds no constant at {op}")
+				value = d0 if m.group(2) == "d0" else asm_number(m.group(2))
+				text = m.group(3)
+				offset = 0 if not text else -asm_number(text[1:]) if text.startswith("-") else asm_number(text)
+				size = 4 if m.group(1) == "l" else 1
+				if offset <= -0x800:
+					continue
+				for k in range(size):
+					byte = (value >> (8 * (size - 1 - k))) & 0xFF
+					dy, dx = divmod(offset + k, 0x80)
+					writes.append((x + dx, y + dy, byte))
+			elif re.match(r"bsr\.w\s+GetMapLayoutChunkFG$", op):
+				raise SystemExit(f"{label}: a decoration plane patch in the walk layer table")
+		if flag:
+			out.append((flag, writes))
+	return out
+
+
 class Ids:
 	"""Names in the remake's battle data for the original's item and formation ids.
 
@@ -278,8 +338,7 @@ class Rom:
 		table = self.load_chunk_table(self.data, map_id)
 		bg = bool(pm.camera_flags.get("bg_walk_layer", 0))
 		if map_id in WORLD_MAPS:
-			bands = MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS
-			layout = b"".join(self.data[self.u32(bands + 4 * i) : self.u32(bands + 4 * i) + 1024] for i in range(16))
+			layout = self.world_layout(map_id)
 			stride, rows = 128, 128
 		else:
 			addr = pm.layout_bg_rom if bg else pm.layout_fg_rom
@@ -295,14 +354,13 @@ class Rom:
 				if i >= len(layout):
 					row.append(8)
 					continue
-				base = layout[i] * 32 + (4 if x & 1 else 0) + (16 if y & 1 else 0)
-				code = 0
-				for bit, off in ((1, 0), (2, 2), (4, 8), (8, 10)):
-					if base + off < len(table) and table[base + off] & 0x40:
-						code |= bit
-				row.append(code)
+				row.append(chunk_code(table, layout[i], x & 1, y & 1))
 			grid.append(row)
 		return grid
+
+	def world_layout(self, map_id: int) -> bytes:
+		bands = MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS
+		return b"".join(self.data[self.u32(bands + 4 * i) : self.u32(bands + 4 * i) + 1024] for i in range(16))
 
 	def formation_groups(self) -> list[list[int]]:
 		raw = self.kosinski(FORMATION_GROUPS)
@@ -338,6 +396,16 @@ class Rom:
 		return names
 
 
+def chunk_code(table: bytes, chunk: int, right: int, lower: int) -> int:
+	"""Collision code of one 16 px quarter of a 32 px chunk."""
+	base = chunk * 32 + (4 if right else 0) + (16 if lower else 0)
+	code = 0
+	for bit, off in ((1, 0), (2, 2), (4, 8), (8, 10)):
+		if base + off < len(table) and table[base + off] & 0x40:
+			code |= bit
+	return code
+
+
 def cells_in_range(kind: int, x: int, y: int, width: int, height: int) -> list[tuple[int, int]]:
 	"""Leader feet cells inside a trigger of XYRangeJmpTbl shape `kind` set at (x, y) in 16 px units."""
 	fx, fy = feet(x, y)
@@ -368,9 +436,8 @@ class Area:
 		self.record = record
 		self.height = len(codes)
 		self.width = len(codes[0]) if codes else 0
-		self.rows = [
-			["~" if c == CODE_WATER else "#" if c in SOLID_CODES else "." for c in row] for row in codes
-		]
+		self.rows = [[self.tile(c) for c in row] for row in codes]
+		self.changes: list[dict] = []
 		self.markers: dict[str, tuple[int, int]] = {}
 		self.door_exits: list[dict] = []  # Map_Transition_Data_2: code-1 cells
 		self.edge_exits: list[dict] = []  # Map_Transition_Data_1: candidate cells, kept where reached
@@ -390,6 +457,13 @@ class Area:
 		self.opened_doors: list[dict] = []
 		self.hooks: list[dict] = []
 		self._regions: dict = {}
+
+	def tile(self, code: int) -> str:
+		if code == CODE_WATER:
+			return "~"
+		if self.map_id in FIELD_MAPS and code in FIELD_TERRAIN:
+			return FIELD_TERRAIN[code]
+		return "#" if code in SOLID_CODES else "."
 
 	def inside(self, c: tuple[int, int]) -> bool:
 		return 0 <= c[0] < self.width and 0 <= c[1] < self.height
@@ -653,6 +727,29 @@ def main() -> int:
 		areas[map_id] = Area(map_id, area_id, name, rom.walk_codes(map_id), record)
 
 	report: dict = {"skipped_maps": skipped, "dropped": [], "approximated": [], "spawn_moved_off_exit": []}
+
+	# The world maps' chunk patches, as changes by flag. A door that appears or goes (a cell turning into or
+	# out of a map-change cell on floor) cannot follow a flag: the static door stays.
+	for map_id, label in WORLD_PATCH_TABLES.items():
+		a = areas[map_id]
+		table = rom.load_chunk_table(rom.data, map_id)
+		for flag, writes in world_patches(asm, label):
+			changed: dict[str, list[list[int]]] = {}
+			doors = []
+			for cx, cy, chunk in writes:
+				for dy in (0, 1):
+					for dx in (0, 1):
+						x, y = cx * 2 + dx, cy * 2 + dy
+						old, new = a.codes[y][x], chunk_code(table, chunk, dx, dy)
+						if a.tile(new) != a.tile(old):
+							changed.setdefault(a.tile(new), []).append([x, y])
+						elif (old == CODE_MAP_CHANGE) != (new == CODE_MAP_CHANGE):
+							doors.append([x, y])
+			for tile, cells in changed.items():
+				a.changes.append({"flag": flags[flag], "tile": tile, "cells": cells})
+			if doors:
+				state = "becomes a door" if a.codes[doors[0][1]][doors[0][0]] != CODE_MAP_CHANGE else "stops being a door"
+				report["approximated"].append(f"{a.id} {doors} {state} once {flag} is set ({label}); exits cannot follow a flag, the static layout's stays")
 
 	# Exits. Doors fire on code-1 cells inside their range, edge exits on the other floor cells. A door
 	# the static layout has not drawn yet (a building that appears later, a sliding door a map update
@@ -1111,7 +1208,7 @@ def main() -> int:
 	events_path = args.out / EVENTS_FILE.removeprefix("events/")
 	events_path.parent.mkdir(parents=True, exist_ok=True)
 	events_path.write_text("# Converted from Phantasy Star IV (USA) by tools/import/convert_maps.py. Do not edit; rerun the converter.\n\n" + "\n".join(events))
-	used_flags = sorted({p["flag"] for a in ordered for p in a.ports if "flag" in p} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
+	used_flags = sorted({p["flag"] for a in ordered for p in a.ports + a.changes if "flag" in p} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags}
@@ -1152,7 +1249,7 @@ def area_json(a: Area) -> dict:
 		area["arrival"] = a.arrival
 	area["map"] = ["".join(r) for r in a.rows]
 	area["markers"] = {k: list(v) for k, v in a.markers.items()}
-	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones)):
+	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes)):
 		if items:
 			area[key] = items
 	return area
