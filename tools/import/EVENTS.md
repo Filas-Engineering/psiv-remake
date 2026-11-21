@@ -217,7 +217,7 @@ Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hoo
 | Flags | 194, plus 10 chest flags the areas declare | |
 | Actors | 22 speakers that are not characters | |
 
-NOTE counts from `report.txt`: branch 508, panel 239, face 200, move 137, loop 96, call 86, palette 62, map 54, camera 52, presentation 36, hide 35, dialogue 30, equipment 21 (beside the gives), audio 8, flag 6, party 2, item 1, money 1, warp 1. Item tests: 7.
+NOTE counts from `report.txt`: branch 508, panel 239, face 200, move 137, loop 96, call 86, palette 62, map 54, camera 52, presentation 36, hide 35, dialogue 30, audio 8, flag 6, party 2, item 1, money 1, warp 1. Item tests: 7.
 
 ## What is lost
 
