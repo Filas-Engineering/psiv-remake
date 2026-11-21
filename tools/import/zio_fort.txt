@@ -5,13 +5,13 @@
 # levels on the plains outside Aiedo and Kadary with a night at an inn after each round, buys titanium and
 # graphite gear at Aiedo, goes back through the Passageway for ceramic weapons once Kadary's battles have paid
 # for them. Dimates between walks on whoever the last battles hurt (a member at full health keeps the Dimate),
-# in the Passageway, on Kadary's plain and in the fort; Juza with a macro (Gires from Rika and Hahn, Gifoi,
+# in the Passageway, on Kadary's plain (Monomates after them once the Dimates run out) and in the fort; Juza with a macro (Gires from Rika and Hahn, Gifoi,
 # attacks; INTEGRATION.md, changes 44 to 46).
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt > RUN.txt
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle --script RUN.txt --saves EMPTY_DIR
 #
-# Seeds 1 to 16 all reach Ladea Tower (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and
+# 47 of seeds 1 to 48 reach Ladea Tower (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and
 # ends after two rounds either way (`battle boss_04 until survive 2`, EVENTS.md).
 # Zema's inn first: the Bio-plant's battles leave members fallen.
 walk 98 83
@@ -363,8 +363,15 @@ item dimate gryz
 item dimate rika
 close
 status
-# Kadary: a night at the inn.
+# Kadary: Dimates at the item shop, then a night at the inn.
 walk 48 82
+walk 22 45
+walk 31 34
+face north
+talk
+buy dimate 20
+leave
+walk 31 40
 walk 44 45
 walk 30 38
 face west
@@ -383,6 +390,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -394,6 +406,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -405,47 +422,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -465,6 +446,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -476,6 +462,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -487,47 +478,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -547,6 +502,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -558,6 +518,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -569,47 +534,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -629,6 +558,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -640,6 +574,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -651,47 +590,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -711,6 +614,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -722,6 +630,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -733,47 +646,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -793,6 +670,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -804,6 +686,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -815,47 +702,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -875,6 +726,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -886,6 +742,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -897,47 +758,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -957,6 +782,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -968,6 +798,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -979,47 +814,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1039,6 +838,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1050,6 +854,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1061,47 +870,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1121,6 +894,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1132,6 +910,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1143,47 +926,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1203,6 +950,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1214,6 +966,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1225,47 +982,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1285,6 +1006,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1296,6 +1022,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1307,47 +1038,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1367,6 +1062,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1378,6 +1078,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1389,47 +1094,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-close
-walk 48 83
-walk 44 45
-walk 30 38
-face west
-talk
-rest
-walk 33 44
-walk 37 52
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
-close
-walk 32 77
-walk 49 85
-walk 32 77
-walk 49 85
-menu
-item dimate chaz
-item dimate alys
-item dimate hahn
-item dimate gryz
-item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1449,6 +1118,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1460,6 +1134,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1471,6 +1150,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
@@ -1490,6 +1174,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1501,6 +1190,11 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 32 77
 walk 49 85
@@ -1512,6 +1206,739 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
+close
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate rika
 close
 walk 48 83
 walk 44 45
