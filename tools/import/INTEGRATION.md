@@ -33,7 +33,7 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 | `start` | `piata_academy`, `spawn_31_19`, north; lineup Chaz at level 1; 500 meseta; no items | The maps import's start; `loc_44414` (the new game: 500 meseta, empty inventory). Chaz starts alone so that `Event_GameStart` adds Alys at her join level (7) |
 | `outside_experience_until` | `story.reunion` | `Battle_VictoryMessage`: members outside the party share experience until `EventFlag_Reunion` |
 | `clear_flag` | `story.profound_darkness` | `Cutscene_Ending` runs once it is set |
-| `vehicles` | Every vehicle crosses floor and soft ground, the Hydrofoil also water; the Ice Digger breaks barriers until the party leaves the area; each is called by its key item; speed 200; no encounter table | The events import (`TileColl*Ptrs`; the vehicle battles' formation groups are not converted) |
+| `vehicles` | Every vehicle crosses floor and soft ground, the Hydrofoil also water; the Ice Digger breaks barriers until the party leaves the area; each is called by its key item; speed 200; the battles aboard draw from the vehicle's formation group | The events import (`TileColl*Ptrs`); the maps import writes `encounters` (formation groups 8, $A and $D, [MAPS.md](MAPS.md)) |
 | `glossary` | empty | The text import's `glossary_shipped.csv` is a `tools/text` list, and the converted text has typed names, not name tokens |
 | `presentation.music` | none | No converter writes title, victory, defeat or area music ids |
 
@@ -89,7 +89,7 @@ The change list for core and the game. Rules version 13 (`origin/main` 6f4feb7) 
 18. ~~Objects that come and go~~: landed and used: 71 talk points carry the `MapDataMan_*` flags (39 for placement).
 19. ~~Money in scripts~~: landed and used (6 changes, 2 tests; the guild's computed fees stay a NOTE).
 20. ~~`equip`~~: landed and used (21 pieces).
-21. Vehicles: the vehicle encounter groups are not converted; codes 2 to 7 still let vehicles through.
+21. Vehicles: the vehicle encounter groups are converted (one table per vehicle; the Land Rover on grass draws from the sand group); codes 2 to 7 still let vehicles through.
 22. ~~Area music from a script~~: landed and used (24 changes; 8 to a computed value or silence stay NOTEs).
 23. ~~Flag hooks that fire once~~: landed and used for the four aftermaths.
 24. ~~Tile hooks and conveyors~~: landed. The recovery spots are step hooks on their collision code's cells (a `tile` hook needs a map character, and the area rows have only the five terrain classes). Not used yet: the conveyor belts (`RunEvent_VahFortConveyorBelt`, `RunEvent_WpnPlntConveyorBelt`: chunks $A8 to $AB carry the party in the direction of `Event_ConveyorBelt*`, reversed by the terminals' temp flags), the elevators (chunk $53, `Event_RidingElevator`), the moving platforms and Garuberk Tower's doors.
@@ -104,7 +104,7 @@ The change list for core and the game. Rules version 13 (`origin/main` 6f4feb7) 
 30. ~~(Game) The data check's standing cells~~: fixed in rules version 14.
 31. ~~(Core) The ROM's normal property is 2, not 4~~: landed in rules version 14 (`neutral_affinity`) and used at 100, with the evidence below.
 32. ~~(Core) An `element` on `physical_damage` effects~~: landed and used (the enemy and item rows' element bytes; a party skill's weapon element is 41).
-33. ~~(Core) Defend as an affinity~~: landed (`defend_affinity`, `defend_elemental`) and used: `defend_affinity` 50, `defend_elemental` off; an enemy's physical-element hit is written without an element so Defend quarters it (42 for the rest).
+33. ~~(Core) Defend as an affinity~~: landed (`defend_affinity`, `defend_elemental`) and used: `defend_affinity` 50, `defend_elemental` on; an enemy's physical-element hit keeps the physical element (a vehicle's property 1 halves it), so Defend halves it through `defend_elemental`, which also halves the other elements (42).
 34. ~~(Game) The encounter grace never ends~~: fixed in rules version 14; the maps import writes the original's grace: `RunRandomBattles` sets the timer at $FFFFECE4 to 10 on entering a map and rolls when it counts down to 0, so the first roll is on the 10th step (`grace_steps` 9). The ROM also sets the timer again as every battle starts (43).
 
 35. (Core) **Compound and counted AI conditions.** An override whose conditions must all hold (`"when": [...]`), and a `count` on `ally_present` (exactly N other living enemies of that id). The ROM's fusion tests are exact counts: `EnemyAI_ZolSlugs` exactly two Zol Slugs and nothing else, `EnemyAI_ArthroPodExists` (the Wiredine's) exactly one Arthropod on the flanks, `EnemyAI_HakenLeftExists` and `EnemyAI_BladeRightExists` no other of the user's kind and exactly one partner. Today the battle import fuses on `ally_present` (before the first kill in formations 211, 212, 442 and 443) and leaves the Wiredine's condition out; only the Arthropod's is exact (`group_intact` first, since its slots are all its basic attack).
