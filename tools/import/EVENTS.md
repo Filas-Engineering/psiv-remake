@@ -128,7 +128,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `move.b #MusicID_X, (Saved_Sound_Index)` (the track the map plays after battles and menus until the next map loads) | `music area music.x` |
 | `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` section: a lost boss battle is a game over, as in the original. A `flee` section when the party may run from the encounter (an escape rating under 240: the carnivorous trees, which grow back for good), so the event goes on after the escape. Zio's first battle (`boss_04`) ends on his third turn whatever happens (`EnemyAttack_Zio3`): `battle boss_04 until survive 2` with an empty `lose`, so the story goes on either way |
 | `move.w #n, (Event_Index)` | `call` that handler (bit 15: a cutscene) |
-| `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way) |
+| `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way). A write that starts at slot 1 also sets the order: every later character is removed and added again, so it follows the leader as written (Alys before Chaz in `Event_GameStart` and `Event_AlysFound`; the game shows a leave and a join notice until request 57) |
 | `loc_5A6E8` with `d0` = character, `d1` = -1 / a character | `party remove x` / `party remove x` + `party add y` |
 | `GetFreeInventorySlot` + `move.b #ItemID_X, (a0)`, or the inline scan `lea (Inventory), a0` / `tst.b (a0)+` / `bne` back / `move.b #ItemID_X, -$1(a0)` | `give x` |
 | `lea (<Char>_Stats), a0` + `move.b #ItemID_X, <slot>(a0)` (equipment an event puts on a character) | `give x` and `equip <character> x` |
@@ -213,7 +213,7 @@ Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hoo
 | Handler instructions read | 14,844 (the English cartridge's) | |
 | Dialogue shown by handlers | 324 calls | 31 NOTEs: messages an object names at run time, handlers with no known tree and their continuations, parts missing from the assumed tree |
 | Battles | 28 | |
-| Party changes | 16 joins, 38 leaves (the opening's lineup writes leave Chaz alone) | 2 NOTEs (a macro for a character known at run time) |
+| Party changes | 16 joins, 38 leaves (the opening's lineup writes leave Chaz alone), 2 reorders | 2 NOTEs (a macro for a character known at run time) |
 | Items | 11 taken, 2 given (Silver Tusk, Eclipse Torch), 21 equipment pieces given to the bag (Rune at Ladea Tower, Elsydeon, the Reunion's Laconian and Mahlay sets), 3 vehicles given with their call items, 7 item tests | |
 | Abilities and music | 5 abilities taught (`learn`), 24 area music changes (`music area`) | |
 | Warps | 43 to an existing marker | 1 needs a marker (the crash landing's camera shot) |

@@ -954,6 +954,15 @@ class Translator:
 		for k in range(width):
 			if slots[first + k]:
 				self.party_add(sc, st, slots[first + k])
+		# A write that names the leader and the slots after it orders them (Event_AlysFound puts Alys before Chaz):
+		# each later member leaves and joins again, so it follows the leader in the written order.
+		if first == 1 and width > 1 and slots[1]:
+			for k in range(1, width):
+				char = slots[1 + k]
+				if char and char != slots[1]:
+					sc.add("cmd", f"party remove {char}")
+					sc.add("cmd", f"party add {char}")
+					self.stats["party reorder"] += 1
 		if all(n in slots for n in range(1, 6)):
 			# The whole lineup is known: everyone else leaves.
 			here = set(slots.values())
