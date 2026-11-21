@@ -402,8 +402,8 @@ status
 menu
 macro new kuran
 macro step kuran chaz attack
-macro step kuran rika ability gires
-macro step kuran rune attack
+macro step kuran rika attack
+macro step kuran rune ability rever
 macro step kuran wren attack
 macro step kuran raja ability rever
 macro new df
@@ -425,8 +425,8 @@ face north
 talk
 travel port kuran_ship
 status
-# Kuran: down to F3 with the others attacking, Gires from Rika and Rever from Raja, so Chaz's and Rune's
-# techniques are left for Dark Force.
+# Kuran: down to F3 with Chaz, Rika and Wren attacking and Raja and Rune reviving (otherwise auto-battle's choice),
+# so Chaz's and Rika's techniques are left for Dark Force.
 walk 31 17
 walk 23 51
 walk 13 35
@@ -444,9 +444,12 @@ status
 # whoever is hurt most. Rever and Gires first on whoever Kuran's floors left down or hurt.
 walk 30 33
 menu
+tech rune rever raja
+tech raja rever rune
 tech raja rever chaz
 tech raja rever rika
-tech raja rever rune
+tech rune rever chaz
+tech rune rever rika
 tech raja gires chaz
 tech raja gires rika
 tech raja gires rune
