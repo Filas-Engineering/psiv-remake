@@ -125,7 +125,12 @@ def game_ids(game_dir):
 			misfiled.add(audio)
 			continue
 		{"ambient play": ambient, "sound": cues}.get(kind, music).add(audio)
-	return music, cues, ambient, areas, misfiled
+	# The text's `{sound:N}` and `{sound_alt:N}` tags play the ROM's sound N (convert_ui.py's tag values)
+	text_sounds = set()
+	for lang in game.get("languages", []):
+		text = (game_dir / lang["strings"]).read_text(encoding="utf-8")
+		text_sounds |= {int(n) for n in re.findall(r"\{sound(?:_alt)?:(\d+)\}", text)}
+	return music, cues, ambient, areas, misfiled, text_sounds
 
 
 def build_helper(out):
@@ -308,7 +313,8 @@ def main():
 
 	by_const = done
 	playable = lambda c: c in by_const and not by_const[c].get("error") and by_const[c].get("samples", 0) > 0
-	music_ids, cue_ids, ambient_ids, areas, misfiled = game_ids(args.game)
+	music_ids, cue_ids, ambient_ids, areas, misfiled, text_sounds = game_ids(args.game)
+	cue_ids |= {j["id"] for j in by_const.values() if j["rom_id"] in text_sounds and j["group"] == "cue"}
 	extras = json.loads(args.extras.read_text()) if args.extras.exists() else {}
 	by_id = {j["id"]: c for c, j in by_const.items()}
 
