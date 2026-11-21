@@ -25,12 +25,14 @@ ROM_SHA1 = "bc7ff6d6a8408f38562bc610f24645cad6c42629"
 # The Mega Drive DAC: a CRAM component (0-7) to an 8-bit level.
 DAC = (0, 52, 87, 116, 144, 172, 206, 255)
 
-# The sample draws a battle figure's file pixel at size / 16 screen pixels (`Art.Stand`): members seen from behind
-# at 144 (9x), enemies at 176 (11x) for up to three. The original's 320-pixel screen fills the 1280-pixel window at
-# 4x, so figures are resampled to draw at about 4x until the manifest can give a scale (ASSETS.md).
-SCREEN_SCALE = 4
-BACK_FIGURE_CELL = 144
-ENEMY_FIGURE_CELL = 176
+# The original's 320x224 screen. Battle figures are drawn at their natural size for a 224-line screen (3x in the
+# sample's 720-line frame); backdrops and vehicle overlays are cut to the stage's shape at that factor (1280x480 and
+# 1280x580 over 3), so every picture of the battle shares one pixel size.
+REFERENCE_HEIGHT = 224
+BATTLE_FACTOR = 720 // REFERENCE_HEIGHT
+STAGE = (round(1280 / BATTLE_FACTOR), 480 // BATTLE_FACTOR)
+OVERLAY = (round(1280 / BATTLE_FACTOR), round(580 / BATTLE_FACTOR))
+TICK_MS = 1000 / 60
 
 # Battle_SetupBackground: BattleBGArtPtrs rows (art, Enigma map, palette) by index; Battle_BackgroundIndexes by map;
 # EventBattleBGIndexes by event battle (the boss_NN encounters); Motavia uses Mota_Battle_BG_Index (the terrain the
@@ -235,8 +237,90 @@ def trim_shared(frames: list[Image], keep_bottom: bool = True) -> list[Image]:
 
 # ---------------------------------------------------------------- field maps
 
-def render_map(rom: bytes, map_id: int) -> tuple[Image, Image]:
-	"""The map's two planes drawn as the original draws them (Plane B, then Plane A), and its high-priority pixels."""
+# TileAnimJmpTbl: per handler (its offset), the RAM art the frames come from, the VRAM tile they are copied to, how
+# many tiles, and the loc_5175E script (frame count, ticks a frame less one, each frame's tile offset in the art).
+TILE_ANIMS = {
+	0x04: (0xFFFF0000, 0x28D, 0x10, 0),  # TileAnim_ZemaWaterfallBase
+	0x08: (0xFFFF0000, 0x203, 0x20, 1),  # TileAnim_KadaryWallCandleFlame
+	0x0C: (0xFFFF0C00, 0x263, 0x10, 2),  # TileAnim_KadaryCandleFlame
+	0x10: (0xFFFF0000, 0x246, 0x10, 3),  # TileAnim_JutFlames
+	0x14: (0xFFFF0800, 0x256, 0x10, 0),  # TileAnim_JutFlame
+	0x18: (0xFFFF1000, 0x266, 0x20, 4),  # TileAnim_GumbiousFlame
+}
+TILE_ANIM_SCRIPTS = 0x5175E
+
+
+def tile_anim_scripts(rom: bytes) -> list[tuple[int, list[int]]]:
+	out = []
+	for i in range(5):
+		a = struct.unpack_from(">I", rom, TILE_ANIM_SCRIPTS + 4 * i)[0]
+		out.append((rom[a + 1], list(rom[a + 2 : a + 2 + rom[a]])))
+	return out
+
+
+def ram_art(rom: bytes, map_id: int) -> dict[int, bytes]:
+	"""The map's art in RAM, by RAM address: the Nemesis entries ($FFFE) of its sprite upload list (loc_51A3E) and
+	its Kosinski list (loc_51A5C), which the tile animations copy their frames from."""
+	import assets_enemies as enemies
+	import map_parse
+	from lzvar import kosinski_psiv
+
+	word = lambda a: struct.unpack_from(">H", rom, a)[0]  # noqa: E731
+	pos = map_parse.map_ptr(rom, map_id) + 2
+	while word(pos) < 0x8000:
+		pos += 6
+	pos += 2
+	out = {}
+	while True:
+		w = word(pos)
+		if w == 0xFFFE:
+			dest = (word(pos + 2) << 5) & 0xFFFF
+			out[0xFFFF0000 | dest] = enemies.nem_decompress(rom[struct.unpack_from(">I", rom, pos + 4)[0] :])
+			pos += 8
+		elif w >= 0x8000:
+			pos += 2
+			break
+		else:
+			pos += 6
+	while word(pos) != 0xFFFF:
+		data, _ = kosinski_psiv(rom, struct.unpack_from(">I", rom, pos + 2)[0])
+		out[0xFFFF0000 | word(pos)] = data
+		pos += 6
+	return out
+
+
+def tile_anim_frames(rom: bytes, map_id: int, anims: list[dict]) -> list[tuple[int, list[dict[int, list[int]]]]]:
+	"""Per tile animation of the map: (milliseconds a frame, [VRAM patch per frame]), the frames as the game copies
+	them from RAM art into VRAM (loc_45430)."""
+	import assets_people as people
+
+	scripts = tile_anim_scripts(rom)
+	ram = ram_art(rom, map_id)
+	out = []
+	for anim in anims:
+		spec = TILE_ANIMS.get(anim["anim_id"] & 0xFC)
+		if spec is None:
+			continue
+		addr, vram_tile, count, script = spec
+		delay, offsets = scripts[script]
+		base = max((a for a in ram if a <= addr), default=None)
+		if base is None:
+			continue
+		data = ram[base]
+		frames = []
+		for off in offsets:
+			start = addr - base + off * 32
+			chunk = data[start : start + count * 32]
+			tiles = people.tiles_4bpp(chunk)
+			frames.append({vram_tile + i: list(t) for i, t in enumerate(tiles)})
+		out.append((round((delay + 1) * TICK_MS), frames))
+	return out
+
+
+def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_patch: list | None = None) -> tuple[Image, Image]:
+	"""The map's two planes drawn as the original draws them (Plane B, then Plane A), and its high-priority pixels.
+	`vram_patch` replaces tiles (a tile animation's frame), `chunk_patch` writes chunks into a world map's walk layer
+	((chunk x, chunk y, chunk), a flag's band patch)."""
 	import map_vram
 	from layout_export import iter_layout_cells, load_layout_layer
 	from map_chunks import load_chunk_table
@@ -247,13 +331,19 @@ def render_map(rom: bytes, map_id: int) -> tuple[Image, Image]:
 	chunk_table = load_chunk_table(rom, map_id)
 	patterns = load_pattern_tiles(rom, map_id)
 	vram = map_vram.build_vram_tiles(rom, map_id)
+	if vram_patch:
+		vram = {**vram, **vram_patch}
 	lines = map_vram.load_map_palette(rom, map_id)
 	pm = parse_map(rom, map_id)
 	layers = []
 	if map_id in WORLD_MAPS:
 		bands = MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS
 		ptrs = [struct.unpack_from(">I", rom, bands + 4 * i)[0] for i in range(16)]
-		layers.append(("bg", b"".join(rom[p : p + 1024] for p in ptrs), 128, 128))
+		layout = bytearray(b"".join(rom[p : p + 1024] for p in ptrs))
+		for cx, cy, chunk in chunk_patch or []:
+			if 0 <= cx < 128 and 0 <= cy < 128:
+				layout[cy * 128 + cx] = chunk
+		layers.append(("bg", bytes(layout), 128, 128))
 	else:
 		for name in ("bg", "fg"):
 			loaded = load_layout_layer(rom, map_id, name)
@@ -309,6 +399,8 @@ def render_map(rom: bytes, map_id: int) -> tuple[Image, Image]:
 
 
 def chest_pictures(rom: bytes, map_id: int, plant: bool) -> tuple[Image, Image]:
+	"""The closed and the open chest as LoadTreasureChests draws them, each standing on the bottom of a 16x32 frame
+	(the open chest is 16x24)."""
 	import map_vram
 	import assets_people as people
 
@@ -323,18 +415,29 @@ def chest_pictures(rom: bytes, map_id: int, plant: bool) -> tuple[Image, Image]:
 		cv = people.Canvas(x1 - x0, y1 - y0)
 		people.draw_sprite(cv, -x0, -y0, pieces, lambda i: tiles[i] if 0 <= i < len(tiles) else None, pals)
 		img = Image(cv.w, cv.h, cv.rgba())
-		out.append(img.crop((img.w - 16) // 2, img.h - 16, 16, 16))
+		frame = Image(16, 32)
+		frame.paste(img.crop((img.w - 16) // 2, max(0, img.h - 32), 16, min(32, img.h)), 0, 32 - min(32, img.h))
+		out.append(frame)
 	return out[0], out[1]
 
 
+def cell_blocks(img: Image, w: int, h: int) -> list[list[bytes]]:
+	return [[bytes(img.crop(x * 16, y * 16, 16, 16).px) for x in range(w)] for y in range(h)]
+
+
 def map_job(job: tuple) -> dict:
-	rom_path, dump, area_id, map_id, grid, special, out_dir = job
+	rom_path, dump, area_id, map_id, grid, special, out_dir, patches = job
 	sys.path.insert(0, str(dump))
 	sys.path.insert(0, str(Path(__file__).resolve().parent))
 	rom = Path(rom_path).read_bytes()
+	w, h = len(grid[0]), len(grid)
 	try:
-		full, above = render_map(rom, map_id)
-		full, above = (img.crop(0, 0, len(grid[0]) * 16, len(grid) * 16) for img in (full, above))
+		from map_parse import parse_map
+
+		anims = tile_anim_frames(rom, map_id, parse_map(rom, map_id).tile_animations)
+		first = {k: v for _ms, frames in anims for k, v in frames[0].items()}
+		full, above = render_map(rom, map_id, vram_patch=first)
+		full, above = (img.crop(0, 0, w * 16, h * 16) for img in (full, above))
 	except Exception as e:  # a map the decoders cannot read keeps the kind's tileset
 		return {"area": area_id, "error": f"{type(e).__name__}: {e}"}
 	full.save(Path(out_dir) / "maps" / f"{area_id}.png")
@@ -345,9 +448,24 @@ def map_job(job: tuple) -> dict:
 	result["size"] = [full.w, full.h]
 	if special.get("chest"):
 		closed, opened = chest_pictures(rom, map_id, special.get("plant", False))
-		result["tiles"].extend([closed.px, opened.px])
+		result["chest"] = [closed.px, opened.px]
+		result["tiles"].extend([closed.crop(0, 16, 16, 16).px, opened.crop(0, 16, 16, 16).px])
 		result["objects"]["chest_closed"] = len(result["tiles"]) - 2
 		result["objects"]["chest_open"] = len(result["tiles"]) - 1
+	# Each animated tile region becomes objects on its cells, one 16x16 frame run per cell.
+	result["animated"] = []
+	if anims:
+		base = cell_blocks(full, w, h)
+		for ms, frames in anims:
+			pictures = [cell_blocks(render_map(rom, map_id, vram_patch={**first, **f})[0].crop(0, 0, w * 16, h * 16), w, h) for f in frames]
+			for y in range(h):
+				for x in range(w):
+					if any(p[y][x] != base[y][x] for p in pictures):
+						result["animated"].append({"at": [x, y], "ms": ms, "frames": [p[y][x] for p in pictures]})
+	# The world maps' chunk patches by flag: the map as it looks once each flag of the area's changes is set.
+	for flag, writes in patches.items():
+		patched, _ = render_map(rom, map_id, vram_patch=first, chunk_patch=writes)
+		patched.crop(0, 0, w * 16, h * 16).save(Path(out_dir) / "maps" / f"{area_id}@{flag}.png")
 	return result
 
 
@@ -488,8 +606,15 @@ def render_backdrop(rom: bytes, disasm: Path, labels: dict[str, str], row: tuple
 				c = tiles[t][sy * 8 + sx]
 				o = ((oy + y) * img.w + ox + x) * 4
 				img.px[o : o + 4] = bytes(pal[c])
-	# The screen shows 40 of the plane's 64 columns; the outdoor rows wider than that are not scrolled in battle.
-	return img.crop(0, 0, 320, img.h)
+	# The original's screen shows the plane's first 40 columns; the stage is wider, so it shows more of the 64-column
+	# plane where the art fills it (the outdoor rows) and repeats the 40 columns where it does not, and leaves out the
+	# flat ground under row 160 (the sample draws the ground's lower part again below the stage).
+	fill = bytes(lines[0][0])
+	used = 512 if any(img.px[(y * img.w + x) * 4 : (y * img.w + x) * 4 + 4] != fill for y in range(img.h) for x in range(320, 512, 8)) else 320
+	out = Image(*STAGE)
+	for x in range(STAGE[0]):
+		out.paste(img.crop(x % used, 0, 1, STAGE[1]), x, 0)
+	return out
 
 
 # ---------------------------------------------------------------- main
@@ -501,6 +626,7 @@ def main() -> int:
 	ap.add_argument("--rom", type=Path, required=True, help="the USA ROM")
 	ap.add_argument("--data", type=Path, default=REPO / "source-material/import/game_full", help="the game data the assets are for")
 	ap.add_argument("--areas", type=Path, default=REPO / "source-material/import/areas", help="convert_maps.py's output (meta/extras.json)")
+	ap.add_argument("--ui", type=Path, default=REPO / "source-material/import/ui", help="extract_ui.py's output (original-ui.json)")
 	ap.add_argument("-o", type=Path, default=REPO / "source-material/import/assets")
 	ap.add_argument("--jobs", type=int, default=max(1, multiprocessing.cpu_count() - 1))
 	ap.add_argument("--only", default="", help="comma list of sections to rebuild (maps, backdrops, figures, people, ui); the rest is read back from the existing assets.json")
@@ -527,17 +653,20 @@ def main() -> int:
 	manifest: dict = {"version": 1}
 	want = lambda section: not only or section in only  # noqa: E731
 
-	# ---- field maps and tilesets
+	# ---- field maps, tilesets and the objects the maps place
 	if want("maps"):
-		manifest["tilesets"] = build_tilesets(args, rom, dump, out, area_files, extras, report)
+		manifest["tilesets"], manifest["objects"] = build_tilesets(args, rom, dump, out, area_files, extras, report)
 	else:
-		manifest["tilesets"] = previous.get("tilesets", [])
+		manifest["tilesets"], manifest["objects"] = previous.get("tilesets", []), previous.get("objects", [])
+	manifest["maps"] = {"enabled": True, "cell": 16}
+	# The original draws no shadows under walls, no foam on water edges and no marks on step triggers.
+	manifest["field"] = {"wall_shadows": False, "water_foam": False, "tile_hooks": False}
 
-	# ---- people, portraits, vehicles, party figures
+	# ---- people, portraits, vehicles, party figures, vehicle overlays
 	if want("people"):
-		people_section(rom, args.disasm, dump, out, game, core_dir, manifest, report)
+		people_section(rom, args.disasm, dump, out, game, core_dir, extras, manifest, report)
 	else:
-		for key in ("characters", "portraits", "vehicles"):
+		for key in ("characters", "portraits", "vehicles", "vehicle_overlays"):
 			manifest[key] = previous.get(key, [] if key != "portraits" else {})
 		manifest["figures"] = [f for f in previous.get("figures", []) if f["side"] == "party"]
 
@@ -546,6 +675,7 @@ def main() -> int:
 		manifest.setdefault("figures", []).extend(enemy_section(rom, args.disasm, dump, out, enemies_core, report))
 	else:
 		manifest.setdefault("figures", []).extend(f for f in previous.get("figures", []) if f["side"] == "enemy")
+	manifest["battle_figures"] = {"reference_height": REFERENCE_HEIGHT, "shadows": False}
 
 	# ---- battle backdrops
 	if want("backdrops"):
@@ -553,18 +683,18 @@ def main() -> int:
 	else:
 		manifest["backdrops"] = previous.get("backdrops", [])
 
-	# ---- sprites and UI
+	# ---- sprites, UI and fonts
 	if want("ui"):
-		ui_section(rom, args.disasm, out, manifest, report)
+		ui_section(rom, args.disasm, args.ui, out, game, manifest, report)
 	else:
-		for key in ("sprites", "ui"):
+		for key in ("sprites", "ui", "bitmap_fonts"):
 			if key in previous:
 				manifest[key] = previous[key]
 
-	order = ["version", "tilesets", "characters", "portraits", "figures", "field_enemies", "vehicles", "backdrops",
-		"effects", "sprites", "status_icons", "ui", "audio"]
+	order = ["version", "tilesets", "characters", "portraits", "figures", "battle_figures", "field_enemies", "vehicles",
+		"backdrops", "vehicle_overlays", "effects", "sprites", "status_icons", "ui", "bitmap_fonts", "maps", "objects", "field", "audio"]
 	manifest = {k: manifest[k] for k in order if k in manifest}
-	(out / "assets.json").write_text(json.dumps(manifest, indent="\t") + "\n")
+	(out / "assets.json").write_text(json.dumps(manifest, indent="\t", ensure_ascii=False) + "\n")
 	(out / "report.json").write_text(json.dumps(report, indent="\t") + "\n")
 	counts = {k: len(v) for k, v in manifest.items() if isinstance(v, (list, dict))}
 	print(f"wrote {out / 'assets.json'}: {counts}")
@@ -573,120 +703,130 @@ def main() -> int:
 	return 0
 
 
-def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, extras: dict, report: dict) -> list:
+def flag_patches(disasm: Path) -> dict[int, dict[str, list]]:
+	"""The world maps' band patches (convert_maps.py's reading of them), by map and by the flag's script name."""
+	import convert_maps
+
+	asm = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
+	names = convert_maps.flag_names(disasm / "ps4.constants.asm")
+	out: dict[int, dict[str, list]] = {}
+	for map_id, label in convert_maps.WORLD_PATCH_TABLES.items():
+		for flag, writes in convert_maps.world_patches(asm, label):
+			out.setdefault(map_id, {}).setdefault(names[flag], []).extend(writes)
+	return out
+
+
+def points_of(area: dict) -> set[tuple[int, int]]:
+	cells = set()
+	for key in ("hooks", "chests", "shops", "rests", "ports", "helms"):
+		for p in area.get(key, []):
+			if "at" in p:
+				cells.add(tuple(p["at"]))
+	return cells
+
+
+def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, extras: dict, report: dict) -> tuple[list, list]:
+	patches = flag_patches(args.disasm)
 	jobs = []
+	areas = {}
 	for area_id, path in area_files.items():
 		extra = extras.get(area_id)
 		if not extra:
 			report["missing"].append(f"tileset {area_id}: no map id in extras.json")
 			continue
 		area = json.loads(path.read_text())
+		areas[area_id] = area
 		grid = area["map"]
-		cells: dict[str, list] = {}
-		# Doorways: exits inside the map into another town or dungeon map (the gates out to a world map are open ground).
-		interior = [e["at"] for e in area.get("exits", []) if 0 < e["at"][0] < len(grid[0]) - 1 and 0 < e["at"][1] < len(grid) - 1
-			and e["to"] not in ("motavia", "dezolis", "rykros")]
-		if interior:
-			cells["door"] = interior
-		if area.get("shops"):
-			cells["stall"] = [s["at"] for s in area["shops"]]
-		if area.get("rests"):
-			cells["bed"] = [r["at"] for r in area["rests"]]
-		special = {"cells": cells, "chest": bool(area.get("chests")), "plant": extra.get("general_var") == 0x32}
-		jobs.append((str(args.rom.resolve()), dump, area_id, int(extra["map_id"].lstrip("$"), 16), grid, special, str(out)))
-	signs = townsperson_signs(rom, args.disasm, dump, extras, area_files)
+		map_id = int(extra["map_id"].lstrip("$"), 16)
+		special = {"cells": {}, "chest": bool(area.get("chests")), "plant": extra.get("general_var") == 0x32}
+		flags = {c["flag"] for c in area.get("changes", [])}
+		mine = {f: w for f, w in patches.get(map_id, {}).items() if f in flags}
+		for f in sorted(flags - set(mine)):
+			report["missing"].append(f"map {area_id}@{f}: no band patch for the change; its cells are drawn from the tileset")
+		jobs.append((str(args.rom.resolve()), dump, area_id, map_id, grid, special, str(out), mine))
 	ctx = multiprocessing.get_context("fork")
 	with ctx.Pool(args.jobs) as pool:
-		results = pool.map(map_job, jobs, chunksize=1)
+		# The world maps are the slowest jobs; start them first.
+		results = pool.map(map_job, sorted(jobs, key=lambda j: -len(j[4]) * len(j[4][0])), chunksize=1)
 	tilesets = []
+	objects = []
 	clear = Image(16, 16)
 	for result in sorted(results, key=lambda r: r["area"]):
 		area_id = result["area"]
 		if "error" in result:
 			report["missing"].append(f"tileset {area_id}: {result['error']}")
 			continue
+		area = areas[area_id]
+		# The whole-area picture draws every cell. The tileset only fills cells whose terrain a change without a
+		# picture or a broken barrier has made other than written, so each kind of cell has one picture and no cell
+		# is picked at random.
 		tiles = [Image(16, 16, t) for t in result["tiles"]]
-		sign = None
-		if area_id in signs:
-			tiles.append(signs[area_id])
-			sign = len(tiles) - 1
-		# The original draws no arrows on map edges, no rune on step hooks and no marker on signs and spots.
 		tiles.append(clear)
 		blank = len(tiles) - 1
 		img, _ = sheet(tiles, 16)
 		img.save(out / "tilesets" / f"{area_id}.png")
 		entry: dict = {"area": area_id, "image": f"tilesets/{area_id}.png", "tile": 16}
-		for key in ("floor", "decor", "decor_one_in", "wall_top", "wall_top_alt_one_in", "wall_face", "wall_face_alt_one_in", "water"):
-			if key in result:
-				entry[key] = result[key]
-		# Every group needs a picture; a kind of cell the map does not have gets one that is never drawn.
+		for key in ("floor", "wall_top", "wall_face", "water"):
+			if result.get(key):
+				entry[key] = result[key][:1]
 		entry.setdefault("floor", [blank])
-		if "decor" not in entry:
-			entry["decor"], entry["decor_one_in"] = entry["floor"][:1], 1000
+		entry["decor"], entry["decor_one_in"] = entry["floor"][:1], 1000
 		entry.setdefault("wall_top", entry.get("wall_face", [blank]))
 		entry.setdefault("wall_face", entry["wall_top"])
 		entry.setdefault("water", [blank])
 		entry["water_frame_ms"] = 400
 		entry["edge"] = "#00000000"
 		entry["bank"] = "#00000000"
-		objects = dict(result["objects"])
-		for name in ("rune", "exit_north", "exit_east", "exit_south", "exit_west"):
-			objects[name] = blank
-		objects["sign"] = blank if sign is None else sign
-		objects.setdefault("door", blank)
-		objects.setdefault("chest_closed", blank)
-		objects.setdefault("chest_open", blank)
-		entry["objects"] = objects
+		# Doors, counters and beds are in the picture; the original marks no talk point, step trigger or map edge.
+		objs = {name: blank for name in ("door", "stall", "bed", "sign", "rune", "exit_north", "exit_east", "exit_south", "exit_west")}
+		objs["chest_closed"] = result["objects"].get("chest_closed", blank)
+		objs["chest_open"] = result["objects"].get("chest_open", blank)
+		entry["objects"] = objs
 		tilesets.append(entry)
-	return tilesets
+
+		if result.get("chest") and area.get("chests"):
+			closed, opened = (Image(16, 32, px) for px in result["chest"])
+			pic, _ = sheet([closed, opened], 2)
+			name = f"objects/chest_{hashlib.sha1(bytes(pic.px)).hexdigest()[:10]}.png"
+			if not (out / name).exists():
+				pic.save(out / name)
+			for chest in area["chests"]:
+				objects.append({"area": area_id, "point": chest["id"], "image": name, "frame": [16, 32], "frames": [0],
+					"size": [1, 2], "open": {"frames": [1]}})
+		if result.get("animated"):
+			taken = points_of(area)
+			cells = [a for a in result["animated"] if tuple(a["at"]) not in taken]
+			if len(cells) < len(result["animated"]):
+				report["notes"].append(f"{area_id}: {len(result['animated']) - len(cells)} animated cells under a talk point or chest are left still")
+			frames = [Image(16, 16, px) for a in cells for px in a["frames"]]
+			if frames:
+				pic, _ = sheet(frames, 16)
+				name = f"objects/anim_{area_id}.png"
+				pic.save(out / name)
+				k = 0
+				for a in cells:
+					objects.append({"area": area_id, "at": a["at"], "image": name, "frames": list(range(k, k + len(a["frames"]))), "ms": a["ms"]})
+					k += len(a["frames"])
+	return tilesets, objects
 
 
-def townsperson_signs(rom: bytes, disasm: Path, dump: Path, extras: dict, area_files: dict) -> dict[str, Image]:
-	"""A talk point that is no actor draws the tileset's `sign`: the map's most common townsperson, standing in its cell
-	at half size (the original's 16x32 sprite would not fit a 16 px tile)."""
-	import assets_people as people
-
-	field = people.field_sprites(rom, disasm, dump)
-	kinds = people.npc_kind_for_object(rom, disasm, dump)
-	by_map: dict[int, Counter] = {}
-	for (map_id, _), kind in kinds.items():
-		by_map.setdefault(map_id, Counter())[kind] += 1
-	pictures: dict[str, Image] = {}
-	out = {}
-	for area_id in area_files:
-		extra = extras.get(area_id)
-		if not extra:
-			continue
-		counts = by_map.get(int(extra["map_id"].lstrip("$"), 16))
-		if not counts:
-			continue
-		kind = counts.most_common(1)[0][0]
-		if kind not in field:
-			continue
-		if kind not in pictures:
-			e = field[kind]
-			person = Image(e["width"], e["height"], e["frames"][e["walk"]["south"][0]]).resample(0.5)
-			cell = Image(16, 16)
-			cell.paste(person, (16 - person.w) // 2, 16 - person.h)
-			pictures[kind] = cell
-		out[area_id] = pictures[kind]
-	return out
-
-
-def window_frame(rom: bytes, disasm: Path, labels: dict[str, str]) -> Image:
-	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680), palette line 2
-	(the field's shared line at $296300), the bottom and right the same tiles flipped."""
+def window_tiles(rom: bytes, disasm: Path, labels: dict[str, str]) -> list[bytes]:
 	import assets_enemies as enemies
 
 	art, _ = label_bytes(rom, disasm, labels, "ArtNem_WindowTiles")
 	raw = enemies.nem_decompress(art)
-	tile = lambda i: raw[i * 64 : i * 64 + 64]  # noqa: E731
+	return [raw[i * 64 : i * 64 + 64] for i in range(len(raw) // 64)]
+
+
+def window_frame(tiles: list[bytes], rom: bytes) -> Image:
+	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680), palette line 2
+	(the field's shared line at $296300), the bottom and right the same tiles flipped."""
 	pal = [cram(struct.unpack_from(">H", rom, 0x296300 + 2 * i)[0]) for i in range(16)]
 	layout = [[(0x69, 0, 0), (0x6A, 0, 0), (0x69, 1, 0)], [(0x73, 0, 0), (0x00, 0, 0), (0x73, 1, 0)], [(0x69, 0, 1), (0x6A, 0, 1), (0x69, 1, 1)]]
 	img = Image(24, 24)
 	for ty, row in enumerate(layout):
 		for tx, (t, hf, vf) in enumerate(row):
-			px = tile(t)
+			px = tiles[t]
 			for y in range(8):
 				for x in range(8):
 					c = px[(7 - y if vf else y) * 8 + (7 - x if hf else x)]
@@ -695,21 +835,72 @@ def window_frame(rom: bytes, disasm: Path, labels: dict[str, str]) -> Image:
 	return img
 
 
-def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, game: dict, core_dir: Path, manifest: dict, report: dict) -> None:
+def window_tile(tiles: list[bytes], rom: bytes, index: int) -> Image:
+	pal = [cram(struct.unpack_from(">H", rom, 0x296300 + 2 * i)[0]) for i in range(16)]
+	img = Image(8, 8)
+	for i, c in enumerate(tiles[index]):
+		if c not in (0, 14):
+			img.px[i * 4 : i * 4 + 4] = bytes(pal[c])
+	return img
+
+
+def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, game: dict, core_dir: Path, extras: dict, manifest: dict, report: dict) -> None:
 	import assets_people as people
 
 	field = people.field_sprites(rom, disasm, dump)
 	known = character_ids(game, core_dir)
 	characters = []
+	objects = people.map_object_sprites(rom, disasm, dump)
+	written: set[str] = set()
+	missing_objects = 0
+	unseen: Counter = Counter()
+	ctx = people._ctx(rom, disasm)
+	Image(16, 16).save(out / "characters" / "clear.png")
 	for cid in sorted(known):
 		e = field.get(cid)
-		if not e:
+		if e:
+			frames = frames_of(e)
+			img, _ = sheet(frames, 12)
+			img.save(out / "characters" / f"{cid}.png")
+			characters.append({"id": cid, "image": f"characters/{cid}.png", "frame": [e["width"], e["height"]], "walk": e["walk"]})
+			continue
+		# The map import's nameless actors stand for the original's map objects: obj.AREA.N is object N of the map.
+		parts = cid.split(".")
+		extra = extras.get(parts[1]) if len(parts) == 3 and parts[0] == "obj" and parts[2].isdigit() else None
+		o = objects.get((int(extra["map_id"].lstrip("$"), 16), int(parts[2]))) if extra else None
+		if not o and extra:
+			mo = ctx.maps[int(extra["map_id"].lstrip("$"), 16)][0].objects[int(parts[2])]
+			routine = ctx.names.get(mo.type_id, "")
+			# A party member standing in a town (FieldObj_NPCHahn, FieldObj_RajaSpaceportWaiting) uses the party art.
+			member = next((p for p in people.PARTY if p.capitalize() in routine.removeprefix("FieldObj_")), None)
+			facing = people.FACINGS[mo.facing // 4] if mo.facing in (0, 4, 8, 0xC) else "south"
+			if member in field:
+				e = field[member]
+				walk = {**e["walk"], "south": e["walk"][facing]}
+				characters.append({"id": cid, "image": f"characters/{member}.png", "frame": [e["width"], e["height"]], "walk": walk})
+			else:
+				# Elevators and the like have no sprite in the original: nothing stands on their cell.
+				characters.append({"id": cid, "image": "characters/clear.png", "frame": [16, 16],
+					"walk": {f: [0, 0, 0] for f in people.FACINGS}})
+				missing_objects += 1
+				unseen[routine] += 1
+			continue
+		if not o:
 			report["missing"].append(f"character {cid}: no field sprite found")
 			continue
-		frames = frames_of(e)
-		img, _ = sheet(frames, 12)
-		img.save(out / "characters" / f"{cid}.png")
-		characters.append({"id": cid, "image": f"characters/{cid}.png", "frame": [e["width"], e["height"]], "walk": e["walk"]})
+		frames = frames_of(o)
+		img, _ = sheet(frames, min(len(frames), 12))
+		name = f"characters/obj/{hashlib.sha1(bytes(img.px) + bytes([img.w // 256, img.w % 256])).hexdigest()[:12]}.png"
+		if name not in written:
+			img.save(out / name)
+			written.add(name)
+		walk = dict(o["walk"])
+		# Actors rest facing south, and nothing turns a nameless one; south shows the facing the map places it with.
+		walk["south"] = walk[o["facing"]]
+		characters.append({"id": cid, "image": name, "frame": [o["width"], o["height"]], "walk": walk})
+	if missing_objects:
+		report["notes"].append(f"{missing_objects} object actors drawn as nothing (no art in the map's uploads): "
+			+ ", ".join(f"{r} x{n}" for r, n in unseen.most_common()))
 	manifest["characters"] = characters
 
 	shots = people.portraits(rom, disasm, dump)
@@ -722,15 +913,11 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, game: dict, 
 	manifest["portraits"] = portraits
 
 	figures = []
-	factor = SCREEN_SCALE * 16 / BACK_FIGURE_CELL
 	for cid, e in sorted(people.party_back_figures(rom, disasm, dump).items()):
 		if cid not in known:
 			continue
 		frames = recenter(frames_of(e), e["anchor"][0])
-		big, _ = sheet(frames, len(frames))
-		big.save(out / "original" / "figures" / f"party_back_{cid}.png")
-		small = [f.reduce(factor) for f in frames]
-		img, _ = sheet(small, len(small))
+		img, _ = sheet(frames, len(frames))
 		img.save(out / "figures" / f"party_back_{cid}.png")
 		poses = e["poses"]
 		ms = e.get("ms", {})
@@ -744,23 +931,53 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, game: dict, 
 			if name in poses:
 				anims[name] = run(name, default)
 		entry = {"id": cid, "side": "party", "view": "back", "image": f"figures/party_back_{cid}.png",
-			"frame": [small[0].w, small[0].h], "idle": run("idle", 400), "animations": anims}
+			"frame": [frames[0].w, frames[0].h], "idle": run("idle", 400), "animations": anims}
 		figures.append(entry)
 		# The side layout has no original art (the original shows the party only from behind): the same frames.
 		figures.append({**entry, "view": "side"})
-	manifest["figures"] = figures
 
 	vehicles = []
+	overlays = []
+	party_core = json.loads((core_dir / "party.json").read_text())
+	core_vehicles = {v["id"] if isinstance(v, dict) else v for v in party_core.get("vehicles", [])}
+	Image(16, 16).save(out / "figures" / "clear.png")
 	for vid, e in sorted(people.vehicles(rom, disasm, dump).items()):
 		frames = frames_of(e)
 		img, _ = sheet(frames, len(frames))
 		img.save(out / "vehicles" / f"{vid}.png")
 		vehicles.append({"id": vid, "image": f"vehicles/{vid}.png", "frame": [e["width"], e["height"]],
 			"facings": e["facings"], "ms": e.get("ms", 240)})
+		if vid not in core_vehicles:
+			continue
+		overlay = cockpit_overlay(e["back"])
+		overlay.save(out / "overlays" / f"{vid}.png")
+		overlays.append({"vehicle": vid, "image": f"overlays/{vid}.png"})
+		# In a vehicle battle the original shows the cockpit (the overlay) and no vehicle figure.
+		for view in ("back", "side"):
+			figures.append({"id": vid, "side": "party", "view": view, "image": "figures/clear.png", "idle": {"frames": [0], "ms": [400]}})
+	manifest["figures"] = figures
 	manifest["vehicles"] = vehicles
+	manifest["vehicle_overlays"] = overlays
+	report["notes"].append(f"{len(field)} field sprite sets, {len(shots)} portraits, {len(objects)} map objects with a picture, "
+		f"{len(written)} object sheets")
 
-	kinds = people.npc_kind_for_object(rom, disasm, dump)
-	report["notes"].append(f"{len(field)} field sprite sets, {len(shots)} portraits, {len(kinds)} map objects with a townsperson kind")
+
+def cockpit_overlay(back: dict) -> Image:
+	"""loc_740E's cockpit, a 320-wide plane A picture over the bottom of the original's screen, standing on the bottom
+	of the stage-shaped overlay; the stage is wider than 320, so its outer 8 columns repeat to the edges."""
+	pic = Image(back["width"], back["height"], back["frames"][0])
+	screen_x, screen_y = back["screen_pos"]
+	row = Image(320, 224 - screen_y)
+	row.paste(pic, screen_x, 0)
+	out = Image(*OVERLAY)
+	left = (OVERLAY[0] - 320) // 2
+	top = OVERLAY[1] - row.h
+	out.paste(row, left, top)
+	for x in range(left - 1, -1, -1):
+		out.paste(row.crop((left - 1 - x) % 8, 0, 1, row.h), x, top)
+	for x in range(left + 320, OVERLAY[0]):
+		out.paste(row.crop(312 + (x - left - 320) % 8, 0, 1, row.h), x, top)
+	return out
 
 
 def character_ids(game: dict, core_dir: Path) -> set[str]:
@@ -776,22 +993,16 @@ def enemy_section(rom: bytes, disasm: Path, dump: Path, out: Path, enemies_core:
 
 	ids = [e["id"] for e in enemies_core["enemies"]]
 	figs = enemies.enemy_figures(rom, disasm, dump)
-	factor = SCREEN_SCALE * 16 / ENEMY_FIGURE_CELL
 	entries = []
 	for f in figs:
 		if f["index"] >= len(ids):
 			continue
 		eid = ids[f["index"]]
-		frames = frames_of(f)
-		anchor = f["anchor"]["x"]
-		frames = trim_shared(recenter(frames, anchor))
-		big, _ = sheet(frames, min(len(frames), 8))
-		big.save(out / "original" / "figures" / f"enemy_{eid}.png")
-		small = [fr.reduce(factor) for fr in frames]
-		img, _ = sheet(small, min(len(small), 8))
+		frames = trim_shared(recenter(frames_of(f), f["anchor"]["x"]))
+		img, _ = sheet(frames, min(len(frames), 8))
 		img.save(out / "figures" / f"enemy_{eid}.png")
 		idle = f["idle"]
-		entries.append({"id": eid, "side": "enemy", "image": f"figures/enemy_{eid}.png", "frame": [small[0].w, small[0].h],
+		entries.append({"id": eid, "side": "enemy", "image": f"figures/enemy_{eid}.png", "frame": [frames[0].w, frames[0].h],
 			"idle": {"frames": idle["frames"], "ms": [max(1, round(m)) for m in idle["ms"]]}})
 		if f.get("notes"):
 			report["notes"].append(f"enemy {eid}: {f['notes']}")
@@ -825,6 +1036,12 @@ def backdrop_section(rom: bytes, disasm: Path, out: Path, area_files: dict, extr
 	for kind, index in (("field", MOTAVIA_BACKDROP), ("town", 0x0D), ("dungeon", 0x11)):
 		if (p := picture(index)) is not None:
 			entries.append({"kind": kind, "image": p})
+	# GetMotaBattleBGIndex picks Motavia's backdrop by the chunk under the leader: the sea under every water cell, the
+	# desert under the sand; plain ground is desert, grass or beach by chunk, which no key can say (the desert stands).
+	# Only Motavia has sand, and only a vehicle stands on water, on Motavia.
+	for terrain, index in (("water", 3), ("soft", MOTAVIA_BACKDROP)):
+		if (p := picture(index)) is not None:
+			entries.append({"terrain": terrain, "image": p})
 	for area_id in sorted(area_files):
 		extra = extras.get(area_id)
 		if not extra:
@@ -843,15 +1060,138 @@ def backdrop_section(rom: bytes, disasm: Path, out: Path, area_files: dict, extr
 	return entries
 
 
-def ui_section(rom: bytes, disasm: Path, out: Path, manifest: dict, report: dict) -> None:
-	# The original casts no shadows under people or enemies.
-	Image(16, 16).save(out / "sprites" / "shadow.png")
-	manifest["sprites"] = {"shadow": "sprites/shadow.png"}
+# Characters the remake's text uses that the original's menu font never shows, drawn in its style (two-pixel strokes,
+# seven rows on an 8x8 cell); `/` is the font's own slash glyph ($77).
+EXTRA_MENU = {
+	"%": ["##...##.", "##..##..", "...##...", "..##....", ".##.....", "##..##..", "#...##..", "........"],
+	"(": ["..##....", ".##.....", "##......", "##......", "##......", ".##.....", "..##....", "........"],
+	")": ["##......", ".##.....", "..##....", "..##....", "..##....", ".##.....", "##......", "........"],
+	"*": ["........", "#.##.#..", ".####...", "######..", ".####...", "#.##.#..", "........", "........"],
+	"+": ["........", "..##....", "..##....", "######..", "######..", "..##....", "..##....", "........"],
+	";": ["........", "..##....", "..##....", "........", "..##....", "..##....", ".##.....", "........"],
+	">": ["##......", ".##.....", "..##....", "...##...", "..##....", ".##.....", "##......", "........"],
+	"[": ["####....", "##......", "##......", "##......", "##......", "##......", "####....", "........"],
+	"\\": ["##......", ".##.....", ".##.....", "..##....", "...##...", "...##...", "....##..", "........"],
+	"]": ["####....", "..##....", "..##....", "..##....", "..##....", "..##....", "####....", "........"],
+	"_": ["........", "........", "........", "........", "........", "........", "#######.", "........"],
+}
+# The same for the dialogue font (8x16, letters on rows 3 to 11).
+EXTRA_DIALOGUE = {
+	"\\": ["........"] * 3 + ["##......", "##......", ".##.....", ".##.....", "..##....", "...##...", "...##...", "....##..", "....##.."] + ["........"] * 4,
+}
+
+
+def add_glyphs(glyphs: dict[int, list[int]], chars: dict[int, str], extra: dict[str, list[str]]) -> None:
+	have = set(chars.values())
+	free = (b for b in range(max(glyphs) + 1, 0x100))
+	for ch, rows in extra.items():
+		if ch in have:
+			continue
+		b = next(free)
+		glyphs[b] = [15 if c == "#" else 0 for row in rows for c in row]
+		chars[b] = ch
+
+
+def font_sheet(glyphs: dict[int, list[int]], gw: int, gh: int, chars: dict[int, str]) -> tuple[Image, list[str]]:
+	"""Glyphs in a 16-column grid by byte, white where the original draws ink (color 15, or any color but the paper)."""
+	top = max(glyphs) + 1
+	rows = (top + 15) // 16
+	img = Image(16 * gw, rows * gh)
+	seen: set[str] = set()
+	lines = []
+	for r in range(rows):
+		line = ""
+		for c in range(16):
+			b = r * 16 + c
+			ch = chars.get(b, " ")
+			if ch in seen or b not in glyphs:
+				ch = " "
+			if ch != " ":
+				seen.add(ch)
+				for i, v in enumerate(glyphs[b]):
+					if v not in (0, 14):
+						o = ((r * gh + i // gw) * img.w + c * gw + i % gw) * 4
+						img.px[o : o + 4] = b"\xff\xff\xff\xff"
+			line += ch
+		lines.append(line)
+	return img, lines
+
+
+def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, manifest: dict, report: dict) -> None:
+	import assets_enemies as enemies
+
 	labels, _, _ = asm_tables(disasm)
-	frame = window_frame(rom, disasm, labels)
-	frame.save(out / "ui" / "frame.png")
+	tiles = window_tiles(rom, disasm, labels)
+	# The original casts no shadows and marks no talk point with a bubble. Its pointer over a finished page and a
+	# target is the scroll arrow (FieldObj_ScrollTextArrow, tiles $7F6 and $7F7: the font loaded at $7C0).
+	Image(16, 16).save(out / "sprites" / "shadow.png")
+	Image(16, 16).save(out / "sprites" / "bubble.png")
+	spec_path = ui_dir / "original-ui.json"
+	manifest["sprites"] = {"shadow": "sprites/shadow.png", "bubble": "sprites/bubble.png"}
+	if spec_path.exists():
+		art = int(json.loads(spec_path.read_text())["fonts"]["menu"]["art"]["rom"].lstrip("$"), 16)
+		font = enemies.nem_decompress(rom[art:])
+		pal = [cram(struct.unpack_from(">H", rom, 0x296300 + 2 * i)[0]) for i in range(16)]
+		arrow = Image(16, 8)
+		for half, t in enumerate((0x7F6 - 0x7C0, 0x7F7 - 0x7C0)):
+			for i, c in enumerate(font[t * 64 : t * 64 + 64]):
+				if c not in (0, 14):
+					o = ((i // 8) * 16 + half * 8 + i % 8) * 4
+					arrow.px[o : o + 4] = bytes(pal[c])
+		arrow.save(out / "sprites" / "pointer.png")
+		manifest["sprites"]["pointer"] = "sprites/pointer.png"
+	window_frame(tiles, rom).save(out / "ui" / "frame.png")
+	# The red cursor (FieldObj_RedCursor, window tile $6E8). The original shows no HP or TP bars, only numbers.
+	window_tile(tiles, rom, 0x68).save(out / "ui" / "cursor.png")
+	Image(1, 1).save(out / "ui" / "clear.png")
 	manifest["ui"] = {"enabled": True, "frame": {"image": "ui/frame.png", "border": 8, "scale": 3},
-		"panel_frames": [{"image": "ui/frame.png", "border": 8, "scale": 3}]}
+		"panel_frames": [{"image": "ui/frame.png", "border": 8, "scale": 3}],
+		"cursor": "ui/cursor.png", "bar_track": "ui/clear.png", "bar_fill": "ui/clear.png"}
+
+	if not spec_path.exists():
+		report["missing"].append(f"bitmap fonts: no {spec_path} (extract_ui.py)")
+		return
+	spec = json.loads(spec_path.read_text())["fonts"]
+	parse = lambda d: {int(k.lstrip("$"), 16): v for k, v in d.items() if len(v) == 1}  # noqa: E731
+	# ArtNem_Font: tile $681 + n is text byte n + 1 (byte 0 is the space).
+	menu = spec["menu"]
+	raw = enemies.nem_decompress(rom[int(menu["art"]["rom"].lstrip("$"), 16) :])
+	glyphs = {i + 1: list(raw[i * 64 : i * 64 + 64]) for i in range(len(raw) // 64)}
+	# Text bytes $00-$7F are window tiles $680 + byte: the slash ($77) is a window tile past the font's art.
+	glyphs[0x77] = list(tiles[0x77])
+	chars = parse(menu["charset"]) | {0x77: "/"}
+	add_glyphs(glyphs, chars, EXTRA_MENU)
+	img, lines = font_sheet(glyphs, 8, 8, chars)
+	img.save(out / "fonts" / "menu.png")
+	# The original sets menu text on an 8-pixel grid; the sample's windows are measured for proportional text, so
+	# narrow letters (I, l, 1, punctuation) advance by their ink and a one-pixel gap instead.
+	widths = {}
+	for b, ch in chars.items():
+		ink = [i % 8 for i, v in enumerate(glyphs.get(b, [])) if v not in (0, 14)]
+		if ch != " " and ink and max(ink) - min(ink) < 4:
+			widths[ch] = {"offset": [-min(ink), 0], "advance": max(ink) - min(ink) + 2}
+	(out / "fonts" / "menu.json").write_text(json.dumps({"size": 8, "line_height": 8, "baseline": 7, "space": 6, "advance": 8,
+		"cell": [8, 8], "rows": lines, "glyphs": widths}, indent="\t") + "\n")
+	# Art_DialogueFont: one bit a pixel, 16 bytes a glyph, glyph n for text byte n.
+	dialogue = spec["dialogue"]
+	at, count = int(dialogue["art"]["rom"].lstrip("$"), 16), dialogue["art"]["glyphs"]
+	glyphs = {g: [15 if rom[at + g * 16 + y] >> (7 - x) & 1 else 14 for y in range(16) for x in range(8)] for g in range(count)}
+	chars = parse(dialogue["charset"])
+	add_glyphs(glyphs, chars, EXTRA_DIALOGUE)
+	img, lines = font_sheet(glyphs, 8, 16, chars)
+	img.save(out / "fonts" / "dialogue.png")
+	(out / "fonts" / "dialogue.json").write_text(json.dumps({"size": 16, "line_height": 16, "baseline": 12, "space": 8, "advance": 8,
+		"cell": [8, 16], "rows": lines}, indent="\t") + "\n")
+	# The sample's text sizes are 16, 20 and 28 (28 to 36 for battle numbers). The dialogue at 3x, the original's screen
+	# at 720 lines (its 8x16 letters 48 pixels a line), the menus' 8x8 letters at 2x
+	# (titles 3x), since the sample's windows are laid out for body text 20 pixels tall and cut longer words at 3x.
+	language = game.get("languages", ["en"])[0]
+	language = language if isinstance(language, str) else language.get("code", "en")
+	manifest["bitmap_fonts"] = {"enabled": True, "fonts": [
+		{"language": language, "role": "dialogue", "image": "fonts/dialogue.png", "metrics": "fonts/dialogue.json", "scale": 2.4},
+		{"language": language, "role": "menu", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 0.9},
+		{"language": language, "role": "battle_numbers", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 0.8},
+	]}
 
 
 if __name__ == "__main__":

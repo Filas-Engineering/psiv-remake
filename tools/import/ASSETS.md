@@ -1,6 +1,6 @@
 # Art
 
-`convert_assets.py` turns the Phantasy Star IV (USA) art into an asset directory for the MonoGame sample ([`docs/assets.md`](../../docs/assets.md)): `assets.json` and PNG sheets, read with `--assets`. `assets_enemies.py` (enemy battle figures) and `assets_people.py` (party, actors, townspeople, portraits, vehicles) are the decoders it imports; each also writes preview sheets on its own.
+`convert_assets.py` turns the Phantasy Star IV (USA) art into an asset directory for the MonoGame sample ([`docs/assets.md`](../../docs/assets.md)): `assets.json` and PNG sheets, read with `--assets`. `assets_enemies.py` (enemy battle figures) and `assets_people.py` (party, actors, map objects, portraits, vehicles) are the decoders it imports; each also writes preview sheets on its own.
 
 Python 3.10 or later, standard library only. The output stays in `source-material/import/assets/`, which git ignores: it is drawn from the ROM and is never committed.
 
@@ -9,100 +9,99 @@ Python 3.10 or later, standard library only. The output stays in `source-materia
 ```bash
 python3 -I tools/import/convert_assets.py \
 	--dump ~/opencode/psiv-dump --disasm PATH/ps4disasm --rom ROM \
-	[--data source-material/import/game_full] [--areas source-material/import/areas] [-o source-material/import/assets] \
-	[--jobs N] [--only maps,people,figures,backdrops,ui]
+	[--data source-material/import/game_full] [--areas source-material/import/areas] [--ui source-material/import/ui] \
+	[-o source-material/import/assets] [--jobs N] [--only maps,people,figures,backdrops,ui]
 cd bindings
-dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/game_full --check-assets --assets ../source-material/import/assets
-dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/game_full --assets ../source-material/import/assets
+dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/game_full --check-assets --assets ../source-material/import/assets_full
 ```
 
 * `--dump`: a psiv-dump checkout. Its map decoders (`map_parse`, `map_chunks`, `map_render`, `map_vram`, `layout_export`, `lzvar`) are imported; its `nemesis.py` and `enigma.py` are not (below).
-* `--disasm`: the community disassembly. Binary includes are found in the ROM by their content, so the retranslation's patched copy works too; `ps4.asm` gives the backdrop tables and the window art label.
-* `--data`: the game data the manifest is for (ids of areas, characters, actors, enemies, encounters). `--areas`: `convert_maps.py`'s output, for `meta/extras.json` (each area's map id).
-* `--only`: rebuilds those sections and keeps the rest of the existing `assets.json`. A full run takes about 30 s on 8 cores.
+* `--disasm`: the community disassembly, lory90's layout or the retranslation's (binary includes are found in the ROM by their content). `ps4.asm` gives the backdrop tables, the window art label and the world maps' band patches; `ps4.constants.asm` the flag names.
+* `--data`: the game data the manifest is for (areas, characters, actors, enemies, encounters). `--areas`: `convert_maps.py`'s output, for `meta/extras.json` (each area's map id). `--ui`: `extract_ui.py`'s output, for the fonts' addresses and charsets.
+* `--only`: rebuilds those sections and keeps the rest of the existing `assets.json`. A full run takes about 30 s on 8 cores. Write a full run to a new directory and swap it in, so `build_all.py` never merges a half-written one.
 
-Besides `assets.json` and the sheets it names, the run writes `report.json` (anything left out, per-enemy notes), `maps/AREA.png` and `maps/AREA_above.png` (below, [Changes the manifest needs](#changes-the-manifest-needs)) and `original/figures/` (the battle figures at the ROM's resolution).
+`build_all.py` merges this directory with the audio import's into `assets_full/`, which the sample takes. Besides `assets.json` and the files it names, the run writes `report.json` (anything left out, per-enemy notes).
 
 ## Coverage
 
 | Manifest section | Source | State |
 | --- | --- | --- |
-| `tilesets` (356, one per area) | The area's map drawn from the ROM with its own palette | Real tiles and palette per map, but placed by the sample's hash, not as the map places them |
-| `characters` (33: 11 party, 22 actors) | Field sprite art and mappings | Real; walk cycle per facing, 16x32 |
+| `maps` (356 areas, 335 with an above layer, 3 flag pictures) | The area's map drawn whole from the ROM | Real, cell for cell; Motavia's three story changes as `motavia@FLAG.png` |
+| `field` | | No wall shadows, foam or step-trigger marks, as the original |
+| `objects`: chests (144 on 32 sheets) | `LoadTreasureChests` | Real closed and open chest, 16x24 open chest whole |
+| `objects`: animated tiles (236 cells, 7 areas) | `TileAnimJmpTbl`, `loc_5175E` | Real: the flames of Kadary and Jut churches and Gumbious, frame for frame |
+| `characters` (33: 11 party, 22 actors) | Field sprite art and mappings | Real; walk cycle per facing |
+| `characters`, object actors (724 `obj.AREA.N`) | Each map object's art, routine mappings and map palette | 637 real (115 sheets), 28 party members on the party's sheets, 59 drawn as nothing (below) |
 | `portraits` (33) | Dialogue portrait art | Real, 48x48, field palette |
-| `figures`, party (11 seen from behind, the same frames for the side layout) | Battle plane maps and art | Real idle, cast, close-range attack, slasher and gun frames; resampled (below) |
-| `figures`, enemies (153) | Enemy graphics table, piece animations, palette table | Real, with the idle animation and palette cycling; resampled (below) |
+| `figures`, party (11, back and side) | Battle plane maps and art | Real, at the ROM's resolution, natural size |
+| `figures`, enemies (153) | Enemy graphics table, piece animations, palette table | Real, idle animation and palette cycling, natural size |
+| `figures`, vehicles (3) | | Clear: the original shows the cockpit instead |
+| `battle_figures` | | `reference_height` 224 (3x), no shadows |
 | `vehicles` (3) | Vehicle field art | Real, per facing |
-| `backdrops` (29 pictures; 3 kinds, 152 areas, 27 boss encounters) | `BattleBGArtPtrs` | Real |
-| `ui.frame`, `ui.panel_frames` | `Window_Draw`'s border tiles | Real |
-| `sprites.shadow` | None: the original casts no shadows | Transparent |
-| `field_enemies`, `effects`, `status_icons`, `ui.cursor`, bars, fonts, `sprites` other than the shadow, `audio` | | Generated placeholders |
-
-The original has no visible field enemies (every battle is random), no status icons, no HP bars and no shadows, so those placeholders stand for nothing the original shows.
+| `vehicle_overlays` (3) | `loc_740E` cockpits | Real |
+| `backdrops` (184: 3 kinds, 2 terrains, 152 areas, 27 bosses) | `BattleBGArtPtrs` | Real, cut to the stage's shape at 3x |
+| `ui.frame`, `ui.panel_frames`, `ui.cursor` | `Window_Draw` tiles, `FieldObj_RedCursor` | Real |
+| `ui.bar_track`, `ui.bar_fill` | | Clear: the original shows numbers only |
+| `bitmap_fonts` (dialogue, menu, battle numbers) | `Art_DialogueFont`, `ArtNem_Font` | Real; 11 menu and 1 dialogue glyphs the original lacks drawn in its style |
+| `sprites` | | Shadow and bubble clear (the original has neither); pointer the scroll arrow |
+| `field_enemies`, `effects`, `status_icons` | | Generated (the original has no field enemies; effects need an interpreter, below) |
 
 ## How each section is built
 
-### Field maps and tilesets
+### Field maps
 
-Each area's map (its id from `extras.json`) is drawn whole: Plane B, then Plane A, each 32 px chunk from the map's chunk table, tiles from its Kosinski pattern regions and Nemesis uploads, palette lines 0, 1 and 3 from the map and line 2 from the shared `$296300` (`loc_53F14`), the colors through the Mega Drive DAC ladder (0, 52, 87, 116, 144, 172, 206, 255). Motavia and Dezolis read their walk layer from the uncompressed 128x128 chunk bands at `$10BE02` and `$1175C4`, as `convert_maps.py` does. Cells are 16 px, so `maps/AREA.png` lines up with the area's grid cell for cell. Tiles with the priority bit go to `maps/AREA_above.png` too.
+Each area's map (its id from `extras.json`) is drawn whole: Plane B, then Plane A, each 32 px chunk from the map's chunk table, tiles from its Kosinski pattern regions and Nemesis uploads, palette lines 0, 1 and 3 from the map and line 2 from the shared `$296300` (`loc_53F14`), the colors through the Mega Drive DAC ladder (0, 52, 87, 116, 144, 172, 206, 255). Motavia and Dezolis read their walk layer from the uncompressed 128x128 chunk bands at `$10BE02` and `$1175C4`, as `convert_maps.py` does. Cells are 16 px, so `maps/AREA.png` lines up with the area's grid. Tiles with the priority bit also go to `maps/AREA_above.png`, which the sample draws over the people (treetops, roofs).
 
-The tileset of an area takes, from that picture:
+* Flag pictures: for each flag of an area's `changes`, the world map's band routine patches (`convert_maps.world_patches`) are written into the walk layer and the map drawn again as `maps/AREA@FLAG.png`.
+* Tile animations: a map's list (`anim_id` into `TileAnimJmpTbl`) copies frames of RAM art (the map's Kosinski list `loc_51A5C`, or its `$FFFE` Nemesis uploads) over VRAM tiles every 7 or 9 ticks (`loc_45430`). The map is drawn once per frame; every cell that changes becomes an `at` object running that cell's frames. Zema's waterfall tiles are not in its static layout (a map update draws them), so it has none.
+* Tilesets stay as the fallback for cells a change without a picture or a broken barrier turns: one picture per kind of cell, so nothing is picked at random. Doors, counters and beds are left clear (the picture has them); chests keep a 16x16 fallback.
 
-* `floor`: the few 16 px blocks that cover most of the floor cells (up to 4, at least 60 % of them), each repeated by its share so the hash picks it as often as the map shows it; `decor`: the next blocks, `decor_one_in` from their share. Buildings, furniture and paths are single blocks that only make sense in their place, so they are left out.
-* `wall_face` (a wall with open ground below) and `wall_top`: the four most common blocks of each, the alt rates from their shares. `water`: the four most common water blocks (the original's water is still, apart from tile animation, below).
-* `door`: the block on the area's doorways (exits inside the map to another town or dungeon map); `stall` and `bed`: the block on the shop and inn counters.
-* `chest_closed` and `chest_open`: the chest sprites (`LoadTreasureChests`: Nemesis art `$2975AE`, or `$2976FA` in the plants, mappings `loc_51462` and `loc_5146A`, palette line 0 of the map). The open chest is 16x24; its bottom 16 rows fill the cell.
-* `sign`: the map's most common townsperson (below) at half size, standing in the cell. The sample draws `sign` on every talk point that is not an actor, which on the converted maps is mostly the original's townspeople.
-* `rune` and the four exit arrows: a clear picture (the original marks none of them). `edge` and `bank` are clear.
+### Objects and object actors
+
+The map import stands each visible map object on its talk point as the nameless actor `obj.AREA.N` (object N of the map). `assets_people.map_object_sprites` draws each one as the game does: the art its sprite upload list puts at the object's VRAM tile, the mappings of its routine (`FieldObjectsJmpTbl` inits), palette line 3 of the map (line 2 for party art), widened so the sprite's origin column is the frame's middle. Walkers get their walk cycle; other objects stand on their first frame. Actors rest facing south and nothing turns a nameless one, so the sheet's south shows the facing the map places the object with. Party members standing in towns (`FieldObj_NPCHahn`, `FieldObj_RajaSpaceportWaiting`) use the party's sheet. Elevators (52), `FieldObj_NPCType27`/`28` and two unnamed routines have no art in the uploads and are drawn as nothing.
 
 ### People, portraits and vehicles (`assets_people.py`)
 
-* Party field sprites: `Art_<Name>Field` (uncompressed, 9 frames of 2x4 tiles from `$290000`), `CharSpriteMappingsPtrs` (`$47E44`, four facings), palette line 2 (`$296300`). East is the west art flipped, as in the game.
-* Actors: the map object that speaks with the actor's portrait (or the event that spawns it), its routine's mappings and palette from `FieldObjectsJmpTbl` (`$4AA6C`), its art from the map's sprite uploads. Bed, counter and appearance animations (alys_wounded, dying_boy, missing_student, hunters_guild_receptionist, gyuna, gumbious_bishop, esper_chief, pana, lashiec, re_faze, xe_a_thoul, d_elm_lars) have no walk frames in the original; their walk repeats the first frame. gyuna, dying_boy and missing_student are identified from event dialogue in their map and are the least certain.
-* Townspeople: the 39 arts walking NPC routines use (`loc_4A504` adults, `loc_4A514` children), each with its most common map palette; `npc_kind_for_object` gives the kind of 513 map objects (by position in `map_parse.parse_map(...).objects`).
-* Portraits: `DialoguePortraitArtPtrs` (`$6A4B0`), 6x6 tiles at VRAM `$55C`, palette line 2 of the field (`$296300`; the title's `Pal_TitleCharPortraits` is not the dialogue's).
-* Party battle figures: `CharBattleLongRangePLCOffs` PLCs (`$8274` Chaz to `$835C` Seth), uncompressed art and Enigma maps, palette line 3 `$76A4`. `idle`, `cast` (also `item`, as `Character_DoItem` does), `attack` from the close-range battle objects (`AttackMappings_<Name>`), Alys's and Kyra's slasher throw, Demi's and Wren's gun. The original has no defend pose (idle), no fallen pose (`Character_Dead` blinks the figure out) and a white flash when hurt; those are what `defend`, `defeat` and `hurt` play. The close-range attack frames are drawn above the target in the original; here they stand above the figure.
-* Vehicles: Nemesis art at `$296320`, `$296A54`, `$2971A4`, mappings after the party's, palettes `$29754E`, `$29756E`, `$29758E`. The Land Rover and Ice Digger have an idle and a moving frame per facing, the Hydrofoil one.
+* Party field sprites: `Art_<Name>Field` (uncompressed, 9 frames of 2x4 tiles), `CharSpriteMappingsPtrs` (`$47E44`, four facings), palette line 2 (`$296300`). East is the west art flipped, as in the game.
+* Actors: the map object that speaks with the actor's portrait (or the event that spawns it). Bed, counter and appearance animations (alys_wounded, dying_boy, missing_student, hunters_guild_receptionist, gyuna, gumbious_bishop, esper_chief, pana, lashiec, re_faze, xe_a_thoul, d_elm_lars) have no walk frames in the original.
+* Portraits: `DialoguePortraitArtPtrs` (`$6A4B0`), 6x6 tiles at VRAM `$55C`, palette line 2 of the field.
+* Party battle figures: `CharBattleLongRangePLCOffs` PLCs, uncompressed art and Enigma maps, palette line 3 `$76A4`. `idle`, `cast` (also `item`), `attack` from the close-range battle objects, Alys's and Kyra's slasher throw, Demi's and Wren's gun. The original has no defend or fallen pose (idle) and a white flash when hurt.
+* Vehicles: Nemesis art at `$296320`, `$296A54`, `$2971A4`, palettes `$29754E`, `$29756E`, `$29758E`. The cockpit (`loc_740E`, a 320-wide plane A picture from row 120) stands on the bottom of a 427x193 overlay (the 1280x580 stage at 3x); its outer 8 columns repeat to the stage's edges.
 
 ### Enemy figures (`assets_enemies.py`)
 
-* The enemy graphics table at `$27F3AE` (20 bytes per enemy: action art, frame bank, base art, Enigma map, size), the piece list `EnemySpriteMappingsOffs` (`$10FCE`) and the palette table `$27FFA2` (11 colors per enemy after `$EEE`, `$000`; colors 14 and 15 the battle's `$600`, `$CC4`).
-* Enemies are Plane A pictures; the "enemy sprites" are tile animations that copy frame bank tiles over pieces of the figure, and some enemies cycle palette colors (`EnemyInit_*`). Both are merged into one idle loop at 60 ticks a second. ZoranBult, Dark Force 1 and 2 and Profound Darkness 1 and 2 never line up again; their loop is cut at 60 s or 64 frames.
-* Special cases from the code: Dark Force 2's table row is black (it uses the palette its reveal fades to), Profound Darkness 2 and 3 use a raw 40x15 map and their transformation palettes, Zio's body uses the party's palette line, Profound Darkness 1 gets its Plane B lower body under it. Carnivorous Tree is the small figure the loader draws before the battle background takes over; Dimension Worm and Outer Beast start as the closed rift.
-* Attack animations (battle objects with their own art and sprites), hit flashes and boss fade-ins are not extracted.
+* The enemy graphics table at `$27F3AE`, the piece list `EnemySpriteMappingsOffs` (`$10FCE`) and the palette table `$27FFA2`. Tile animations and palette cycling are merged into one idle loop at 60 ticks a second; ZoranBult, Dark Force 1 and 2 and Profound Darkness 1 and 2 are cut at 60 s or 64 frames.
+* Special cases from the code: Dark Force 2's palette from its reveal, Profound Darkness 2 and 3 from raw 40x15 maps, Zio's body on the party's palette line, Profound Darkness 1 with its Plane B lower body. Carnivorous Tree is the small loader figure; Dimension Worm and Outer Beast start as the closed rift.
+* Sheets are at the ROM's resolution, drawn at their natural size (`battle_figures.reference_height` 224: 3x in the 720-line frame).
 
 ### Battle backdrops
 
-`Battle_SetupBackground`: the row of `BattleBGArtPtrs` (Nemesis art at tile 0, Enigma map into Plane B, 13 colors into palette line 0 from color 1) chosen by `Battle_BackgroundIndexes` (by map; every area of a map gets it), `EventBattleBGIndexes` (by event battle, the `boss_NN` encounters) and, on Motavia, `Mota_Battle_BG_Index` (the ground under the party; the desert is used for the whole map). The screen shows the plane's first 40 columns, 320x192. The kinds fall back to the Motavian desert (`field`), the academy basement (`town`) and the Tonoe basement (`dungeon`). Dezolis's row 4 turns into row 5 after `EventFlag_DarkForce2`; only row 4 is used.
+`Battle_SetupBackground`: the row of `BattleBGArtPtrs` chosen by `Battle_BackgroundIndexes` (by map), `EventBattleBGIndexes` (the `boss_NN` encounters) and, on Motavia, `GetMotaBattleBGIndex` (the chunk under the leader). Each picture is cut to 427x160, the front stage's 1280x480 at 3x: the outdoor rows show more of their 64-column plane, the indoor ones repeat their 40 columns, and the flat ground under row 160 is left out (the sample draws the ground's lower part again below the stage). On Motavia the sea is under every water cell and the desert under the sand (`terrain` entries; only Motavia has sand and only a vehicle stands on water); its plain ground is desert, grass or beach by chunk (50, 30 and 20 %), which no key can say, so the desert stands. Dezolis's row 4 turns into row 5 after `EventFlag_DarkForce2`; only row 4 is used.
 
-### Window frame
+### Window frame, cursor and fonts
 
-`Window_Draw`: corner tile `$6E9`, top `$6EA`, side `$6F3`, fill `$680` (the Window Tiles art loaded at `$680`), the right and bottom the same tiles flipped, palette line 2 (`$296300`): a dark blue window with a grey border, a 24x24 nine-slice with an 8 px border drawn at 3x.
+* `Window_Draw`: corner tile `$6E9`, top `$6EA`, side `$6F3`, fill `$680`, palette line 2: a 24x24 nine-slice with an 8 px border drawn at 3x, untinted. The cursor is window tile `$6E8` (the red box), the pointer the scroll arrow (`$7F6`, `$7F7`).
+* Dialogue font: `Art_DialogueFont`, 1 bit a pixel, 8x16, glyph n for text byte n (`script/charset.asm`), monospaced at 8, drawn at 3x (48 pixels a line, as the original's 224-line screen).
+* Menu font: `ArtNem_Font`, 8x8, text byte n is window tile `$680 + n` (the font at `$681`, the slash `$677` in the window tiles). Drawn at 2x for body text and 3x for titles, since the sample's windows are measured for 20-pixel proportional text; letters keep their 8-pixel advance, narrow ones (I, l, 1, punctuation) advance by their ink and a pixel. `%()*+;>[\]_` and the dialogue's `\` are not in the original's fonts and are drawn in their style. Battle numbers use the menu font at 3x to 4x.
 
 ### Decoders
 
-psiv-dump's `nemesis.py` fails on blocks whose longest code is under 6 bits (it never sees the inline escape; 15 enemy blocks), and its `enigma.py` reads the inline flag bits in the wrong order (maps that use both flips come out scrambled). `assets_enemies.py` has fixed copies of both, which the other sections use.
+psiv-dump's `nemesis.py` fails on blocks whose longest code is under 6 bits, and its `enigma.py` reads the inline flag bits in the wrong order. `assets_enemies.py` has fixed copies of both, which the other sections use.
 
-## Battle figure scale
+## Changes the manifest or the sample needs
 
-The sample draws a figure's file pixel at its slot size / 16 screen pixels (`Art.Stand`): 9x for members seen from behind, 11x for up to three enemies. The original's 320 px screen fills the 1280 px window at 4x, so the figures in `figures/` are reduced to draw at about 4x (members by 4/9, enemies by 4/11), each output pixel taking the color covering most of its area so no blended colors appear. They keep their sizes relative to each other, but the smallest enemies lose detail. `original/figures/` holds the same sheets at the ROM's resolution, with the same frame numbering, for when the manifest can give a scale.
+Covered by the manifest now (the converter writes them): whole-area maps and their above layer, figure scale and natural size, per-object pictures and objects of any size, tile animation, no wall shadows or foam, backdrops by terrain, the vehicle cockpit and bitmap fonts. Still open:
 
-## Changes the manifest needs
-
-Each item says what the original has that the manifest cannot express and the smallest change that would carry it. The converter already writes the files for the first three.
-
-1. **Whole-map pictures (the field).** The tileset model picks a block per cell from a hash, so buildings, paths and furniture cannot appear where the map has them; this is the largest difference left. Add `"maps": [{"area": ID, "image": "maps/ID.png", "above": "maps/ID_above.png"}]`: the image drawn under everything at 16 px per cell (3x, its top left on cell 0, 0), in place of the tileset's floor, wall, water, edge, bank and wall shadow drawing; `above` drawn over the people (the tiles with the priority bit). The objects (chests, doors) keep drawing on top. Every area's pair is already in `maps/`.
-2. **A figure scale.** `"scale": N` on a `figures` entry (screen pixels per file pixel in the 1280x720 frame, default the slot size / 16), so `original/figures/` can be used unreduced; the converter would write 4.
-3. **Townspeople on talk points.** The original's 1,250 townspeople have sprites, facings and walk routines; the sample draws one `sign` per tileset for all of them. Either a per-hook picture in the tileset entry (`"talk_points": {"npc_3": {"character": "npc_man_red_coat", "facing": "west"}}`, the character sheets the converter already builds for 39 kinds) or actors for map objects in the data. `assets_people.npc_kind_for_object` gives each object's kind.
-4. **Objects of any size.** A tileset object always fills its cell; the open chest is 16x24 and is cropped. Objects could stand on the cell's bottom middle like characters.
-5. **Tile and palette animation in maps.** The original animates some map tiles (water, machinery, lava) by DMA and cycles map palettes; neither is in the tileset model nor in item 1. A list of animated tile regions per area (`frames`, `ms`) would carry them.
-6. **No wall shadows, foam or edge bands.** The tileset can make `edge` and `bank` clear, but the sample still darkens the floor below and right of walls and draws foam on water edges. A `"shadows": false` / `"foam": false` per tileset (or item 1, which replaces that drawing).
-7. **Backdrops by terrain.** On Motavia the backdrop follows the ground under the party (desert, beach, grass, sea: `Mota_Battle_BG_Index`). A backdrop keyed by encounter zone (`"zone": ID`) would carry it; the converter writes the desert for the whole map.
-8. **The vehicle battle cockpit.** In a vehicle battle the original shows a cockpit dashboard across the bottom of the screen (`loc_740E`, a 320x104 Plane A picture per vehicle), not a vehicle seen from behind. A `vehicle_overlay` picture per vehicle drawn over the stage would carry it; `assets_people.vehicles()` returns it as `back`.
-9. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` stay generated.
-10. **The font.** `ui.fonts` takes TrueType or OpenType files only. A bitmap font entry (an image of glyph cells and the characters they hold) would let the original's 8x8 window font (`ArtNem_Font`) and dialogue font be used.
-11. **Party extra field poses and portraits by expression.** The original has a few extra field poses (Dorin's chair, Holt petrified) and a second Xe-A-Thoul portrait; they need `poses` entries tied to the script animations that play them.
+1. **Dialogue paging and control codes.** Lines reach the dialogue box with `{page}` and `{portrait:ID}` in them, which the sample prints as text (with any font), so pages run together and three or four 48-pixel lines overflow the box, which holds two. The sample should break a line's pages at `{page}` and switch the portrait at `{portrait:ID}` (or the text import should split them), and page by the lines the box holds.
+2. **The dialogue hint's font.** The key hint under the dialogue ("Enter next  Tab skip") belongs to the `dialogue` role, so it draws in the 8x16 font at 2x and runs over the box's bottom frame. A `hint` role, or hints drawn with the `menu` font, would keep it inside.
+3. **Backdrops by cell.** Motavia's backdrop follows the chunk under the party (desert, grass, beach, sea). A backdrop keyed by area and a cell picture (`{"area": "motavia", "cells": "backdrops/motavia_cells.png", "colors": {"#rrggbb": "backdrops/00_MotaDesert.png", ...}}`), or by area and terrain, would carry it. Dezolis's backdrop after `story.dark_force_2` needs an `area` entry that takes a flag.
+4. **An actor's resting facing.** A `facing` on a `characters` entry (the facing an actor rests in until a script turns it) would let object actors keep honest sheets; the converter now puts the placed facing's frames under south.
+5. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` and the presentation table stay generated; enemies have no `defeat` frames in the original (they flash out), so none is written.
+6. **A window frame per context.** Battle windows use palette line 3 (a slightly different fill); `ui.frame` serves every window.
+7. **Status icons.** The original marks statuses by recoloring the member's name (poison, paralysis or sleep, death) and by icons 6 to 8 in the command slot; neither has a manifest key.
+8. **The title screen.** The traveler, the creature and the subtitle line are the sample's own; the original's logo screen has no key.
+9. **Party extra field poses and portraits by expression.** Dorin's chair, Holt petrified and a second Xe-A-Thoul portrait need `poses` entries tied to the script animations that play them.
 
 ## Validation
 
-`--check-assets` on the output against `game_full`: `OK: no problems.` (356 tilesets, 33 characters, 33 portraits, 175 figures, 3 vehicles, 182 backdrops, 1 sprite, the UI skin). The window run on `game_full` shows the real sprites, portraits, window frame, enemies and backdrops; the field shows each map's own ground and wall tiles in the hash layout, which item 1 replaces. No screenshots of the original exist under `~/ps4-sega` to compare with; `maps/` and the backdrop pictures are the reference for what the original shows.
+`--check-assets` on `assets_full` (this directory merged with the audio import's) against `game_full`: `OK: no problems.` (356 tilesets, 757 characters, 33 portraits, 181 figures, 3 vehicles, 184 backdrops, 356 area pictures, 380 objects, 3 vehicle overlays, 3 bitmap fonts, 447 sounds). The field probes read `fieldpicture piata above patched 0 tiled 0` and `fieldlook shadows off foam off`, and Jut church's animated cells in `objects`. Window screenshots are in `source-material/import/previews/assets/`. No capture of the running original exists on this machine; `ui/reference/` (reconstructed from the extracted layout) and the map pictures are what the screens are compared with.
