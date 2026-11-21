@@ -130,8 +130,9 @@ SCRIPTED_BLACK_WAVE = 0x2C
 WAITING = 23
 # Enemies whose attack routine counts turns (EnemyAttackOffs) instead of drawing a slot: the turns' skills in
 # order, the last one for every later turn. The fortress Zio of Nurvus (EnemyAttack_Zio): Mag.Barrir, then
-# Nightmare, then Black Wave.
-SCRIPTED_TURNS = {"zio": [0x6B, 0x53, 0x54]}
+# Nightmare, then Black Wave. The first Zio (EnemyAttack_Zio3): Mag.Barrir, two turns with no action, Nightmare,
+# the scripted Black Wave (a wait), then no action.
+SCRIPTED_TURNS = {"zio": [0x6B, 0x53, 0x54], "zio_3": [0x6B, WAITING, WAITING, 0x53, 0x70, WAITING]}
 # EnemyInit_Igglanova and EnemyInit_Tower hide the side slots of these enemies' formations; Fission and
 # Warning fill them again with the enemy the formation placed there. A FLOATMINE flank starts in view.
 FLANK_SUMMONERS = {12, 13, 39, 45}
@@ -837,6 +838,7 @@ class Converter:
 			if start:
 				entry["equipment"] = start
 			characters.append(entry)
+		self.name_byte_raises(characters)
 		vehicles = []
 		for item, vehicle in zip(VEHICLE_ITEMS, self.src["vehicles"]):
 			abilities = []
@@ -861,6 +863,23 @@ class Converter:
 			entry["status_resist"] = status_resist(vehicle["props"], self.status_props["party"])
 			vehicles.append(entry)
 		return {"characters": characters, "vehicles": vehicles, "lineup": ["chaz", "alys"], "inventory": {}}
+
+	def name_byte_raises(self, characters):
+		"""A party skill whose row names stat code 0 reads offset 0 of the user's stat block (AbilityStatsOffs), the
+		first letter of the character's name in window codes (A is 1): Hahn's Vision raises dexterity by 8. Names do
+		not change, so a skill with one learner raises by a fixed amount."""
+		for index, row in enumerate(self.src["skills"], 1):
+			ability_id = self.party_abilities.get(("skill", index))
+			if row["stat"] != 0 or not ability_id:
+				continue
+			learners = [c["id"] for c in characters if ability_id in c["abilities"] or any(l["ability"] == ability_id for l in c.get("learns", []))]
+			ability = self.ability(ability_id)
+			raises = [e for e in ability["effects"] if e["type"] == "modify_stat" and e.get("direction") == "up" and "power" not in e]
+			if len(learners) != 1 or not raises:
+				continue
+			for effect in raises:
+				effect["power"] = ord(learners[0][0].upper()) - ord("A") + 1
+			ability.pop("attack_stat", None)
 
 	def enemy_skill(self, skill, index):
 		"""The ability id an enemy slot names. A summon the enemy has nothing to call up for is a wait."""
@@ -898,12 +917,29 @@ class Converter:
 		makes it the byte (stat_percent)."""
 		row = self.src["enemy_skills"][skill - 1]
 		ability = self.ability(ability_id)
+		raises = [e for e in ability["effects"] if e["type"] == "modify_stat" and e.get("direction") == "up" and "power" not in e]
+		if row["stat"] == 1 and raises:
+			# A raise adds the user's stat (AbilityEffect_*Up); an enemy's strength byte is constant, so its copy
+			# raises by the byte (Siren's Barrier).
+			variant_id = f"{ability_id}_{self.enemy_ids[index]}"
+			if variant_id not in self.ability_ids:
+				variant = json.loads(json.dumps(ability))
+				variant["id"] = variant_id
+				variant.pop("attack_stat", None)
+				for effect in variant["effects"]:
+					if effect["type"] == "modify_stat" and effect.get("direction") == "up":
+						effect["power"] = max(1, min(999, self.src["enemies"][index]["str"]))
+				self.add_ability(variant)
+				self.notes["enemy skill copies raising by the ROM's strength byte"] += 1
+			return variant_id
 		damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
 		if row["effect"] not in ENEMY_DAMAGE_CODES and row["effect"] != 0x01 or len(damage) != 1 or row["stat"] != 1:
 			return ability_id
 		enemy = self.src["enemies"][index]
 		strength = max(1, min(999, enemy["attack"]))
-		percent = max(0, min(1000, round(enemy["str"] * 100 / strength)))
+		# The core truncates attack * percent / 100: the percent that gives the byte exactly when one exists, else
+		# the closest, the higher on a tie.
+		percent = min(range(0, 1001), key=lambda p: (abs(strength * p // 100 - enemy["str"]), -p))
 		if percent == 100 and ability.get("attack_stat") == "strength":
 			return ability_id
 		variant_id = f"{ability_id}_{self.enemy_ids[index]}"
@@ -952,7 +988,9 @@ class Converter:
 				# The first turn's skill fills the slots; each later turn is an after_turns override, latest first.
 				turns = [slot(s) for s in SCRIPTED_TURNS[enemy_id]]
 				slots = [turns[0]] * 8
-				overrides = [{"when": "after_turns", "turns": n, "ability": turns[n]} for n in range(len(turns) - 1, 0, -1)]
+				# A turn that repeats the one before it needs no override of its own.
+				overrides = [{"when": "after_turns", "turns": n, "ability": turns[n]} for n in range(len(turns) - 1, 0, -1)
+					if turns[n] != turns[n - 1]]
 				enemy = dict(enemy, conditions=[0] * 4)
 			fusion = {}
 			for condition, skill in zip(enemy["conditions"], enemy["condition_abilities"]):
