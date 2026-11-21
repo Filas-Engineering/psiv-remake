@@ -548,6 +548,7 @@ def neighbours(c: tuple[int, int]) -> tuple[tuple[int, int], ...]:
 	return ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
 
 
+GRACE_STEPS = 9
 # FieldObj_InvisibleBlock: an object nothing draws.
 INVISIBLE_OBJECTS = {"$74"}
 # Field objects load into $40-byte slots from Field_Obj_Secondary, in the map's object order.
@@ -1094,9 +1095,10 @@ def main() -> int:
 		if not a.record["random_battles"]:
 			continue
 		# RunRandomBattles: a battle on a 1 in 32 roll each step (1 in 128 aboard a vehicle), and no roll while
-		# any cell around the leader is an exit. Its 10 steps of grace are left out: the game's grace never ends
-		# (Session::arrive stops counting at grace_steps, which stepRolls still reads as grace; INTEGRATION.md).
-		rules = {"min_steps": 10, "max_steps": 72, "step_chance": 32, "vehicle_step_chance": 128, "safe_near_exits": True}
+		# any cell around the leader is an exit. The timer at $FFFFECE4, set to 10 on entering a map, counts the
+		# steps down and rolls once it reaches 0, so the first roll is on the 10th step: 9 steps of grace.
+		rules = {"min_steps": 10, "max_steps": 72, "grace_steps": GRACE_STEPS, "step_chance": 32, "vehicle_step_chance": 128,
+			"safe_near_exits": True}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
 			grid = rom.group_grid(a.map_id)
