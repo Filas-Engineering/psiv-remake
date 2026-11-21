@@ -818,10 +818,22 @@ def window_tiles(rom: bytes, disasm: Path, labels: dict[str, str]) -> list[bytes
 	return [raw[i * 64 : i * 64 + 64] for i in range(len(raw) // 64)]
 
 
-def window_frame(tiles: list[bytes], rom: bytes) -> Image:
+# Window palettes: the field's line 2 (loc_296300, 16 words) and the battle's line 3 (loc_76A4, 15 words into indices
+# 1-15 by loc_7634), which differ only in the fill.
+FIELD_WINDOW_PAL = 0x296300
+BATTLE_WINDOW_PAL = 0x76A4
+
+
+def window_palette(rom: bytes, battle: bool = False) -> list[tuple[int, int, int, int]]:
+	if battle:
+		return [cram(0)] + [cram(struct.unpack_from(">H", rom, BATTLE_WINDOW_PAL + 2 * i)[0]) for i in range(15)]
+	return [cram(struct.unpack_from(">H", rom, FIELD_WINDOW_PAL + 2 * i)[0]) for i in range(16)]
+
+
+def window_frame(tiles: list[bytes], rom: bytes, battle: bool = False) -> Image:
 	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680), palette line 2
-	(the field's shared line at $296300), the bottom and right the same tiles flipped."""
-	pal = [cram(struct.unpack_from(">H", rom, 0x296300 + 2 * i)[0]) for i in range(16)]
+	(the field's shared line at $296300) or the battle's line 3, the bottom and right the same tiles flipped."""
+	pal = window_palette(rom, battle)
 	layout = [[(0x69, 0, 0), (0x6A, 0, 0), (0x69, 1, 0)], [(0x73, 0, 0), (0x00, 0, 0), (0x73, 1, 0)], [(0x69, 0, 1), (0x6A, 0, 1), (0x69, 1, 1)]]
 	img = Image(24, 24)
 	for ty, row in enumerate(layout):
@@ -835,12 +847,43 @@ def window_frame(tiles: list[bytes], rom: bytes) -> Image:
 	return img
 
 
-def window_tile(tiles: list[bytes], rom: bytes, index: int) -> Image:
-	pal = [cram(struct.unpack_from(">H", rom, 0x296300 + 2 * i)[0]) for i in range(16)]
+def window_tile(tiles: list[bytes], rom: bytes, index: int, battle: bool = False, paper: bool = False) -> Image:
+	"""A window tile; with `paper` its fill pixels (color 14) are kept, as the option slot draws them."""
+	pal = window_palette(rom, battle)
 	img = Image(8, 8)
 	for i, c in enumerate(tiles[index]):
-		if c not in (0, 14):
+		if c and (paper or c != 14):
 			img.px[i * 4 : i * 4 + 4] = bytes(pal[c])
+	return img
+
+
+def title_background(rom: bytes, disasm: Path, labels: dict[str, str]) -> Image:
+	"""The title's plane B once its side wipe has run (loc_426E0): the left part (6 columns) at column 0, the bar's
+	bottom part (8) at column 6 and the right part (26) at column 14, 28 rows each, every scroll at 0. Art
+	ArtNem_TitleBackground at tile $E3, maps from tile $60E3 (palette line 3 of Pal_TitleScreen)."""
+	import assets_enemies as enemies
+
+	art, _ = label_bytes(rom, disasm, labels, "ArtNem_TitleBackground")
+	raw = enemies.nem_decompress(art)
+	tiles = [raw[i : i + 64] for i in range(0, len(raw) - 63, 64)]
+	pal_data, _ = label_bytes(rom, disasm, labels, "Pal_TitleScreen")
+	lines = [[cram(struct.unpack_from(">H", pal_data, 2 * (16 * k + i))[0]) for i in range(16)] for k in range(4)]
+	img = Image(320, 224)
+	img.px[:] = bytes(lines[0][0]) * (320 * 224)
+	for label, col, width in (("MapEni_TitleBGLeftPart", 0, 6), ("MapEni_TitleBarBGBottomPart", 6, 8), ("MapEni_TitleBGRightPart", 14, 26)):
+		words = enemies.eni_decompress((disasm / labels[label]).read_bytes(), 0, 0x60E3)
+		for i, wd in enumerate(words[: width * 28]):
+			t = (wd & 0x7FF) - 0xE3
+			if not 0 <= t < len(tiles):
+				continue
+			pal = lines[(wd >> 13) & 3]
+			hf, vf = bool(wd & 0x800), bool(wd & 0x1000)
+			ox, oy = (col + i % width) * 8, (i // width) * 8
+			for y in range(8):
+				for x in range(8):
+					c = tiles[t][(7 - y if vf else y) * 8 + (7 - x if hf else x)]
+					o = ((oy + y) * 320 + ox + x) * 4
+					img.px[o : o + 4] = bytes(pal[c] if c else lines[0][0])
 	return img
 
 
@@ -897,7 +940,10 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, game: dict, 
 		walk = dict(o["walk"])
 		# Actors rest facing south, and nothing turns a nameless one; south shows the facing the map places it with.
 		walk["south"] = walk[o["facing"]]
-		characters.append({"id": cid, "image": name, "frame": [o["width"], o["height"]], "walk": walk})
+		entry = {"id": cid, "image": name, "frame": [o["width"], o["height"]], "walk": walk}
+		if "foot" in o:
+			entry["foot"] = o["foot"]
+		characters.append(entry)
 	if missing_objects:
 		report["notes"].append(f"{missing_objects} object actors drawn as nothing (no art in the map's uploads): "
 			+ ", ".join(f"{r} x{n}" for r, n in unseen.most_common()))
@@ -1144,6 +1190,27 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	# The red cursor (FieldObj_RedCursor, window tile $6E8). The original shows no HP or TP bars, only numbers.
 	window_tile(tiles, rom, 0x68).save(out / "ui" / "cursor.png")
 	Image(1, 1).save(out / "ui" / "clear.png")
+	# For convert_ui.py's layouts: the battle windows' frame (palette line 3), the empty option slot ($67, under every
+	# option; the red cursor covers the chosen one) in both palettes, the can-equip mark ($66 flipped) and the title's
+	# background.
+	window_frame(tiles, rom, battle=True).save(out / "ui" / "frame_battle.png")
+	window_tile(tiles, rom, 0x67, paper=True).save(out / "ui" / "slot.png")
+	window_tile(tiles, rom, 0x67, battle=True, paper=True).save(out / "ui" / "slot_battle.png")
+	mark = window_tile(tiles, rom, 0x66)
+	flipped = Image(8, 8)
+	for y in range(8):
+		for x in range(8):
+			flipped.paste(mark.crop(7 - x, y, 1, 1), x, y)
+	flipped.save(out / "ui" / "mark.png")
+	# The battle party panel's dividers: $6F4 on the top border row, $6F5 down the column, $6F4 flipped at the bottom,
+	# a cell wide in the middle of a 24x24 nine-slice whose sides are clear.
+	divider = Image(24, 24)
+	for row, (t, vf) in enumerate(((0x74, False), (0x75, False), (0x74, True))):
+		tile = window_tile(tiles, rom, t, battle=True, paper=True)
+		for y in range(8):
+			divider.paste(tile.crop(0, 7 - y if vf else y, 8, 1), 8, row * 8 + y)
+	divider.save(out / "ui" / "divider_battle.png")
+	title_background(rom, disasm, labels).save(out / "ui" / "title.png")
 	manifest["ui"] = {"enabled": True, "frame": {"image": "ui/frame.png", "border": 8, "scale": 3},
 		"panel_frames": [{"image": "ui/frame.png", "border": 8, "scale": 3}],
 		"cursor": "ui/cursor.png", "bar_track": "ui/clear.png", "bar_fill": "ui/clear.png"}
@@ -1163,15 +1230,9 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	add_glyphs(glyphs, chars, EXTRA_MENU)
 	img, lines = font_sheet(glyphs, 8, 8, chars)
 	img.save(out / "fonts" / "menu.png")
-	# The original sets menu text on an 8-pixel grid; the sample's windows are measured for proportional text, so
-	# narrow letters (I, l, 1, punctuation) advance by their ink and a one-pixel gap instead.
-	widths = {}
-	for b, ch in chars.items():
-		ink = [i % 8 for i, v in enumerate(glyphs.get(b, [])) if v not in (0, 14)]
-		if ch != " " and ink and max(ink) - min(ink) < 4:
-			widths[ch] = {"offset": [-min(ink), 0], "advance": max(ink) - min(ink) + 2}
-	(out / "fonts" / "menu.json").write_text(json.dumps({"size": 8, "line_height": 8, "baseline": 7, "space": 6, "advance": 8,
-		"cell": [8, 8], "rows": lines, "glyphs": widths}, indent="\t") + "\n")
+	# The original sets menu text on an 8-pixel grid, as convert_ui.py's layouts do.
+	(out / "fonts" / "menu.json").write_text(json.dumps({"size": 8, "line_height": 8, "baseline": 7, "space": 8, "advance": 8,
+		"cell": [8, 8], "rows": lines}, indent="\t") + "\n")
 	# Art_DialogueFont: one bit a pixel, 16 bytes a glyph, glyph n for text byte n.
 	dialogue = spec["dialogue"]
 	at, count = int(dialogue["art"]["rom"].lstrip("$"), 16), dialogue["art"]["glyphs"]
@@ -1182,14 +1243,14 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	img.save(out / "fonts" / "dialogue.png")
 	(out / "fonts" / "dialogue.json").write_text(json.dumps({"size": 16, "line_height": 16, "baseline": 12, "space": 8, "advance": 8,
 		"cell": [8, 16], "rows": lines}, indent="\t") + "\n")
-	# The sample's text sizes are 16, 20 and 28 (28 to 36 for battle numbers). The dialogue at 3x, the original's screen
-	# at 720 lines (its 8x16 letters 48 pixels a line), the menus' 8x8 letters at 2x
-	# (titles 3x), since the sample's windows are laid out for body text 20 pixels tall and cut longer words at 3x.
+	# convert_ui.py's layouts draw the original's 320x224 screen at 3x (960x672) with every text at size 20: both
+	# fonts at 3x (20 x 2.4 / 16 and 20 x 1.2 / 8). The sample's own 16-pixel text (hints, toasts) snaps to 2x, battle
+	# numbers (28 to 36) to 3x and 4x.
 	language = game.get("languages", ["en"])[0]
 	language = language if isinstance(language, str) else language.get("code", "en")
 	manifest["bitmap_fonts"] = {"enabled": True, "fonts": [
 		{"language": language, "role": "dialogue", "image": "fonts/dialogue.png", "metrics": "fonts/dialogue.json", "scale": 2.4},
-		{"language": language, "role": "menu", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 0.9},
+		{"language": language, "role": "menu", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 1.2},
 		{"language": language, "role": "battle_numbers", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 0.8},
 	]}
 
