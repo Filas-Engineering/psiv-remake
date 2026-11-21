@@ -10,7 +10,7 @@
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
 #       --script tools/import/opening.txt --saves EMPTY_DIR
 #
-# Seeds 1 to 16: 15 clear it; seed 7 falls in the Bio-plant (tools/import/PLAYTHROUGH.md).
+# Seeds 1 to 16 (rules version 13): 15 clear it; seed 5 falls in the Bio-plant (tools/import/PLAYTHROUGH.md).
 # It does not enter Mile: its sand worm (boss_02) is a side quest.
 new
 # Piata Academy F1: Alys stands in the west corridor.

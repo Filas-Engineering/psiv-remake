@@ -1,6 +1,11 @@
 # Continues tools/import/ladea_nurvus.txt after Zio: the Mota spaceport's ship to Zelan, Wren, the Canceller
 # in Zelan's chest (its map update sets story.canceller), the sabotage and the Chaos Sorcerer, and the crash
-# landing at Raja's temple on Dezolis, where Raja joins.
+# landing at Raja's temple on Dezolis, where Raja joins; Gyuna in Ryuon's pub, silver gear and the inn at
+# Tyler, Tyler's grave and the Landale in the hangar, the Dezolis spaceport's ship to Kuran, and Kuran down to
+# the first Dark Force on F3.
+#
+# It stops at Dark Force (boss_09): his Flare Shot and Phonon Maser are physical skills, which deal twice the
+# ROM's damage under rules version 13 (INTEGRATION.md, changes 31 and 32), and fell a party raised to 36.
 walk 52 90
 walk 30 20
 face north
@@ -40,11 +45,61 @@ status
 walk 33 42
 walk 53 36
 walk 15 69
+# Tyler's armor counter: silver mail for Chaz, a silver crown for Rika; a night at the inn.
+walk 50 23
+walk 36 32
+face north
+talk
+buy silv_mail
+buy silv_crown
+leave
+menu
+equip chaz silv_mail
+equip rika silv_crown
+close
+walk 33 40
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+walk 29 40
 walk 20 26
 face north
 talk
 status
 walk 21 24
 walk 26 82
+status
+# The Dezolis spaceport has risen: its ship to Kuran.
+walk 12 73
+walk 30 20
+face north
+talk
+travel port kuran_ship
+status
+# Kuran: down to F3 and the first Dark Force.
+# SCAFFOLDING (developer command, marks the game): Kuran's C-Ray Tubes and Command Balls (whose physical skills deal twice the ROM's damage until INTEGRATION.md change 32) beat a party of 25 to 30; levels until
+# the script grinds on Dezolis for them.
+dev level chaz 36
+dev level rika 36
+dev level rune 36
+dev level wren 36
+dev level raja 36
+walk 31 17
+walk 23 51
+walk 13 35
+walk 44 34
+walk 46 78
+walk 30 33
+walk 46 11
+walk 70 51
+walk 18 29
+walk 18 34
+walk 47 35
+walk 46 45
+status
+walk 30 33
+walk 25 14
 status
 quests
