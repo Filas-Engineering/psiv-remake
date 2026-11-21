@@ -605,11 +605,6 @@ talk
 rest
 walk 33 44
 walk 37 52
-# The Mota spaceport: its door stands from the start (exits cannot follow a flag); the ship's port stays
-# closed until story.mota_spaceport.
-walk 52 90
-walk 30 20
-walk 30 44
 # Zio's Fort: the inner court, the west tower, the east tower, the east tunnel to Juza.
 walk 56 94
 walk 47 24
