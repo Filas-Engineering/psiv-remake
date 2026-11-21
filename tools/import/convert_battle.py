@@ -123,15 +123,14 @@ ENEMY_DAMAGE_CODES = {0x01, 0x20, 0x23, 0x24}
 SUMMON_CODES = {0x1E}
 MERGE_CODE = 0x1F
 STRIP_CODE = 0x27
-BLACK_WAVE_CODES = {0x2A}
-# The Black Wave of the first Zio (enemy 152, event battle 4). EnemyAttack_Zio3 spends his first turns on Mag.Barrir
-# and a scripted move and ends the battle on the third, before any Black Wave: a wait.
-SCRIPTED_BLACK_WAVE = 0x2C
+BLACK_WAVE_CODES = {0x2A, 0x2C}
+# Effect $2A is Zio's Black Wave and $2C the first Zio's (enemy 152, EnemyAttack_Zio3's fifth turn): instant defeat with
+# no roll.
 WAITING = 23
 # Enemies whose attack routine counts turns (EnemyAttackOffs) instead of drawing a slot: the turns' skills in
 # order, the last one for every later turn. The fortress Zio of Nurvus (EnemyAttack_Zio): Mag.Barrir, then
 # Nightmare, then Black Wave. The first Zio (EnemyAttack_Zio3): Mag.Barrir, two turns with no action, Nightmare,
-# the scripted Black Wave (a wait), then no action.
+# his Black Wave, then no action.
 SCRIPTED_TURNS = {"zio": [0x6B, 0x53, 0x54], "zio_3": [0x6B, WAITING, WAITING, 0x53, 0x70, WAITING]}
 # EnemyInit_Igglanova and EnemyInit_Tower hide the side slots of these enemies' formations; Fission and
 # Warning fill them again with the enemy the formation placed there. A FLOATMINE flank starts in view.
@@ -448,7 +447,7 @@ def convert_effect(row, source):
 		elif physical and row["element"] >= 0x10 and source in ("technique", "skill"):
 			effect["element"] = "weapon"
 		if not combo:
-			effect["power"] = power if physical else max(1, power)
+			effect["power"] = power if physical or source != "item" else max(1, power)
 		if source == "item":
 			effect["stat_value"] = value
 		return [effect]
@@ -659,7 +658,9 @@ class Converter:
 	def basic_attacks(self):
 		plain = [{"type": "physical_damage", "power": 0}]
 		self.add_ability({"id": "attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
-		self.add_ability({"id": "vehicle_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
+		# loc_280A: a vehicle's ATTAC takes the target's energy property as the factor.
+		self.add_ability({"id": "vehicle_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy",
+			"effects": [dict(plain[0], element="energy")]})
 		self.add_ability({"id": "enemy_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
 
 	def attack_ability(self, prefix, target, post_effect=0, threshold=0, element_byte=0):
@@ -874,9 +875,11 @@ class Converter:
 					self.dropped.append(skill_name)
 					continue
 				damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
-				if row["stat"] == 1 and damage:
+				if row["stat"] == 1 and (damage or any(e["type"] == "instant_defeat" for e in ability["effects"])):
 					# Every vehicle skill row names the strength byte (loc_26DA), and each vehicle has its own skills:
-					# the attack at the thousandths that core's truncation turns into the byte.
+					# damage attacks with the thousandths of the attack that core's truncation turns into the byte;
+					# N-Spher's death roll reads the attack word, which every target it can meet falls to as it does
+					# to the byte (no strength-byte stat yet).
 					attack = max(1, vehicle["attack"])
 					ability["attack_stat"] = "strength"
 					for effect in damage:
@@ -914,7 +917,7 @@ class Converter:
 	def enemy_skill(self, skill, index):
 		"""The ability id an enemy slot names. A summon the enemy has nothing to call up for is a wait."""
 		code = self.src["enemy_skills"][skill - 1]["effect"]
-		if code in SUMMON_CODES and index not in self.summons or code == SCRIPTED_BLACK_WAVE:
+		if code in SUMMON_CODES and index not in self.summons:
 			skill = WAITING
 		ability_id = self.enemy_skill_ids[skill]
 		if ability_id not in self.ability_ids:
