@@ -944,6 +944,8 @@ walk 31 34
 face north
 talk
 buy dimate 25
+buy cure_paral 3
+buy antidote 3
 leave
 walk 31 40
 walk 44 45
@@ -1114,7 +1116,7 @@ status
 # Zio: the Psyco-Wand from the bag strips his barrier and turns him into Zio 2 (BattleObj_PsycoWand) while Demi's
 # Barrier raises the magic defense his Hewn and Corrsion meet; then Githu (anti-evil), Gifoi, Gires on whoever is
 # hurt most, and attacks. A macro step cannot name a piece in the bag
-# (INTEGRATION.md, change 47), so the wand is Rune's command over the macro's first round.
+# (INTEGRATION.md, change 47), so the wand is Rika's command over the macro's first round.
 menu
 macro new zio
 macro step zio rune ability gifoi e0
@@ -1132,6 +1134,14 @@ set auto -
 walk 30 34
 menu
 tech rune rever chaz
+item cure_paral chaz
+item cure_paral gryz
+item cure_paral rika
+item cure_paral rune
+item antidote chaz
+item antidote gryz
+item antidote rika
+item antidote rune
 tech rune rever gryz
 tech rune rever rika
 item dimate chaz
@@ -1146,7 +1156,7 @@ close
 autobattle random
 walk 30 31
 macro zio1
-item rune psyco_wand e0
+item rika psyco_wand e0
 round
 fight zio
 autobattle on
