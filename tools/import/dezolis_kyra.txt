@@ -1,0 +1,126 @@
+# Continues tools/import/zelan_dezolis.txt after Kuran's Dark Force: the Landale back to Dezolis with the Ice
+# Digger, Reshel's zombies, Laconian and reflect gear at Jut, the Climate Center (Gy-Laguiah at its door, a
+# night at Jut's inn, D-Elm-Lars on F3), Raja's fever at the Meese clinic, and the carnivorous forest north of
+# Meese, which the party runs from (the trees grow back for good) to meet Kyra.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
+#       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt > RUN.txt
+set auto -
+# Zelan's ship to the Dezolis spaceport, its recovery floor, and the Ice Digger to Reshel.
+walk 30 49
+walk 31 47
+face south
+talk
+travel port dezo_spaceport_ship
+walk 26 38
+walk 30 44
+menu
+item ice_digger
+walk 126 44
+status
+# Jut: a Laconian sword for Chaz, Laconian claws for Rika, reflect robes for Rune and Raja; Telepipes and
+# Trimates; a night at the inn. Then the Ice Digger to the Climate Center.
+walk 30 50
+menu
+item ice_digger
+walk 121 74
+walk 70 35
+walk 26 32
+face north
+talk
+buy laco_sword
+buy laco_claw 2
+leave
+walk 37 32
+face north
+talk
+buy rflc_robe 2
+leave
+menu
+equip chaz laco_sword
+equip rika laco_claw weapon
+equip rika laco_claw left_hand
+equip rune rflc_robe
+equip raja rflc_robe
+close
+walk 33 40
+walk 28 57
+walk 34 32
+face north
+talk
+buy telepipe 3
+buy trimate 4
+leave
+walk 35 40
+walk 56 69
+walk 28 36
+face north
+talk
+rest
+walk 31 42
+walk 15 44
+menu
+item ice_digger
+walk 126 14
+status
+# Gy-Laguiah waits at the door; out again for a night at Jut, then the route through F1 to D-Elm-Lars on F3.
+walk 46 74
+menu
+travel town jut telepipe
+walk 56 69
+walk 28 36
+face north
+talk
+rest
+walk 31 42
+walk 15 44
+menu
+item ice_digger
+walk 126 14
+walk 46 49
+walk 58 67
+walk 68 67
+walk 46 23
+walk 46 45
+status
+walk 27 16
+status
+# Back out of the Climate Center and to the Meese clinic, where Raja's fever keeps him.
+walk 30 37
+walk 46 23
+walk 69 67
+walk 58 67
+walk 47 49
+walk 46 74
+menu
+item ice_digger
+walk 146 52
+walk 44 41
+walk 19 32
+walk 35 30
+face north
+talk
+status
+# A night at the Meese inn, then the forest at the foot of the Garuberk Tower: the party runs from the trees.
+walk 24 37
+walk 35 44
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+walk 31 40
+walk 28 50
+menu
+macro new flee
+macro step flee chaz escape
+close
+item ice_digger
+autobattle random
+walk 186 13
+fight flee
+autobattle on
+status
+walk 186 20
+status
+quests
