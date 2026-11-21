@@ -1302,6 +1302,9 @@ class Areas:
 		return self.tree_of_map.get(int(extra["map_id"].lstrip("$"), 16)) if extra else None
 
 
+# The area the Landale's port lands in on Rykros (the first flight there plays Cutscene_Rykros).
+RYKROS_LANDING = "le_roof_room"
+
 # FieldObj_Xanafalgue: object 0 of the academy basement wanders until the leader's y passes $100 (feet on row 18 or
 # below), then runs left at 4 px a frame to x $1A0 (cell 25), sets TempEveFlag_Xanafalgue and deletes itself;
 # MapDataMan_PiataBasement leaves it out while the flag holds, and MapDataMan_NearPiataBasement clears the flag
@@ -2082,6 +2085,13 @@ def main():
 			hook["block_flag"] = sets[-1]
 		run_hooks[start_area].insert(0, hook)
 		stats["game start hook"] += 1
+
+	# loc_64C1E: the Landale flying to Rykros (World_Index 2) once EventFlag_DarkForce3Defeated is set, and before
+	# EventFlag_Rykros, plays Cutscene_Rykros. The flight is a port in the remake; its landing area runs it.
+	if "cut.rykros" in kept_names:
+		run_hooks[RYKROS_LANDING].insert(0, {"id": "ship_rykros", "trigger": "load", "event": "cut.rykros",
+			"require_flag": "story.dark_force3_defeated", "block_flag": "story.rykros"})
+		stats["ship arrival hooks"] += 1
 
 	# Field objects whose routine moves them and sets a flag (FieldObj_*): their step hooks and events.
 	path = args.out / "events" / "field_objects.ev"

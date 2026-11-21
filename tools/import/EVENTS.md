@@ -239,3 +239,8 @@ NOTE counts from `report.txt`: branch 508, panel 239, face 200, move 137, loop 9
 
 * **Maps:** the crash landing's camera shot (`dezolis spawn_16_94`) has no free cell. The 12 unhooked triggers need tile-id tests or the runtime layout. Vehicle terrain (sand) is in [INTEGRATION.md](INTEGRATION.md).
 * **Text:** with the battle import's characters, `speaker.<character>` strings are never used. The scratch drops them. The text import should leave them out once the battle import ships.
+
+## Hooks the converter adds
+
+* `cut.rykros` (`Cutscene_Rykros`): the spaceship's flight code (`loc_64C1E`) plays it when the Landale heads for Rykros once `EventFlag_DarkForce3Defeated` is set and before `EventFlag_Rykros`. The flight is a port in the remake, so the landing area (`le_roof_room`) has a load hook with those flags.
+* `obj.xanafalgue_flees` (`FieldObj_Xanafalgue`): step hooks on the academy basement's row 18 make the object run off and set `temp.xanafalgue`; `piata_academy_near_basement` clears the flag on entry until `story.igglanova` (`MapDataMan_NearPiataBasement`). The other `FieldObj_*` routines that read the leader's position (the barrier beams, the chest barrier) only blink a sprite.
