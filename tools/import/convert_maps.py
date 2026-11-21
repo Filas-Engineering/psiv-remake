@@ -1529,6 +1529,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 	whose events the scripts there define."""
 	import shutil  # noqa: PLC0415
 
+	keepers: list[dict] = []
 	if args.scratch.exists():
 		shutil.rmtree(args.scratch)
 	shutil.copytree(args.game_data, args.scratch)
@@ -1585,6 +1586,13 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
 				actors.append(h["id"])
+			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at"):
+				# The object stands elsewhere (a keeper behind the counter): the asset import draws it on its own cell.
+				npc = a.npcs[n]
+				counters = {tuple(x["at"]) for x in area.get("shops", []) + area.get("rests", [])}
+				keepers.append({"area": a.id, "object": n, "object_at": npc["at"], "hook": h["id"], "hook_at": h["at"],
+					"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"],
+					"counter": next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)})
 		kept += len(mine)
 		dropped += len(hooks.get(a.id, [])) - len(mine)
 		if mine:
@@ -1595,6 +1603,8 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 	config["flags"] = sorted(set(config["flags"]) | set(game["flags"]))
 	config["actors"] = sorted(set(config.get("actors", [])) | set(actors))
 	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(actors))
+	# Objects whose talk point the placement put beside them (keepers behind counters): where to draw them.
+	(args.out / "meta" / "keepers.json").write_text(json.dumps({"keepers": keepers}, indent="\t") + "\n")
 	config["start"].update(game["start"])
 	for vehicle in config.get("vehicles", []):
 		if vehicle["id"] in game["vehicle_encounters"]:
