@@ -6,7 +6,7 @@
 #
 # Not played to the original's demands yet: Ladea Tower's floors beat a party of 16 to 17 (Flyscreamers,
 # Gy-Laguiah's 2,580 HP), so the script raises the party to 24 first (marked SCAFFOLDING), and the Nurvus Zio
-# cannot be won until core has opening moves and a transform on use (INTEGRATION.md, changes 27 and 28).
+# cannot be won until an equipment use can transform its target (INTEGRATION.md, change 28).
 # SCAFFOLDING (developer command, marks the game): levels for Ladea Tower until the script grinds for them.
 dev level chaz 24
 dev level gryz 24
@@ -53,10 +53,9 @@ walk 30 36
 walk 76 79
 walk 17 27
 status
-# BLOCKER (INTEGRATION.md, change list): the fortress Zio of boss_06 opens with Mag.Barrir and Nightmare and
-# turns into Zio 2 when the Psyco-Wand is used on him (EnemyAttack_Zio, BattleObj_PsycoWand); core has no
-# opening moves and no transform on use, so his Black Wave fells one member a turn from the first round and the
-# battle cannot be won. SCAFFOLDING (developer command, marks the game): skip the battle by its flag, so that
+# BLOCKER (INTEGRATION.md, change 28): the fortress Zio of boss_06 turns into Zio 2 when the Psyco-Wand is used
+# on him (BattleObj_PsycoWand); the wand is equipment, and core's equipment `use` cannot transform, so his Black
+# Wave fells one member a turn after his opening Mag.Barrir and Nightmare and the battle cannot be won. SCAFFOLDING (developer command, marks the game): skip the battle by its flag, so that
 # run.zio_defeated plays the aftermath.
 dev flag story.zio_nurvus on
 status
