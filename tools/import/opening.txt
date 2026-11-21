@@ -1,0 +1,147 @@
+# The original's opening on the imported game (source-material/import/game_full, built by build_all.py):
+# the intro, Chaz alone at Piata Academy, Alys found, the principal, Hahn, the academy basement and the
+# Igglanova, the principal's confession, Zema and Professor Holt in Birth Valley, Rune at Molcum, the
+# valley maze to Tonoe and the Alshline in its basement, the Alshline used at Zema, the Zema Igglanova,
+# and the Bio-plant, where Rika joins. Battles are auto-battle; the party rests at the inns on the way.
+#
+#   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
+#       --script tools/import/opening.txt --saves EMPTY_DIR
+#
+# Seed 2 gets through; the party wipes on most other seeds (tools/import/INTEGRATION.md, "Playthrough").
+# It does not enter Mile: its sand worm (boss_02) beats a party of this level at the remake's damage scale.
+new
+# Piata Academy F1: Alys stands in the west corridor.
+walk 38 17
+# The principal's office.
+walk 31 10
+walk 15 13
+face south
+talk
+walk 15 20
+s
+# A night at the Piata inn.
+walk 16 19
+walk 31 20
+walk 22 31
+walk 41 32
+face north
+talk
+rest
+walk 41 38
+walk 31 7
+# Hahn guards the basement corridor and joins.
+walk 30 8
+walk 13 18
+face north
+talk
+status
+# The basement: two chests, then the Igglanova in B2.
+walk 18 13
+walk 40 10
+face north
+talk
+walk 32 9
+walk 24 14
+face north
+talk
+walk 14 19
+walk 15 11
+face north
+talk
+status
+# Back up to the principal.
+walk 16 18
+walk 48 8
+walk 48 8
+walk 14 22
+walk 16 18
+walk 31 10
+walk 15 13
+face south
+talk
+status
+# Across Motavia to Zema and Birth Valley, where Professor Holt is stone.
+walk 15 21
+walk 17 19
+walk 31 20
+walk 31 48
+walk 98 83
+walk 31 11
+walk 32 15
+walk 22 17
+face north
+talk
+status
+# The Zema inn, then Rune at Molcum.
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+walk 82 158
+walk 30 22
+face north
+talk
+status
+# The valley maze to Tonoe, a night at its inn, and the Alshline four floors down.
+walk 30 56
+walk 128 121
+walk 31 31
+walk 17 11
+walk 17 15
+walk 19 15
+walk 33 15
+walk 31 36
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
+walk 32 11
+walk 30 27
+walk 32 15
+walk 30 49
+walk 48 53
+walk 40 33
+face north
+talk
+wait 200
+status
+# Back to Zema: the Alshline, the Zema Igglanova.
+walk 50 49
+walk 29 52
+walk 30 13
+walk 33 46
+walk 31 40
+walk 46 6
+walk 149 93
+walk 31 31
+walk 32 49
+walk 30 49
+walk 46 49
+walk 33 53
+walk 31 36
+walk 98 83
+wait 200
+status
+# Birth Valley again and the Bio-plant, where Rika joins.
+walk 30 11
+walk 33 15
+walk 23 15
+walk 32 21
+wait 200
+walk 32 17
+walk 32 17
+walk 40 43
+walk 70 11
+walk 32 50
+walk 29 27
+walk 25 23
+walk 32 27
+wait 200
+status
+quests

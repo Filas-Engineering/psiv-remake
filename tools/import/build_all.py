@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Build the whole imported game: text, battle, maps and events, merged into one data directory, then checked.
+
+Usage:
+	python3 -I tools/import/build_all.py --disasm PS4DISASM [--dump PSIV-DUMP] [--rom ROM]
+		[--retranslation dialogue_full.json] [--names names-usa.tsv] [--merge-only] [--no-check]
+
+Runs convert_text.py, convert_battle.py, convert_maps.py and convert_events.py into their default folders
+under source-material/import/, then writes source-material/import/game_full/: the converted areas, scripts,
+text, flags, actors, vehicles and hooks, with none of the placeholder adventure left, and core_data
+pointing at source-material/import/core. Last it builds game_cli if needed and runs
+`game_cli --check` on the result; the exit code is the check's. tools/import/INTEGRATION.md documents it.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+TOOLS = REPO / "tools" / "import"
+OUT = REPO / "source-material" / "import"
+BUILD = OUT / "build"
+FULL = OUT / "game_full"
+GAME_CLI = REPO / "game" / "build" / "game_cli"
+
+TITLE = "Phantasy Star IV"
+# New game (loc_44414): Chaz and Alys in the slots and 500 meseta; Event_GameStart then plays the opening with
+# both and leaves Chaz alone at the academy. Starting with Chaz alone lets that event add Alys at her own
+# join level, as the roster's join levels say.
+START = {"lineup": ["chaz"], "level": 1, "money": 500, "items": {}}
+# Battle_VictoryMessage: members outside the party share experience until EventFlag_Reunion.
+OUTSIDE_EXPERIENCE_UNTIL = "story.reunion"
+# Cutscene_Ending runs once EventFlag_ProfoundDarkness is set.
+CLEAR_FLAG = "story.profound_darkness"
+
+
+def fail(message):
+	sys.exit(f"build_all: {message}")
+
+
+def load(path):
+	return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def dump(path, value):
+	Path(path).write_text(json.dumps(value, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def run(cmd, log):
+	print("$ " + " ".join(str(c) for c in cmd), flush=True)
+	with open(log, "w", encoding="utf-8") as fh:
+		res = subprocess.run([str(c) for c in cmd], cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
+	if res.returncode != 0:
+		fail(f"{cmd[2] if len(cmd) > 2 else cmd[0]} failed ({res.returncode}); see {log}")
+
+
+def base_game(battle_game, dest):
+	"""The battle import's game directory without the placeholder adventure: no areas, scripts, actors, flags,
+	journal entries, cameras, portraits, animations or music, and only the game's own text keys."""
+	if dest.exists():
+		shutil.rmtree(dest)
+	for sub in ("text", "areas", "events"):
+		(dest / sub).mkdir(parents=True)
+	config = load(battle_game / "game.json")
+	config.update({
+		"title": TITLE, "areas": [], "events": [], "actors": [], "flags": [], "journal": "journal.json",
+		"glossary": "text/glossary.txt", "bosses": [], "vehicles": [],
+		"languages": [{"code": "en", "strings": "text/en.strings", "text": "text/en.json"}],
+	})
+	config.pop("clear_flag", None)
+	config.pop("outside_experience_until", None)
+	presentation = config.get("presentation", {})
+	config["presentation"] = {
+		"audio": [],
+		"layouts": presentation.get("layouts", []),
+		"durations": [d for d in presentation.get("durations", []) if "subject" not in d],
+	}
+	config["start"] = dict(config["start"], **START)
+	dump(dest / "game.json", config)
+	dump(dest / "journal.json", {"objectives": [], "jobs": [], "encyclopedia": [], "party_talk": []})
+	(dest / "text" / "glossary.txt").write_text(
+		"# Name glossary of the imported game. Empty: the shipped names are the text as it is (tools/import/INTEGRATION.md).\n"
+		"# id | shipped name | restored name | reason\n", encoding="utf-8")
+	text = load(battle_game / "text" / "en.json")["text"]
+	keep = {k: v for k, v in text.items() if k.startswith(("game.", "ui.")) and not k.startswith("ui.track.")}
+	dump(dest / "text" / "en.json", {"text": keep})
+	(dest / "text" / "en.strings").write_text("language en\n", encoding="utf-8")
+	if (battle_game / "text" / "glyphs_en.txt").exists():
+		shutil.copyfile(battle_game / "text" / "glyphs_en.txt", dest / "text" / "glyphs_en.txt")
+
+
+def finish(full, events_out):
+	"""Run-event and new-game hooks into the areas; the game.json fields only the whole game knows."""
+	config = load(full / "game.json")
+	hooks = load(events_out / "hooks.json").get("run_hooks", {})
+	added = 0
+	for area, extra in hooks.items():
+		path = full / "areas" / f"{area}.json"
+		if not path.exists():
+			continue
+		data = load(path)
+		have = {h["id"] for h in data.get("hooks", [])}
+		for h in extra:
+			if h["id"] in have:
+				fail(f"hook id {h['id']} used twice in {area}")
+			have.add(h["id"])
+		data["hooks"] = data.get("hooks", []) + extra
+		added += len(extra)
+		dump(path, data)
+	flags = set(config["flags"])
+	for flag in (OUTSIDE_EXPERIENCE_UNTIL, CLEAR_FLAG):
+		if flag not in flags:
+			fail(f"{flag} is not among the converted flags")
+	config["outside_experience_until"] = OUTSIDE_EXPERIENCE_UNTIL
+	config["clear_flag"] = CLEAR_FLAG
+	config["core_data"] = os.path.relpath(OUT / "core", full)
+	# Track titles for the sample's sound test, from the MusicID name.
+	table = load(full / "text" / "en.json")
+	for audio in config["presentation"]["audio"]:
+		words = audio.split(".", 1)[1].replace("_", " ")
+		table["text"].setdefault(f"ui.track.{audio}", re.sub(r"\b[a-z]", lambda m: m.group(0).upper(), words))
+	dump(full / "text" / "en.json", table)
+	dump(full / "game.json", config)
+	return added
+
+
+def placeholder_left(full, battle_game):
+	"""Names of the placeholder adventure still in the merged directory."""
+	old = load(battle_game / "game.json")
+	names = set(old["actors"]) | set(old["flags"]) | {Path(a).stem for a in old["areas"]}
+	names |= {Path(e).stem for e in old["events"]}
+	text = (full / "game.json").read_text(encoding="utf-8")
+	left = sorted(n for n in names if re.search(rf'"{re.escape(n)}"', text))
+	left += [str(p.relative_to(full)) for p in (full / "areas").glob("*.json") if p.stem in names]
+	left += [str(p.relative_to(full)) for p in (full / "events").glob("*.ev")]
+	return left
+
+
+def main():
+	ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+	ap.add_argument("--dump", type=Path, default=Path.home() / "opencode" / "psiv-dump", help="psiv-dump checkout")
+	ap.add_argument("--disasm", type=Path, required=True, help="community disassembly (ps4disasm)")
+	ap.add_argument("--rom", type=Path, default=Path(os.environ["PSIV_ROM"]) if os.environ.get("PSIV_ROM") else REPO / "source-material" / "usa" / "psiv-usa.md")
+	ap.add_argument("--retranslation", type=Path, help="dialogue_full.json of the retranslation project, for convert_text.py")
+	ap.add_argument("--names", type=Path, help="names-usa.tsv, for convert_text.py's glossary")
+	ap.add_argument("--merge-only", action="store_true", help="skip the text and battle converters and the first maps run")
+	ap.add_argument("--no-check", action="store_true")
+	args = ap.parse_args()
+
+	if not args.rom.exists():
+		fail(f"no ROM at {args.rom}; pass --rom or set PSIV_ROM")
+	BUILD.mkdir(parents=True, exist_ok=True)
+	logs = BUILD / "logs"
+	logs.mkdir(exist_ok=True)
+	py = [sys.executable, "-I"]
+	handoff = args.dump / "out" / "handoff"
+	core, text, areas, events = OUT / "core", OUT / "text", OUT / "areas", OUT / "events"
+
+	if not args.merge_only:
+		cmd = py + [TOOLS / "convert_text.py", "--dump", handoff, "--disasm", args.disasm, "--force"]
+		if args.retranslation:
+			cmd += ["--retranslation", args.retranslation]
+		if args.names:
+			cmd += ["--names", args.names]
+		run(cmd, logs / "text.log")
+		run(py + [TOOLS / "convert_battle.py", "--dump", handoff, "--rom", args.rom], logs / "battle.log")
+		run(py + [TOOLS / "convert_maps.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
+			"--core", core, "--text", text], logs / "maps.log")
+
+	battle_game = OUT / "game"
+	base_game(battle_game, BUILD / "base")
+	# The events scratch adds the areas, text, scripts, flags, actors, audio and vehicles; the maps scratch over
+	# it adds the map events and the maps' own hooks, whose ids match the scripts' names.
+	run(py + [TOOLS / "convert_events.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
+		"--core", core, "--text", text, "--areas", areas, "--out", events, "--force",
+		"--scratch", BUILD / "game_ev", "--game-data", BUILD / "base"], logs / "events.log")
+	run(py + [TOOLS / "convert_maps.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
+		"--core", core, "--text", text, "-o", areas, "--game-data", BUILD / "game_ev", "--scratch", FULL], logs / "maps_scratch.log")
+	added = finish(FULL, events)
+	left = placeholder_left(FULL, battle_game)
+	if left:
+		fail(f"placeholder content left in {FULL}: {', '.join(left)}")
+	config = load(FULL / "game.json")
+	print(f"wrote {FULL}: {len(config['areas'])} areas, {len(config['events'])} script files, {len(config['flags'])} flags, "
+		f"{len(config['actors'])} actors, {len(config['vehicles'])} vehicles, {added} run-event and new-game hooks")
+
+	if args.no_check:
+		return 0
+	if not GAME_CLI.exists():
+		subprocess.run(["make", "-C", str(REPO / "game")], check=True)
+	print(f"$ {GAME_CLI.relative_to(REPO)} --check {FULL.relative_to(REPO)}", flush=True)
+	return subprocess.run([str(GAME_CLI), "--check", str(FULL)], cwd=REPO).returncode
+
+
+if __name__ == "__main__":
+	sys.exit(main())
