@@ -180,6 +180,7 @@ Each map polls a list of run-event triggers every frame (`run_event_poll_ids`, r
 | Flags only, otherwise (two required flags, or no blocking flag the event sets) | `load` with the first required and blocking flag, so it cannot fire again and again |
 | Position tests (`cmpi #v, curr_x_pos(a4)` / `curr_y_pos(a4)` then a branch to `RunEvent_NoEvent`) | `step` hooks on the reachable floor cells that pass, on the region's edge and on markers inside it, with the first required and blocking flag. A cell (x, y) is the leader at x × 16 and (y − 1) × 16 px, or 8 px more. When every reachable cell passes, the flag or load hook above |
 | A per-frame roll (`UpdateRNGSeed`, `RNG_Seed & $1F`: the Mile sand worm) | as position tests: at 60 rolls a second the original fires within a second of entering the region |
+| Position tests whose cells are exits only (the Landale's launch row in the hangar, both Anger Tower tops) | `step` hooks on the reached floor beside those exit cells: the original's trigger wins over the transition there, here it fires one step before |
 | Flags only, one flag required and none blocking it (the original leaves the polling map: a warp, or the battle's backdrop map) | `flag`, blocked by the first flag the event it starts sets, so it fires once: the crash landing after the Chaos Sorcerer (`story.raja_temple`) |
 | `cut.inside_spaceship` (the spaceship's boarding rows) | none: the maps import's ports |
 
@@ -189,7 +190,7 @@ Map updates (`MapUpdateJmpTbl`, run every frame from each map's update list) tha
 
 The new game's opening is not a trigger: `Title_StartOption` sets `Event_Index` to `Event_GameStart`. It becomes the load hook `game_start` in the start area, blocked by the last flag the event sets (`story.piata_first_time`).
 
-Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hooks, 9 load hooks, 181 step hooks for 24 triggers, the opening's hook. Not hooked: 9 triggers whose test is a tile id under the leader, a range table or several events (the elevators, moving platforms and conveyor belts, the recovery spots, Garuberk Tower's doors, the Carnivorous Trees, the Pengu-Feed thief), and 3 whose cells are walls in the static layout (Landale's hangar, both Anger Tower tops). `report.txt` lists them.
+Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hooks, 9 load hooks, 181 step hooks for 24 triggers, the opening's hook. Not hooked: 9 triggers whose test is a tile id under the leader, a range table or several events (the elevators, moving platforms and conveyor belts, the recovery spots, Garuberk Tower's doors, the Carnivorous Trees, the Pengu-Feed thief), `report.txt` lists them.
 
 ## Coverage
 

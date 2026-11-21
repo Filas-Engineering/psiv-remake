@@ -1438,6 +1438,17 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 			floor = reachable_floor(data, solid)
 			region = {c for c in floor if holds(pos, *c)}
 			if not region:
+				# The cells that pass are an exit (the Landale's launch row at the bottom of the hangar): the
+				# original's trigger wins over the map transition there. Here it fires one step before, on the
+				# reached floor beside those exit cells.
+				doors = {tuple(e["at"]) for e in data.get("exits", []) if holds(pos, *e["at"])}
+				region = {c for c in floor if any(n in doors for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)))}
+				if region:
+					stats["run-event triggers on exit cells, hooked beside them"] += 1
+					for x, y in sorted(region):
+						out[area].append({"id": f"run_{short}_{x}_{y}", "at": [x, y], "trigger": "step", **base})
+					stats["run-event step hooks"] += len(region)
+					continue
 				report.append(f"  {name}: no reachable floor cell of {area} passes {pos}")
 				stats["run-event triggers with no cell"] += 1
 				continue

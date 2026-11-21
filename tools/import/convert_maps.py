@@ -592,7 +592,22 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 			x, y = cells[0]
 			ring = [(x + dx, y + dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dx or dy) and a.inside((x + dx, y + dy))]
 			cells = cells + sorted((c for c in ring if not a.floor(c)), key=lambda c: abs(c[0] - x) + abs(c[1] - y))
+		took_exit = None
 		for c in cells:
+			if (c == cells[0] and c in exits and c not in markers and hook["id"].startswith("npc_")
+					and any(stand(n) for n in neighbours(c)) and c not in solid):
+				# An object standing on an exit cell (Tyler's grave over the stairs to the hangar) takes that cell
+				# when the rest of its door stays reached and nothing else is cut off.
+				rest = doors[door_of[c]] - {c}
+				exits.discard(c)
+				now = served(reach(solid | {c}), solid | {c})
+				now_from = served_from(solid | {c})
+				exits.add(c)
+				if rest & now and not (before - {c} - now) and not any(
+						was - {c} - now_from.get(st, set()) for st, was in before_from.items()):
+					choice, took_exit, lost = c, c, set()
+					break
+				continue
 			if not a.inside(c) or c in taken or not any(stand(n) for n in neighbours(c)):
 				continue
 			lost = set()
@@ -613,6 +628,13 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 			continue
 		hook["at"] = list(choice)
 		a.hooks.append(hook)
+		if took_exit:
+			doorway.append(f"{a.id}: {hook['id']} ({hook['event']}) stands on the exit cell {list(took_exit)}, which it takes; the rest of the door stays")
+			a.exits = [e for e in a.exits if tuple(e["at"]) != took_exit]
+			exits.discard(took_exit)
+			doors[door_of[took_exit]].discard(took_exit)
+			seen = reach(solid | {took_exit})
+			before_from = served_from(solid | {took_exit})
 		if lost:
 			doorway.append(f"{a.id}: {hook['id']} ({hook['event']}) at {list(choice)} stands in a doorway; the exit cells {sorted(list(x) for x in lost)} only it reached are left out")
 			a.exits = [e for e in a.exits if tuple(e["at"]) not in lost]
