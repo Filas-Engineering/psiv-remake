@@ -4,13 +4,14 @@
 # valley maze to Tonoe, Grandfather Dorin (Rune leaves, Gryz joins and opens the storage room door), the
 # Alshline four floors down, the Alshline used at Zema, the Zema Igglanova, and the Bio-plant, where Rika
 # joins. Battles are auto-battle. The party plays to the original's own demands: rounds of battles near Piata
-# and outside Tonoe (with Rune, then with Gryz), each ended at an inn, titanium and carbon gear from Tonoe's
-# stalls, graphite and carbon gear from Zema, and an Escapipe out of Tonoe's basement.
+# and outside Tonoe (with Rune, then with Gryz before and after Tonoe's basement), each ended at an inn,
+# titanium and carbon gear from Tonoe's stalls, graphite and carbon gear from Zema, and an Escapipe out of
+# Tonoe's basement.
 #
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
 #       --script tools/import/opening.txt --saves EMPTY_DIR
 #
-# Seeds 1 to 16 (rules version 13): 15 clear it; seed 5 falls in the Bio-plant (tools/import/PLAYTHROUGH.md).
+# Seeds 1 to 16 (rules version 14): all 16 clear it (tools/import/PLAYTHROUGH.md).
 # It does not enter Mile: its sand worm (boss_02) is a side quest.
 new
 # Piata Academy F1: Alys stands in the west corridor.
@@ -299,8 +300,81 @@ choose 1
 choose 1
 choose 0
 status
-# Gryz opens the rusted basement door in the storage room.
+# Battles in the valley outside Tonoe with Gryz, each round ended with a night at the Tonoe inn; then Gryz opens
+# the rusted basement door in the storage room.
 walk 30 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
 walk 32 11
 walk 30 28
 face north
@@ -314,16 +388,84 @@ face north
 talk
 wait 200
 status
-# The Alshline scene: a chest's flag starts its flag hook only when the field settles again (closing a menu
-# does it; INTEGRATION.md, change list).
-menu
-close
 # The Escapipe leads back up to the storage room.
 menu
 travel dungeon_exit escapipe
 walk 31 40
 # Back to Zema: the Alshline, the Zema Igglanova.
 # Battles in the valley outside Tonoe with Gryz, each round ended with a night at the Tonoe inn.
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+walk 22 40
 walk 10 48
 walk 146 84
 walk 155 86
