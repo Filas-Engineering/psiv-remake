@@ -194,3 +194,7 @@ TXT-006 estimates about 2,170 dialogue messages. The retranslation's `dialogue_f
 * **Branch past the end**: `t27:053` tests `EventFlag_Elsydeon` and jumps to message 59 of a 59-message tree. The original would read past the bank there.
 * **Not imported**: menus, battle messages, location names, item and technique names (the battle and maps converters own those), the shop and inn lines in code, the title and ending text, and the credits. These live outside the dialogue banks.
 * **Line layout**: line breaks are as in the data. Whether the original also wraps lines on its own was not measured.
+
+## Menu words
+
+`ui.json` (with `--disasm`) gives the sample's `ui.*` keys the words the cartridge's windows print: the field menu's ITEM, EQUIP, STATUS, ORDER and MACRO, YES and NO, money as `{0} MST`, `EX {0}`, the status screen's STRNGTH, MENTAL, AGILITY and DEXTRTY, and the battle's ATTACK, TECH, SKILL, ITEM and RUN (`UI_WORDS`: label, string, template). The strings are read from the labels' `dc.b` text with the `vwf_menu*` options off, as the cartridge assembles them. `build_all.py` lays them over the placeholder's table. Words the windows draw from tile maps rather than strings (the shop's BUY/SELL, the battle's DEFEND and COMD) are not in the table yet, and the cartridge has no item descriptions (the retranslation's `InventoryDescriptions` are its own), so `ui.common.no_description` stays.
