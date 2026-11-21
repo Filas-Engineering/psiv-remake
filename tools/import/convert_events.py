@@ -406,6 +406,34 @@ def clean(items):
 	return items
 
 
+def later_index_wins(sc):
+	"""A run-event trigger sets Event_Index and may set it again under more tests before it returns
+	(RunEvent_CarnivorousTrees: the forest's battle, or Kyra's rescue once Raja is sick): only the last value
+	starts. Turns `call A; if_goto c L...; call B; label L` into `if_goto c L2...; call B; goto L; label L2;
+	call A; label L`."""
+	items = sc.items
+	for i, it in enumerate(items):
+		if it[0] != "call":
+			continue
+		j = i + 1
+		while j < len(items) and items[j][0] == "note":
+			j += 1
+		tests = []
+		while j < len(items) and items[j][0] in ("if_goto", "note"):
+			tests.append(items[j])
+			j += 1
+		gotos = [t for t in tests if t[0] == "if_goto"]
+		if not gotos or j + 1 >= len(items) or items[j][0] != "call" or items[j + 1][0] != "label":
+			continue
+		end = items[j + 1][1]
+		if any(t[2] != end for t in gotos):
+			continue
+		other = end + "_first"
+		rebuilt = [(t[0], t[1], other) if t[0] == "if_goto" else t for t in tests]
+		sc.items = items[:i] + items[i + 1:i + 1 + (j - i - 1) - len(tests)] + rebuilt + [items[j], ("goto", end), ("label", other), it, items[j + 1]] + items[j + 2:]
+		return
+
+
 def render(script):
 	head = f"event {script.name} {'skippable' if script.skippable else 'unskippable'}"
 	lines = [f"# {c}" for c in script.comment] + [head]
@@ -738,6 +766,8 @@ class Translator:
 		if label in PARTY_SCANS:
 			self.party_scan(sc, *PARTY_SCANS[label])
 		self.scripts[name] = sc
+		if name.startswith("run."):
+			later_index_wins(sc)
 		return sc
 
 	def party_scan(self, sc, seated, leave):
@@ -966,6 +996,9 @@ class Translator:
 		if n in STORY_LOSSES:
 			# Zio's first battle ends on his third turn whatever happens (EnemyAttack_Zio3); the story goes on.
 			sc.add("block", [f"battle {encounter} until survive {STORY_LOSSES[n]}", "win", "lose", "end"])
+		elif self.names.encounters[encounter]:
+			# The carnivorous trees grow back for good (replace_fallen): the party runs, and the event goes on.
+			sc.add("block", [f"battle {encounter}", "win", "flee", "end"])
 		else:
 			sc.add("block", [f"battle {encounter}", "win", "end"])
 		self.stats["battle"] += 1
@@ -1348,16 +1381,22 @@ FLAG_TESTS = {"EventFlags_Test": "EventFlag_", "TempEveFlags_Test": "TempEveFlag
 
 def run_event_conditions(asm, const, names, label):
 	"""A run-event trigger read as a conjunction: [(flag, must_be_set)], [(axis, relation, pixels)] and the
-	Event_Index it starts. None when the code is anything else (tile tests, range tables, several events)."""
+	Event_Index it starts. A position test may branch to code of its own instead of RunEvent_NoEvent (another
+	trigger elsewhere on the map, not hooked); tests after the Event_Index are the script's. None when the code
+	is anything else (tile tests, range tables)."""
 	flags, pos, target, d0, pending, axis_reg = [], [], None, None, None, {}
 	i = asm.labels[label] + 1
 	while i < len(asm.lines):
 		ln = asm.lines[i]
 		i += 1
-		if ln.label and ln.label[0] not in "+-/":
+		if ln.label and ln.label[0] not in "+-/" and target is None:
 			return None
 		op, args = ln.op, ln.args
 		if op is None:
+			continue
+		if target is not None and op not in ("moveq", "rts"):
+			# Tests after the first Event_Index pick another event in the same place (later_index_wins); the
+			# script makes that choice, the hook only needs the place.
 			continue
 		if op in ("moveq", "move") and len(args) == 2 and args[0].startswith("#") and args[1] == "d0":
 			d0 = const.resolve(args[0])
@@ -1386,7 +1425,7 @@ def run_event_conditions(asm, const, names, label):
 				return None
 			pending = ("pos", axis, v)
 		elif op in NEEDS:
-			if not args[0].startswith(NO_EVENT) or pending is None:
+			if pending is None or not args[0].startswith(NO_EVENT) and not (pending[0] == "pos" and target is None):
 				return None
 			if pending[0] == "flag":
 				if op not in ("bne", "beq"):
@@ -1519,6 +1558,12 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 			stats["run-event triggers not hooked"] += 1
 			continue
 		flags, pos, _ = cond
+		if name in RUN_EVENT_ELSE:
+			event, need_flag, block_flag = RUN_EVENT_ELSE[name]
+			for area in sorted(set(polls[rid])):
+				out[area].append({"id": f"run_{event.split('.', 1)[1]}", "trigger": "flag", "event": event,
+					"require_flag": need_flag, "block_flag": block_flag})
+			stats["run-event second triggers as flag hooks"] += 1
 		need = [f for f, s in flags if s]
 		block = [f for f, s in flags if not s]
 		base = {"event": name}
@@ -1587,6 +1632,10 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 	return out
 
 
+# Run-event triggers whose position tests branch to a second trigger of flags alone (the rest of the map):
+# RunEvent_CarnivorousTrees outside the forest strip starts Kyra's meeting ($8013) once the trees are beaten and
+# until she joins. A flag hook in the polling areas, after the event that sets its flag.
+RUN_EVENT_ELSE = {"run.carnivorous_trees": ("cut.meeting_kyra", "story.carnivorous_trees", "story.kyra_joined")}
 # Run-event triggers that test the collision code under the leader: the code and the Event_Index they start.
 TILE_TRIGGERS = {"run.recovery": (2, 0x21)}
 
@@ -1719,7 +1768,8 @@ def main():
 		for e in load_json(args.core / f)[key]:
 			core_items[norm(e.get("name", e["id"]))] = e["id"]
 			core_items.setdefault(norm(e["id"]), e["id"])
-	encounters = {e["id"] for e in load_json(args.core / "enemies.json")["encounters"]}
+	# Encounter id to whether the party may run from it (an escape rating under 240, which core reads as allowed).
+	encounters = {e["id"]: e.get("escape", True) and e.get("escape_rating", 0) < 240 for e in load_json(args.core / "enemies.json")["encounters"]}
 	areas = Areas(args.areas, handoff)
 	names = Names(const, core_items, areas, encounters)
 	# Techniques and skills by name and kind, for the abilities events write into a character's slots.
