@@ -71,7 +71,7 @@ def base_game(battle_game, dest):
 		(dest / sub).mkdir(parents=True)
 	config = load(battle_game / "game.json")
 	config.update({
-		"title": TITLE, "areas": [], "events": [], "actors": [], "flags": [], "journal": "journal.json",
+		"title": TITLE, "areas": [], "events": [], "actors": [], "nameless_actors": [], "flags": [], "journal": "journal.json",
 		"glossary": "text/glossary.txt", "bosses": [], "vehicles": [],
 		"languages": [{"code": "en", "strings": "text/en.strings", "text": "text/en.json"}],
 	})
@@ -94,6 +94,8 @@ def base_game(battle_game, dest):
 	text = load(REPO / "game" / "data" / "text" / "en.json")["text"]
 	text.update(load(battle_game / "text" / "en.json")["text"])
 	keep = {k: v for k, v in text.items() if k.startswith(("game.", "ui.")) and not k.startswith("ui.track.")}
+	# The element names are the battle import's (its declared elements and the built-in ones).
+	keep.update({k: v for k, v in load(battle_game / "text" / "en.json")["text"].items() if k.startswith("name.element.")})
 	dump(dest / "text" / "en.json", {"text": keep})
 	(dest / "text" / "en.strings").write_text("language en\n", encoding="utf-8")
 	if (battle_game / "text" / "glyphs_en.txt").exists():

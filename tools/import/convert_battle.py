@@ -62,20 +62,21 @@ BOSS_NAMES = {129: "CARNIVOROUS TREE", 130: "DARK FORCE", 131: "DARK FORCE", 132
 
 # Elemental property bytes: 1 physical, 2 energy, 3 fire, 4 gravity, 5 water, 6 anti-evil,
 # 7 electric, 8 holyword, 9 brose, 10 biological, 11 psychic, 12 mechanical, 13 efess, 14 destroy.
-# The remake has five elements. Fire, water and electric keep their own, holy takes anti-evil and
-# efess (efess matches the enemies' anti-evil property more often than any other kept one), and
-# gale takes the physical property, which matches the rest best.
-ELEMENTS = {3: "heat", 5: "chill", 6: "holy", 7: "shock", 13: "holy"}
+# Each is an element of its own (rules.json `elements`), named after the disassembly's *_prop fields.
+PROPERTIES = ["physical", "energy", "fire", "gravity", "water", "anti_evil", "electric", "holyword", "brose",
+	"biological", "psychic", "mechanical", "efess", "destroy"]
+PROPERTY_NAMES = {"physical": "Physical", "energy": "Energy", "fire": "Fire", "gravity": "Gravity", "water": "Water",
+	"anti_evil": "Anti-evil", "electric": "Electric", "holyword": "Holyword", "brose": "Brose", "biological": "Biological",
+	"psychic": "Psychic", "mechanical": "Mechanical", "efess": "Efess", "destroy": "Destroy"}
+BUILT_IN_ELEMENTS = {"heat": "Heat", "chill": "Chill", "shock": "Shock", "gale": "Gale", "holy": "Holy"}
+# Battle_CalculateDamage multiplies by the property and shifts right by 2: affinities are 50 x property
+# over 200, so a property of 2 (what nearly everyone has) is 100.
 AFFINITY_DIVISOR = 200
-ELEMENT_PROPERTY = {"heat": 3, "chill": 5, "shock": 7, "holy": 6, "gale": 1}
-# Instant death rolls against the target's property for the ability's element; 0 is immunity. The
-# remake has one vulnerable flag and creature kinds, so the kind stands in for the element.
+# Instant death rolls against the target's property for the ability's element; 0 is immunity.
 DEATH_PROPERTIES = (8, 9, 10, 12, 14)
-DEATH_KINDS = {8: ["spirit"], 10: ["living"], 12: ["machine"]}
-# The enemies' death skills are biological or mechanical, and the kinds above leave out the party members
-# whose property for it is 0. The others have 2 for it, as every party member has for physical (gale), so
-# the roll's factor is the target's gale affinity.
-ENEMY_DEATH_ELEMENT = "gale"
+# Stats an enemy skill's row names (loc_26DA) that core has: the attack word is core's strength. The strength
+# byte (1) is not a core stat; those skills get a per-enemy copy whose power makes up the difference.
+ATTACK_STATS = {2: "mental", 3: "agility", 4: "dexterity", 5: "strength", 6: "defense", 7: "magic_defense"}
 PROFESSION_ANDROID = 5
 
 # Target codes name sides, not the user's foes: 1 and 2 are the enemy side, 4 to 9 the party (human,
@@ -86,8 +87,8 @@ TARGET_KINDS = {4: ["living"], 5: ["living"], 6: ["machine"], 7: ["machine"]}
 FROM_ENEMY_SIDE = {"one_enemy": "one_ally", "all_enemies": "all_allies", "one_ally": "one_enemy", "all_allies": "all_enemies"}
 STATUS_EFFECTS = {0x07: "sleep", 0x08: "seal", 0x1B: "poison", 0x1C: "paralysis"}
 STAT_DOWN = {0x03: "strength", 0x04: "defense", 0x06: "agility", 0x21: "dexterity"}
-# Magic defense up raises mental: core's modify_stat cannot raise magic_defense.
-STAT_UP = {0x09: "strength", 0x0A: "defense", 0x0B: "mental", 0x0C: "agility", 0x26: "dexterity"}
+# 0x0B raises magic_dfs_battle (AbilityEffect_MagicDefenseUp).
+STAT_UP = {0x09: "strength", 0x0A: "defense", 0x0B: "magic_defense", 0x0C: "agility", 0x26: "dexterity"}
 CURES = {0x0E: "sleep", 0x13: "poison", 0x14: "paralysis"}
 # Enemy AI condition codes (EnemyAIInstructionsOffs). The original's ambush bit is set on an Enemy
 # first opening (loc_B62A). Three Xe-A-Thouls hit by a group ability reads as hit_by_group.
@@ -116,6 +117,10 @@ BLACK_WAVE_CODES = {0x2A}
 # and a scripted move and ends the battle on the third, before any Black Wave: a wait.
 SCRIPTED_BLACK_WAVE = 0x2C
 WAITING = 23
+# Enemies whose attack routine counts turns (EnemyAttackOffs) instead of drawing a slot: the turns' skills in
+# order, the last one for every later turn. The fortress Zio of Nurvus (EnemyAttack_Zio): Mag.Barrir, then
+# Nightmare, then Black Wave.
+SCRIPTED_TURNS = {"zio": [0x6B, 0x53, 0x54]}
 # EnemyInit_Igglanova and EnemyInit_Tower hide the side slots of these enemies' formations; Fission and
 # Warning fill them again with the enemy the formation placed there. A FLOATMINE flank starts in view.
 FLANK_SUMMONERS = {12, 13, 39, 45}
@@ -358,7 +363,7 @@ def load_source(dump_dir, rom_path):
 
 
 def element(prop):
-	return ELEMENTS.get(prop, "gale")
+	return PROPERTIES[prop - 1] if 1 <= prop <= len(PROPERTIES) else None
 
 
 def creature_kind(props):
@@ -371,12 +376,9 @@ def creature_kind(props):
 
 
 def affinities(props):
-	"""Damage scales with property / 4; with the divisor at 200 that is 50 x property (normal 2, 100)."""
-	out = {}
-	for name, prop in ELEMENT_PROPERTY.items():
-		if props[prop - 1] != 2:
-			out[name] = props[prop - 1] * 50
-	return out
+	"""Damage scales with property / 4; with the divisor at 200 that is 50 x property (normal 2, 100). Every
+	property is written: core takes an element left out as the divisor, a property of 4."""
+	return {name: props[i] * 50 for i, name in enumerate(PROPERTIES)}
 
 
 def status_resist(props, status_props):
@@ -394,7 +396,7 @@ def convert_effect(row, source):
 	if code == 0x01 or source == "enemy" and code in ENEMY_DAMAGE_CODES:
 		power = row["item_power"] if source == "item" else value
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
-		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"])}
+		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
 		if not combo:
 			effect["power"] = power if physical else max(1, power)
 		return [effect]
@@ -422,10 +424,8 @@ def convert_effect(row, source):
 		return [{"type": "travel", "to": "dungeon_exit"}]
 	if code == 0x02:
 		effect = {"type": "instant_defeat", "threshold": value}
-		if row["element"] in DEATH_KINDS:
-			effect["kinds"] = DEATH_KINDS[row["element"]]
-		if source == "enemy":
-			effect["element"] = ENEMY_DEATH_ELEMENT
+		if element(row["element"]):
+			effect["element"] = element(row["element"])
 		return [effect]
 	if code == 0x17:
 		# Medic PW: every human ally loses every status but seal, the fallen stand up, then a heal of power 0.
@@ -539,8 +539,9 @@ class Converter:
 			# bits; Battle_AndroidRecover stands a fallen android up with 1 HP after a win or an escape.
 			# Battle_CalculateDamage multiplies by the property and divides by 4, so affinities at 50 x property
 			# over 200; ability resistance stat 7 (every elemental damage row) is the target's magic defense.
-			"rules.json": {"surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1,
-				"affinity_divisor": AFFINITY_DIVISOR, "magic_defense": True},
+			# loc_B62A sets the ambush bit on every enemy after an Enemy first opening.
+			"rules.json": {"ambush_opening": "enemy_first", "surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1,
+				"affinity_divisor": AFFINITY_DIVISOR, "magic_defense": True, "elements": PROPERTIES},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -595,7 +596,7 @@ class Converter:
 			effects.append({"type": "apply_status", "status": status, "threshold": threshold})
 		elif post_effect == 0x02:
 			death = convert_effect({"effect": 0x02, "value": threshold, "element": element_byte}, "item")[0]
-			ability_id += f"_death_{threshold}" + "".join("_" + k for k in death.get("kinds", []))
+			ability_id += f"_death_{threshold}" + (f"_{death['element']}" if "element" in death else "")
 			effects.append(death)
 		self.add_ability({"id": ability_id, "name": "ATTACK", "kind": "attack", "target": target, "effects": effects})
 		return ability_id
@@ -818,9 +819,12 @@ class Converter:
 		damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
 		if row["effect"] not in ENEMY_DAMAGE_CODES and row["effect"] != 0x01 or len(damage) != 1:
 			return ability_id
+		if row["stat"] in ATTACK_STATS:
+			# The stat is one core has: the skill attacks with it (attack_stat), the same for every enemy.
+			ability["attack_stat"] = ATTACK_STATS[row["stat"]]
+			return ability_id
 		enemy = self.src["enemies"][index]
-		rom = {1: enemy["str"], 2: enemy["men"], 3: enemy["agi"], 4: enemy["dex"], 5: enemy["attack"], 6: enemy["defense"],
-			7: enemy["magic_defense"]}.get(row["stat"])
+		rom = {1: enemy["str"]}.get(row["stat"])
 		physical = damage[0]["type"] == "physical_damage"
 		core = max(1, min(999, enemy["attack"])) if physical else max(1, enemy["men"])
 		if rom is None or rom == core:
@@ -869,6 +873,12 @@ class Converter:
 
 			slots = [slot(s) for s in enemy["slots"]]
 			overrides = []
+			if enemy_id in SCRIPTED_TURNS:
+				# The first turn's skill fills the slots; each later turn is an after_turns override, latest first.
+				turns = [slot(s) for s in SCRIPTED_TURNS[enemy_id]]
+				slots = [turns[0]] * 8
+				overrides = [{"when": "after_turns", "turns": n, "ability": turns[n]} for n in range(len(turns) - 1, 0, -1)]
+				enemy = dict(enemy, conditions=[0] * 4)
 			for condition, skill in zip(enemy["conditions"], enemy["condition_abilities"]):
 				if condition == 0:
 					break
@@ -898,6 +908,9 @@ class Converter:
 				"basic_attack": attack}
 			if enemy["magic_defense"]:
 				entry["stats"]["magic_defense"] = enemy["magic_defense"]
+			if element(enemy["attack_element"]):
+				# Record byte 2: the basic attack reads the target's property for it (physical, energy, electric).
+				entry["attack_element"] = element(enemy["attack_element"])
 			if abilities:
 				entry["abilities"] = abilities
 			if affinities(enemy["props"]):
@@ -939,7 +952,8 @@ class Converter:
 				if 0 < formation["drop_rate"] < 128:
 					if formation["drop_item"] in self.item_ids:
 						entry["drop"] = {"item": self.item_ids[formation["drop_item"]], "rate": formation["drop_rate"]}
-					else:
+					elif formation["drop_item"] in self.equipment_ids:
+						entry["drop"] = {"equipment": self.equipment_ids[formation["drop_item"]], "rate": formation["drop_rate"]}
 						self.notes["drops of equipment"] += 1
 				encounters.append(entry)
 		return {"enemies": enemies, "encounters": encounters}
@@ -1040,6 +1054,7 @@ def write_game(core, out, placeholder, join_levels, prices):
 	for path in (out / "text").glob("*.json"):
 		table = json.loads(path.read_text(encoding="utf-8"))
 		table["text"] = {k: v for k, v in table["text"].items() if not k.startswith(("desc.", "name."))}
+		table["text"].update({f"name.element.{k}": v for k, v in {**BUILT_IN_ELEMENTS, **PROPERTY_NAMES}.items()})
 		write_json(path, table)
 	game = json.loads((out / "game.json").read_text(encoding="utf-8"))
 	game["core_data"] = "../core"
