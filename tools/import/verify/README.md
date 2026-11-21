@@ -49,3 +49,22 @@ overrides a scenario's count. The same scenario and `--seed` give the same log o
   stat raises), `stat_permille` and items' `stat_value`. Writes `events.jsonl` (every checked event, both sides' inputs, the verdict and the
   term at fault), `summary.json` (counts and observed against expected rates) and `mismatches.md` (the table), and
   copies the data it read to `core_snapshot/`.
+
+## Late-game event battles with a late-game party
+
+```bash
+~/tools/venv/bin/python -I tools/import/verify/finalboss.py pd_remake_party pd_player pd_player_plus5   # about 2 minutes each
+~/tools/venv/bin/python -I tools/import/verify/finalfight.py > source-material/import/verify/final/finalfight.txt
+~/tools/venv/bin/python -I tools/import/verify/analyze.py --logs source-material/import/verify/final/logs \
+	--out source-material/import/verify/final
+```
+
+* `finalboss.py`: an event battle (The Profound Darkness, event battle 26) against a party set up from the Motavia
+  checkpoint the way the game's level-up leaves one (the ROM's level row and the techniques and skills the rows
+  teach), with equipment written and then applied by the game's own EQUIP and STATE windows (UpdatePartyElemProps,
+  UpdateCharModStats). Commands follow a setup's macro (the playthrough's) or `player_steps` (Barrier and Deban again
+  after Canceling, heals for the hurt). The ally cursor follows Battle_PickTargetChar's order (4 2 1 3 5). Logs go to
+  `source-material/import/verify/final/logs` in battlelog.py's format; `--list` prints the setups.
+* `finalfight.py`: per battle the outcome, the rounds and each form's turns; the HP on each form change; each form's
+  actions and first action against its converted slots and overrides; every enemy hit on a member with the
+  original's inputs against the remake's (its member stats and its own Barrier and Deban amounts); what Canceling did.
