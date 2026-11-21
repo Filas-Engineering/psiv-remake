@@ -1,21 +1,20 @@
 # Continues tools/import/opening.txt from the Bio-plant, where Rika joins: the bridge north of Zema (open once
 # story.rika_joined is set), Aiedo, the Passageway to Kadary, the Mota spaceport, Zio's Fort with Juza and the
-# first Zio battle, Alys wounded at Krup, the Machine Center's Land Rover, and the Land Rover over the sand to
-# Ladea Tower. Battles are auto-battle; the party rests and buys titanium and carbon gear on the way.
+# first Zio battle, Alys wounded at Krup (Hahn stays with her, Demi joins), the Machine Center's Land Rover,
+# and the Land Rover over the sand to Ladea Tower. Battles are auto-battle. No developer commands: the party
+# levels on the plains outside Aiedo and Kadary with a night at an inn after each round, buys titanium and
+# graphite gear at Aiedo, goes back through the Passageway for ceramic weapons once Kadary's battles have paid
+# for them, and uses Dimates in the Juza room.
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt > RUN.txt
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle --script RUN.txt --saves EMPTY_DIR
 #
-# Where it needs more than the converted data has today (tools/import/MAPS.md, "Vehicles" and "Playthrough"):
-# * Juza beats a party of this level at the remake's damage scale, so the script raises everyone to level 20
-#   with `dev level` before him (the game is marked).
-# * The first Zio battle cannot be won; the original carries on to Alys wounded either way. The event import's
-#   `battle boss_04` needs an empty `lose` section, else the script ends there at the game-over screen.
-# * The Land Rover's event stops after its first line on a branch scripts cannot test (`evt.getting_land_rover`).
-# * The Land Rover crosses sand only with `crosses: ["floor", "soft"]` in game.json's `vehicles`.
+# Seeds 1 to 12: 10 reach Ladea Tower; seed 7 falls in the opening's Bio-plant, seed 3 on Zio's Fort F4
+# (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and ends after two rounds either way
+# (`battle boss_04 until survive 2`, EVENTS.md).
 # North over the bridge to Aiedo.
 walk 34 58
-# Aiedo: a night at the supermarket's inn, a titanium sword, slasher and dagger, carbon armor.
+# Aiedo: a night at the supermarket's inn, a titanium dagger for Hahn, a titanium helm and crown.
 walk 48 53
 walk 50 32
 face north
@@ -24,30 +23,208 @@ rest
 walk 18 34
 face west
 talk
-buy titn_sword
-buy titnslashr
 buy titndagger
 leave
-walk 23 24
+walk 20 24
 face north
 talk
-buy crbn_suit 2
-buy crbn_crown
-buy crbnshield 2
+buy titn_helm
+buy titn_crown
 leave
 menu
-equip chaz titn_sword
-equip alys titnslashr
 equip hahn titndagger
-equip rika crbn_suit
-equip hahn crbn_suit
-equip rika crbn_crown
-equip rika crbnshield
-equip hahn crbnshield
+equip chaz titn_helm
+equip alys titn_crown
 close
-# The Passageway to the Kadary side of Motavia.
 walk 31 32
-walk 13 53
+walk 13 14
+# Battles on the plain outside Aiedo, each round ended with a night at the supermarket inn.
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+status
+# Aiedo's weapon shop: graphite shields for Alys and Hahn; the supermarket: titanium mail for Chaz and Alys.
+walk 37 58
+walk 46 35
+walk 39 34
+face north
+talk
+buy grptshield 2
+leave
+walk 39 40
+walk 48 53
+walk 20 24
+face north
+talk
+buy titn_mail 2
+leave
+menu
+equip alys grptshield
+equip hahn grptshield
+equip chaz titn_mail
+equip alys titn_mail
+close
+status
+walk 31 32
+walk 13 14
+# The Passageway to the Kadary side of Motavia.
 walk 36 53
 walk 31 31
 walk 22 81
@@ -55,6 +232,372 @@ walk 31 36
 status
 # Kadary: a night at the inn.
 walk 48 82
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+# Battles on the plain outside Kadary, each round ended with a night at the Kadary inn.
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+status
+# Back through the Passageway to Aiedo's weapon shop: a ceramic sword for Chaz, a struggle axe for Gryz,
+# saber claws for Rika. Then a night at the Kadary inn.
+walk 32 73
+walk 31 31
+walk 82 27
+walk 31 36
+walk 37 58
+walk 42 35
+walk 24 34
+face north
+talk
+buy crmc_sword
+buy struggl_ax
+buy saber_claw 2
+leave
+menu
+equip chaz crmc_sword
+equip gryz struggl_ax
+equip rika saber_claw weapon
+equip rika saber_claw left_hand
+close
+status
+walk 25 40
+walk 13 14
+walk 36 53
+walk 31 31
+walk 22 81
+walk 31 36
+walk 48 82
+# Kadary's item shop: Dimates for the Juza room.
+walk 22 45
+walk 31 34
+face north
+talk
+buy dimate 15
+leave
+walk 31 40
 walk 44 45
 walk 30 38
 face west
@@ -77,14 +620,30 @@ walk 76 44
 walk 23 33
 walk 16 31
 status
-dev level chaz 20
-dev level alys 20
-dev level hahn 20
-dev level rune 20
-dev level rika 20
 walk 32 20
+# Dimates on whoever the fort has hurt (a member at full health refuses one).
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 face north
 talk
+# Dimates again after Juza.
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 25 19
 walk 32 23
 # Demi, Zio, and Alys wounded; the party wakes at Krup.
