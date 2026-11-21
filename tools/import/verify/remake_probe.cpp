@@ -7,7 +7,8 @@
 //   member CHAR LEVEL RIGHT LEFT HEAD BODY   memberCombatant for the character at the level wearing those pieces
 //                                            (equipment ids, - for an empty place)
 //   enemy ID                                 the enemy's stats, affinities, attack element and basic attack
-//   damage ATTACK DEFENSE BONUS AFFINITY SPREAD
+//   vehicle ID                               the vehicle's stats, affinities, basic attack and skills
+//   damage ATTACK DEFENSE BONUS AFFINITY SPREAD   with the rules' wraparound and floor at affinity 0
 //   heal POWER MENTAL SPREAD
 //   rules                                    the battle rules the data set
 #include "rules/battle.h"
@@ -15,6 +16,7 @@
 #include "rules/formulas.h"
 #include "rules/loader.h"
 #include "rules/names.h"
+#include "rules/vehicle.h"
 
 #include <iostream>
 #include <sstream>
@@ -113,10 +115,27 @@ int main(int argc, char** argv) {
 				<< "\",\"experience\":" << e.experience << ",\"currency\":" << e.currency << ",";
 			affinitiesJson(out, db, e.affinities, rules.affinityDivisor);
 			out << "}";
+		} else if (cmd == "vehicle") {
+			std::string id;
+			in >> id;
+			const VehicleDef* v = db.vehicle(id);
+			if (!v) {
+				std::cout << "{\"error\":\"no vehicle " << id << "\"}" << std::endl;
+				continue;
+			}
+			out << "{";
+			statsJson(out, v->stats);
+			out << ",\"basic_attack\":\"" << v->basicAttack << "\",";
+			affinitiesJson(out, db, v->affinities, rules.affinityDivisor);
+			out << ",\"abilities\":[";
+			for (size_t i = 0; i < v->abilities.size(); ++i) {
+				out << (i ? "," : "") << "\"" << v->abilities[i] << "\"";
+			}
+			out << "]}";
 		} else if (cmd == "damage") {
 			int a = 0, d = 0, b = 0, aff = 0, s = 0;
 			in >> a >> d >> b >> aff >> s;
-			out << "{\"damage\":" << formulas::damage(a, d, b, aff, s, rules.affinityDivisor) << "}";
+			out << "{\"damage\":" << formulas::damage(a, d, b, aff, s, rules.affinityDivisor, rules.damageWraparound, rules.immuneMinDamage) << "}";
 		} else if (cmd == "heal") {
 			int p = 0, m = 0, s = 0;
 			in >> p >> m >> s;
@@ -124,7 +143,10 @@ int main(int argc, char** argv) {
 		} else if (cmd == "rules") {
 			out << "{\"affinity_divisor\":" << rules.affinityDivisor << ",\"neutral\":" << rules.elementlessHitAffinity()
 				<< ",\"defended\":" << rules.defendedAffinity() << ",\"magic_defense\":" << (rules.magicDefense ? "true" : "false")
-				<< ",\"surprise_rounds\":" << rules.surpriseRounds << "}";
+				<< ",\"surprise_rounds\":" << rules.surpriseRounds << ",\"defend_from_turn\":" << (rules.defendFromTurn ? "true" : "false")
+				<< ",\"immune_min_damage\":" << (rules.immuneMinDamage ? "true" : "false")
+				<< ",\"critical_low_byte\":" << (rules.criticalLowByte ? "true" : "false")
+				<< ",\"damage_wraparound\":" << (rules.damageWraparound ? "true" : "false") << "}";
 		} else {
 			out << "{\"error\":\"unknown query\"}";
 		}

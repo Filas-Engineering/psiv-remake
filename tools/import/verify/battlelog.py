@@ -58,7 +58,13 @@ BAR = {"attack": 0, "tech": 1, "skill": 2, "item": 3, "defend": 4}
 # list, $17 the item list, $C an enemy target, $D an ally target.
 WAIT_MAIN, WAIT_BAR, WAIT_ENEMY, WAIT_ALLY = 2, 5, 0xC, 0xD
 WAIT_LISTS = {8: ("tech", TECH_INDEX), 0x11: ("skill", SKILL_INDEX), 0x17: ("item", ITEM_INDEX)}
-MENU_STATES = {WAIT_MAIN, WAIT_BAR, WAIT_ENEMY, WAIT_ALLY, *WAIT_LISTS}
+# Aboard a vehicle: $34 ATTAC OPTIN RUN (Main_Index), $37 the vehicle's skills (the list cursor is Bar_Index). ATTAC
+# enters command 6 (the vehicle's attack), a skill command 7 with the VehicleSkillData id.
+WAIT_VEHICLE_MAIN, WAIT_VEHICLE_SKILLS = 0x34, 0x37
+MENU_STATES = {WAIT_MAIN, WAIT_BAR, WAIT_ENEMY, WAIT_ALLY, WAIT_VEHICLE_MAIN, WAIT_VEHICLE_SKILLS, *WAIT_LISTS}
+# Vehicle_Index ($F43C, 1 Land Rover, 2 Ice Digger, 3 Hydrofoil), its battle stat block (FillBattleStats) and the
+# battle background Motavia's vehicle formation group depends on (Battle_SetupEnemyData)
+VEHICLE_INDEX, VEHICLE_STATS, MOTA_BATTLE_BG = 0xF43C, 0x4700, 0xECEF
 # Per stat block, the watched bytes of a change line: $0E-$4B (HP, TP, status, every stat and the properties).
 WATCH = (0x0E, 0x4C)
 # Field maps with a random formation group (Battle_EnemyFormationIndexes), one per group, roughly in story order.
@@ -117,11 +123,18 @@ class Driver:
 
 	def stat_blocks(self):
 		chars = {str(c): self.ram.block(CHAR_STATS + 0x80 * c, 0x80).hex() for c in self.party() if c < 11}
+		if self.ram.r16(VEHICLE_INDEX):
+			chars["vehicle"] = self.ram.block(VEHICLE_STATS, 0x80).hex()
 		enemies = [self.ram.block(ENEMY_STATS + 0x80 * i, 0x80).hex() for i in range(4)]
 		return chars, enemies
 
 	def watched(self):
 		lo, hi = WATCH
+		if self.ram.r16(VEHICLE_INDEX):
+			# aboard, fighter 1 is the vehicle: its block takes party slot 0
+			out = [self.ram.block(VEHICLE_STATS + lo, hi - lo), b"", b"", b"", b""]
+			out += [self.ram.block(ENEMY_STATS + 0x80 * i + lo, hi - lo) for i in range(4)]
+			return out
 		out = [self.ram.block(CHAR_STATS + 0x80 * c + lo, hi - lo) if c < 11 else b"" for c in self.party()]
 		out += [self.ram.block(ENEMY_STATS + 0x80 * i + lo, hi - lo) for i in range(4)]
 		return out
@@ -187,6 +200,15 @@ class Driver:
 			saved_map = r.r16(FIELD_MAP)
 			target = force[(self.battle_no - 1) % len(force)]
 			self.setup("formation group: Field_Map_Index while the battle loads", FIELD_MAP, target, 2)
+		vehicle = self.sc.get("vehicle")
+		if vehicle:
+			self.setup("vehicle: Vehicle_Index while the battle loads and runs (the party aboard)", VEHICLE_INDEX, vehicle, 2)
+			if saved_map is None:
+				saved_map = r.r16(FIELD_MAP)
+				target = self.sc["vehicle_map"]
+				self.setup("vehicle formation group: Field_Map_Index while the battle loads (0 Motavia, 1 Dezolis)", FIELD_MAP, target, 2)
+			if "vehicle_bg" in self.sc:
+				self.setup("vehicle formation group: Mota_Battle_BG_Index", MOTA_BATTLE_BG, self.sc["vehicle_bg"])
 		bosses = self.sc.get("force_bosses")
 		if bosses:
 			n = bosses[(self.battle_no - 1) % len(bosses)]
@@ -211,7 +233,7 @@ class Driver:
 		self.log.write("battle_start", e, battle=self.battle_no, formation=r.block(FORMATION, 16).hex(),
 			priority=r.r8(PRIORITY), event_battle=r.r8(EVENT_BATTLE), battle_type=r.r8(BATTLE_TYPE), map=r.r16(FIELD_MAP),
 			party=self.party(), inventory=r.block(INVENTORY, 40).hex(), money=r.r32(MONEY), chars=chars, enemies=enemies,
-			forced_map=None if saved_map is None else target)
+			forced_map=None if saved_map is None else target, vehicle=r.r16(VEHICLE_INDEX))
 		prev_watch, prev_turn, prev_misc = self.watched(), None, None
 		t, prev_tot, idle, prev_state, priority = 0, 0, 0, None, 0
 		outcome = "timeout"
@@ -325,6 +347,36 @@ class Driver:
 				self.bar_presses = 0
 				self.press("B", 30)
 			return
+		if br2 == WAIT_VEHICLE_MAIN:
+			if self.plan is None or self.pending_slot != 0:
+				self.pending_slot = 0
+				self.plan = self.choose_vehicle()
+			want = {"attack": 0, "skill": 1, "run": 2}[self.plan["command"]]
+			cur = r.r16(MAIN_INDEX)
+			if cur != want:
+				self.press("D" if want > cur else "U")
+			else:
+				self.press("C", 20)
+				self.log.write("command", self.emu, menu="vehicle", plan=self.plan)
+				if self.plan["command"] == "run":
+					self.plan = None
+			return
+		if br2 == WAIT_VEHICLE_SKILLS:
+			if not self.plan or self.plan["command"] != "skill":
+				self.press("B", 20)
+				return
+			cur, want = r.r16(BAR_INDEX), self.plan["index"]
+			if cur != want and self.list_moves < 10:
+				self.list_moves += 1
+				self.press("D" if want > cur else "U")
+			elif self.list_tries < 3:
+				self.list_tries += 1
+				self.press("C", 30)
+			else:
+				self.log.write("command", self.emu, menu="refused", plan=self.plan)
+				self.plan = {"command": "attack"}
+				self.press("B", 30)
+			return
 		if br2 in (WAIT_ENEMY, WAIT_ALLY):
 			# the cursor's fighter is the target word of the member's command (1-5 party slots, 6-10 enemies)
 			want = (self.plan or {}).get("ally" if br2 == WAIT_ALLY else "enemy")
@@ -380,6 +432,28 @@ class Driver:
 		plan["ally"] = hurt[0] if hurt else None
 		return plan
 
+	def choose_vehicle(self):
+		"""The vehicle's command: attack, a skill with uses left (list index), or RUN."""
+		r = self.ram
+		self.bar_presses = self.list_moves = self.list_tries = self.target_moves = 0
+		uses = r.block(VEHICLE_STATS + 0x6A, 16)
+		mask = r.r8(VEHICLE_STATS + 0x62)
+		count = bin(mask).count("1")
+		weights = dict(self.sc.get("policy", {"attack": 1}))
+		usable = [i for i in range(count) if uses[2 * i]]
+		if not usable:
+			weights.pop("skill", None)
+		if self.rng.random() < self.sc.get("run", 0.0):
+			return {"command": "run"}
+		cmds, w = zip(*weights.items())
+		plan = {"command": self.rng.choices(cmds, w)[0]}
+		if plan["command"] == "skill":
+			wanted = self.sc.get("skill_weights")
+			plan["index"] = self.rng.choices(usable, [wanted[i] for i in usable])[0] if wanted else self.rng.choice(usable)
+		living = [i for i in range(4) if r.r16(ENEMY_STATS + 0x80 * i + 0x10) and r.s16(ENEMY_STATS + 0x80 * i + 0x0E) > 0]
+		plan["enemy"] = self.rng.choice(living) if living else None
+		return plan
+
 	def decide_reset(self):
 		self.keys, self.plan, self.pending_slot = [], None, None
 
@@ -426,6 +500,31 @@ SCENARIOS = {
 	"bosses": {"state": "motavia_trees", "walk": "LR", "battles": 46, "heal": True, "party": [10, 7, 9, 8, 3],
 		"force_bosses": [n for n in range(25) if n != 10],
 		"policy": {"attack": 3, "tech": 3, "skill": 2, "defend": 1}},
+	# Vehicle battles: Vehicle_Index set while a random battle on Motavia loads, so FillBattleStats builds the vehicle
+	# from VehicleData and Saved_Vehicle_Stats (its skill uses, as a new game sets them) and Battle_SetupEnemyData draws
+	# the vehicle formation group of the world map named (Dezolis: group $D; Motavia: 8, 9 or 10 by the background).
+	# One battle per state load: the field is not set up for the vehicle.
+	"vehicle_ice_digger": {"state": "motavia_trees", "walk": "LR", "battles": 60, "vehicle": 2, "vehicle_map": 1,
+		"policy": {"attack": 3, "skill": 2}},
+	"vehicle_ice_digger_nspher": {"state": "motavia_trees", "walk": "LR", "battles": 30, "vehicle": 2, "vehicle_map": 1,
+		"policy": {"skill": 1, "attack": 0.01}, "skill_weights": [0, 1]},
+	"vehicle_land_rover": {"state": "motavia_trees", "walk": "LR", "battles": 40, "vehicle": 1, "vehicle_map": 0,
+		"policy": {"attack": 3, "skill": 2}},
+	"vehicle_hydrofoil": {"state": "motavia_trees", "walk": "LR", "battles": 40, "vehicle": 3, "vehicle_map": 0,
+		"vehicle_bg": 3, "policy": {"attack": 3, "skill": 2}},
+	"vehicle_escape": {"state": "motavia_trees", "walk": "LR", "battles": 40, "vehicle": 2, "vehicle_map": 1, "run": 1.0,
+		"policy": {"attack": 1}},
+	# Level-ups above level 60: the level word set before each battle, experience one short of the next.
+	"levelup_high": {"state": "motavia_trees", "walk": "LR", "battles": 40, "heal": True, "exp_short": True,
+		"level_range": (60, 98), "party": [0, 1, 3, 9, 10], "policy": {"attack": 1}},
+	"levelup_high_b": {"state": "motavia_trees", "walk": "LR", "battles": 40, "heal": True, "exp_short": True,
+		"level_range": (60, 98), "party": [2, 4, 5, 6, 7], "policy": {"attack": 1}},
+	# The Carnivorous Tree (event battle 10: its trees stand up again) and Re-Faze (25, a scripted end): a capped number
+	# of rounds each, RUN now and then.
+	"boss_tree": {"state": "motavia_trees", "walk": "LR", "battles": 6, "heal": True, "party": [10, 7, 9, 8, 3],
+		"force_bosses": [10], "run": 0.08, "policy": {"attack": 3, "tech": 2, "skill": 1}},
+	"boss_refaze": {"state": "motavia_trees", "walk": "LR", "battles": 4, "heal": True, "party": [10, 7, 9, 8, 3],
+		"force_bosses": [25], "policy": {"attack": 3, "tech": 2, "skill": 1, "defend": 1}},
 	# The Igglanova (event battle) from the recipe's checkpoint.
 	"boss_igglanova": {"state": "boss_battle", "battles": 8, "already_in_battle": True,
 		"policy": {"attack": 3, "tech": 2, "defend": 1}},
@@ -449,7 +548,7 @@ def run_scenario(emu, name, sc, args, rom_bytes):
 	drv = Driver(emu, log, sc, rng)
 	total = args.battles or sc["battles"]
 	restarts = 0
-	while drv.battle_no < total and restarts < 20:
+	while drv.battle_no < total and restarts < (total + 20 if sc.get("vehicle") else 20):
 		emu.load_state(STATES / f"{sc['state']}.state")
 		drv.decide_reset()
 		log.write("load", emu, state=sc["state"], restart=restarts)
@@ -475,6 +574,13 @@ def run_scenario(emu, name, sc, args, rom_bytes):
 			if sc.get("kit"):
 				for i, item in enumerate(sc["kit"]):
 					drv.setup(f"inventory slot {i} (shop)", INVENTORY + i, item)
+			if sc.get("level_range"):
+				# a level from the range (the level word only: the level-up the next win runs writes every stat from the
+				# table), so the next level-up is checked above level 60
+				for c in drv.party():
+					if c < 11:
+						level = rng.randint(*sc["level_range"])
+						drv.setup(f"{c} level {level} (high level-up)", CHAR_STATS + 0x80 * c + 0x08, level, 2)
 			if sc.get("exp_short"):
 				for c in drv.party():
 					if c < 11:
@@ -487,7 +593,8 @@ def run_scenario(emu, name, sc, args, rom_bytes):
 				break
 			alive = drv.battle()
 			drv.decide_reset()
-			if sc.get("already_in_battle"):
+			if sc.get("already_in_battle") or sc.get("vehicle"):
+				# aboard the field would need the vehicle's own map objects: start again from the state
 				break
 		restarts += 1
 	log.f.close()

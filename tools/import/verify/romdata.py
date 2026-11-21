@@ -11,6 +11,8 @@ not values.
     SkillData        $2A9D28  8 bytes (id 1 first), loc_2836: effect, attack stat ($80 flag), target, power, ...
     InventoryData    $2A8E28  22 bytes (id 1 first), Battle_GetItemValue
     CharLevelTablePtrs $4074  per character: join level word, table pointer; rows of 22 bytes from join + 1
+    VehicleData      $2855E2  26 bytes (Land Rover first), FillBattleStats (loc_77AE)
+    VehicleSkillData $285670  8 bytes (id 1 first), loc_2812, read like SkillData
 """
 import re
 from collections import Counter
@@ -22,6 +24,10 @@ TECH_DATA, TECH_COUNT = 0x2A9BE8, 40
 SKILL_DATA, SKILL_COUNT = 0x2A9D28, 54
 INVENTORY_DATA, ITEM_COUNT = 0x2A8E28, 160
 LEVEL_TABLE_POINTERS = 0x4074
+VEHICLE_DATA, VEHICLE_SKILL_DATA = 0x2855E2, 0x285670
+VEHICLE_IDS = {1: "land_rover", 2: "ice_digger", 3: "hydrofoil"}
+# VehicleAttackNames (the US build's names)
+VEHICLE_SKILL_NAMES = ["CLUSTER", "GRAVITN", "TH.GRID", "X-BURST", "NAPALM", "NOTHING", "N-SPHER", "NOTHING"]
 ENEMY_NAMES, ITEM_NAMES = 0x280D42, 0x2AAFB4
 BOSS_NAMES = {129: "CARNIVOROUS TREE", 130: "DARK FORCE", 131: "DARK FORCE", 132: "DARK FORCE",
 	133: "PROFOUND DARKNESS", 134: "PROFOUND DARKNESS", 135: "PROFOUND DARKNESS"}
@@ -82,6 +88,16 @@ class Rom:
 		self.enemy_skills = {i + 1: row8(d[ENEMY_SKILL_DATA + 8 * i:ENEMY_SKILL_DATA + 8 * i + 8])
 			for i in range(ENEMY_SKILL_COUNT)}
 		self.items = {i + 1: self.item(i + 1) for i in range(ITEM_COUNT)}
+		self.vehicle_skill_ids = dict(zip(range(1, 9), unique_ids(VEHICLE_SKILL_NAMES, "vehicle_")))
+		self.vehicle_skills = {i + 1: row8(d[VEHICLE_SKILL_DATA + 8 * i:VEHICLE_SKILL_DATA + 8 * i + 8]) for i in range(8)}
+
+	def vehicle(self, index):
+		"""VehicleData as FillBattleStats copies it into Vehicle_Stats."""
+		r = self.d[VEHICLE_DATA + 26 * (index - 1):VEHICLE_DATA + 26 * index]
+		mask = r[23]
+		return {"hp": r[0] << 8 | r[1], "strength_byte": r[2], "mental": r[3], "agility": r[4], "dexterity": r[5],
+			"attack": r[6], "defense": r[7], "magic_defense": r[8], "props": list(r[9:23]),
+			"skills": [k + 1 for k in range(8) if mask >> k & 1], "uses": list(r[24:24 + bin(mask).count("1")])}
 
 	def names(self, offset, count):
 		out = []

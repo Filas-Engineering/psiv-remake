@@ -86,15 +86,23 @@ def rom_heal(stat, power, spread):
 	return low >> 1
 
 
-def remake_damage(attack, defense, bonus, affinity, spread, divisor):
+def remake_damage(attack, defense, bonus, affinity, spread, divisor, wrap=False, floor=False):
+	"""formulas::damage with rules.json's damage_wraparound and immune_min_damage."""
 	if affinity <= 0:
-		return 0
-	raw = attack * spread // 64 + attack + bonus * 2
-	return max(1, min(999, raw * affinity // divisor - defense))
+		return 1 if floor else 0
+	scaled = attack * spread % 65536 // 64 if wrap else attack * spread // 64
+	return max(1, min(999, (scaled + attack + bonus * 2) * affinity // divisor - defense))
 
 
 def remake_heal(power, mental, spread):
 	return (mental * spread // 64 + mental + power * 2) // 2
+
+
+def scaled_stat(value, eff):
+	"""The attacking stat a damage effect uses: stat * stat_permille / 1000 (stat_percent is ten times coarser)."""
+	if "stat_permille" in eff:
+		return value * eff["stat_permille"] // 1000
+	return value * eff.get("stat_percent", 100) * 10 // 1000
 
 
 # The spread is 8 plus sixteen rolls of 0 to 7.
@@ -135,10 +143,12 @@ def classify(term):
 	t = term or ""
 	if "harness" in t or "unexplained" in t:
 		return "harness / unexplained"
+	if "original bug" in t and "data" not in t:
+		return "original bug"
 	if ": data" in t or "not converted" in t or "stat_percent rounds" in t or "per-enemy copy misses" in t:
 		return "converter"
 	if any(k in t for k in ("immune", "critical bonus", "Defend", "item heal", "item damage", "status roll", "target stat",
-			"user stat", "property read", "wraps", "formula", "the original makes no roll")):
+			"user stat", "property read", "wraps", "formula", "the original makes no roll", "loader requires", "before the defender's turn")):
 		return "engine"
 	if "pre-level-up" in t or "keeps the stats" in t or "changed in battle" in t:
 		return "original quirk / not compared"
@@ -181,6 +191,33 @@ class Data:
 		self.defended = self.rules.get("defend_affinity", 25 * self.divisor // 100)
 		self.defend_elements = self.rules.get("defend_elements")
 		self.defend_elemental = self.rules.get("defend_elemental", False)
+		# rules.json options that follow the ROM's arithmetic (core/README.md, rules.json)
+		self.defend_from_turn = self.rules.get("defend_timing", "round") == "turn"
+		self.immune_floor = self.rules.get("immune_min_damage", False)
+		self.critical_low_byte = self.rules.get("critical_bonus", "quarter") == "low_byte"
+		self.wrap = self.rules.get("damage_wraparound", False)
+		self.escape_first_round = self.rules.get("escape_party_first_round", False)
+		self.target_weights = {int(k): v for k, v in self.rules.get("target_weights", {}).items()}
+		self.stat_wraparound = set(self.rules.get("stat_wraparound", []))
+		self.vehicles = {v["id"]: v for v in party.get("vehicles", [])}
+
+	def defends(self, element):
+		"""BattleRules::defends: the hits Defend reaches."""
+		if self.defend_elements is not None:
+			return (element or "none") in self.defend_elements
+		return element is None or self.defend_elemental
+
+	def critical_bonus(self, attack):
+		return attack % 256 // 4 if self.critical_low_byte else attack // 4
+
+	def damage(self, attack, defense, bonus, affinity, spread):
+		return remake_damage(attack, defense, bonus, affinity, spread, self.divisor, self.wrap, self.immune_floor)
+
+	def foe_weights(self, n):
+		"""The remake's foe draw over n living members, in party order."""
+		if n in self.target_weights:
+			return [w / 256 for w in self.target_weights[n]]
+		return [(n - j) / (n * (n + 1) / 2) for j in range(n)]
 
 
 class Analysis:
@@ -211,6 +248,11 @@ class Analysis:
 		addr = int.from_bytes(fighters[0x40 * (idx - 1) + 4:0x40 * (idx - 1) + 8], "big") & 0xFFFF
 		if not addr:
 			return None
+		if addr == 0x4700 and "vehicle" in turn["chars"]:
+			# aboard: fighter 1 is the vehicle (Vehicle_Stats, FillBattleStats)
+			vid = romdata.VEHICLE_IDS.get(self.vehicle_index)
+			return {"side": "party", "vehicle": True, "blk": block(turn["chars"]["vehicle"]), "name": vid, "fresh": None,
+				"remake": self.probe.ask(f"vehicle {vid}") if vid else {"error": "no vehicle"}}
 		if addr >= 0xF500:
 			cid = (addr - 0xF500) // 0x80
 			if str(cid) not in turn["chars"]:
@@ -259,12 +301,19 @@ class Analysis:
 		return f"{label}: data"
 
 	def affinity(self, target, element, defending):
-		aff = target["remake"].get("affinities", {}).get(element, self.data.divisor) if element else self.data.neutral
-		if defending:
-			listed = self.data.defend_elements
-			if element is None or (listed is not None and element in listed) or (listed is None and self.data.defend_elemental):
-				aff = min(aff, self.data.defended) if element else self.data.defended
-		return aff
+		"""Battle::elementAffinity, or the elementless hit's: Defend holds the hits rules.json's defend_elements name."""
+		d = self.data
+		if element is None:
+			return d.defended if defending and d.defends(None) else d.neutral
+		aff = target["remake"].get("affinities", {}).get(element, d.divisor)
+		return min(aff, d.defended) if defending and d.defends(element) else aff
+
+	def remake_defending(self, defending):
+		"""Whether the remake's defender holds Defend at this hit: from its own turn with defend_timing turn, else for
+		the whole round."""
+		if not defending.get("command"):
+			return False
+		return defending.get("acted", False) if self.data.defend_from_turn else True
 
 	# --- events --------------------------------------------------------------
 	def add(self, kind, ok, **fields):
@@ -392,15 +441,17 @@ class Analysis:
 			diffs = []
 			for crit in (False, True):
 				b_rom = (atk & 0xFF) >> 2 if crit else 0
-				b_rem = min(999, atk) // 4 if crit else 0
+				b_rem = self.data.critical_bonus(min(999, atk)) if crit else 0
 				m_rom = sum(p * rom_damage(atk, 0, 2, b_rom, s) for s, p in SPREAD_P.items())
-				m_rem = sum(p * remake_damage(min(999, atk), 0, b_rem, 100, s, div) for s, p in SPREAD_P.items())
+				m_rem = sum(p * self.data.damage(min(999, atk), 0, b_rem, div // 2, s) for s, p in SPREAD_P.items())
 				diffs.append((round(m_rom, 1), round(m_rem, 1)))
 			terms = []
-			if atk * 120 > 0xFFFF:
+			if atk * 120 > 0xFFFF and not self.data.wrap:
 				terms.append("spread x attack overflows the 68000 word: the original wraps")
-			if diffs[1][0] != diffs[1][1]:
+			if diffs[1][0] != diffs[1][1] and not self.data.critical_low_byte:
 				terms.append("critical bonus: the original takes the attack's low byte / 4")
+			if diffs[0][0] != diffs[0][1] or diffs[1][0] != diffs[1][1]:
+				terms.append(f"formula: means at defense 0 differ (normal {diffs[0]}, critical {diffs[1]})")
 			if atk > 999:
 				terms.append("attack above 999: the conversion clamps")
 			self.add("enemy attack range", diffs[0][0] == diffs[0][1] and diffs[1][0] == diffs[1][1], enemy=eid, attack=atk,
@@ -437,11 +488,15 @@ class Analysis:
 	# --- logs ----------------------------------------------------------------
 	def battles(self, path):
 		cur = None
+		pending = []
 		for line in path.open():
 			d = json.loads(line)
 			k = d["kind"]
+			if k == "setup":
+				pending.append(d)
 			if k == "battle_start":
-				cur = {"start": d, "party": d["party"], "turns": [], "commands": [], "setup": [], "scenario": path.stem}
+				cur = {"start": d, "party": d["party"], "turns": [], "commands": [], "setup": pending, "scenario": path.stem}
+				pending = []
 			elif cur is None:
 				continue
 			elif k == "turn":
@@ -459,17 +514,36 @@ class Analysis:
 
 	def analyze_battle(self, b):
 		start = b["start"]
+		self.vehicle_index = start.get("vehicle", 0)
 		self.stats["battles"] += 1
 		self.formation_check(b)
+		if any("high level-up" in x["what"] for x in b["setup"]):
+			# the level word was written without its stats: only the level-up the game then runs is compared
+			self.stats["battles with a level written (level-up only)"] += 1
+			self.end_checks(b)
+			return
 		self.party_stats_check(b)
 		self.opening_check(b)
-		runs = [c for c in b["commands"] if c.get("menu") == "main" and c.get("choice") == "run"]
+		runs = [c for c in b["commands"] if c.get("menu") == "main" and c.get("choice") == "run"
+			or c.get("menu") == "vehicle" and (c.get("plan") or {}).get("command") == "run"]
 		key = (b["scenario"], start["battle"])
 		for i, c in enumerate(start["party"]):
 			if c < 11:
 				self.last_tp[key + (i,)] = block(start["chars"][str(c)])["tp"]
+		acted, last_turn = set(), 0
+		# a Defend in the round a battle ends is never undone (Battle_RestoreStatsAtTurnEnd does not run, FillBattleStats
+		# does not reset the physical property), so it holds through the next battle's first round
+		b["carried_defend"] = self.carried_defend.get(b["scenario"], set())
+		if b["turns"]:
+			last = bytes.fromhex(b["turns"][-1]["rec"]["commands"])
+			self.carried_defend[b["scenario"]] = {start["party"][i] for i in range(5) if last[4 * i] == CMD_DEFEND}
 		for t in b["turns"]:
-			self.turn(b, t)
+			# Turn ($4140) counts from 1 each round
+			if t["rec"]["turn"] <= last_turn:
+				acted = set()
+			last_turn = t["rec"]["turn"]
+			self.turn(b, t, acted)
+			acted.add(t["rec"]["actor"])
 			if t["changes"]:
 				for slot, v in enumerate(t["changes"][-1]["values"][:5]):
 					if v:
@@ -536,6 +610,7 @@ class Analysis:
 
 	seen_members = set()
 	seen_enemy_skills = set()
+	carried_defend = {}
 
 	def opening_check(self, b):
 		start = b["start"]
@@ -544,13 +619,21 @@ class Analysis:
 		f = bytes.fromhex(start["formation"])
 		agis = [block(start["chars"][str(c)]) for c in start["party"] if c < 11]
 		agi = max((x["agility"] if x["agility"] < 128 else 0) for x in agis if not x["status"] & 0x44)
-		pf, pn, ps = chance_outcomes(agi, f[0], 2, 12, 116)
 		pr = b["end"].get("priority", start["priority"])
 		# the remake's highest living party agility from its own stats
 		ragi = max(self.member(c, block(start["chars"][str(c)]))[0]["agility"] for c in start["party"] if c < 11)
+		suffix = ""
+		if "vehicle" in start["chars"]:
+			# aboard, the members' agility against the vehicle's: both reported, the members' kept as the reference
+			suffix = " (vehicle battle)"
+			vagi = block(start["chars"]["vehicle"])["agility"]
+			pvf, _, pvs = chance_outcomes(vagi, f[0], 2, 12, 116)
+			self.rate("opening: enemy first, by the vehicle's agility (vehicle battle)", pr == 0xFF, pvf, pvf)
+			self.rate("opening: party first, by the vehicle's agility (vehicle battle)", pr == 1, pvs, pvs)
+		pf, pn, ps = chance_outcomes(agi, f[0], 2, 12, 116)
 		rf, rn, rs = chance_outcomes(ragi, b.get("encounter", {}).get("awareness", f[0]), 2, 12, 116)
-		self.rate("opening: enemy first (ambush)", pr == 0xFF, pf, rf)
-		self.rate("opening: party first", pr == 1, ps, rs)
+		self.rate("opening: enemy first (ambush)" + suffix, pr == 0xFF, pf, rf)
+		self.rate("opening: party first" + suffix, pr == 1, ps, rs)
 
 	def escape_check(self, b, runs):
 		if not runs:
@@ -562,6 +645,9 @@ class Analysis:
 		# one RUN per round until it works: the first is the one with the start's numbers
 		agi = max(block(start["chars"][str(c)])["agility"] for c in start["party"] if c < 11)
 		ragi = max(self.member(c, block(start["chars"][str(c)]))[0]["agility"] for c in start["party"] if c < 11)
+		if "vehicle" in start["chars"]:
+			# the remake's escape reads the vehicle's agility (members aboard do not count)
+			ragi = self.probe.ask(f"vehicle {romdata.VEHICLE_IDS[start['vehicle']]}")["agility"]
 		rating = f[1]
 		priority = end.get("priority", start["priority"])
 		p_rom = 1.0 if priority == 1 else (0.0 if rating >= 0xF0 else 1 - sum(
@@ -569,9 +655,16 @@ class Analysis:
 		enc = b.get("encounter") or {}
 		rr = enc.get("escape_rating", rating)
 		p_remake = 0.0 if rr >= 240 else 1 - sum(1 for roll in range(64) if (roll + ragi - rr) * 2 <= 40) / 64
+		if priority == 1 and self.data.escape_first_round:
+			p_remake = 1.0
 		success_first = escaped and len(runs) == 1
-		self.rate("escape: first RUN succeeds" + (" (party first)" if priority == 1 else ""), success_first,
-			p_rom, p_remake)
+		suffix = " (party first)" if priority == 1 else ""
+		if "vehicle" in start["chars"]:
+			vagi = block(start["chars"]["vehicle"])["agility"]
+			p_rom = 1.0 if priority == 1 else (0.0 if rating >= 0xF0 else 1 - sum(
+				1 for roll in range(64) if (roll + vagi - rating) * 2 <= 40) / 64)
+			suffix += " (vehicle battle, by the vehicle's agility)"
+		self.rate("escape: first RUN succeeds" + suffix, success_first, p_rom, p_remake)
 
 	def end_checks(self, b):
 		start, end = b["start"], b["end"]
@@ -630,6 +723,10 @@ class Analysis:
 			elif block(end["chars_last_frame"][str(c)])["status"] & 0x44:
 				continue
 			living.append(c)
+		if "vehicle" in start["chars"]:
+			# aboard: the members not defeated share half the experience (the remake's rewards() halves it too)
+			living = [c for c in party if not block(end["chars_last_frame"][str(c)])["status"] & 0x44]
+			r_exp //= 2
 		for c in party:
 			got = after[c]["exp"] - before[c]["exp"]
 			want = r_exp // max(1, len(living)) if c in living else 0
@@ -657,7 +754,7 @@ class Analysis:
 		diff = {k: (v, ls.get(k)) for k, v in ram.items() if v != ls.get(k)}
 		learned = set(after["techs"]) - set(before["techs"])
 		learned_s = set(after["skills"]) - set(before["skills"])
-		got = {self.rom.tech_ids[t] for t in learned} | {self.rom.skill_ids[s] for s in learned_s}
+		got = {self.rom.tech_ids.get(t, f"tech id {t}") for t in learned} | {self.rom.skill_ids.get(s, f"skill id {s}") for s in learned_s}
 		want = {l["ability"] for l in ch.get("learns", []) if before["level"] < l["level"] <= after["level"]}
 		if got != want:
 			diff["learned"] = (sorted(got), sorted(want))
@@ -665,7 +762,7 @@ class Analysis:
 			diff=diff, term=", ".join(f"{k}: data" for k in diff))
 
 	# --- one turn ------------------------------------------------------------
-	def turn(self, b, t):
+	def turn(self, b, t, acted=()):
 		rec = t["rec"]
 		if not t["changes"]:
 			return
@@ -689,7 +786,9 @@ class Analysis:
 				raw = bytes.fromhex(v)
 				post[slot] = {"hp": sx16(raw[0] << 8 | raw[1]), "tp": raw[4] << 8 | raw[5], "status": raw[8], "raw": raw}
 		side_party = actor <= 5
-		if side_party:
+		if side_party and A.get("vehicle"):
+			kind = {6: "vehicle attack", 7: "vehicle skill"}.get(cmd, f"vehicle command {cmd}")
+		elif side_party:
 			kind = {CMD_ATTACK: "attack", CMD_TECH: "technique", CMD_SKILL: "skill", CMD_ITEM: "item", CMD_DEFEND: "defend"}.get(cmd, f"command {cmd}")
 		else:
 			kind = "enemy attack" if ability == 0 else "enemy skill"
@@ -705,14 +804,18 @@ class Analysis:
 			row = self.rom.enemy_skills.get(ability)
 		elif kind == "item":
 			row = self.rom.items.get(cid)
+		elif kind == "vehicle skill":
+			row = self.rom.vehicle_skills.get(cid)
 		# targets: damage reads the hit flags this turn set; a heal or a status only names its target
-		if kind in ("attack", "enemy attack"):
+		if kind in ("attack", "enemy attack", "vehicle attack"):
 			if rec["target"] > 0:
 				attacked = [rec["target"]]
 			else:
 				attacked = [i for i in (range(6, 10) if side_party else range(1, 6)) if self.alive(b, rec, i)]
 		elif row and row["effect"] in DAMAGE_EFFECTS:
 			attacked = [i for i in range(1, 10) if hits[i - 1] != 0xFF]
+		elif row and row.get("target", 0) & 0x0F == 3:
+			attacked = [actor]
 		elif rec["target"] > 0:
 			attacked = [rec["target"]]
 		else:
@@ -730,19 +833,21 @@ class Analysis:
 			ctx = {"scenario": b["scenario"], "battle": b["start"]["battle"], "turn": rec["turn"], "actor": A["name"],
 				"target": T["name"], "frame": rec["frame"]}
 			# Defend works from the defender's own turn: its physical property is 1 in RAM from then on
-			defending = {"command": idx in defend_cmd, "effective": T["side"] == "party" and T["blk"]["props"][0] < T["blk"]["props_low"][0]}
+			defending = {"command": idx in defend_cmd, "acted": idx in acted,
+				"effective": T["side"] == "party" and T["blk"]["props"][0] < T["blk"]["props_low"][0],
+				"carried": T["side"] == "party" and T.get("cid") in b.get("carried_defend", ())}
 			if kind == "enemy attack" and rec["target"] > 0:
 				living = [i for i in range(1, 6) if self.alive(b, rec, i)]
 				if idx in living and len(living) >= 2:
 					n, k = len(living), living.index(idx)
-					rem = [(n - j) / (n * (n + 1) / 2) for j in range(n)]
+					rem = self.data.foe_weights(n)
 					for j in range(n):
 						self.rate(f"enemy foe: member {j + 1} of {n} living", k == j, target_probs(n)[j], rem[j])
-			if kind in ("attack", "enemy attack"):
+			if kind in ("attack", "enemy attack", "vehicle attack"):
 				self.physical(ctx, A, T, flag, value, multi=rec["target"] < 0, defending=defending)
-			elif kind in ("technique", "skill", "enemy skill"):
-				self.ability_event(ctx, A, T, {"technique": "technique", "skill": "skill", "enemy skill": "enemy"}[kind],
-					cid if side_party else ability, flag, value, defending, post.get(slot))
+			elif kind in ("technique", "skill", "enemy skill", "vehicle skill"):
+				self.ability_event(ctx, A, T, {"technique": "technique", "skill": "skill", "enemy skill": "enemy",
+					"vehicle skill": "vehicle"}[kind], cid if side_party else ability, flag, value, defending, post.get(slot))
 			elif kind == "item":
 				self.item_event(ctx, A, T, cid, flag, value, post.get(slot))
 			pre_status = T["blk"]["status"]
@@ -761,18 +866,27 @@ class Analysis:
 		# hit and critical: dexterity against agility, factor 2, miss at 8 or below, critical above 116
 		pf, pn, ps = chance_outcomes(a["dexterity"], t["agility"], 2, 8, 116)
 		rf, rn, rs = chance_outcomes(ra.get("dexterity", 0) + ra.get("critical", 0), rt.get("agility", 0) + rt.get("evasion", 0), 2, 8, 116)
-		self.rate(f"{side} basic attack: miss", flag == 0xFF, pf, rf)
-		if not multi:
-			self.rate(f"{side} basic attack: critical (single target)", flag == 1, ps, rs)
 		terms = [x for x in (self.stat_term(A, "dexterity", ra.get("dexterity"), "dexterity"),
 			self.stat_term(T, "agility", rt.get("agility"), "agility")) if x]
-		self.add(f"hit roll inputs ({side})", not [x for x in terms if "data" in x], **ctx,
+		# rates only where both sides roll with the same stats (a stale or changed stat is not the formula's doing)
+		# a weapon that reaches a group leaves the other enemies at $FF too, so misses count on single targets only
+		if not terms and not multi:
+			self.rate(f"{side} basic attack: miss (single target)", flag == 0xFF, pf, rf)
+			self.rate(f"{side} basic attack: critical (single target)", flag == 1, ps, rs)
+		self.add(f"hit roll inputs ({side})", not [x for x in terms if "data" in x], **ctx, flag=flag, multi=multi,
+			p_miss=round(pf, 4),
 			ram={"dexterity": a["dexterity"], "agility": t["agility"]}, remake={"dexterity": ra.get("dexterity"),
 			"agility": rt.get("agility")}, term=", ".join(terms))
 		if flag == 0xFF:
 			return
 		# the reference inputs, as Character_DamageEnemy / Enemy_DamageCharacter read them
-		if side == "party":
+		if A.get("vehicle"):
+			# command 6 (loc_280A): the target's energy property is the factor
+			factor = t["props"][1]
+			eff = next((e for e in self.data.abilities.get(ra.get("basic_attack"), {}).get("effects", [])
+				if e["type"] == "physical_damage"), {})
+			element = eff.get("element")
+		elif side == "party":
 			facs = [t["props"][self.rom.items[i]["attack_element"] - 1] for i in a["equipment"][:2]
 				if i and 1 <= self.rom.items[i]["attack_element"] <= 14]
 			factor = max(facs) if facs else 0
@@ -784,8 +898,8 @@ class Analysis:
 		bonus = (a["attack"] & 0xFF) >> 2 if flag == 1 else 0
 		ram_in = {"attack": a["attack"], "defense": t["defense"], "factor": factor, "bonus": bonus}
 		r_atk = ra.get("strength", 0)
-		rem_in = {"attack": r_atk, "defense": rt.get("defense", 0), "affinity": self.affinity(T, element, defending["command"]),
-			"bonus": r_atk // 4 if flag == 1 else 0}
+		rem_in = {"attack": r_atk, "defense": rt.get("defense", 0), "affinity": self.affinity(T, element, self.remake_defending(defending)),
+			"bonus": self.data.critical_bonus(r_atk) if flag == 1 else 0}
 		self.damage_event(f"physical damage ({side})", ctx, A, T, ram_in, rem_in, value, defending,
 			stats=("attack", "defense"))
 
@@ -799,11 +913,12 @@ class Analysis:
 			return
 		self.spreads.append((spreads[0], spreads[-1]))
 		# the remake's formula fed the original's inputs (affinity on the remake's scale)
-		same = sorted({remake_damage(ram_in["attack"], ram_in["defense"], ram_in["bonus"], f * div // 4, s, div) for s in spreads})
-		rem = sorted({remake_damage(rem_in["attack"], rem_in["defense"], rem_in["bonus"], rem_in["affinity"], s, div) for s in spreads})
+		D = self.data
+		same = sorted({D.damage(ram_in["attack"], ram_in["defense"], ram_in["bonus"], f * div // 4, s) for s in spreads})
+		rem = sorted({D.damage(rem_in["attack"], rem_in["defense"], rem_in["bonus"], rem_in["affinity"], s) for s in spreads})
 		terms = []
 		if same != [value]:
-			if f == 0 and value == 1:
+			if f == 0 and value == 1 and not D.immune_floor:
 				terms.append("immune: the original's minimum of 1 also applies at property 0, the remake deals 0")
 			else:
 				terms.append("formula (remake's formula on the original's inputs gives %s)" % same)
@@ -819,20 +934,26 @@ class Analysis:
 		if not stats and rem_in["defense"] != ram_in["defense"]:
 			terms.append("defense: data")
 		if rem_in["bonus"] != ram_in["bonus"]:
-			if ram_in["bonus"] == (ram_in["attack"] & 0xFF) >> 2 and rem_in["bonus"] == rem_in["attack"] // 4:
-				terms.append("critical bonus: the original takes the attack's low byte / 4")
+			if ram_in["bonus"] == (ram_in["attack"] & 0xFF) >> 2 and rem_in["bonus"] == self.data.critical_bonus(rem_in["attack"]):
+				if not self.data.critical_low_byte and rem_in["attack"] % 256 // 4 != rem_in["attack"] // 4:
+					terms.append("critical bonus: the original takes the attack's low byte / 4")
+				# otherwise the attack differs and is reported on its own
 			else:
 				terms.append("bonus (power): data")
 		if rem_in["affinity"] * 4 != f * div:
 			if defending.get("command") and not defending.get("effective") and rem_in["affinity"] == self.data.defended:
 				terms.append("affinity: Defend not yet in effect (the defender acts later in the round)")
-			elif defending.get("effective") and f == 1 and rem_in["affinity"] != self.data.defended:
+			elif defending.get("effective") and not defending.get("command") and f == 1 and defending.get("carried"):
+				terms.append("affinity: original bug: a Defend from the round the previous battle ended in still holds")
+			elif defending.get("effective") and not defending.get("command") and f == 1:
 				terms.append("affinity: physical property 1 with no Defend command this round (unexplained)")
+			elif defending.get("effective") and defending.get("command") and not self.remake_defending(defending):
+				terms.append("affinity: the original's Defend is in effect before the defender's turn in the round order")
 			else:
 				terms.append(f"affinity: data ({f * div // 4} vs {rem_in['affinity']})")
 		data_ok = not [x for x in terms if "data" in x or "formula" in x or "immune" in x]
 		mean_rom = sum(p * rom_damage(ram_in["attack"], ram_in["defense"], f, ram_in["bonus"], s) for s, p in SPREAD_P.items())
-		mean_rem = sum(p * remake_damage(rem_in["attack"], rem_in["defense"], rem_in["bonus"], rem_in["affinity"], s, div)
+		mean_rem = sum(p * D.damage(rem_in["attack"], rem_in["defense"], rem_in["bonus"], rem_in["affinity"], s)
 			for s, p in SPREAD_P.items())
 		self.add(kind, rem == [value] and data_ok, **ctx, observed=value, spreads=(spreads[0], spreads[-1]),
 			remake_at_spreads=rem, ram=ram_in, remake=rem_in, mean_rom=round(mean_rom, 2), mean_remake=round(mean_rem, 2),
@@ -840,8 +961,8 @@ class Analysis:
 
 	def ability_event(self, ctx, A, T, source, aid, flag, value, defending, post):
 		rom = self.rom
-		row = {"technique": rom.techs, "skill": rom.skills, "enemy": rom.enemy_skills}[source].get(aid)
-		name = {"technique": rom.tech_ids, "skill": rom.skill_ids, "enemy": rom.enemy_skill_ids}[source].get(aid)
+		row = {"technique": rom.techs, "skill": rom.skills, "enemy": rom.enemy_skills, "vehicle": rom.vehicle_skills}[source].get(aid)
+		name = {"technique": rom.tech_ids, "skill": rom.skill_ids, "enemy": rom.enemy_skill_ids, "vehicle": rom.vehicle_skill_ids}[source].get(aid)
 		if not row:
 			return
 		ctx = dict(ctx, ability=name)
@@ -884,24 +1005,25 @@ class Analysis:
 			if element == "weapon":
 				element = A["remake"].get("attack_element") or None
 			r_def_name = "defense" if eff["type"] == "physical_damage" else "magic_defense"
-			# stat_percent: the core attacks with stat * percent / 100 (the converter's per-enemy strength-byte copies)
-			rem_in = {"attack": A["remake"].get(stat, 0) * eff.get("stat_percent", 100) // 100, "defense": T["remake"].get(r_def_name, 0),
-				"affinity": self.affinity(T, element, defending["command"]), "bonus": eff.get("power", 0)}
+			# stat_permille: the core attacks with stat * permille / 1000 (the converter's strength-byte copies)
+			scaled = "stat_permille" in eff or "stat_percent" in eff
+			rem_in = {"attack": scaled_stat(A["remake"].get(stat, 0), eff), "defense": T["remake"].get(r_def_name, 0),
+				"affinity": self.affinity(T, element, self.remake_defending(defending)), "bonus": eff.get("power", 0)}
 			# the stat the original reads must be the stat the remake reads
-			stat_ok = self.REMAKE_STAT.get(atk_stat) == stat or "stat_percent" in eff
+			stat_ok = self.REMAKE_STAT.get(atk_stat) == stat or scaled
 			terms_extra = []
 			if not stat_ok:
 				terms_extra.append(f"attack stat: data (original {atk_stat}, remake {stat})")
 			if def_stat != r_def_name:
 				terms_extra.append(f"defense stat: the original subtracts {def_stat}, the remake {r_def_name}")
 			ram_attack_stat = atk_stat if atk_stat in self.UNMOD else None
-			if "stat_percent" in eff:
+			if scaled:
 				ram_attack_stat = None
 				if rem_in["attack"] != ram_in["attack"]:
-					terms_extra.append(f"attack: stat_percent rounds ({ram_in['attack']} vs {rem_in['attack']})")
+					terms_extra.append(f"attack: stat_permille gives {rem_in['attack']}, the original {ram_in['attack']}: data")
 			self.damage_event(f"{source} damage", ctx, A, T, ram_in, rem_in, value, defending,
 				stats=(ram_attack_stat if stat_ok else None, def_stat if def_stat == r_def_name and def_stat in self.UNMOD else None))
-			if source == "enemy" and atk_stat == "strength_byte" and conv["id"].endswith("_" + A["name"]) and "stat_percent" not in eff:
+			if source == "enemy" and atk_stat == "strength_byte" and conv["id"].endswith("_" + A["name"]) and not scaled:
 				# the converter's per-enemy copy: the closest core stat below the strength byte, the rest in the power,
 				# so the mean matches and the spread does not
 				ev = self.events[-1]
@@ -927,26 +1049,29 @@ class Analysis:
 			if not post or value <= 0:
 				return
 			stat = a["mental"] if source == "technique" else stat_of(a, row["stat"])
-			spreads = [s for s in range(8, 121) if rom_heal(stat, row["power"], s) == value]
+			capped = post["hp"] == (post["raw"][2] << 8 | post["raw"][3])
+			spreads = [s for s in range(8, 121) if rom_heal(stat, row["power"], s) == value or capped and rom_heal(stat, row["power"], s) > value]
 			eff = next((e for e in (conv or {}).get("effects", []) if e["type"] == "heal"), None)
 			r_stat_name = "mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "mental")
 			r_stat = A["remake"].get(r_stat_name, 0)
-			rem = sorted({remake_heal(eff["power"], r_stat, s) for s in spreads}) if eff else []
-			same = sorted({remake_heal(row["power"], stat, s) for s in spreads})
+			rem = sorted({min(value, remake_heal(eff["power"], r_stat, s)) if capped else remake_heal(eff["power"], r_stat, s)
+				for s in spreads}) if eff else []
+			same = sorted({min(value, remake_heal(row["power"], stat, s)) if capped else remake_heal(row["power"], stat, s) for s in spreads})
 			terms = []
 			if not spreads:
 				terms.append("harness: no spread gives the observed heal")
 			elif same != [value]:
 				terms.append("formula")
 			if eff and eff["power"] != row["power"]:
-				terms.append(f"power: data ({row['power']} vs {eff['power']})")
+				terms.append("heal power 0: core's loader requires at least 1" if row["power"] == 0 and eff["power"] == 1
+					else f"power: data ({row['power']} vs {eff['power']})")
 			if self.REMAKE_STAT.get(atk_stat) != r_stat_name:
 				terms.append(f"heal stat: data (original {atk_stat}, remake {r_stat_name})")
 			elif r_stat != stat:
 				term = self.stat_term(A, atk_stat, r_stat, "heal stat") if atk_stat in self.UNMOD else "heal stat"
 				terms.append(term)
 			ok = bool(spreads) and rem == [value]
-			self.add(f"{source} heal", ok or not [x for x in terms if "data" in x or "formula" in x or "harness" in x], **ctx,
+			self.add(f"{source} heal", ok or not [x for x in terms if "data" in x or "formula" in x or "harness" in x or "loader" in x], **ctx,
 				observed=value, ram={"stat": stat, "power": row["power"]}, remake={"stat": r_stat, "power": eff and eff["power"]},
 				remake_at_spreads=rem, term=", ".join(x for x in terms if x))
 		elif row["effect"] in STAT_EFFECTS:
@@ -976,11 +1101,13 @@ class Analysis:
 			if r_amount is not None and r_amount != power:
 				src = "mental" if source == "technique" else romdata.STAT_NAMES.get(row["stat"])
 				terms.append(self.stat_term(A, src, r_amount, "amount") if src in self.UNMOD else f"amount: data ({power} vs {r_amount})")
-			if stat == "agility" and sign > 0 and unmod + power > 255:
-				terms.append("agility raise wraps past 255 in the original (add.b)")
+			if stat in ("agility", "dexterity") and sign > 0 and unmod + power > 255 and stat not in self.data.stat_wraparound:
+				terms.append(f"{stat} raise wraps past 255 in the original (add.b), the remake does not")
 			self.add(f"stat change ({source})", not [x for x in terms if x and ("data" in x or "harness" in x)], **ctx,
 				stat=stat, ram={"unmodified": unmod, "after": new, "power": power}, remake={"amount": r_amount},
 				term=", ".join(x for x in terms if x))
+		elif row["effect"] == 0x02:
+			self.death_event(ctx, A, T, source, row, conv, post)
 		elif row["effect"] in STATUS_EFFECTS and row["resist"]:
 			status, bit = STATUS_EFFECTS[row["effect"]]
 			got = bool(post and post["status"] & ~t["status"] & STATUS_BITS[status])
@@ -1010,6 +1137,55 @@ class Analysis:
 				remake={"user": r_user, "target": T["remake"].get("mental"), "factor": r_factor, "threshold": (eff or {}).get("threshold")},
 				p_original=round(1 - pf, 3), p_remake=round(rp, 3), term=", ".join(terms))
 
+	def death_event(self, ctx, A, T, source, row, conv, post):
+		"""AbilityEffect_Death through Battle_ProcessEffect: (rand 0-63 + user stat - target stat) * the target's property
+		for the row's element must be above the power byte. The remake: instant_defeat, the user's mental (or attack_stat)
+		against the target's mental, factor affinity * 4 / divisor, on vulnerable targets only."""
+		a, t = A["blk"], T["blk"]
+		if t["hp"] <= 0 or t["status"] & 0x44 or post is None:
+			return
+		d1 = a["mental"] if source == "technique" else stat_of(a, row["stat"])
+		d2 = stat_of(t, row["resist"])
+		factor = t["raw"][0x2E + 2 * row["element"]] if row["element"] else 0
+		pf, _, _ = chance_outcomes(d1, d2, factor, row["power"], 0x7FFF)
+		got = post["hp"] <= 0 or bool(post["status"] & 0x44)
+		eff = next((e for e in (conv or {}).get("effects", []) if e["type"] == "instant_defeat"), None)
+		stat = "mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "mental")
+		r_user = A["remake"].get(stat, 0)
+		r_target = T["remake"].get("mental", 0)
+		if T["side"] == "enemy":
+			vulnerable = self.data.enemies.get(T["name"], {}).get("vulnerable", False)
+		elif T.get("vehicle"):
+			vulnerable = False
+		else:
+			ch = self.data.characters.get(T["name"], {})
+			vulnerable = ch.get("vulnerable", False) or ch.get("kind", "living") in self.data.rules.get("instant_defeat_kinds", [])
+		aff = T["remake"].get("affinities", {}).get(eff.get("element")) if eff and eff.get("element") else None
+		r_factor = aff * 4 // self.data.divisor if aff is not None else 1
+		rp = 0.0 if not eff or not vulnerable or (aff is not None and aff <= 0) else sum(
+			1 for roll in range(64) if (roll + r_user - r_target) * r_factor > eff.get("threshold", 0)) / 64
+		self.rate(f"instant defeat lands ({ctx.get('ability')})", got, 1 - pf, rp)
+		terms = []
+		user_name = "mental" if source == "technique" else romdata.STAT_NAMES.get(row["stat"])
+		if eff is None:
+			terms.append("no instant_defeat in the conversion: data")
+		elif factor == 0 and (rp == 0.0):
+			pass        # neither side can land it
+		else:
+			if r_user != d1:
+				terms.append(f"user stat: original {user_name} {d1}, remake {stat} {r_user}")
+			if r_target != d2:
+				terms.append(f"target stat: original {romdata.STAT_NAMES.get(row['resist'])} {d2}, remake mental {r_target}")
+			if r_factor != factor:
+				terms.append(f"factor: original {factor}, remake {r_factor}")
+			if eff.get("threshold") != row["power"]:
+				terms.append(f"threshold: data ({row['power']} vs {eff.get('threshold')})")
+			if not vulnerable and factor:
+				terms.append("vulnerable: data (the original can fell it, property %d)" % factor)
+		self.add(f"instant defeat ({source})", not terms, **ctx, landed=got, ram={"user": d1, "target": d2, "factor": factor,
+			"threshold": row["power"]}, remake={"user": r_user, "target": r_target, "factor": r_factor, "vulnerable": vulnerable},
+			p_original=round(1 - pf, 3), p_remake=round(rp, 3), term=", ".join(terms))
+
 	def status_resist(self, F, status):
 		if F["side"] == "enemy":
 			e = self.data.enemies.get(F["name"], {})
@@ -1026,16 +1202,31 @@ class Analysis:
 		conv = self.data.items.get(iid)
 		effs = (conv or {}).get("effects", [])
 		if item["effect"] == 0x12 and value > 0 and post:
-			spreads = [s for s in range(8, 121) if rom_heal(item["power"], item["hit_chance"], s) == value]
+			capped = post["hp"] == (post["raw"][2] << 8 | post["raw"][3])
+			spreads = [s for s in range(8, 121) if rom_heal(item["power"], item["hit_chance"], s) == value
+				or capped and rom_heal(item["power"], item["hit_chance"], s) > value]
 			eff = next((e for e in effs if e["type"] == "heal"), None)
 			mean_rom = sum(p * rom_heal(item["power"], item["hit_chance"], s) for s, p in SPREAD_P.items())
 			lo = rom_heal(item["power"], item["hit_chance"], 8)
 			hi = rom_heal(item["power"], item["hit_chance"], 120)
-			ok = bool(spreads) and eff is not None and eff["power"] == value
+			# with stat_value the core heals healAmount(stat_value, power, spread): power is the stat, stat_value the bonus
+			if eff is not None and "stat_value" in eff:
+				rem = sorted({min(value, remake_heal(eff["stat_value"], eff["power"], s)) if capped else
+					remake_heal(eff["stat_value"], eff["power"], s) for s in spreads})
+				remake = {"stat": eff["power"], "value": eff["stat_value"]}
+			else:
+				rem = [eff["power"]] if eff else []
+				remake = {"flat": eff and eff["power"]}
+			ok = bool(spreads) and rem == [value]
+			term = ""
+			if not spreads:
+				term = "harness: no spread gives the observed heal"
+			elif not ok and "flat" in remake:
+				term = f"item heal: the original rolls {lo}-{hi} (mean {mean_rom:.1f}), the remake heals a flat {eff and eff['power']}"
+			elif not ok:
+				term = f"item heal: data (power/stat_value {remake['stat']}/{remake['value']}, the ROM's {item['power']}/{item['hit_chance']})"
 			self.add("item heal", ok, **ctx, observed=value, ram={"power": item["power"], "value": item["hit_chance"]},
-				remake={"flat": eff and eff["power"]}, mean_rom=round(mean_rom, 2), range_rom=(lo, hi),
-				term="" if ok else ("harness: no spread gives the observed heal" if not spreads else
-					f"item heal: the original rolls {lo}-{hi} (mean {mean_rom:.1f}), the remake heals a flat {eff and eff['power']}"))
+				remake=remake, remake_at_spreads=rem, mean_rom=round(mean_rom, 2), range_rom=(lo, hi), term=term)
 		elif item["effect"] == 0x01 and flag != 0xFF:
 			t = T["blk"]
 			factor = t["raw"][0x2E + 2 * item["element"]] if item["element"] else 0
@@ -1045,10 +1236,11 @@ class Analysis:
 				self.add("item damage", False, **ctx, observed=value, ram=ram_in, term="no damage effect in the conversion: data")
 				return
 			r_def = T["remake"].get("defense" if eff["type"] == "physical_damage" else "magic_defense", 0)
-			rem_in = {"attack": eff.get("power", 0), "defense": r_def, "affinity": self.affinity(T, eff.get("element"), False), "bonus": 0}
+			rem_in = {"attack": eff.get("power", 0), "defense": r_def, "affinity": self.affinity(T, eff.get("element"), False),
+				"bonus": eff.get("stat_value", 0)}
 			self.damage_event("item damage", ctx, A, T, ram_in, rem_in, value, {}, stats=(None, None))
 			ev = self.events[-1]
-			if ram_in["attack"] != rem_in["attack"] or ram_in["bonus"]:
+			if "stat_value" not in eff and (ram_in["attack"] != rem_in["attack"] or ram_in["bonus"]):
 				rest = [x for x in ev.get("term", "").split(", ") if x and not x.startswith("bonus") and not x.startswith("attack")]
 				ev["term"] = ", ".join(rest + [f"item damage: the original attacks with the power byte {ram_in['attack']} plus twice "
 					f"the value byte {ram_in['bonus']} (means {ev.get('mean_rom')} vs {ev.get('mean_remake')}); the remake's flat "
