@@ -1,0 +1,150 @@
+# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, Le Roof's recovery floor, the Landale
+# to the Mota spaceport and the Land Rover to the hole north of Piata (open once story.reunion is set), The Edge
+# with attacks only (an auto macro) so Chaz keeps his technique points and heals between its parts, Trimates
+# before the last room, The Profound
+# Darkness (three forms; Barrier, Deban and Megid first, then Megid, Efess, Gisar and Flare), the ending and the
+# staff roll.
+#
+#   cat tools/import/opening.txt ... tools/import/reunion_anger.txt tools/import/edge_ending.txt > RUN.txt
+#   ~/Code/psiv-scaffold-runner/game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
+#       --script RUN.txt --saves EMPTY_DIR
+# Out of the Anger Tower (its Escapipe leads back to the top floor, INTEGRATION.md 58) and back to Le Roof's room.
+walk 25 45
+walk 31 50
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 20
+face north
+talk
+travel port mota_spaceport_ship
+# The Land Rover to the hole.
+walk 30 44
+menu
+item land_rover
+walk 55 111
+walk 55 112
+status
+# Macros: attacks for The Edge, then The Profound Darkness.
+menu
+macro create edge
+macro step edge 0 chaz attack
+macro step edge 1 rika attack
+macro step edge 2 rune attack
+macro step edge 3 wren attack
+macro step edge 4 hahn attack
+macro create pd1
+macro step pd1 0 wren ability barrier_2
+macro step pd1 1 rika ability deban
+macro step pd1 2 chaz ability megid
+macro step pd1 3 rune ability efess
+macro step pd1 4 hahn ability nawat e0
+macro create pd2
+macro step pd2 0 wren ability flare e0
+macro step pd2 1 rika ability gisar
+macro step pd2 2 chaz ability megid
+macro step pd2 3 rune ability efess
+macro step pd2 4 hahn ability gires
+set auto edge
+close
+# The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Monomates and Wren's Recover between them.
+walk 30 13
+walk 50 24
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever hahn
+item moon_dew rune
+item monomate chaz
+item monomate chaz
+item monomate rika
+item monomate rika
+item monomate rune
+item monomate rune
+item monomate hahn
+item monomate hahn
+tech wren recover_2 wren
+close
+walk 28 50
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever hahn
+item moon_dew rune
+item monomate chaz
+item monomate chaz
+item monomate rika
+item monomate rika
+item monomate rune
+item monomate rune
+item monomate hahn
+item monomate hahn
+tech wren recover_2 wren
+close
+walk 13 36
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever hahn
+item moon_dew rune
+item monomate chaz
+item monomate chaz
+item monomate rika
+item monomate rika
+item monomate rune
+item monomate rune
+item monomate hahn
+item monomate hahn
+tech wren recover_2 wren
+close
+walk 14 13
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever hahn
+item moon_dew rune
+item monomate chaz
+item monomate chaz
+item monomate rika
+item monomate rika
+item monomate rune
+item monomate rune
+item monomate hahn
+item monomate hahn
+tech wren recover_2 wren
+close
+walk 14 33
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever hahn
+item moon_dew rune
+item monomate chaz
+item monomate chaz
+item monomate rika
+item monomate rika
+item monomate rune
+item monomate rune
+item monomate hahn
+item monomate hahn
+tech wren recover_2 wren
+close
+walk 30 17
+status
+menu
+item trimate chaz
+item trimate rika
+item trimate rune
+item trimate wren
+item trimate hahn
+close
+status
+# The Profound Darkness, then Cutscene_Ending and the staff roll.
+autobattle random
+walk 30 23
+macro pd1
+round
+fight pd2
+autobattle on
+status
+quests
