@@ -130,7 +130,7 @@ A handler is the code from its label to the next handler label, or to the next n
 | `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way) |
 | `loc_5A6E8` with `d0` = character, `d1` = -1 / a character | `party remove x` / `party remove x` + `party add y` |
 | `GetFreeInventorySlot` + `move.b #ItemID_X, (a0)`, or the inline scan `lea (Inventory), a0` / `tst.b (a0)+` / `bne` back / `move.b #ItemID_X, -$1(a0)` | `give x` |
-| `lea (<Char>_Stats), a0` + `move.b #ItemID_X, <slot>(a0)` (equipment an event puts on a character) | `give x`, with `NOTE(equipment)`: no script command equips, so the piece goes to the bag and the old piece stays worn |
+| `lea (<Char>_Stats), a0` + `move.b #ItemID_X, <slot>(a0)` (equipment an event puts on a character) | `give x` and `equip <character> x` |
 | A give of `ItemID_LandRover`, `ItemID_IceDigger` or `ItemID_HydroFoil` | `vehicle give <vehicle> <world> <marker>` and `give <vehicle>` (the vehicle's key item, its `call_item`): the marker the event warped the party to on the vehicle's world (Motavia for the Land Rover and the Hydrofoil, Dezolis for the Ice Digger), else the one its spaceport's door leads to; the Hydrofoil, which crosses water, at the marker beside water nearest to that one |
 | `GetItem` + `beq` / `bne` (Z set when the inventory holds the item) | `if item x` / `if not item x` |
 | `GetItem` + `clr.b (a0)` | `take x` |
@@ -146,7 +146,8 @@ A handler is the code from its label to the next handler label, or to the next n
 | Conditional branch on anything else (positions, RNG, money, objects, party) | `NOTE(branch)` naming the test, then `if import.unknown_condition` / `goto`. The flag is never set, so the branch is not taken, but the code it leads to stays in the script |
 | Drawing, VRAM, decompression, sprite, camera-scroll and object-update routines (`VInt_Prepare`, `NemDecomp`, `Field_*`, `FieldObj_*`, …) | Nothing (counted as `engine calls dropped`) |
 | `Event_UpdateObjFacing`, `Event_MoveCharacter`, `Event_MoveObject`, `Event_MoveCamera`, `Panel_Create`, `Panel_Destroy*`, `RefreshMap`, palette effects, object removal | `NOTE(face|move|camera|panel|map|palette|hide)`. The original's objects are RAM slots with no actor ids, and no cameras or panel layouts exist for them |
-| `addi/subi … (Current_Money)` | `NOTE(money)`. No script command changes money |
+| `addi/subi #n, (Current_Money)` | `money give n` / `money take n`; an amount known only at run time (the guild's fees, `loc_719E8`) stays a `NOTE(money)` |
+| `cmpi.l #n, (Current_Money)`, or money moved to a register less `#n`, then a branch | `if money >= n` (or `<`, `>`, `<=`, `==`, `!=` by the branch) |
 | `move.w #n, (Event_Index)` in `Title_StartOption` | The new game's opening (`evt.game_start`): a load hook in the start area, blocked by the last flag the event sets |
 | `move.b #…, (Saved_Sound_Index)` | `NOTE(audio)`: the area's music changes |
 | A call to an event that has no script command left | `NOTE(empty)`; a conditional call to one becomes `if … return` |
@@ -181,6 +182,7 @@ Each map polls a list of run-event triggers every frame (`run_event_poll_ids`, r
 | Position tests (`cmpi #v, curr_x_pos(a4)` / `curr_y_pos(a4)` then a branch to `RunEvent_NoEvent`) | `step` hooks on the reachable floor cells that pass, on the region's edge and on markers inside it, with the first required and blocking flag. A cell (x, y) is the leader at x × 16 and (y − 1) × 16 px, or 8 px more. When every reachable cell passes, the flag or load hook above |
 | A per-frame roll (`UpdateRNGSeed`, `RNG_Seed & $1F`: the Mile sand worm) | as position tests: at 60 rolls a second the original fires within a second of entering the region |
 | Position tests whose cells are exits only (the Landale's launch row in the hangar, both Anger Tower tops) | `step` hooks on the reached floor beside those exit cells: the original's trigger wins over the transition there, here it fires one step before |
+| Flags only, one flag required, its others blocking, and not a temporary flag (an aftermath: Lashiec's, D-Elm-Lars's, the Climate Center's, the ending) | `flag` with `once: true`: it fires once, right after its flag is set |
 | Flags only, one flag required and none blocking it (the original leaves the polling map: a warp, or the battle's backdrop map) | `flag`, blocked by the first flag the event it starts sets, so it fires once: the crash landing after the Chaos Sorcerer (`story.raja_temple`) |
 | `cut.inside_spaceship` (the spaceship's boarding rows) | none: the maps import's ports |
 
@@ -218,8 +220,7 @@ NOTE counts from `report.txt`: branch 514, panel 239, face 201, move 140, loop 9
 
 * **Presentation.** Moves, turns, camera moves, panels and palette effects are NOTE comments. The original's actors are RAM object slots, and its panels are art indices. Neither has an id the registry can list.
 * **Conditions on anything but flags, items held and the yes/no answer** inside a script: money, the leader (Gryz in the first slot), a free fifth party slot, map ids, music and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. The one party check, `evt.getting_land_rover` ending unless every member has a seat in its table (Chaz, Gryz, Rika, Demi; `loc_6E0D2`), is an `if party ... or party ...` return (`PARTY_SCANS`). The 7 item tests (Short Cake twice, Perolymate, Alis Sword, Pengu-Feed, Pennant, Wood Carving) are `item` tests. The run-event triggers' own position and roll tests are hooks instead (above).
-* **Money.** The format has no money command: 7 NOTEs, including the 50,000-meseta bail and the 500-meseta penguin.
-* **Equipment set by events** (Rune's gear at Ladea Tower, Elsydeon, the Reunion sets): given to the bag, since no script command equips; the member keeps the old piece on.
+* **Money.** The guild's fees, computed at run time from a table, stay a NOTE; the other six changes and both money tests are converted.
 * **Vehicles.** The original's vehicles are items used anywhere on their world: each vehicle has its key item as `call_item`. Field rules (`TileColl*Ptrs`): every vehicle crosses floor and soft ground (sand, collision $A), the Hydrofoil water, and the Ice Digger breaks barriers (ice blocks, $B; `breaks_for_good` false, since `TileColl_IceBlock` changes only the loaded layout). The converted maps have no soft ground or barriers until the maps import writes them ([INTEGRATION.md](INTEGRATION.md)); vehicles also cross collision 2 to 7, which the original's vehicles cannot. Their battle tables are not converted (`encounters` empty).
 * **Map music changes** (`Saved_Sound_Index`): NOTEs.
 * **Messages an object names at run time** (`dialogue_id(a4)` of a scripted NPC): NOTEs.

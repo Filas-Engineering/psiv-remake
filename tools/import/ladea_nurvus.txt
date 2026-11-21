@@ -1,7 +1,6 @@
 # Continues tools/import/zio_fort.txt at Ladea Tower: Rune joins on F2, Gy-Laguiah guards the Psyco-Wand on
 # F5, Alys dies at Krup, the Land Rover over the sand to Zio's Fort, the Psyco-Wand breaks the barrier, Nurvus
-# down to B4, Zio, Demi stays in Nurvus and Gryz goes home. Rune's Ladea gear comes to the bag (no script
-# command equips) and is put on in the menu.
+# down to B4, Zio, Demi stays in Nurvus and Gryz goes home. Rune joins wearing his Ladea gear.
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
 #
@@ -28,12 +27,6 @@ talk
 menu
 close
 status
-# Rune's gear from Ladea Tower: the event gives it to the bag (no script command equips).
-menu
-equip rune force_cane
-equip rune psy_circlt
-equip rune psy_robe
-close
 # Call the Land Rover outside Krup and drive over the sand to Zio's Fort.
 walk 11 11
 menu
