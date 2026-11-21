@@ -1343,6 +1343,25 @@ def script_sets(name, by_name, seen=None):
 	return out
 
 
+def first_set(name, by_name, seen=None):
+	"""The first flag a script sets, in order, following the scripts it calls."""
+	seen = set() if seen is None else seen
+	if name in seen or name not in by_name:
+		return None
+	seen.add(name)
+	for it in by_name[name].items:
+		texts = [it[1]] if it[0] == "cmd" else (it[1] if it[0] == "block" else [])
+		for t in texts:
+			m = re.match(r"\s*set (\S+)", t)
+			if m:
+				return m.group(1)
+		callee = it[1] if it[0] == "call" else (it[2] if it[0] == "if_call" else None)
+		found = first_set(callee, by_name, seen) if callee else None
+		if found:
+			return found
+	return None
+
+
 def reachable_floor(data, solid):
 	"""Floor cells the party walks to from the area's markers, never through an exit (as place_hooks)."""
 	grid = data["map"]
@@ -1403,6 +1422,11 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 				if block and len(need) <= 1 and len(block) == 1 and block[0] in script_sets(name, by_name):
 					out[area].append({"id": f"run_{short}", "trigger": "flag", **base})
 					stats["run-event flag hooks"] += 1
+				elif not block and len(need) == 1 and first_set(name, by_name) not in (None, need[0]):
+					# No flag blocks it: the original leaves the polling map (a warp, the end of a battle's map),
+					# so it fires once. The first flag its event sets stops it here.
+					out[area].append({"id": f"run_{short}", "trigger": "flag", **base, "block_flag": first_set(name, by_name)})
+					stats["run-event flag hooks blocked by their event's first flag"] += 1
 				else:
 					out[area].append({"id": f"run_{short}", "trigger": "load", **base})
 					stats["run-event load hooks"] += 1
@@ -1434,10 +1458,36 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 	return out
 
 
-def run_event_maps(dump_repo, rom, areas):
-	"""Which maps poll which run-event: the map blob's list after the interaction areas (map_parse)."""
+def flight_maps(asm, const):
+	"""The spaceship's flight backdrops (loc_64B02): the map a flight leaves from, and the backdrop map the
+	flight cutscene and Cutscene_SpaceshipSabotage put the party on (Zelan to ZelanSpace, Kuran to KuranSpace,
+	the Air Castle to AirCastleSpace; the spaceports to their world)."""
+	pairs, ids = [], []
+	start = asm.labels.get("loc_64B02")
+	if start is None:
+		return pairs
+	for ln in asm.lines[start + 1:start + 40]:
+		if ln.op is None:
+			continue
+		if ln.op != "dc":
+			break
+		for arg in ln.args:
+			ids.append(const.num(const.resolve(arg)))
+		if ids and ids[-1] == 0xFFFF:
+			break
+	for i in range(0, len(ids) - 3, 4):
+		if None not in ids[i:i + 2]:
+			pairs.append((ids[i], ids[i + 1]))
+	return pairs
+
+
+def run_event_maps(dump_repo, rom, areas, flights=()):
+	"""Which maps poll which run-event: the map blob's list after the interaction areas (map_parse); and each
+	area's map update script, the MapUpdateJmpTbl indexes RunMapUpdates calls every frame. A flight backdrop
+	is no area here (the ports replace the flight), so what it polls is polled by the map the flight leaves
+	from: ZelanSpace's RunEvent_CrashLanding, after the Chaos Sorcerer, runs in Zelan."""
 	if not rom:
-		return {}
+		return {}, {}
 	sys.path.insert(0, str(dump_repo))
 	try:
 		from map_parse import parse_map  # noqa: PLC0415
@@ -1446,6 +1496,7 @@ def run_event_maps(dump_repo, rom, areas):
 		fail(f"cannot import the dump's map_parse: {err}")
 	data = load_rom(Path(rom))
 	polls = defaultdict(list)
+	updates = {}
 	for map_id, area in areas.by_map.items():
 		try:
 			pm = parse_map(data, map_id)
@@ -1453,7 +1504,51 @@ def run_event_maps(dump_repo, rom, areas):
 			continue
 		for rid in pm.run_event_poll_ids:
 			polls[rid].append(area)
-	return polls
+		updates[area] = pm.map_update_script
+	for src, backdrop in flights:
+		if src in areas.by_map and backdrop not in areas.by_map:
+			try:
+				pm = parse_map(data, backdrop)
+			except Exception:  # noqa: BLE001
+				continue
+			for rid in pm.run_event_poll_ids:
+				if areas.by_map[src] not in polls[rid]:
+					polls[rid].append(areas.by_map[src])
+	return polls, updates
+
+
+def map_update_flags(asm, const, names):
+	"""Map update routines that set a story flag once chest flags are set (MapUpdate_ZelanCanceller,
+	MapUpdate_StrengthTwChests, MapUpdate_CourageTwChests): MapUpdateJmpTbl index to (routine, chest flags,
+	story flag). Each is a chain of ChestFlags_Test and beq past the end, then EventFlags_Set."""
+	out = {}
+	table = asm.labels.get("MapUpdateJmpTbl")
+	if table is None:
+		return out
+	routines = []
+	for ln in asm.lines[table + 1:table + 80]:
+		if ln.op != "bra" or not ln.args:
+			break
+		routines.append(ln.args[0])
+	for index, lab in enumerate(routines):
+		if lab not in asm.labels:
+			continue
+		chests, flag, value = [], None, None
+		for ln in asm.lines[asm.labels[lab] + 1:asm.labels[lab] + 40]:
+			if ln.op == "rts":
+				break
+			if ln.op == "move" and len(ln.args) == 2 and ln.args[1] == "d0":
+				value = ln.args[0].lstrip("#")
+			elif ln.op == "jsr" and ln.args and "ChestFlags_Test" in ln.args[0]:
+				chests.append(names.flag("ChestFlag_", value))
+			elif ln.op == "jsr" and ln.args and "EventFlags_Set" in ln.args[0]:
+				flag = names.flag("EventFlag_", value)
+			elif ln.op in ("jsr", "jmp", "bsr") and ln.args:
+				chests = None
+				break
+		if chests and flag and None not in chests:
+			out[index] = (lab, chests, flag)
+	return out
 
 
 # ---------------------------------------------------------------------------
@@ -1533,7 +1628,7 @@ def main():
 				ev = handler_event(const.num(interaction_events[it["index"]]))
 				if ev and areas.tree(area):
 					start_trees[ev][areas.tree(area)] += 1
-	polls = run_event_maps(args.dump, args.rom, areas)
+	polls, map_updates = run_event_maps(args.dump, args.rom, areas, flight_maps(asm, const))
 	run_targets = defaultdict(set)
 	for rid, lab in enumerate(run_ptrs):
 		start = asm.labels[lab]
@@ -1707,6 +1802,27 @@ def main():
 		s.items = new
 
 	kept = [s for s in scripts if s.name not in empty or s.name.startswith(("msg.", "talk."))]
+	# Map updates that set a story flag from chest flags run every frame in the original; each chest is a flag
+	# hook here. With several chests each hook marks its own chest done, and the last one sets the story flag.
+	update_hooks = defaultdict(list)
+	for index, (lab, chests, flag) in sorted(map_update_flags(asm, const, names).items()):
+		short = snake(lab.removeprefix("MapUpdate_"))
+		users = sorted(a for a, script in map_updates.items() if index in script)
+		if not users:
+			continue
+		marks = [f"import.{short}_{i + 1}" for i in range(len(chests))] if len(chests) > 1 else [flag]
+		names.flags.update(marks)
+		for i, chest in enumerate(chests):
+			sc = Script(f"upd.{short}" + (f".{i + 1}" if len(chests) > 1 else ""), False,
+				[f"{lab} (map update ${index:02X}): {', '.join(chests)} set, so {flag} is set"])
+			sc.add("cmd", f"set {marks[i]}")
+			if len(chests) > 1:
+				sc.add("block", [f"if {' and '.join(marks)}", f"\tset {flag}", "end"])
+			kept.append(sc)
+			for area in users:
+				update_hooks[area].append({"id": sc.name.replace(".", "_"), "trigger": "flag", "event": sc.name,
+					"require_flag": chest, "block_flag": marks[i]})
+		stats["map update flag routines"] += 1
 	kept_names = {s.name for s in kept}
 	hooks, unplaced = {}, []
 	for area, items in sorted(wanted.items()):
@@ -1732,6 +1848,8 @@ def main():
 			files["npcs"].append(s)
 		elif s.name.startswith("spot."):
 			files["spots"].append(s)
+		elif s.name.startswith("upd."):
+			files["map_updates"].append(s)
 		else:
 			files["party_talk"].append(s)
 	paths, called = [], set()
@@ -1749,6 +1867,8 @@ def main():
 	run_report = []
 	run_hooks = run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls,
 		{s.name: s for s in kept}, stats, run_report)
+	for area, hs in update_hooks.items():
+		run_hooks[area] += hs
 	start_lab = "Title_StartOption"
 	game_start = None
 	for ln in asm.lines[asm.labels[start_lab] + 1:asm.labels[start_lab] + 20]:
