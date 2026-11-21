@@ -101,6 +101,11 @@ SHOW_NEXT = {"Event_RunDialogue", "Event_RunDialogue2", "Event_RunDialogue3", "E
 BRANCHES = {"bra", "bsr", "bne", "beq", "bcs", "bcc", "bhi", "bls", "bmi", "bpl", "bge", "bgt", "ble", "blt", "bvs", "bvc"}
 
 
+# Branches after money is compared with an amount (cmpi.l #N, (Current_Money), or money less N in a register).
+MONEY_TESTS = {"bcc": ">=", "bhs": ">=", "bge": ">=", "bpl": ">=", "bcs": "<", "blo": "<", "blt": "<", "bmi": "<",
+	"bhi": ">", "bgt": ">", "bls": "<=", "ble": "<=", "beq": "==", "bne": "!="}
+
+
 def fail(message):
 	sys.exit(f"convert_events: {message}")
 
@@ -704,12 +709,27 @@ class Translator:
 			st["cc"] = None
 			return
 		if op in ("addi", "subi", "add", "sub") and len(args) == 2 and "Current_Money" in args[1]:
-			amount = args[0].lstrip("#")
-			self.note(sc, "money", f"{'+' if op.startswith('add') else '-'}{amount} meseta (no script command for money)")
+			amount = self.names.const.num(self.names.const.resolve(args[0])) if args[0].startswith("#") else None
+			if amount:
+				sc.add("cmd", f"money {'give' if op.startswith('add') else 'take'} {amount}")
+				self.stats["money changes"] += 1
+			else:
+				self.note(sc, "money", f"{'+' if op.startswith('add') else '-'}{args[0]} meseta, an amount known at run time")
 			st["cc"] = None
 			return
 		if op == "cmpi" and len(args) == 2 and "Current_Money" in args[1]:
-			st["cc"], st["cc_text"] = None, f"meseta compared with {args[0]}"
+			amount = self.names.const.num(self.names.const.resolve(args[0]))
+			st["cc"], st["cc_text"] = (("money", amount) if amount is not None else None), f"meseta compared with {args[0]}"
+			return
+		if op == "move" and len(args) == 2 and "Current_Money" in args[0] and re.fullmatch(r"d[0-7]", dest):
+			st["money_in"] = dest
+			st["cc"] = None
+			return
+		if op in ("subi", "sub") and len(args) == 2 and args[0].startswith("#") and dest == st.get("money_in"):
+			# Money minus an amount, tested for a borrow (Event_PayingGirlsBail): a money comparison.
+			amount = self.names.const.num(self.names.const.resolve(args[0]))
+			st["money_in"] = None
+			st["cc"], st["cc_text"] = (("money", amount) if amount is not None else None), f"meseta less {args[0]}"
 			return
 		if op == "tst" and args and "Yes_No_Option" in args[0]:
 			st["cc"] = ("answer", ANSWER_FLAG)
@@ -793,8 +813,8 @@ class Translator:
 			item, sym = self.names.item(value)
 			if item:
 				sc.add("cmd", f"give {item}")
-				self.note(sc, "equipment", f"{sym} worn by {st['a0'][1]} in the original ({dst}); given to the bag, no script command equips")
-				self.stats["equipment given"] += 1
+				sc.add("cmd", f"equip {st['a0'][1]} {item}")
+				self.stats["equipment put on"] += 1
 			else:
 				self.note(sc, "equipment", f"{src.lstrip('#')} written to {st['a0'][1]}'s {dst}: no such equipment in the battle import")
 			return
@@ -1066,6 +1086,10 @@ class Translator:
 			if cc and cc[0] in ("flag", "answer") and op in ("bne", "beq"):
 				positive = (op == "bne") if cc[0] == "flag" else (op == "beq")
 				cond = cc[1] if positive else f"not {cc[1]}"
+			elif cc and cc[0] == "money" and op in MONEY_TESTS:
+				# The comparison is money against the amount: carry clear (or a positive difference) is enough.
+				cond = f"money {MONEY_TESTS[op]} {cc[1]}"
+				self.stats["money tests"] += 1
 			elif item and op in ("bne", "beq"):
 				# GetItem clears d0 (Z set) when the inventory holds the item.
 				cond = f"item {item}" if op == "beq" else f"not item {item}"
@@ -1427,6 +1451,11 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 					# so it fires once. The first flag its event sets stops it here.
 					out[area].append({"id": f"run_{short}", "trigger": "flag", **base, "block_flag": first_set(name, by_name)})
 					stats["run-event flag hooks blocked by their event's first flag"] += 1
+				elif len(need) == 1 and not any(f.startswith("temp.") for f in need + block):
+					# An aftermath (Lashiec's, D-Elm-Lars's, the Climate Center's, the ending): it fires once,
+					# right after its flag is set, as the original's poll does before the party moves on.
+					out[area].append({"id": f"run_{short}", "trigger": "flag", **base, "once": True})
+					stats["run-event flag hooks that fire once"] += 1
 				else:
 					out[area].append({"id": f"run_{short}", "trigger": "load", **base})
 					stats["run-event load hooks"] += 1
