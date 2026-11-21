@@ -5,10 +5,10 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
 #
 # Gy-Laguiah is fought at the levels the party has (16 to 17, Rune 20) with the field menu's macros and the
-# battle commands (`autobattle random` leaves the event battle to the script; INTEGRATION.md, changes 44 and
-# 45). The Nurvus Zio cannot be won until an equipment use can transform its target (change 28).
+# battle commands (`autobattle random` leaves the event battle to the script; INTEGRATION.md, changes 44 to
+# 46), and so is the Nurvus Zio, whom the Psyco-Wand turns into Zio 2.
 # The Land Rover to Aiedo: ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath),
-# ceramic helms for Chaz and Gryz, an Escapipe and a Telepipe for Nurvus, and a night at the supermarket's inn;
+# ceramic helms for Chaz and Gryz, an Escapipe, Telepipes and Dimates for Nurvus, and a night at the supermarket's inn;
 # then back over the sand to Ladea.
 walk 47 82
 menu
@@ -19,7 +19,12 @@ walk 42 24
 face north
 talk
 buy escapipe
-buy telepipe
+buy telepipe 9
+leave
+walk 39 24
+face north
+talk
+buy dimate 10
 leave
 walk 31 32
 walk 46 35
@@ -110,8 +115,231 @@ walk 47 56
 face north
 talk
 status
+menu
+macro delete gy
+macro delete gy2
+close
 walk 47 49
-# Nurvus, down to B4 and Zio.
+# Rounds of battles with the centaurs of Nurvus's first hall, each ended with the Telepipe to Krup and a night at
+# its inn, then the Land Rover back to Zio's Fort.
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 20 26
+walk 42 26
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+walk 24 42
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+# Nurvus, down to B4 and Zio, with Chaz and Rika attacking, so their techniques are left for Zio.
+menu
+macro new nurvus
+macro step nurvus chaz attack
+macro step nurvus rika attack
+macro step nurvus rune ability gifoi
+macro step nurvus gryz attack
+macro step nurvus demi attack
+close
+set auto nurvus
 walk 31 27
 walk 44 19
 walk 31 13
@@ -150,10 +378,44 @@ walk 30 36
 walk 76 79
 walk 17 27
 status
-# BLOCKER (INTEGRATION.md, change 28): the fortress Zio of boss_06 turns into Zio 2 when the Psyco-Wand is used
-# on him (BattleObj_PsycoWand); the wand is equipment, and core's equipment `use` cannot transform, so his Black
-# Wave fells one member a turn after his opening Mag.Barrir and Nightmare and the battle cannot be won. SCAFFOLDING (developer command, marks the game): skip the battle by its flag, so that
-# run.zio_defeated plays the aftermath.
-dev flag story.zio_nurvus on
+# Zio: the Psyco-Wand from the bag strips his barrier and turns him into Zio 2 (BattleObj_PsycoWand) while Demi's
+# Barrier raises the magic defense his Hewn and Corrsion meet; then Githu (anti-evil), Gifoi, Gires on whoever is
+# hurt most, and attacks. A macro step cannot name a piece in the bag
+# (INTEGRATION.md, change 47), so the wand is Rune's command over the macro's first round.
+menu
+macro new zio
+macro step zio rune ability gifoi e0
+macro step zio chaz ability githu e0
+macro step zio rika ability gires
+macro step zio gryz attack e0
+macro step zio demi attack e0
+macro new zio1
+macro step zio1 demi ability barrier
+macro step zio1 chaz ability githu e0
+macro step zio1 rika ability gires
+macro step zio1 gryz attack e0
+close
+set auto -
+walk 30 34
+menu
+tech rune rever chaz
+tech rune rever gryz
+tech rune rever rika
+item dimate chaz
+item dimate gryz
+item dimate rune
+item dimate rika
+item dimate demi
+item dimate chaz
+item dimate gryz
+item dimate rika
+close
+autobattle random
+walk 30 31
+macro zio1
+item rune psyco_wand e0
+round
+fight zio
+autobattle on
 status
 quests
