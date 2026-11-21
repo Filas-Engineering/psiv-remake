@@ -96,20 +96,30 @@ AI_CONDITIONS = {0x01: "free_slot_beside", 0x02: "self_hp_half", 0x07: "hit_by_a
 	0x09: "last_standing", 0x0A: "hit_by_technique", 0x0B: "ambushed", 0x0C: "techniques_blocked",
 	0x0F: "any_ally_hp_half", 0x11: "self_hp_quarter_once", 0x12: "hit_by_group"}
 # Conditions on particular enemies of the formation, read as another living enemy of that kind: C-Ray
-# Tube between two Sat.Minions, and exactly two Zol Slugs.
-AI_PARTNERS = {0x05: {40: 42, 42: 40}, 0x06: {34: 34}}
+# Tube between two Sat.Minions, exactly two Zol Slugs, Wiredine in the middle with the other Arthropod
+# gone (EnemyAI_WiredineExists), and no other Blade Right with exactly one Haken Left, or the reverse
+# (EnemyAI_HakenLeftExists, EnemyAI_BladeRightExists).
+AI_PARTNERS = {0x05: {40: 42, 42: 40}, 0x06: {34: 34}, 0x03: {23: 25}, 0x0D: {84: 86}, 0x0E: {86: 84}}
+# EnemyAI_WiredineExists also needs the other Arthropod gone. An Arthropod's slots are all its basic
+# attack, so a group_intact override that attacks, checked first, holds the fusion back exactly that long.
+AI_PARTNER_GONE = {0x03}
+# EnemyAI_ArthroPodExists (the Wiredine's): exactly one Arthropod on the flanks. Core has no count condition,
+# and ally_present would fuse while both Arthropods stand, so the Arthropod alone starts the fusion.
+AI_LEFT_OUT = {0x04}
 # Conditions that never hold: a flag nothing sets, and the table's trailing no-op, which leaves the
 # result register as it was.
 AI_NEVER = {0x10, 0x13}
 ENEMY_ATTACK_THRESHOLD = 0x70
 ENEMY_SKILL_USES = 99
 FIELD_EFFECTS = {"heal", "cure_status", "revive", "travel"}
+# Effects whose roll or amount reads the user's stat (a modify_stat with a power does not).
+STAT_SCALED = {"apply_status", "modify_stat", "instant_defeat"}
 # A no-op: a sleeping combatant never acts, so curing its own sleep changes nothing.
 NO_EFFECT = {"type": "cure_status", "status": "sleep"}
 
 # Enemy skill effect codes the per-enemy attack routines act on (EnemyAttackOffs).
 ENEMY_DAMAGE_CODES = {0x01, 0x20, 0x23, 0x24}
-SUMMON_CODES = {0x1E, 0x25}
+SUMMON_CODES = {0x1E}
 MERGE_CODE = 0x1F
 STRIP_CODE = 0x27
 BLACK_WAVE_CODES = {0x2A}
@@ -125,12 +135,27 @@ SCRIPTED_TURNS = {"zio": [0x6B, 0x53, 0x54]}
 # Warning fill them again with the enemy the formation placed there. A FLOATMINE flank starts in view.
 FLANK_SUMMONERS = {12, 13, 39, 45}
 VISIBLE_FLANK = 44
-# Fract Ooze turns into four Jr. Oozes at half HP (BattleObj_SlugFission): written as a summon.
-SPLITS = {38: 35}
-# Two Zol Slugs fuse into a Meta Slug. The other fusions join two different enemies or need no partner.
-MERGES = {34: 36}
-# Profound Darkness takes its next form at half HP, at that form's full HP (loc_2F560, loc_2E9DA).
+# Effect $25 (Fract Ooze's Fission, BattleObj_SlugFission): the row's target byte is the enemy and its value
+# the count. The routine clears every enemy slot and loads a formation of that many, outside Enemy_Dead
+# (loc_2D960 adds the experience and meseta), so the Fract Ooze pays nothing.
+SPLIT_CODE = 0x25
+# Effect $1F rows name the partner in the target byte (0: none, the enemy changes alone) and the result in the
+# value byte: Zol Slugs into a Meta Slug, Arthropod and Wiredine into Life Deleter, Blade Right and Haken Left
+# into Twin Arms, Infant Worm alone into a Sand Worm, Profound Darkness into its next form.
+# EnemyAttack_FloatMine: Explosion (loc_18478) and Cyanicbomb (loc_1836A) clear the user's fighter slot when
+# they end, outside Enemy_Dead, so the user leaves without experience or meseta.
+SELF_DESTRUCT_SKILLS = {24, 26}
+# Reinforce (effect $2B, AbilityEffect_IncreaseStats) adds 20 to every battle stat.
+REINFORCE_CODE = 0x2B
+REINFORCE_POWER = 20
+REINFORCE_STATS = ["strength", "mental", "agility", "dexterity", "defense", "magic_defense"]
+# Profound Darkness 1 and 2 also take the next form if they fall before their turn.
 FORMS = {133: 134, 134: 135}
+# Abilities events write into a character's slots (Event_ReFaze: Megid; Event_Phonon: Phonon; Event_Hijammer,
+# Event_Burstroc, Event_PosiBolt: Wren's skills). The events import teaches them with `learn`.
+TAUGHT = {"chaz": [("tech", 16)], "demi": [("skill", 17)], "wren": [("skill", 32), ("skill", 14), ("skill", 15)]}
+# UpdateCharElems: a shield, headgear or body armor sets its element byte's property to 1 for the wearer.
+ARMOR_SLOTS = {"shield", "head", "body"}
 # Carnivorous Tree stands up again at full HP whenever it falls (loc_27644).
 REVIVES = {129}
 
@@ -394,7 +419,9 @@ def convert_effect(row, source):
 	value = row["value"]
 	combo = source == "combo"
 	if code == 0x01 or source == "enemy" and code in ENEMY_DAMAGE_CODES:
-		power = row["item_power"] if source == "item" else value
+		# Effect_DoItem attacks with the item's power as the stat and its value as the bonus: on average twice
+		# their sum, which is the item rule's flat power doubled.
+		power = row["item_power"] + value if source == "item" else value
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
 		if not combo:
@@ -406,9 +433,12 @@ def convert_effect(row, source):
 		return [{"type": "modify_stat", "stat": STAT_DOWN[code], "direction": "down", "threshold": value}]
 	if code in STAT_UP:
 		effect = {"type": "modify_stat", "stat": STAT_UP[code], "direction": "up"}
-		if source == "item":
+		if source in ("item", "equipment"):
+			# Effect_DoItem: the raise is the piece's power byte, worn or from the bag.
 			effect["power"] = max(1, row["item_power"])
 		return [effect]
+	if code == REINFORCE_CODE:
+		return [{"type": "modify_stat", "stat": stat, "direction": "up", "power": REINFORCE_POWER} for stat in REINFORCE_STATS]
 	if code in CURES:
 		return [{"type": "cure_status", "status": CURES[code]}]
 	if code == 0x12:
@@ -489,6 +519,12 @@ def build_ability(ability_id, name, kind, row, source, cost=None, uses=None):
 	ability["target"] = target
 	if source in ("technique", "skill") and field_use(row, effects, target, source):
 		ability["field"] = True
+	# Effect_SetupSkillParams: a skill (the party's, an enemy's, a vehicle's) attacks, heals, rolls and raises with
+	# the stat its row names; a technique always with mental. The strength byte (1) is no core stat.
+	if source in ("skill", "enemy", "vehicle") and row.get("stat") in ATTACK_STATS and any(
+		e["type"] in STAT_SCALED and "power" not in e or e["type"] in ("physical_damage", "elemental_damage", "heal")
+		for e in effects):
+		ability["attack_stat"] = ATTACK_STATS[row["stat"]]
 	ability["effects"] = effects
 	return ability
 
@@ -624,7 +660,14 @@ class Converter:
 			if not (item["equip_type"] == 8 or key) or name == "NOTHING":
 				continue
 			row = item_row(item)
-			effects = [] if key else with_kinds(convert_effect(row, "item"), row)
+			effects = with_kinds(convert_effect(row, "item"), row)
+			if key and effects:
+				# A key item with a battle use (the Eclipse Torch): Character_DoItem disposes of type 8 alone.
+				entry = {"id": item_id, "name": name, "target": targeting(row, effects, "item"), "consumed": False,
+					"effects": effects}
+				items.append(entry)
+				self.item_ids[item["index"]] = item_id
+				continue
 			if not effects and (key or not item["effect"]):
 				# Key items, souvenirs and items with no battle effect: core's key items, which have no effects.
 				entry = {"id": item_id, "name": name, "target": "self"}
@@ -676,6 +719,10 @@ class Converter:
 			stats = {k: v for k, v in bonus.items() if v}
 			if stats:
 				entry["stats"] = stats
+			if entry["slot"] in ARMOR_SLOTS and element(item["attack_element"]):
+				percent = self.armor_percent(users, item["attack_element"])
+				if percent != 100:
+					entry["affinities"] = {element(item["attack_element"]): percent}
 			if entry["slot"] == "weapon":
 				if item["attack_element"]:
 					entry["element"] = element(item["attack_element"])
@@ -690,11 +737,27 @@ class Converter:
 				if use:
 					self.add_ability(use)
 					entry["use"] = use["id"]
+					# Any member uses a piece from the bag (Character_DoItem looks in the user's equipment, then the
+					# inventory). Only uses whose result does not read the user's stats keep the ROM's numbers at
+					# the bag's flat power: fixed raises and the Psyco-Wand's strip.
+					if all(e["type"] == "strip_modifiers" or e["type"] == "modify_stat" and "power" in e for e in use["effects"]):
+						entry["use_from_bag"] = True
 				else:
 					self.notes["equipment use effects with no remake effect"] += 1
 			equipment.append(entry)
 			self.equipment_ids[item["index"]] = item_id
 		return equipment
+
+	def armor_percent(self, users, prop):
+		"""The percent that takes the wearers' property for the element to 1 (UpdateCharElems writes 1 whatever the
+		character's own is). Core scales the wearer's affinity, so this is exact for the wearers' most common
+		property; a second piece of the same element halves it again where the ROM stays at 1."""
+		own = Counter(self.src["characters"][CHARACTERS.index(u)]["props"][prop - 1] for u in users if u in CHARACTERS)
+		common = own.most_common(1)[0][0] if own else 2
+		if len(own) > 1:
+			self.notes["armor whose wearers' properties differ (affinity exact for the most common)"] += 1
+		# A property of 0 (immunity) cannot be scaled up to 1.
+		return max(1, round(100 / common)) if common else 100
 
 	def fit(self, name, character, stat):
 		"""The whole-number base and growth whose line base + growth * (level - 1) gives the ROM's value at the
@@ -734,6 +797,10 @@ class Converter:
 				"abilities": known}
 			if learns:
 				entry["learns"] = learns
+			taught = [self.party_abilities[k] for k in TAUGHT.get(name, []) if k in self.party_abilities]
+			taught = [a for a in taught if a not in known and all(l["ability"] != a for l in learns)]
+			if taught:
+				entry["teachable"] = taught
 			if character["profession"] == PROFESSION_ANDROID:
 				entry["kind"] = "machine"
 			props = character["props"]
@@ -784,28 +851,30 @@ class Converter:
 		return {"characters": characters, "vehicles": vehicles, "lineup": ["chaz", "alys"], "inventory": {}}
 
 	def enemy_skill(self, skill, index):
-		"""The ability id an enemy slot names. A summon or a fusion the enemy has no partner for is a wait."""
+		"""The ability id an enemy slot names. A summon the enemy has nothing to call up for is a wait."""
 		code = self.src["enemy_skills"][skill - 1]["effect"]
-		if code in SUMMON_CODES and index not in self.summons or code == MERGE_CODE and index not in MERGES \
-			or code == SCRIPTED_BLACK_WAVE:
+		if code in SUMMON_CODES and index not in self.summons or code == SCRIPTED_BLACK_WAVE:
 			skill = WAITING
 		ability_id = self.enemy_skill_ids[skill]
 		if ability_id not in self.ability_ids:
 			row = self.src["enemy_skills"][skill - 1]
 			name = self.src["enemy_skill_names"][skill - 1]
+			own = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self"}
 			if row["effect"] in SUMMON_CODES:
-				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
-					"effects": [{"type": "summon"}]}
+				ability = dict(own, effects=[{"type": "summon"}])
+			elif row["effect"] == SPLIT_CODE:
+				ability = dict(own, effects=[{"type": "split", "count": max(2, min(8, row["value"]))}])
 			elif row["effect"] == MERGE_CODE:
-				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
-					"effects": [{"type": "merge"}]}
+				ability = dict(own, effects=[{"type": "merge" if row["target"] else "transform"}])
 			else:
 				ability = build_ability(ability_id, name, "skill", row, "enemy", uses=ENEMY_SKILL_USES)
+				if ability and skill in SELF_DESTRUCT_SKILLS:
+					ability["effects"].append({"type": "self_destruct", "rewards": False})
 			if ability is None:
 				# The turn is still spent, so the slot keeps its share of the enemy's turns.
 				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
 					"effects": [dict(NO_EFFECT)]}
-				self.notes["enemy skills that do nothing (waiting, Reinforce)"] += 1
+				self.notes["enemy skills that do nothing (Waiting, Mag.Barrir, Casting)"] += 1
 			self.add_ability(ability)
 		return self.with_enemy_stat(ability_id, skill, index)
 
@@ -820,8 +889,7 @@ class Converter:
 		if row["effect"] not in ENEMY_DAMAGE_CODES and row["effect"] != 0x01 or len(damage) != 1:
 			return ability_id
 		if row["stat"] in ATTACK_STATS:
-			# The stat is one core has: the skill attacks with it (attack_stat), the same for every enemy.
-			ability["attack_stat"] = ATTACK_STATS[row["stat"]]
+			# The stat is one core has: build_ability gave the skill its attack_stat, the same for every enemy.
 			return ability_id
 		enemy = self.src["enemies"][index]
 		rom = {1: enemy["str"]}.get(row["stat"])
@@ -855,7 +923,7 @@ class Converter:
 		enemies = []
 		ids = unique_ids(src["enemy_names"])
 		self.enemy_ids = {i: enemy_id for i, (enemy_id, name) in enumerate(zip(ids, src["enemy_names"])) if name != "NOTHING"}
-		self.summons = dict(SPLITS)
+		self.summons = {}
 		for formation in src["formations"] + src["boss_formations"]:
 			flank = self.hidden_flanks(formation)
 			if flank is not None:
@@ -879,21 +947,25 @@ class Converter:
 				slots = [turns[0]] * 8
 				overrides = [{"when": "after_turns", "turns": n, "ability": turns[n]} for n in range(len(turns) - 1, 0, -1)]
 				enemy = dict(enemy, conditions=[0] * 4)
+			fusion = {}
 			for condition, skill in zip(enemy["conditions"], enemy["condition_abilities"]):
 				if condition == 0:
 					break
-				code = src["enemy_skills"][skill - 1]["effect"] if skill else 0
-				if code == MERGE_CODE and index not in MERGES:
-					# Fusing two different enemies, an Infant Worm turning into a Sand Worm alone, and
-					# Profound Darkness changing form at half HP (written as next_form).
-					self.notes["AI overrides that transform the enemy (no remake effect)"] += 1
-					continue
 				if condition in AI_NEVER:
 					self.notes["AI conditions that never hold in the original"] += 1
 					continue
+				if condition in AI_LEFT_OUT:
+					self.notes["AI conditions with no remake condition (the Wiredine's fusion)"] += 1
+					continue
+				row = src["enemy_skills"][skill - 1] if skill else None
+				if row and row["effect"] == MERGE_CODE:
+					fusion = {"partner": row["target"], "result": row["value"]}
 				override = {"when": AI_CONDITIONS.get(condition)}
 				if condition in AI_PARTNERS and index in AI_PARTNERS[condition]:
 					override = {"when": "ally_present", "enemy": self.enemy_ids[AI_PARTNERS[condition][index]]}
+					held = {"when": "group_intact", "ability": attack}
+					if condition in AI_PARTNER_GONE and set(slots) == {attack} and held not in overrides:
+						overrides.append(held)
 				if override["when"] is None:
 					self.notes["AI conditions with no remake condition"] += 1
 					continue
@@ -926,24 +998,33 @@ class Converter:
 				entry["kind"] = kind
 			if any(enemy["props"][p - 1] for p in DEATH_PROPERTIES):
 				entry["vulnerable"] = True
-			if any(a in self.ability_ids and any(e["type"] == "summon" for e in self.ability(a)["effects"]) for a in abilities):
+			effects = {e["type"]: e for a in abilities if a in self.ability_ids for e in self.ability(a)["effects"]}
+			if "summon" in effects:
 				entry["summons"] = self.enemy_ids[self.summons[index]]
-			if index in MERGES:
-				entry["merges_into"] = self.enemy_ids[MERGES[index]]
+			if "split" in effects:
+				row = next(src["enemy_skills"][s - 1] for s in enemy["slots"] + enemy["condition_abilities"]
+					if s and src["enemy_skills"][s - 1]["effect"] == SPLIT_CODE)
+				entry["splits_into"] = self.enemy_ids[row["target"]]
+			if fusion and not fusion["partner"]:
+				entry["transforms_into"] = self.enemy_ids[fusion["result"]]
+			elif fusion:
+				entry["merges_into"] = self.enemy_ids[fusion["result"]]
+				if fusion["partner"] != index:
+					entry["merges_with"] = self.enemy_ids[fusion["partner"]]
 			if index in FORMS:
 				entry["next_form"] = self.enemy_ids[FORMS[index]]
-				entry["next_form_at"] = 50
 			enemies.append(entry)
 		encounters = []
 		for prefix, width, formations in (("formation_", 3, src["formations"]), ("boss_", 2, src["boss_formations"])):
 			for number, formation in enumerate(formations):
 				listed = formation["enemies"]
-				if self.hidden_flanks(formation) is not None:
-					listed = listed[1:2]
 				members = [self.enemy_ids.get(e) for e in listed]
 				if not members or None in members:
 					self.notes["formations naming an unused enemy slot"] += 1
 					continue
+				if self.hidden_flanks(formation) is not None:
+					# The flanks start free (null places), so the summoner fills either side.
+					members = [None, members[1], None]
 				entry = {"id": f"{prefix}{number:0{width}d}", "enemies": members,
 					"awareness": formation["awareness"], "escape_rating": formation["escape_rating"]}
 				if REVIVES & set(listed):
@@ -964,7 +1045,8 @@ class Converter:
 	def convert_combos(self, party):
 		known = {}
 		for character in party["characters"]:
-			known[character["id"]] = set(character["abilities"]) | {l["ability"] for l in character.get("learns", [])}
+			known[character["id"]] = set(character["abilities"]) | {l["ability"] for l in character.get("learns", [])} \
+				| set(character.get("teachable", []))
 
 		def castable(components, used=frozenset()):
 			if not components:
