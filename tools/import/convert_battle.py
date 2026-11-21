@@ -156,6 +156,10 @@ REINFORCE_POWER = 20
 REINFORCE_STATS = ["strength", "mental", "agility", "dexterity", "defense", "magic_defense"]
 # Profound Darkness 1 and 2 also take the next form if they fall before their turn.
 FORMS = {133: 134, 134: 135}
+# BattleObj_PsycoWand (loc_3CF60) turns the fortress Zio ($8B) into Zio 2 ($8C) when he is the first enemy, and
+# loc_7F22 refills him from Zio 2's record: the wand's use transforms him.
+PSYCO_WAND = "psyco_wand"
+PSYCO_WAND_FORMS = {0x8B: 0x8C}
 # Abilities events write into a character's slots (Event_ReFaze: Megid; Event_Phonon: Phonon; Event_Hijammer,
 # Event_Burstroc, Event_PosiBolt: Wren's skills). The events import teaches them with `learn`.
 TAUGHT = {"chaz": [("tech", 16)], "demi": [("skill", 17)], "wren": [("skill", 32), ("skill", 14), ("skill", 15)]}
@@ -431,7 +435,7 @@ def convert_effect(row, source):
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
 		# A physical row reads the target's property for its element byte (loc_659E); $10 and up is the user's
 		# weapon element (loc_26DA), which core's skills cannot read. An enemy's physical-element hit keeps its
-		# element, so a vehicle's physical property 1 halves it (change 42 for Defend).
+		# element, so a vehicle's physical property 1 halves it and Defend halves it.
 		if physical and element(row["element"]):
 			effect["element"] = element(row["element"])
 		if not combo:
@@ -586,11 +590,10 @@ class Converter:
 			# Battle_CalculateDamage multiplies by the property and divides by 4, so affinities at 50 x property
 			# over 200; ability resistance stat 7 (every elemental damage row) is the target's magic defense.
 			# loc_B62A sets the ambush bit on every enemy after an Enemy first opening. Character_Defend sets only the
-			# physical property to 1, and every enemy physical hit carries that element, so Defend holds elemental hits
-			# at defend_affinity; it also halves the other elements, which the ROM does not (change 42).
+			# physical property to 1, and every enemy physical hit carries that element: Defend reaches physical alone.
 			"rules.json": {"ambush_opening": "enemy_first", "surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1,
 				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
-				"defend_elemental": True, "magic_defense": True, "elements": PROPERTIES},
+				"defend_elements": ["physical"], "magic_defense": True, "elements": PROPERTIES},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -749,13 +752,15 @@ class Converter:
 				# Character_DoItem casts the piece's row through the Item command, without using it up.
 				row = item_row(item)
 				use = build_ability("use_" + item_id, name, "skill", row, "equipment", uses=ENEMY_SKILL_USES)
+				if use and item_id == PSYCO_WAND:
+					use["effects"].append({"type": "transform"})
 				if use:
 					self.add_ability(use)
 					entry["use"] = use["id"]
 					# Any member uses a piece from the bag (Character_DoItem looks in the user's equipment, then the
 					# inventory). Only uses whose result does not read the user's stats keep the ROM's numbers at
-					# the bag's flat power: fixed raises and the Psyco-Wand's strip.
-					if all(e["type"] == "strip_modifiers" or e["type"] == "modify_stat" and "power" in e for e in use["effects"]):
+					# the bag's flat power: fixed raises and the Psyco-Wand's strip and transform.
+					if all(e["type"] in ("strip_modifiers", "transform") or e["type"] == "modify_stat" and "power" in e for e in use["effects"]):
 						entry["use_from_bag"] = True
 				else:
 					self.notes["equipment use effects with no remake effect"] += 1
@@ -1028,6 +1033,8 @@ class Converter:
 					entry["merges_with"] = self.enemy_ids[fusion["partner"]]
 			if index in FORMS:
 				entry["next_form"] = self.enemy_ids[FORMS[index]]
+			if index in PSYCO_WAND_FORMS:
+				entry["transforms_into"] = self.enemy_ids[PSYCO_WAND_FORMS[index]]
 			enemies.append(entry)
 		encounters = []
 		for prefix, width, formations in (("formation_", 3, src["formations"]), ("boss_", 2, src["boss_formations"])):
