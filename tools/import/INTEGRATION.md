@@ -101,6 +101,7 @@ Covered now and used: the damage scale (`affinity_divisor`), magic defense, inst
 
 ### Game
 
+
 15. **Encounter rate (ENC-005).** A zone's `random` gets `grace_steps` (10, counted from every map load and battle) and `chance_per_step` (32: a battle when a roll of 1 in N comes up), and the counter skips a step when any of the 8 cells around the leader is an exit (`RunRandomBattles`); `game.json` vehicles get their own `chance_per_step` (128). The maps import writes `min_steps` 10 and `max_steps` 72 now, the same mean.
 16. **Exits with `require_flag`** (or a `changes` entry that holds until its flag is set, [MAPS.md](MAPS.md)): a wall cell until the flag is set. `changes` (a cell another tile while a flag is set) and pits are in, but a door cannot stay shut until a flag. The 120 doors the maps import opens from the start (the tech dungeons' doors, Zema's locked houses) and the world maps' flag-gated patches (the spaceports appearing, Mile destroyed) would then follow the story.
 17. **Ports that close:** a port `until` flag, so the Air Castle drops out of the ship's menu after `story.lashiec`.
@@ -112,6 +113,14 @@ Covered now and used: the damage scale (`affinity_divisor`), magic defense, inst
 23. **A flag hook that fires once when its flag becomes set,** with no blocking flag (`once: true`). Nine run-event triggers are load hooks now and wait for the next entry: the ending after Profound Darkness falls, Lashiec's and D-Elm-Lars's aftermath, the Climate Center's forced battle, and others.
 24. **Run-events that test the tile under the leader** (elevators, moving platforms, conveyor belts, recovery spots, Garuberk Tower's doors) need the runtime layout: a script command or hook that changes map cells, and a hook on a tile kind. 9 triggers are unhooked for this.
 25. **Actors for the original's objects:** their sprite, movement routine, facing and whether they can be talked to (`bset/bclr #3, $2(a4)` in each `FieldObj_*`): about 1,250 anonymous townspeople would need ids and `speaker.<id>` names.
+
+### Found by the playthroughs ([PLAYTHROUGH.md](PLAYTHROUGH.md))
+
+26. (Core) **Experience and stats per level from the character tables.** `CharLevelTablePtrs` gives each character a 22-byte row per level: the first long is the total experience for that level (`BattleResults_PartyExp`), then HP, TP, the four stats and the skill uses. Core uses `15 * level^2 + 10` and `base + growth * (level - 1)`: Chaz needs 2,170 experience for level 8 where the ROM asks 2,933, and 37,240 for level 20 where it asks 51,871, so the remake's party levels faster than the original's. A character field `levels` (experience, hp, tp, strength, mental, agility, dexterity per level) would let the battle import write the ROM's rows.
+27. (Core) **Opening moves.** An enemy field naming the abilities of its first turns, in order, before its slots: the fortress Zio of Nurvus (`EnemyAttack_Zio`: Mag.Barrir, then Nightmare, then Black Wave every turn), Zio 2 (Mag.Barrir first), and the other routines that count turns. Without it the Nurvus Zio's Black Wave (instant defeat, no roll) fells one member a turn from the first round.
+28. (Core) **Transform on use.** The Psyco-Wand used on the fortress Zio turns him into Zio 2 (`BattleObj_PsycoWand`, `loc_3CF60` swaps the enemy id; `loc_7F22` refills his stats from Zio 2's record): an effect `transform` with `from` and `into` enemy ids on the piece's `use`, so boss_06 can be won. Today the battle import writes the wand's use as `strip_modifiers`, and boss_06 cannot be won (the Nurvus playthrough skips it, PLAYTHROUGH.md).
+29. (Game) **A chest's flag starts flag hooks at once.** `Session::openChest` sets the chest flag but nothing settles the field, so a flag hook gated on it (the Alshline found, the Canceller's map update) waits for the next menu close or step; `wait` does not settle either. The original's run-events and map updates poll every frame. `openChest` (or `interact` after a chest) should call `settleField()`.
+30. (Game) **The data check's standing cells.** `crossCheck` accepted a talk point whose only reached neighbour was an exit cell (the rusted door of Tonoe's storage room), where the party cannot stand: stepping on an exit leaves the area. The beside-floor test should skip exit cells, as the maps import now does.
 
 ### Converters
 

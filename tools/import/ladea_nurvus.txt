@@ -1,0 +1,70 @@
+# Continues tools/import/zio_fort.txt at Ladea Tower: Rune joins on F2, Gy-Laguiah guards the Psyco-Wand on
+# F5, Alys dies at Krup, the Land Rover over the sand to Zio's Fort, the Psyco-Wand breaks the barrier, Nurvus
+# down to B4, Zio, Demi stays in Nurvus and Gryz goes home. Rune's Ladea gear comes to the bag (no script
+# command equips) and is put on in the menu.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
+#
+# Not played to the original's demands yet: Ladea Tower's floors beat a party of 16 to 17 (Flyscreamers,
+# Gy-Laguiah's 2,580 HP), so the script raises the party to 22 first (marked SCAFFOLDING), and the Nurvus Zio
+# cannot be won until core has opening moves and a transform on use (INTEGRATION.md, changes 27 and 28).
+# SCAFFOLDING (developer command, marks the game): levels for Ladea Tower until the script grinds for them.
+dev level chaz 22
+dev level gryz 22
+dev level rika 22
+dev level demi 22
+walk 46 48
+walk 56 62
+walk 60 61
+status
+walk 46 38
+walk 64 50
+walk 30 44
+walk 30 28
+status
+walk 30 25
+face north
+talk
+menu
+close
+status
+# Rune's gear from Ladea Tower: the event gives it to the bag (no script command equips).
+menu
+equip rune force_cane
+equip rune psy_circlt
+equip rune psy_robe
+close
+# Call the Land Rover outside Krup and drive over the sand to Zio's Fort.
+walk 11 11
+menu
+item land_rover
+walk 56 94
+status
+# The invisible barrier: the Psyco-Wand breaks it.
+walk 47 56
+face north
+talk
+status
+walk 47 49
+# Nurvus, down to B4 and Zio.
+walk 31 27
+walk 44 19
+walk 31 13
+walk 23 11
+walk 15 67
+walk 28 73
+walk 48 32
+walk 71 11
+walk 78 11
+walk 30 36
+walk 76 79
+walk 17 27
+status
+# BLOCKER (INTEGRATION.md, change list): the fortress Zio of boss_06 opens with Mag.Barrir and Nightmare and
+# turns into Zio 2 when the Psyco-Wand is used on him (EnemyAttack_Zio, BattleObj_PsycoWand); core has no
+# opening moves and no transform on use, so his Black Wave fells one member a turn from the first round and the
+# battle cannot be won. SCAFFOLDING (developer command, marks the game): skip the battle by its flag, so that
+# run.zio_defeated plays the aftermath.
+dev flag story.zio_nurvus on
+status
+quests

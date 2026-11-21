@@ -1,0 +1,26 @@
+# Continues tools/import/ladea_nurvus.txt after Zio: the Mota spaceport's ship to Zelan, Wren, the Canceller
+# in Zelan's chest (its map update sets story.canceller), the sabotage and the Chaos Sorcerer, and the crash
+# landing at Raja's temple on Dezolis, where Raja joins.
+walk 52 90
+walk 30 20
+face north
+talk
+destinations port
+travel port zelan_ship
+status
+walk 31 17
+walk 31 14
+face north
+talk
+status
+# The Canceller in Zelan's chest; the map update that marks it (story.canceller) runs when the field settles.
+walk 49 48
+face south
+talk
+menu
+close
+# Back to the ship's deck: Wren finds it sabotaged.
+walk 31 49
+walk 30 48
+status
+quests
