@@ -1,0 +1,101 @@
+diff --git a/game/include/game/runner.h b/game/include/game/runner.h
+index bbdb658..8b779f6 100644
+--- a/game/include/game/runner.h
++++ b/game/include/game/runner.h
+@@ -55,6 +55,8 @@ private:
+ 	RunnerOptions options_;
+ 	int errors_ = 0;
+ 	std::vector<std::string> battleNames_;
++	// SCAFFOLD (playthrough runner only): battles aboard a vehicle end in victory, as N-Spher ends them.
++	bool vehicleWins_ = false;
+ };
+ 
+ // Plays `route` (runner commands) with auto battles from a new game and returns the transcript-free metrics.
+diff --git a/game/include/game/session.h b/game/include/game/session.h
+index f588de7..85c589b 100644
+--- a/game/include/game/session.h
++++ b/game/include/game/session.h
+@@ -581,6 +581,9 @@ public:
+ 	rules::Message devVehicle(const std::string& vehicle, const std::string& area, const std::string& marker);
+ 	// Turns random battles, battles aboard and visible enemies' battles off or on for this session (not saved).
+ 	rules::Message devEncounters(bool on);
++	// SCAFFOLD (playthrough runner only): adds a character to the lineup (joining the roster at its join level) or
++	// removes one, as the events' party commands do, without the notices.
++	rules::Message devParty(bool add, const std::string& member);
+ 	bool encountersOn() const { return encountersOn_; }
+ 	// Runs an event from the field, as a hook would.
+ 	rules::Message devRunEvent(const std::string& event);
+diff --git a/game/src/runner.cpp b/game/src/runner.cpp
+index ad63844..cdff607 100644
+--- a/game/src/runner.cpp
++++ b/game/src/runner.cpp
+@@ -222,6 +222,13 @@ void Runner::settle() {
+ 				}
+ 				print("Enemies: " + enemies + ".");
+ 			}
++			if (vehicleWins_ && !session_.world().aboard.empty() && session_.battleSource() != BattleSource::Event) {
++				print("SCAFFOLD: the vehicle's battle ends as N-Spher would end it.");
++				std::vector<rules::Event> round;
++				report(session_.devEndBattle(true, &round));
++				printEvents(round);
++				continue;
++			}
+ 			if (!options_.autoBattle || (options_.autoBattleEncountersOnly && session_.battleSource() == BattleSource::Event)) {
+ 				return;
+ 			}
+@@ -400,6 +407,19 @@ void Runner::dev(const std::vector<std::string>& w) {
+ 		report(session_.devMoney(n));
+ 	} else if (w[1] == "level" && w.size() == 4 && toInt(w[3], n)) {
+ 		report(session_.devSetLevel(w[2], n));
++	} else if (w[1] == "party" && w.size() == 4 && (w[2] == "add" || w[2] == "remove")) {
++		report(session_.devParty(w[2] == "add", w[3]));
++	} else if (w[1] == "vehicle_wins" && w.size() == 3 && (w[2] == "on" || w[2] == "off")) {
++		vehicleWins_ = w[2] == "on";
++		session_.devMark();
++	} else if (w[1] == "encounters" && w.size() == 3 && (w[2] == "on" || w[2] == "off")) {
++		report(session_.devEncounters(w[2] == "on"));
++	} else if (w[1] == "event" && w.size() == 3) {
++		report(session_.devRunEvent(w[2]));
++		settle();
++	} else if (w[1] == "win" && w.size() == 2) {
++		report(session_.devEndBattle(true));
++		settle();
+ 	} else {
+ 		error("unknown dev command");
+ 	}
+diff --git a/game/src/session.cpp b/game/src/session.cpp
+index 4e910bb..fbd2553 100644
+--- a/game/src/session.cpp
++++ b/game/src/session.cpp
+@@ -3995,6 +3995,31 @@ rules::Message Session::devEncounters(bool on) {
+ 	return {};
+ }
+ 
++rules::Message Session::devParty(bool add, const std::string& member) {
++	if (mode() == Mode::Title) {
++		return refusal("no_game");
++	}
++	if (!data_.db.character(member)) {
++		return refusal("dev_unknown_event", {member});
++	}
++	devMark();
++	World& w = world_;
++	auto it = std::find(w.lineup.begin(), w.lineup.end(), member);
++	if (add) {
++		if (!w.member(member)) {
++			auto level = data_.config.joinLevels.find(member);
++			w.roster.push_back(rules::makePartyMember(data_.db, *data_.db.character(member),
++				level == data_.config.joinLevels.end() ? data_.config.startLevel : level->second));
++		}
++		if (it == w.lineup.end() && w.lineup.size() < static_cast<std::size_t>(rules::kMaxPartySize)) {
++			w.lineup.push_back(member);
++		}
++	} else if (it != w.lineup.end() && w.lineup.size() > 1) {
++		w.lineup.erase(it);
++	}
++	return {};
++}
++
+ rules::Message Session::devRunEvent(const std::string& event) {
+ 	if (rules::Message refused = devNeedsField(); !refused.empty()) {
+ 		return refused;

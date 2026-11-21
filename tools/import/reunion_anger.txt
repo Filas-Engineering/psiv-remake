@@ -1,0 +1,61 @@
+# Continues tools/import/df3_elsydeon.txt after the Elsydeon: the party Cutscene_BeforeElsydeonCave sent away
+# comes back (a scaffold until the events format can save and restore the party), the Telepipe to the Dezolis
+# spaceport plays the reunion (Raja and Kyra there, the flight to the Mota spaceport, Hahn, Gryz and Demi), Hahn
+# is picked as the fifth member, and the Landale takes the party to Rykros for the Anger Tower: Chaz alone at the
+# top against the illusion of Alys, Re-Faze's offer refused (Chaz learns Megid), and the party back at the stairs
+# (the same scaffold).
+#
+# Needs the scaffold runner (tools/import/PLAYTHROUGH.md, "Scaffolds"): lines marked `# SCAFFOLD: request NN`
+# stand in for engine commands that have not landed and are to be replaced by them.
+#
+#   cat tools/import/opening.txt ... tools/import/df3_elsydeon.txt tools/import/reunion_anger.txt \
+#       tools/import/edge_ending.txt > RUN.txt
+#   ~/Code/psiv-scaffold-runner/game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
+#       --script RUN.txt --saves EMPTY_DIR
+# Cutscene_Elsydeon puts back the party Cutscene_BeforeElsydeonCave saved (Saved_Char_ID_Mem), in its order.
+dev party add rika  # SCAFFOLD: request 53
+dev party add rune  # SCAFFOLD: request 53
+dev party add wren  # SCAFFOLD: request 53
+# The five rings of the Courage and Strength towers' chests.
+menu
+equip chaz algo_ring
+equip rika mota_ring
+equip rune dezo_ring
+equip wren palma_ring
+close
+# The Telepipe to the Dezolis spaceport, where RunEvent_Reunion plays Cutscene_Reunion.
+menu
+travel town dezo_spaceport telepipe
+status
+# Hahn, at the Mota spaceport's west side, joins as the fifth member (Event_PickingFifthCharacter).
+walk 27 29
+face west
+talk
+choose 0
+status
+# The Landale to Le Roof's room, through the Silence Temple to Rykros and the Anger Tower's door.
+walk 30 20
+face north
+talk
+travel port le_roof_room_ship
+walk 31 31
+walk 31 47
+walk 47 82
+walk 34 97
+# Up to the stairs, where Event_AngerTowerTop leaves Chaz alone on the top floor.
+walk 25 44
+walk 28 38
+status
+# Alys's illusion (Ryre), then Re-Faze's offer, refused.
+walk 31 31
+face north
+talk
+choose 1
+# Down the stairs, where Event_AngerTowerExitTop puts back the party Event_AngerTowerTop saved.
+walk 27 39
+dev party add rika  # SCAFFOLD: request 53
+dev party add rune  # SCAFFOLD: request 53
+dev party add wren  # SCAFFOLD: request 53
+dev party add hahn  # SCAFFOLD: request 53
+status
+quests
