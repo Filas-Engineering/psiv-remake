@@ -78,49 +78,50 @@ Along the way: Hahn's fee (100), the 300 and 1,000 meseta deals are not paid (no
 
 ## What cannot be reproduced yet
 
-Each needs a change in core or the game; the converters already have the data for it.
+The change list for core and the game. Rules version 13 (`origin/main` 6f4feb7) landed most of the first 25; each line says whether the converters use it yet.
 
 ### Core
 
-Covered now and used: the damage scale (`affinity_divisor`), magic defense, instant defeat on the party (`vulnerable`, `element`), `next_form_at`, two hands (`shield`, `hands: 2`), key items without effects. Still needed (the same list as [README.md](README.md), "Core changes these need"):
-
-1. **`ambushed`** set on an Enemy first opening (`loc_B62A`), kept until an ambush, hit-by-attack, hit-by-ability or hit-by-technique override reads it.
-2. **`merge` with another enemy:** an enemy field `merges_with`, and a transform with no partner (Infant Worm).
-3. **Encounter gaps:** `null` entries in an encounter's `enemies` as free positions, so a summoner stands in the middle with both sides free.
-4. **`split`** (the user leaves without rewards and N of its `summons` take free positions) for Fract Ooze, and a `self_destruct` ability flag for Explosion and Cyanicbomb.
-5. **A fixed `power` on a `modify_stat` raise:** Reinforce (+20 to all), the equipment raises (+32, +48, +64).
-6. **Items that are not used up** (`consumed: false`) for the Eclipse Torch, and equipment `use` with the piece's own power, usable by any member from the bag.
-7. **The combo loader's castability check** counting abilities a character gains outside the level table, for Silent Wave, Shootinstr, Destruct and Circuitbrk.
-8. **Elemental affinities on armor.**
-9. **Equipment drops** (59 formation drops).
-10. **`modify_stat` on `magic_defense`**, so magic-defense-up effects lower elemental damage again (they raise mental now).
-11. **An enemy `attack_element`**, so the 28 energy and electric attackers read the target's affinity and Defend leaves them alone.
-12. **Death properties for `instant_defeat`'s `element`** (holyword, brose, biological, mechanical, destroy as their own affinity table), so the party's death abilities roll with each enemy's factor instead of 4.
-13. **`effectivenessOf` against the normal affinity (100)**, not the divisor: with `affinity_divisor` 200 every ordinary hit is labeled resisted.
-14. **Per-ability attack stat** (an effect field naming the user's stat: strength, mental or the attack value), so enemy skills need no per-enemy copies and party skills that read strength stop reading the attack value.
+1. ~~`ambushed` on an Enemy first opening~~: landed and used (`ambush_opening` `enemy_first`).
+2. ~~`merge` with another enemy, transform with no partner~~: landed (`merges_with`, `transform`, `transforms_into`, `after_turns`). Not used yet: the fusions' partner and result tables (Arthropod and Wiredine into Life Deleter, Blade Right and Haken Left into Twin Arms, Infant Worm into a Sand Worm) are not traced; 28 overrides stay left out.
+3. ~~Encounter gaps~~: landed (`null` places). Not used yet: summoners still stand at position 0.
+4. ~~`split` and `self_destruct`~~: landed. Not used yet for Fract Ooze, Explosion, Cyanicbomb and Detonation.
+5. ~~A fixed `power` on a raise~~: landed. Not used yet for Reinforce and the equipment raises.
+6. ~~Items not used up, equipment use from the bag~~: landed (`consumed`, `use_from_bag`). Not used yet for the Eclipse Torch and the equipment uses.
+7. ~~Abilities learned outside the level table~~: landed (`teachable`). Not used yet: which character each event teaches is not read.
+8. ~~Elemental affinities on armor~~: landed. Not used yet: the armor element bytes are not traced.
+9. ~~Equipment drops~~: landed and used.
+10. ~~`modify_stat` on `magic_defense`~~: landed and used.
+11. ~~An enemy `attack_element`~~: landed and used (see 33 for Defend).
+12. ~~Death properties for `instant_defeat`~~: landed (`rules.json` `elements`) and used: the fourteen properties are elements.
+13. Effectiveness labels: superseded by 31 (with the ROM's normal property written as 100 over 200, every ordinary hit reads resisted).
+14. ~~Per-ability attack stat~~: landed and used; the 36 skills that read the enemies' strength byte (no core stat) keep per-enemy copies.
 
 ### Game
 
-
-15. **Encounter rate (ENC-005).** A zone's `random` gets `grace_steps` (10, counted from every map load and battle) and `chance_per_step` (32: a battle when a roll of 1 in N comes up), and the counter skips a step when any of the 8 cells around the leader is an exit (`RunRandomBattles`); `game.json` vehicles get their own `chance_per_step` (128). The maps import writes `min_steps` 10 and `max_steps` 72 now, the same mean.
-16. **Exits with `require_flag`** (or a `changes` entry that holds until its flag is set, [MAPS.md](MAPS.md)): a wall cell until the flag is set. `changes` (a cell another tile while a flag is set) and pits are in, but a door cannot stay shut until a flag. The 120 doors the maps import opens from the start (the tech dungeons' doors, Zema's locked houses) and the world maps' flag-gated patches (the spaceports appearing, Mile destroyed) would then follow the story.
-17. **Ports that close:** a port `until` flag, so the Air Castle drops out of the ship's menu after `story.lashiec`.
-18. **Objects that come and go.** An interact hook whose `require_flag` or `block_flag` gates it off is not solid (`Area::walkable`, `area.cpp`, and the same in `crossCheck`'s reachability). The maps import would then put the `MapDataMan_*` flags (127 routines) on the objects' talk points and drop its rule that a talk point never cuts a way in off: Hahn would block the basement stairs until he joins, the Igglanova until it is beaten.
-19. **Money in scripts** (not in yet): `money add N`, `money take N` and a condition `money >= N`. 7 NOTEs: Hahn's 100, the 300, 500 and 1,000 meseta deals, the 50,000 meseta bail, the 500 meseta penguin, a reward computed at run time.
-20. **`equip <member> <piece>`**, replacing what the slot held. 21 pieces are given to the bag instead: Rune's gear at Ladea Tower, Elsydeon, the Reunion's Laconian and Mahlay sets.
-21. **Vehicles.** Soft ground, barriers and `call_item` are in and used (the maps import writes sand as `:` and ice blocks as `%`; the events import gives each vehicle its item). Left: the original's vehicles cross only collision 0 and sand among the cells walkable on foot (codes 2 to 7 stop them), which needs a floor kind vehicles cannot cross; the vehicle encounter groups are not converted.
-22. **Area music from a script:** a command that changes the area's track for good (`Saved_Sound_Index`, 32 NOTEs), and area music ids (`music`, which needs the converted music in `presentation.audio`).
-23. **A flag hook that fires once when its flag becomes set,** with no blocking flag (`once: true`). Nine run-event triggers are load hooks now and wait for the next entry: the ending after Profound Darkness falls, Lashiec's and D-Elm-Lars's aftermath, the Climate Center's forced battle, and others.
-24. **Run-events that test the tile under the leader** (elevators, moving platforms, conveyor belts, recovery spots, Garuberk Tower's doors) need the runtime layout: a script command or hook that changes map cells, and a hook on a tile kind. 9 triggers are unhooked for this.
-25. **Actors for the original's objects:** their sprite, movement routine, facing and whether they can be talked to (`bset/bclr #3, $2(a4)` in each `FieldObj_*`): about 1,250 anonymous townspeople would need ids and `speaker.<id>` names.
+15. ~~Encounter rate~~: landed and used (`step_chance` 32, `vehicle_step_chance` 128, `safe_near_exits`), except the grace (34).
+16. ~~Exits with `require_flag`~~: landed; used for the world maps' appearing and vanishing doors (the spaceports, the Machine Center, The Edge, Garuberk Tower, Gumbious) and for the doors an object stands on (Tyler's grave, Tonoe's storage room). Not used yet for the doors the tech dungeons' events open, which stay open.
+17. ~~Ports that close~~: landed and used (the Air Castle closes on `story.lashiec`).
+18. ~~Objects that come and go~~: landed (`solid: "while_active"`). Not used yet: the `MapDataMan_*` flags are not put on the talk points.
+19. ~~Money in scripts~~: landed and used (6 changes, 2 tests; the guild's computed fees stay a NOTE).
+20. ~~`equip`~~: landed and used (21 pieces).
+21. Vehicles: the vehicle encounter groups are not converted; codes 2 to 7 still let vehicles through.
+22. ~~Area music from a script~~: landed (`music area`). Not used yet (32 NOTEs).
+23. ~~Flag hooks that fire once~~: landed and used for the four aftermaths.
+24. ~~Tile hooks and conveyors~~: landed. Not used yet (elevators, moving platforms, conveyor belts, recovery spots, Garuberk Tower's doors).
+25. ~~Actors for the original's objects~~: landed in part (`nameless_actors`). Not used yet.
 
 ### Found by the playthroughs ([PLAYTHROUGH.md](PLAYTHROUGH.md))
 
 26. (Core) **Experience and stats per level from the character tables.** `CharLevelTablePtrs` gives each character a 22-byte row per level: the first long is the total experience for that level (`BattleResults_PartyExp`), then HP, TP, the four stats and the skill uses. Core uses `15 * level^2 + 10` and `base + growth * (level - 1)`: Chaz needs 2,170 experience for level 8 where the ROM asks 2,933, and 37,240 for level 20 where it asks 51,871, so the remake's party levels faster than the original's. A character field `levels` (experience, hp, tp, strength, mental, agility, dexterity per level) would let the battle import write the ROM's rows.
-27. (Core) **Opening moves.** An enemy field naming the abilities of its first turns, in order, before its slots: the fortress Zio of Nurvus (`EnemyAttack_Zio`: Mag.Barrir, then Nightmare, then Black Wave every turn), Zio 2 (Mag.Barrir first), and the other routines that count turns. Without it the Nurvus Zio's Black Wave (instant defeat, no roll) fells one member a turn from the first round.
-28. (Core) **Transform on use.** The Psyco-Wand used on the fortress Zio turns him into Zio 2 (`BattleObj_PsycoWand`, `loc_3CF60` swaps the enemy id; `loc_7F22` refills his stats from Zio 2's record): an effect `transform` with `from` and `into` enemy ids on the piece's `use`, so boss_06 can be won. Today the battle import writes the wand's use as `strip_modifiers`, and boss_06 cannot be won (the Nurvus playthrough skips it, PLAYTHROUGH.md).
+27. ~~(Core) Opening moves~~: covered by `after_turns` and used for the fortress Zio (Mag.Barrir, Nightmare, then Black Wave). Zio 2's first-turn Mag.Barrir needs a first-turn condition that keeps the slot draw for later turns.
+28. (Core) **Transform on use.** Still open: core's `transform` is the user's own. The Psyco-Wand used on the fortress Zio turns him into Zio 2 (`BattleObj_PsycoWand`, `loc_3CF60` swaps the enemy id; `loc_7F22` refills his stats from Zio 2's record): an effect `transform` with `from` and `into` enemy ids on the piece's `use`, so boss_06 can be won. Today the battle import writes the wand's use as `strip_modifiers`, and boss_06 cannot be won (the Nurvus playthrough skips it, PLAYTHROUGH.md).
 29. (Game) **A chest's flag starts flag hooks at once.** `Session::openChest` sets the chest flag but nothing settles the field, so a flag hook gated on it (the Alshline found, the Canceller's map update) waits for the next menu close or step; `wait` does not settle either. The original's run-events and map updates poll every frame. `openChest` (or `interact` after a chest) should call `settleField()`.
 30. (Game) **The data check's standing cells.** `crossCheck` accepted a talk point whose only reached neighbour was an exit cell (the rusted door of Tonoe's storage room), where the party cannot stand: stepping on an exit leaves the area. The beside-floor test should skip exit cells, as the maps import now does.
+31. (Core) **The ROM's normal property is 2, not 4.** Rules version 13 takes an element a combatant leaves out, and a physical hit without an element, at the divisor. In the original every party member and nearly every enemy has property 2 (`InitialCharStats`, the enemy records), and `Battle_CalculateDamage` multiplies by the property and shifts right by 2, so an ordinary hit is half the spread term, and Defend (property 1) halves it again. The battle import writes all fourteen properties at 50 x property over 200, which is exact for every hit that names an element, but a hit without one now deals twice the ROM's damage. A `rules.json` `neutral_affinity` (100 here) for elements left out and physical hits without an element, with Defend at half of it, would make it exact; so would 32 and 33 together.
+32. (Core) **An `element` on `physical_damage` effects.** 54 physical skills (Crosscut, Vortex, Air Slash, the Acid Breaths, Supersonic, Earthquake...) read the target's property in the ROM: an enemy skill's element byte below $10 (`loc_26DA`), a party skill's weapon element at $10 and up. Without it they take the neutral affinity and deal twice the ROM's damage (Vortex on the academy Igglanova: 59 before, 118 now).
+33. (Core) **Defend as an affinity.** Defend sets the defender's physical property to 1 for the round (`Battle_CalculateDamage` reads it), so it halves every physical-element hit, the enemies' basic attacks with `attack_element` physical included, and leaves energy and electric attacks alone. Core quarters only hits without an element. A `defend` setting naming the element and its affinity (`physical`, 50) would match.
+34. (Game) **The encounter grace never ends.** `Session::arrive` counts `areaSteps` up to the longest `grace_steps` and stops there, and `stepRolls` treats `areaSteps <= grace_steps` as grace, so with `grace_steps` set no random battle ever starts (1 battle in the opening instead of 17). The maps import leaves `grace_steps` out until it is fixed (count one past it, or test `<`).
 
 ### Converters
 
