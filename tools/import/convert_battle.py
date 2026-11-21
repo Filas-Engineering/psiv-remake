@@ -52,37 +52,74 @@ WINDOW_CHARSET.update({0x1B + i: str(i) for i in range(10)})
 
 CHARACTERS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "raja", "kyra", "seth"]
 VEHICLE_ITEMS = [150, 151, 152]
+# Item types: 1 to 7 equipment, 8 consumables, 9 key items, 10 souvenirs and vehicles.
+KEY_ITEM_TYPES = {9, 10}
 # VehicleSkillData rows in order; bit k of a vehicle's skill byte enables row k.
 VEHICLE_SKILLS = ["CLUSTER", "GRAVITN", "TH.GRID", "X-BURST", "NAPALM", "NOTHING", "N-SPHER", "NOTHING"]
-REVER = 36
 # Bosses whose entry in the enemy name table reads NOTHING; names from the disassembly's labels.
 BOSS_NAMES = {129: "CARNIVOROUS TREE", 130: "DARK FORCE", 131: "DARK FORCE", 132: "DARK FORCE",
 	133: "PROFOUND DARKNESS", 134: "PROFOUND DARKNESS", 135: "PROFOUND DARKNESS"}
 
 # Elemental property bytes: 1 physical, 2 energy, 3 fire, 4 gravity, 5 water, 6 anti-evil,
 # 7 electric, 8 holyword, 9 brose, 10 biological, 11 psychic, 12 mechanical, 13 efess, 14 destroy.
-# The remake has four elements. Fire, water and electric keep their own; gale takes the
-# physical property and stands in for every property the remake has no element for.
-ELEMENTS = {3: "heat", 5: "chill", 7: "shock"}
-ELEMENT_PROPERTY = {"heat": 3, "chill": 5, "shock": 7, "gale": 1}
+# The remake has five elements. Fire, water and electric keep their own, holy takes anti-evil and
+# efess (efess matches the enemies' anti-evil property more often than any other kept one), and
+# gale takes the physical property, which matches the rest best.
+ELEMENTS = {3: "heat", 5: "chill", 6: "holy", 7: "shock", 13: "holy"}
+ELEMENT_PROPERTY = {"heat": 3, "chill": 5, "shock": 7, "holy": 6, "gale": 1}
+# Instant death rolls against the target's property for the ability's element; 0 is immunity. The
+# remake has one vulnerable flag and creature kinds, so the kind stands in for the element.
+DEATH_PROPERTIES = (8, 9, 10, 12, 14)
+DEATH_KINDS = {8: ["spirit"], 10: ["living"], 12: ["machine"]}
+PROFESSION_ANDROID = 5
 
 # Target codes name sides, not the user's foes: 1 and 2 are the enemy side, 4 to 9 the party (human,
 # android or anyone), 0 every opponent of the user. The remake's targets are relative to the user.
 TARGETS = {1: "one_enemy", 2: "all_enemies", 3: "self", 4: "one_ally", 5: "all_allies", 6: "one_ally",
 	7: "all_allies", 8: "one_ally", 9: "all_allies", 0: "all_enemies"}
+TARGET_KINDS = {4: ["living"], 5: ["living"], 6: ["machine"], 7: ["machine"]}
 FROM_ENEMY_SIDE = {"one_enemy": "one_ally", "all_enemies": "all_allies", "one_ally": "one_enemy", "all_allies": "all_enemies"}
 STATUS_EFFECTS = {0x07: "sleep", 0x08: "seal", 0x1B: "poison", 0x1C: "paralysis"}
 STAT_DOWN = {0x03: "strength", 0x04: "defense", 0x06: "agility", 0x21: "dexterity"}
 # Magic defense up raises mental, which is the remake's elemental defense.
 STAT_UP = {0x09: "strength", 0x0A: "defense", 0x0B: "mental", 0x0C: "agility", 0x26: "dexterity"}
 CURES = {0x0E: "sleep", 0x13: "poison", 0x14: "paralysis"}
-# Enemy AI condition codes (EnemyAIInstructionsOffs); the others have no remake condition.
-AI_CONDITIONS = {0x02: "self_hp_half", 0x07: "hit_by_attack", 0x08: "hit_by_ability", 0x09: "last_standing",
-	0x0A: "hit_by_technique", 0x0C: "techniques_blocked", 0x0F: "any_ally_hp_half", 0x11: "self_hp_quarter_once"}
+# Enemy AI condition codes (EnemyAIInstructionsOffs). The original's ambush bit is set on an Enemy
+# first opening (loc_B62A). Three Xe-A-Thouls hit by a group ability reads as hit_by_group.
+AI_CONDITIONS = {0x01: "free_slot_beside", 0x02: "self_hp_half", 0x07: "hit_by_attack", 0x08: "hit_by_ability",
+	0x09: "last_standing", 0x0A: "hit_by_technique", 0x0B: "ambushed", 0x0C: "techniques_blocked",
+	0x0F: "any_ally_hp_half", 0x11: "self_hp_quarter_once", 0x12: "hit_by_group"}
+# Conditions on particular enemies of the formation, read as another living enemy of that kind: C-Ray
+# Tube between two Sat.Minions, and exactly two Zol Slugs.
+AI_PARTNERS = {0x05: {40: 42, 42: 40}, 0x06: {34: 34}}
+# Conditions that never hold: a flag nothing sets, and the table's trailing no-op, which leaves the
+# result register as it was.
+AI_NEVER = {0x10, 0x13}
 ENEMY_ATTACK_THRESHOLD = 0x70
 ENEMY_SKILL_USES = 99
 FIELD_EFFECTS = {"heal", "cure_status", "revive", "travel"}
-NO_EFFECT = {"type": "cure_status", "status": "poison"}
+# A no-op: a sleeping combatant never acts, so curing its own sleep changes nothing.
+NO_EFFECT = {"type": "cure_status", "status": "sleep"}
+
+# Enemy skill effect codes the per-enemy attack routines act on (EnemyAttackOffs).
+ENEMY_DAMAGE_CODES = {0x01, 0x20, 0x23, 0x24}
+SUMMON_CODES = {0x1E, 0x25}
+MERGE_CODE = 0x1F
+STRIP_CODE = 0x27
+BLACK_WAVE_CODES = {0x2A, 0x2C}
+WAITING = 23
+# EnemyInit_Igglanova and EnemyInit_Tower hide the side slots of these enemies' formations; Fission and
+# Warning fill them again with the enemy the formation placed there. A FLOATMINE flank starts in view.
+FLANK_SUMMONERS = {12, 13, 39, 45}
+VISIBLE_FLANK = 44
+# Fract Ooze turns into four Jr. Oozes at half HP (BattleObj_SlugFission): written as a summon.
+SPLITS = {38: 35}
+# Two Zol Slugs fuse into a Meta Slug. The other fusions join two different enemies or need no partner.
+MERGES = {34: 36}
+# Profound Darkness takes its next form at half HP, at that form's full HP (loc_2F560, loc_2E9DA).
+FORMS = {133: 134, 134: 135}
+# Carnivorous Tree stands up again at full HP whenever it falls (loc_27644).
+REVIVES = {129}
 
 STATUSES = [
 	{"id": "poison", "name": "Poison", "stacking": "keep", "persists_outside_battle": True},
@@ -104,7 +141,9 @@ STATUS_TEXT = {
 # Placeholder game data ids and the imported ids that stand in for them, so the
 # placeholder areas, events and journal still refer to data that exists.
 PLACEHOLDER_IDS = {
-	"fighter": "chaz", "mystic": "alys", "medic": "hahn", "scout": "rune", "engineer": "gryz",
+	"fighter": "chaz", "mystic": "alys", "medic": "hahn", "scout": "rune", "engineer": "gryz", "cogwright": "wren",
+	"hallow": "tsu", "gear_salve": "repair_kit", "sentinel": "boss_10", "hive": "formation_149",
+	"oozes": "formation_210", "crabs": "formation_291", "echoes": "formation_442",
 	"reed_skimmer": "land_rover",
 	"training": "formation_000", "marsh": "formation_001", "warden": "boss_00",
 	"tonic": "monomate", "clear_gel": "antidote", "wake_chime": "cure_paral", "second_wind": "moon_dew",
@@ -220,7 +259,7 @@ def parse_ability_row(raw):
 
 def parse_character(raw):
 	return {
-		"level": raw[2] << 8 | raw[3], "hp": raw[8] << 8 | raw[9], "tp": raw[10] << 8 | raw[11],
+		"profession": raw[0] << 8 | raw[1], "level": raw[2] << 8 | raw[3], "hp": raw[8] << 8 | raw[9], "tp": raw[10] << 8 | raw[11],
 		"str": raw[12], "men": raw[13], "agi": raw[14], "dex": raw[15], "props": list(raw[16:30]),
 		"equipment": list(raw[30:34]), "techs": [t for t in raw[34:50] if t], "skills": [s for s in raw[50:58] if s],
 		"skill_uses": list(raw[58:66]),
@@ -310,6 +349,15 @@ def element(prop):
 	return ELEMENTS.get(prop, "gale")
 
 
+def creature_kind(props):
+	"""Machines have a mechanical property, spirits a holyword one (they never share both)."""
+	if props[11]:
+		return "machine"
+	if props[7]:
+		return "spirit"
+	return "living"
+
+
 def affinities(props):
 	"""Property 2 is normal; damage scales with property / 2 against it, written in the remake's percent."""
 	out = {}
@@ -325,13 +373,13 @@ def status_resist(props, status_props):
 	return {status: max(0, min(100, 100 - 25 * props[prop - 1])) for status, prop in status_props.items()}
 
 
-def convert_effect(row, source, ability_index=0):
+def convert_effect(row, source):
 	"""The remake effects for one ROM effect code, or [] when the remake has none.
-	source is technique, skill, enemy, vehicle, item or combo."""
+	source is technique, skill, enemy, vehicle, item, equipment or combo."""
 	code = row["effect"]
 	value = row["value"]
 	combo = source == "combo"
-	if code == 0x01:
+	if code == 0x01 or source == "enemy" and code in ENEMY_DAMAGE_CODES:
 		power = row["item_power"] if source == "item" else value
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"])}
@@ -354,13 +402,38 @@ def convert_effect(row, source, ability_index=0):
 		power = row["item_power"] + value if source == "item" else value
 		return [{"type": "heal", "power": max(1, power)}]
 	if code in (0x15, 0x16):
-		# BattleObj_Rever: Rever stands the target up with a quarter of its hit points, the others with all.
-		return [{"type": "revive", "power": 25 if source == "technique" and ability_index == REVER else 100}]
+		# BattleObj_Rever and BattleObj_MoonDew: revive with a quarter of the hit points, full revive with all.
+		return [{"type": "revive", "power": 25 if code == 0x15 else 100}]
 	if code == 0x19:
 		return [{"type": "travel", "to": "town"}]
 	if code == 0x1A:
 		return [{"type": "travel", "to": "dungeon_exit"}]
+	if code == 0x02:
+		effect = {"type": "instant_defeat", "threshold": value}
+		if row["element"] in DEATH_KINDS:
+			effect["kinds"] = DEATH_KINDS[row["element"]]
+		return [effect]
+	if code == 0x17:
+		# Medic PW: every human ally loses every status but seal, the fallen stand up, then a heal of power 0.
+		return [{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")] + [
+			{"type": "revive", "power": 1}, {"type": "heal", "power": 1}]
+	if code == 0x0F and source == "skill":
+		# Ataraxia: wakes every party member, then a heal of power 0.
+		return [{"type": "cure_status", "status": "sleep"}, {"type": "heal", "power": 1}]
+	if code == STRIP_CODE:
+		return [{"type": "strip_modifiers"}]
+	if source == "enemy" and code in BLACK_WAVE_CODES:
+		return [{"type": "instant_defeat", "threshold": 0}]
 	return []
+
+
+def with_kinds(effects, row):
+	"""Human-only and android-only target codes restrict every effect to that creature kind."""
+	kinds = TARGET_KINDS.get(row["target"] & 0x0F)
+	if kinds:
+		for effect in effects:
+			effect.setdefault("kinds", kinds)
+	return effects
 
 
 def targeting(row, effects, source):
@@ -389,8 +462,8 @@ def item_row(item):
 		"resist": item["resist_stat"], "element": item["element"], "stat": 0}
 
 
-def build_ability(ability_id, name, kind, row, source, index=0, cost=None, uses=None):
-	effects = convert_effect(row, source, index)
+def build_ability(ability_id, name, kind, row, source, cost=None, uses=None):
+	effects = with_kinds(convert_effect(row, source), row)
 	if not effects:
 		return None
 	target = targeting(row, effects, source)
@@ -434,11 +507,11 @@ class Converter:
 		self.party_abilities = {}
 		for index, row in enumerate(src["techs"], 1):
 			ability = build_ability(self.tech_ids[index], src["tech_names"][index - 1], "technique", row,
-				"technique", index, cost=row["cost"])
+				"technique", cost=row["cost"])
 			self.keep_party_ability(("tech", index), ability, src["tech_names"][index - 1])
 		for index, row in enumerate(src["skills"], 1):
 			name = src["skill_names"][index - 1]
-			ability = build_ability(self.skill_ids[index], name, "skill", row, "skill", index,
+			ability = build_ability(self.skill_ids[index], name, "skill", row, "skill",
 				uses=max(1, min(99, skill_uses.get(index, 1))))
 			self.keep_party_ability(("skill", index), ability, name)
 		self.enemy_skill_ids = dict(zip(range(1, ENEMY_SKILL_COUNT + 1), unique_ids(src["enemy_skill_names"], "enemy_")))
@@ -448,7 +521,9 @@ class Converter:
 		enemies = self.convert_enemies()
 		combos = self.convert_combos(party)
 		return {
-			"rules.json": {"surprise_rounds": 1, "rest_revives": True},
+			# Battle_OrderTurns queues one side for one round; the inn's DoCharRecovery clears the death
+			# bits; Battle_AndroidRecover stands a fallen android up with 1 HP after a win or an escape.
+			"rules.json": {"surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -493,11 +568,18 @@ class Converter:
 		self.add_ability({"id": "vehicle_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
 		self.add_ability({"id": "enemy_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
 
-	def attack_ability(self, prefix, target, status, threshold):
-		ability_id = prefix + ("_all" if target == "all_enemies" else "") + (f"_{status}_{threshold}" if status else "")
+	def attack_ability(self, prefix, target, post_effect=0, threshold=0, element_byte=0):
+		"""A basic attack with the weapon's or enemy's effect after the hit: a status, or death on a weapon."""
+		ability_id = prefix + ("_all" if target == "all_enemies" else "")
 		effects = [{"type": "physical_damage", "power": 0}]
+		status = STATUS_EFFECTS.get(post_effect)
 		if status:
+			ability_id += f"_{status}_{threshold}"
 			effects.append({"type": "apply_status", "status": status, "threshold": threshold})
+		elif post_effect == 0x02:
+			death = convert_effect({"effect": 0x02, "value": threshold, "element": element_byte}, "item")[0]
+			ability_id += f"_death_{threshold}" + "".join("_" + k for k in death.get("kinds", []))
+			effects.append(death)
 		self.add_ability({"id": ability_id, "name": "ATTACK", "kind": "attack", "target": target, "effects": effects})
 		return ability_id
 
@@ -520,10 +602,18 @@ class Converter:
 		self.item_ids = {}
 		ids = unique_ids(self.src["item_names"])
 		for item, name, item_id in zip(self.src["items"], self.src["item_names"], ids):
-			if item["equip_type"] != 8 or name == "NOTHING":
+			key = item["equip_type"] in KEY_ITEM_TYPES and item["index"] not in VEHICLE_ITEMS
+			if not (item["equip_type"] == 8 or key) or name == "NOTHING":
 				continue
 			row = item_row(item)
-			effects = convert_effect(row, "item")
+			effects = [] if key else with_kinds(convert_effect(row, "item"), row)
+			if not effects and (key or not item["effect"]):
+				# Key items, souvenirs and items with no battle effect: using one in battle changes nothing.
+				entry = {"id": item_id, "name": name, "target": "self", "effects": [dict(NO_EFFECT)]}
+				items.append(entry)
+				self.item_ids[item["index"]] = item_id
+				self.notes["key items and items with no battle effect"] += 1
+				continue
 			if not effects:
 				self.dropped.append(name)
 				continue
@@ -566,9 +656,18 @@ class Converter:
 				if item["attack_element"]:
 					entry["element"] = element(item["attack_element"])
 				target = "all_enemies" if item["equip_type"] in (2, 4) else "one_enemy"
-				status = STATUS_EFFECTS.get(item["post_effect"])
-				if target != "one_enemy" or status:
-					entry["attack"] = self.attack_ability("attack", target, status, item["hit_chance"])
+				post = item["post_effect"]
+				if target != "one_enemy" or post in STATUS_EFFECTS or post == 0x02:
+					entry["attack"] = self.attack_ability("attack", target, post, item["hit_chance"], item["element"])
+			if item["effect"]:
+				# Character_DoItem casts the piece's row through the Item command, without using it up.
+				row = item_row(item)
+				use = build_ability("use_" + item_id, name, "skill", row, "equipment", uses=ENEMY_SKILL_USES)
+				if use:
+					self.add_ability(use)
+					entry["use"] = use["id"]
+				else:
+					self.notes["equipment use effects with no remake effect"] += 1
 			equipment.append(entry)
 			self.equipment_ids[item["index"]] = item_id
 		return equipment
@@ -611,6 +710,8 @@ class Converter:
 				"abilities": known}
 			if learns:
 				entry["learns"] = learns
+			if character["profession"] == PROFESSION_ANDROID:
+				entry["kind"] = "machine"
 			props = character["props"]
 			if affinities(props):
 				entry["affinities"] = affinities(props)
@@ -648,46 +749,92 @@ class Converter:
 			vehicles.append(entry)
 		return {"characters": characters, "vehicles": vehicles, "lineup": ["chaz", "alys"], "inventory": {}}
 
-	def enemy_skill(self, skill):
-		"""The ability id an enemy slot names: 0 is the basic attack."""
+	def enemy_skill(self, skill, index):
+		"""The ability id an enemy slot names. A summon or a fusion the enemy has no partner for is a wait."""
+		code = self.src["enemy_skills"][skill - 1]["effect"]
+		if code in SUMMON_CODES and index not in self.summons or code == MERGE_CODE and index not in MERGES:
+			skill = WAITING
 		ability_id = self.enemy_skill_ids[skill]
 		if ability_id not in self.ability_ids:
 			row = self.src["enemy_skills"][skill - 1]
 			name = self.src["enemy_skill_names"][skill - 1]
-			ability = build_ability(ability_id, name, "skill", row, "enemy", uses=ENEMY_SKILL_USES)
+			if row["effect"] in SUMMON_CODES:
+				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
+					"effects": [{"type": "summon"}]}
+			elif row["effect"] == MERGE_CODE:
+				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
+					"effects": [{"type": "merge"}]}
+			else:
+				ability = build_ability(ability_id, name, "skill", row, "enemy", uses=ENEMY_SKILL_USES)
 			if ability is None:
 				# The turn is still spent, so the slot keeps its share of the enemy's turns.
 				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
-					"effects": [NO_EFFECT]}
-				self.notes["enemy skills with no remake effect"] += 1
+					"effects": [dict(NO_EFFECT)]}
+				self.notes["enemy skills that do nothing (waiting, Reinforce)"] += 1
 			self.add_ability(ability)
 		return ability_id
 
+	def hidden_flanks(self, formation):
+		"""The side enemies EnemyInit_Igglanova and EnemyInit_Tower hide at the start, or None."""
+		enemies = formation["enemies"]
+		if len(enemies) != 3 or enemies[1] not in FLANK_SUMMONERS or enemies[0] != enemies[2]:
+			return None
+		if enemies[1] in (39, 45) and enemies[2] == VISIBLE_FLANK:
+			return None
+		return enemies[0]
+
 	def convert_enemies(self):
+		src = self.src
 		enemies = []
-		self.enemy_ids = {}
-		ids = unique_ids(self.src["enemy_names"])
-		for index, (enemy, name, enemy_id) in enumerate(zip(self.src["enemies"], self.src["enemy_names"], ids)):
-			if name == "NOTHING":
+		ids = unique_ids(src["enemy_names"])
+		self.enemy_ids = {i: enemy_id for i, (enemy_id, name) in enumerate(zip(ids, src["enemy_names"])) if name != "NOTHING"}
+		self.summons = dict(SPLITS)
+		for formation in src["formations"] + src["boss_formations"]:
+			flank = self.hidden_flanks(formation)
+			if flank is not None:
+				self.summons.setdefault(formation["enemies"][1], flank)
+		for index, (enemy, name) in enumerate(zip(src["enemies"], src["enemy_names"])):
+			if index not in self.enemy_ids:
 				continue
-			status = STATUS_EFFECTS.get(enemy["attack_status"])
-			attack = self.attack_ability("enemy_attack", "one_enemy", status, ENEMY_ATTACK_THRESHOLD) if status else "enemy_attack"
+			enemy_id = self.enemy_ids[index]
+			attack = "enemy_attack"
+			if enemy["attack_status"] in STATUS_EFFECTS:
+				attack = self.attack_ability("enemy_attack", "one_enemy", enemy["attack_status"], ENEMY_ATTACK_THRESHOLD)
 
 			def slot(skill):
-				return attack if skill == 0 else self.enemy_skill(skill)
+				return attack if skill == 0 else self.enemy_skill(skill, index)
 
 			slots = [slot(s) for s in enemy["slots"]]
 			overrides = []
 			for condition, skill in zip(enemy["conditions"], enemy["condition_abilities"]):
 				if condition == 0:
 					break
-				if condition not in AI_CONDITIONS:
+				code = src["enemy_skills"][skill - 1]["effect"] if skill else 0
+				if code == MERGE_CODE and index not in MERGES:
+					# Fusing two different enemies, an Infant Worm turning into a Sand Worm alone, and
+					# Profound Darkness changing form at half HP (written as next_form).
+					self.notes["AI overrides that transform the enemy (no remake effect)"] += 1
+					continue
+				if condition in AI_NEVER:
+					self.notes["AI conditions that never hold in the original"] += 1
+					continue
+				override = {"when": AI_CONDITIONS.get(condition)}
+				if condition in AI_PARTNERS and index in AI_PARTNERS[condition]:
+					override = {"when": "ally_present", "enemy": self.enemy_ids[AI_PARTNERS[condition][index]]}
+				if override["when"] is None:
 					self.notes["AI conditions with no remake condition"] += 1
 					continue
-				overrides.append({"when": AI_CONDITIONS[condition], "ability": slot(skill)})
+				override["ability"] = slot(skill)
+				# A repeat of an earlier entry never fires: the earlier one is checked first.
+				if override not in overrides:
+					overrides.append(override)
 			abilities = list(dict.fromkeys(a for a in slots + [o["ability"] for o in overrides] if a != attack))
+			hp = max(1, enemy["hp"])
+			if index in FORMS:
+				# next_form fires at 0 HP; the original changes form at half, so the form keeps half its HP.
+				hp = (hp + 1) // 2
 			entry = {"id": enemy_id, "name": name, "stats": {
-				"hp": max(1, enemy["hp"]), "tp": 0, "strength": max(1, min(999, enemy["attack"])), "mental": max(1, enemy["men"]),
+				"hp": hp, "tp": 0, "strength": max(1, min(999, enemy["attack"])), "mental": max(1, enemy["men"]),
 				"agility": max(1, enemy["agi"]), "dexterity": max(1, enemy["dex"]), "defense": enemy["defense"]},
 				"basic_attack": attack}
 			if abilities:
@@ -700,25 +847,43 @@ class Converter:
 				entry["overrides"] = overrides
 			entry["experience"] = enemy["exp"]
 			entry["currency"] = enemy["meseta"]
+			kind = creature_kind(enemy["props"])
+			if kind != "living":
+				entry["kind"] = kind
+			if any(enemy["props"][p - 1] for p in DEATH_PROPERTIES):
+				entry["vulnerable"] = True
+			if any(a in self.ability_ids and any(e["type"] == "summon" for e in self.ability(a)["effects"]) for a in abilities):
+				entry["summons"] = self.enemy_ids[self.summons[index]]
+			if index in MERGES:
+				entry["merges_into"] = self.enemy_ids[MERGES[index]]
+			if index in FORMS:
+				entry["next_form"] = self.enemy_ids[FORMS[index]]
 			enemies.append(entry)
-			self.enemy_ids[index] = enemy_id
 		encounters = []
-		for prefix, width, formations in (("formation_", 3, self.src["formations"]), ("boss_", 2, self.src["boss_formations"])):
+		for prefix, width, formations in (("formation_", 3, src["formations"]), ("boss_", 2, src["boss_formations"])):
 			for number, formation in enumerate(formations):
-				members = [self.enemy_ids.get(e) for e in formation["enemies"]]
+				listed = formation["enemies"]
+				if self.hidden_flanks(formation) is not None:
+					listed = listed[1:2]
+				members = [self.enemy_ids.get(e) for e in listed]
 				if not members or None in members:
 					self.notes["formations naming an unused enemy slot"] += 1
 					continue
 				entry = {"id": f"{prefix}{number:0{width}d}", "enemies": members,
 					"awareness": formation["awareness"], "escape_rating": formation["escape_rating"]}
+				if REVIVES & set(listed):
+					entry["replace_fallen"] = True
 				# The drop roll compares signed bytes, so a rate of 128 or more never drops.
 				if 0 < formation["drop_rate"] < 128:
 					if formation["drop_item"] in self.item_ids:
 						entry["drop"] = {"item": self.item_ids[formation["drop_item"]], "rate": formation["drop_rate"]}
 					else:
-						self.notes["drops of equipment or key items"] += 1
+						self.notes["drops of equipment"] += 1
 				encounters.append(entry)
 		return {"enemies": enemies, "encounters": encounters}
+
+	def ability(self, ability_id):
+		return next(a for a in self.abilities if a["id"] == ability_id)
 
 	def convert_combos(self, party):
 		known = {}
