@@ -670,18 +670,55 @@ UI_WORDS = {
 	"ui.menu.tab.macros": ("WinTiles_MACROString", 0, "{}"),
 	"ui.confirm.yes": ("loc_2AA126", 0, "{}"),
 	"ui.confirm.no": ("loc_2AA126", 1, "{}"),
+	"ui.inn.rest": ("loc_2AA126", 0, "{}"),
+	"ui.inn.leave": ("loc_2AA126", 1, "{}"),
+	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
+	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.common.money": ("WinTiles_Meseta", 0, "{{0}} {}"),
 	"ui.status.exp": ("loc_2AA422", 0, "{} {{0}}"),
 	"ui.stat.strength": ("loc_2AA3E6", 0, "{}"),
 	"ui.stat.mental": ("loc_2AA3E6", 1, "{}"),
 	"ui.stat.agility": ("loc_2AA3E6", 2, "{}"),
 	"ui.stat.dexterity": ("loc_2AA3E6", 3, "{}"),
+	"ui.stat.defense": ("loc_2AA3E6", 5, "{}"),
 	"ui.battle.command.item": ("WinTiles_MainOptions", 0, "{}"),
 	"ui.battle.command.technique": ("WinTiles_MainOptions", 1, "{}"),
 	"ui.battle.command.skill": ("WinTiles_MainOptions", 2, "{}"),
 	"ui.battle.command.attack": ("loc_27E756", 0, "{}"),
-	"ui.battle.command.escape": ("loc_27E75E", 2, "{}"),
 }
+
+
+# Battle words read from the cartridge itself at the address their loc_ label names (the retranslation's
+# disassembly rewrote some of them outside any option): (ROM address, string index, template). The strings are
+# $FF-ended runs of window codes.
+ROM_WORDS = {
+	"ui.battle.command.macro": (0x27E6E8, 1, "{}"),
+	"ui.battle.command.escape": (0x27E6E8, 2, "{}"),
+	"ui.battle.defending": (0x27E70E, 0, "{}"),
+	"ui.battle.result.money": (0x27E5C8, 0, "{{0}}{}"),
+}
+# Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
+ROM_PAIRS = {"ui.battle.result.experience": (0x27E5BA, 0x27E5C3)}
+# The shop's BUY/SELL window draws "buy" and "sell" from its tile map, not from a string.
+TILE_WORDS = {"ui.shop.buy": "buy", "ui.shop.sell": "sell"}
+WINDOW_CODES = {0x00: " ", 0x31: "-", 0x32: "!", 0x33: "?", 0x34: ":", 0x53: ".", 0x54: "'", 0x55: ","}
+WINDOW_CODES.update({0x01 + i: chr(ord("A") + i) for i in range(26)})
+WINDOW_CODES.update({0x39 + i: chr(ord("a") + i) for i in range(26)})
+WINDOW_CODES.update({0x1B + i: str(i) for i in range(10)})
+
+
+def rom_strings(rom, address, count):
+	"""count $FF-ended window strings from address; a leading cursor cell ($67) is dropped."""
+	out, cur, pos = [], [], address
+	while len(out) < count:
+		b = rom[pos]
+		pos += 1
+		if b == 0xFF:
+			out.append("".join(cur))
+			cur = []
+		elif b != 0x67:
+			cur.append(WINDOW_CODES.get(b, ""))
+	return out
 
 
 def label_strings(disasm):
@@ -715,9 +752,15 @@ def label_strings(disasm):
 	return out
 
 
-def ui_words(disasm):
+def ui_words(disasm, rom=None):
 	strings = label_strings(disasm)
-	words = {}
+	words = dict(TILE_WORDS)
+	if rom is not None:
+		for key, (address, index, template) in ROM_WORDS.items():
+			text = rom_strings(rom, address, index + 1)[index]
+			words[key] = template.format(text.rstrip() if template.startswith("{{0}}") else text.strip())
+		for key, (before, after) in ROM_PAIRS.items():
+			words[key] = rom_strings(rom, before, 1)[0].strip() + " {0}" + rom_strings(rom, after, 1)[0].rstrip()
 	for key, (label, index, template) in UI_WORDS.items():
 		found = strings.get(label, [])
 		if index < len(found) and found[index].strip(" :"):
@@ -733,6 +776,7 @@ def main():
 	ap.add_argument("--retranslation", type=Path, help="dialogue_full.json of the retranslation project, for the Japanese reference")
 	ap.add_argument("--names", type=Path, help="names-usa.tsv from tools/extract_names.py, for glossary_shipped.csv")
 	ap.add_argument("--base-text", type=Path, default=REPO / "game" / "data" / "text" / "en.json", help="text table whose game.* keys en.json keeps")
+	ap.add_argument("--rom", type=Path, help="the USA ROM, for the battle words ui.json reads from the cartridge")
 	ap.add_argument("--force", action="store_true")
 	args = ap.parse_args()
 	if args.retranslation and not args.disasm:
@@ -912,7 +956,8 @@ def main():
 	(args.out / "en.json").write_text(json.dumps({"text": table}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 	# ui.json: the sample's menu words that the cartridge's windows name.
 	if args.disasm:
-		(args.out / "ui.json").write_text(json.dumps({"text": ui_words(args.disasm)}, indent="\t") + "\n", encoding="utf-8")
+		rom = args.rom.read_bytes() if args.rom and args.rom.exists() else None
+		(args.out / "ui.json").write_text(json.dumps({"text": ui_words(args.disasm, rom)}, indent="\t") + "\n", encoding="utf-8")
 
 	# tools/text delivery
 	for folder, recs_by_tree in (("delivery", deliveries), ("delivery_ja", deliveries_ja)):
