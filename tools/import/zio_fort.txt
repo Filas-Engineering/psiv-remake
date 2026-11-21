@@ -199,6 +199,86 @@ talk
 rest
 walk 31 32
 walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 56 55
+walk 39 61
+walk 37 58
+walk 48 53
+walk 50 32
+face north
+talk
+rest
+walk 31 32
+walk 13 14
 status
 # Aiedo's weapon shop: graphite shields for Alys and Hahn; the supermarket: titanium mail for Chaz and Alys.
 walk 37 58
@@ -240,6 +320,126 @@ rest
 walk 33 44
 walk 37 52
 # Battles on the plain outside Kadary, each round ended with a night at the Kadary inn.
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 32 77
+walk 49 85
+walk 48 83
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+walk 33 44
+walk 37 52
 walk 32 77
 walk 49 85
 walk 32 77
