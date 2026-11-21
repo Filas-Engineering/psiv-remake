@@ -453,7 +453,10 @@ class Area:
 		self.zones: list[dict] = []
 		self.ports: list[dict] = []
 		self.port_markers: dict[str, tuple[int, int]] = {}
-		self.kind = "field" if map_id in FIELD_MAPS else "dungeon" if record["random_battles"] else "town"
+		# A map whose header names an Escapipe exit (Dungeon_Teleport_Index, loc_518D2) is part of a dungeon even
+		# with no random battles (Nurvus's hall, the Air Castle's hub, the boss rooms).
+		dungeon = record["random_battles"] or record["dungeon_teleport"]
+		self.kind = "field" if map_id in FIELD_MAPS else "dungeon" if dungeon else "town"
 		self.region: str | None = None
 		self.arrival: str | None = None
 		self.ship_landing: tuple[int, int] | None = None
