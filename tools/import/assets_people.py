@@ -286,8 +286,22 @@ def _find_unique(rom: bytes, blob: bytes, what: str) -> int:
 	return a
 
 
+# lory90's ps4disasm keeps the same binaries under other names than the retranslation's copy.
+_LORY90_PATHS = (
+	(r"field/characters/art/uncompressed/(.+) Sprites\.bin", r"graphics/characters/\1 Field Sprites.bin"),
+	(r"battle/characters/art/uncompressed/(.+) Long Range\.bin", r"graphics/characters/\1 Long Range.bin"),
+	(r"field/portrait art/nemesis/(.+)\.bin", r"graphics/portraits/\1 Nemesis.bin"),
+)
+
+
 def _art_addr(rom: bytes, disasm_dir: pathlib.Path, rel: str) -> int:
-	return _find_unique(rom, (pathlib.Path(disasm_dir) / rel).read_bytes(), rel)
+	path = pathlib.Path(disasm_dir) / rel
+	if not path.exists():
+		for pattern, repl in _LORY90_PATHS:
+			if re.fullmatch(pattern, rel):
+				path = pathlib.Path(disasm_dir) / re.sub(pattern, repl, rel)
+				break
+	return _find_unique(rom, path.read_bytes(), rel)
 
 
 def _check(rom: bytes) -> None:
@@ -1118,6 +1132,75 @@ def npc_kind_for_object(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.
 			k, o = _find_obj(ctx, src[1], src[2], src[3])
 			out[(src[1], k)] = aid
 	return out
+
+
+def map_object_sprites(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.Path | None = None) -> dict:
+	"""{(map_id, object index): {"width", "height", "frames", "walk", "facing"}}: each map object as the game draws it,
+	its art from the map's sprite uploads with its routine's mappings and the map's palette. `walk` is per facing
+	[stand, walk1, walk2] for walkers; an object without walk frames stands on its first frame of the facing it is
+	placed with, every facing. `facing` is the one it is placed with. Frames share a canvas whose middle column is the
+	sprite's origin. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out."""
+	_check(rom)
+	ctx = _ctx(rom, disasm_dir)
+	party_pal = palette_line(rom_words(rom, FIELD_PARTY_PAL, 16))
+	cache: dict = {}
+	out = {}
+	for mid, (pm, ups, pal) in ctx.maps.items():
+		arts = dict(ups)
+		for k, o in enumerate(pm.objects):
+			art = arts.get(o.sub_id)
+			if art is None:
+				continue
+			info = ctx.inits.get(o.type_id, {})
+			x = info.get(8, STD_WALK_ADULT)
+			tile = info.get("w16", o.sub_id)
+			facing = o.facing // 4 if o.facing in (0, 4, 8, 0xC) else 0
+			key = (art, x, tile, info.get("b13", 0x60), tuple(pal), facing)
+			if key not in cache:
+				cache[key] = _object_entry(ctx, art, x, tile, info.get("b13", 0x60), [pal, pal, party_pal, pal], facing)
+			if cache[key] is not None:
+				out[(mid, k)] = cache[key]
+	return out
+
+
+def _object_entry(ctx: FieldCtx, art: int, x: int, tile: int, pal_byte: int, pals, facing: int) -> dict | None:
+	try:
+		vram = {tile + i: t for i, t in enumerate(ctx.tiles(art))}
+		keep = facing if ctx.table_len(x) == 4 else None
+		rom = ctx.rom
+		fs = FrameSet()
+		seqs = {}
+		n = ctx.table_len(x)
+		for f in range(n):
+			maps, _durs = anim_list(rom, _l(rom, x + 4 * f))
+			pieces = [(m, [(y, s, ((a + tile) & 0x7FF) | (a & 0xF800) | (pal_byte << 8), xx) for y, s, a, xx in field_pieces(rom, m)]) for m in maps]
+			if keep is not None and f != keep:
+				complete = all(vram.get((a & 0x7FF) + j) is not None for _m, pcs in pieces for _y, s, a, _x in pcs for j in range((((s >> 2) & 3) + 1) * ((s & 3) + 1)))
+				if not complete:
+					continue
+			seqs[FACINGS[f] if n == 4 else f"a{f}"] = [fs.add(m, pcs, lambda t: vram.get(t), pals) for m, pcs in pieces]
+		w, h, frames, (x0, _y0) = fs.render()
+	except Exception:
+		return None
+	if not seqs or w <= 0 or h <= 0:
+		return None
+	name = FACINGS[facing]
+	own = seqs.get(name) or next(iter(seqs.values()))
+	if not any(any(frames[i][3::4]) for i in own):
+		return None
+	walker = len(seqs) == 4 and all(len(s) == 4 and s[0] == s[2] for s in seqs.values())
+	walk = {f: _cycle_to_walk(s) for f, s in seqs.items()} if walker else {f: own[:1] * 3 for f in FACINGS}
+	# Widen so the sprite's origin (x = 0 of its pieces) is the middle column: the sample stands a frame on its middle.
+	half = max(-x0, w + x0)
+	W = 2 * half
+	padded = []
+	for px in frames:
+		cv = bytearray(W * h * 4)
+		ox = half + x0
+		for y in range(h):
+			cv[(y * W + ox) * 4 : (y * W + ox + w) * 4] = px[y * w * 4 : (y + 1) * w * 4]
+		padded.append(bytes(cv))
+	return {"width": W, "height": h, "frames": padded, "walk": walk, "facing": name}
 
 
 def party_back_figures(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.Path | None = None) -> dict:
