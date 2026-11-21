@@ -130,7 +130,6 @@ SPEAKER_NAMES = {
 	"tallas": "Tallas",
 	"wren": "Wren",
 	"xe_a_thoul": "Xe-A-Thoul",
-	"xe_a_thoul_2": "Xe-A-Thoul",
 	"zio": "Zio",
 }
 PORTRAIT_ID_FIXES = {"hnt_guild_receptionist": "hunters_guild_receptionist"}
@@ -193,6 +192,16 @@ def load_portraits(dump):
 		pid = snake(m.group(1)) + (f"_{m.group(2)}" if m.group(2) else "")
 		ids[row["index"]] = PORTRAIT_ID_FIXES.get(pid, pid)
 	return ids
+
+
+def portrait_expression(portraits, index):
+	"""A numbered portrait of a speaker who has an unnumbered one (ArtNem_XeAThoulDialPortrait2) is that
+	speaker's expression: (speaker id, expression or None)."""
+	pid = portraits.get(index)
+	m = re.fullmatch(r"(\w+)_(\d+)", pid or "")
+	if m and m.group(1) in portraits.values():
+		return m.group(1), m.group(2)
+	return pid, None
 
 
 def read_trees(dump):
@@ -351,7 +360,7 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 				# Each portrait starts a new speaker line of the Talk command.
 				close("speaker")
 				pending = []
-				speaker = portraits.get(p) if p else None
+				speaker = portrait_expression(portraits, p)[0] if p else None
 				cur = Segment(speaker)
 				cur.speaker_set = True
 				cur.position = POSITIONS.get(value[1] if len(value) > 1 else None)
@@ -360,11 +369,11 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 				cur.add("{portrait_off}")
 				speaker = None
 			else:
-				pid = portraits.get(p)
+				pid, expression = portrait_expression(portraits, p)
 				if pid is None:
 					stats["unknown portrait"] += 1
 					pid = f"portrait_{p}"
-				cur.add(f"{{portrait:{pid}}}")
+				cur.add(f"{{portrait:{pid}:{expression}}}" if expression else f"{{portrait:{pid}}}")
 				speaker = pid
 		elif kind == "$F3":
 			ops.append({"op": "keep_facing"})

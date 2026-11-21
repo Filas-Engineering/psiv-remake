@@ -93,7 +93,7 @@ The delivery's message ID is the key with its last dot replaced by a colon, for 
 |---|---|---|---|
 | `$FC` | Newline | `{br}` in the delivery, `\n` in `.strings` | |
 | `$FD` | Arrow, wait for the player, clear the box | `{page}` | |
-| `$F4 p` | Portrait p above the box | `{portrait:<id>}`; `p = 0` is `{portrait_off}` | The speaker of each `say` |
+| `$F4 p` | Portrait p above the box | `{portrait:<id>}`; `p = 0` is `{portrait_off}`; a numbered portrait of a speaker who has an unnumbered one (`ArtNem_XeAThoulDialPortrait2`) is that speaker's expression, `{portrait:xe_a_thoul:2}` | The speaker of each `say` |
 | `$F4 p pos` (trees 31, 32) | Portrait p at a position | Dropped: it starts a new line | `speaker`, `position` (left, center, right) |
 | `$F9 n` | Pause n frames | `{wait:n}`, in frames at 60 Hz | |
 | `$F2 0 w` | Show panel w | `{panel:w}` | |
