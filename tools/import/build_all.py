@@ -200,6 +200,8 @@ def main():
 	ap.add_argument("--names", type=Path, help="names-usa.tsv, for convert_text.py's glossary")
 	ap.add_argument("--merge-only", action="store_true", help="skip the text and battle converters and the first maps run")
 	ap.add_argument("--no-audio", action="store_true", help="skip convert_audio.py; merge the audio already rendered")
+	ap.add_argument("--no-art", action="store_true", help="skip convert_assets.py and convert_ui.py; merge the art already drawn")
+	ap.add_argument("--builtin", type=Path, help="the sample's --export-placeholders directory, for convert_ui.py")
 	ap.add_argument("--no-check", action="store_true")
 	args = ap.parse_args()
 
@@ -244,6 +246,14 @@ def main():
 	if not args.no_audio:
 		run(py + [TOOLS / "convert_audio.py", "--disasm", args.disasm, "--rom", args.rom, "--game", FULL, "--out", AUDIO],
 			logs / "audio.log")
+	# The art import draws the areas game_full has; the UI import then writes its layout files into the same folder.
+	if not args.no_art:
+		run(py + [TOOLS / "convert_assets.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
+			"--data", FULL, "-o", ART], logs / "assets.log")
+		if args.builtin:
+			run(py + [TOOLS / "convert_ui.py", "--builtin", args.builtin, "-o", ART], logs / "ui.log")
+		else:
+			print("convert_ui.py skipped: pass --builtin (the sample's --export-placeholders directory)")
 	sources = merge_assets()
 	print(f"wrote {ASSETS_FULL}: {', '.join(sources) or 'no asset directory found'}")
 
