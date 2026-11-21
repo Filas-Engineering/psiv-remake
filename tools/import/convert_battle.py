@@ -423,6 +423,12 @@ def status_resist(props, status_props):
 	return {status: max(0, min(100, 100 - 25 * props[prop - 1])) for status, prop in status_props.items()}
 
 
+def byte_permille(attack, byte):
+	"""The thousandths of attack that core's truncation (attack * permille / 1000) turns into the strength byte: exact
+	when one exists, else the closest, the higher on a tie."""
+	return min(range(0, 10001), key=lambda p: (abs(attack * p // 1000 - byte), -p))
+
+
 def convert_effect(row, source):
 	"""The remake effects for one ROM effect code, or [] when the remake has none.
 	source is technique, skill, enemy, vehicle, item, equipment or combo."""
@@ -430,9 +436,8 @@ def convert_effect(row, source):
 	value = row["value"]
 	combo = source == "combo"
 	if code == 0x01 or source == "enemy" and code in ENEMY_DAMAGE_CODES:
-		# Effect_DoItem attacks with the item's power as the stat and its value as the bonus: on average twice
-		# their sum, which is the item rule's flat power doubled.
-		power = row["item_power"] + value if source == "item" else value
+		# Effect_DoItem attacks with the item's power as the stat and its value as the bonus (stat_value).
+		power = row["item_power"] if source == "item" else value
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
 		# A physical row reads the target's property for its element byte (loc_659E); $10 and up is the user's
@@ -444,6 +449,8 @@ def convert_effect(row, source):
 			effect["element"] = "weapon"
 		if not combo:
 			effect["power"] = power if physical else max(1, power)
+		if source == "item":
+			effect["stat_value"] = value
 		return [effect]
 	if code in STATUS_EFFECTS:
 		return [{"type": "apply_status", "status": STATUS_EFFECTS[code], "threshold": value}]
@@ -460,9 +467,10 @@ def convert_effect(row, source):
 	if code in CURES:
 		return [{"type": "cure_status", "status": CURES[code]}]
 	if code == 0x12:
-		# The heal formula averages to the stat plus the value; an item's stat is its power.
-		power = row["item_power"] + value if source == "item" else value
-		return [{"type": "heal", "power": max(1, power)}]
+		# The technique heal formula; an item heals with its power byte as the stat and its value byte as the bonus.
+		if source == "item":
+			return [{"type": "heal", "power": max(1, row["item_power"]), "stat_value": value}]
+		return [{"type": "heal", "power": max(1, value)}]
 	if code in (0x15, 0x16):
 		# BattleObj_Rever and BattleObj_MoonDew: revive with a quarter of the hit points, full revive with all.
 		return [{"type": "revive", "power": 25 if code == 0x15 else 100}]
@@ -547,6 +555,18 @@ def build_ability(ability_id, name, kind, row, source, cost=None, uses=None):
 	return ability
 
 
+# Battle arithmetic as the ROM does it. Character_Defend runs on the defender's own turn. loc_266C floors every hit at 1,
+# a property of 0 included. A critical adds the attack's low byte / 4 (an 8-bit read). Battle_CalculateDamage's
+# muls/lsr.w keeps attack x spread in 16 bits. A first-round escape in a Party first opening always works. The enemy
+# foe draw (one roll of 0 to 255) weighs the slots front first. AbilityEffect_AgilityUp and DexterityUp add to a byte.
+ROM_ARITHMETIC = {
+	"defend_timing": "turn", "immune_min_damage": True, "critical_bonus": "low_byte", "damage_wraparound": True,
+	"escape_party_first_round": True,
+	"target_weights": {"1": [256], "2": [172, 84], "3": [128, 84, 44], "4": [103, 76, 51, 26], "5": [84, 70, 51, 33, 18]},
+	"stat_wraparound": ["agility", "dexterity"],
+}
+
+
 class Converter:
 	def __init__(self, src):
 		self.src = src
@@ -597,7 +617,7 @@ class Converter:
 			# physical property to 1, and every enemy physical hit carries that element: Defend reaches physical alone.
 			"rules.json": {"ambush_opening": "enemy_first", "surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1,
 				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
-				"defend_elements": ["physical"], "magic_defense": True, "elements": PROPERTIES},
+				"defend_elements": ["physical"], "magic_defense": True, "elements": PROPERTIES, **ROM_ARITHMETIC},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -856,11 +876,11 @@ class Converter:
 				damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
 				if row["stat"] == 1 and damage:
 					# Every vehicle skill row names the strength byte (loc_26DA), and each vehicle has its own skills:
-					# the attack at the percent that core's truncation turns into the byte.
+					# the attack at the thousandths that core's truncation turns into the byte.
 					attack = max(1, vehicle["attack"])
 					ability["attack_stat"] = "strength"
 					for effect in damage:
-						effect["stat_percent"] = min(range(0, 1001), key=lambda p: (abs(attack * p // 100 - vehicle["str"]), -p))
+						effect["stat_permille"] = byte_permille(attack, vehicle["str"])
 				self.add_ability(ability)
 				abilities.append(ability["id"])
 			entry = {"id": unique_ids(self.src["item_names"])[item - 1], "name": self.src["item_names"][item - 1], "stats": {
@@ -924,7 +944,7 @@ class Converter:
 	def with_enemy_stat(self, ability_id, skill, index):
 		"""An enemy skill's damage uses the stat its row names (loc_26DA). The strength byte (1) is no core stat, so the
 		enemy gets its own copy of the skill that attacks with its strength (the attack word) at the percent that
-		makes it the byte (stat_percent)."""
+		makes it the byte (stat_permille)."""
 		row = self.src["enemy_skills"][skill - 1]
 		ability = self.ability(ability_id)
 		raises = [e for e in ability["effects"] if e["type"] == "modify_stat" and e.get("direction") == "up" and "power" not in e]
@@ -947,17 +967,15 @@ class Converter:
 			return ability_id
 		enemy = self.src["enemies"][index]
 		strength = max(1, min(999, enemy["attack"]))
-		# The core truncates attack * percent / 100: the percent that gives the byte exactly when one exists, else
-		# the closest, the higher on a tie.
-		percent = min(range(0, 1001), key=lambda p: (abs(strength * p // 100 - enemy["str"]), -p))
-		if percent == 100 and ability.get("attack_stat") == "strength":
+		permille = byte_permille(strength, enemy["str"])
+		if permille == 1000 and ability.get("attack_stat") == "strength":
 			return ability_id
 		variant_id = f"{ability_id}_{self.enemy_ids[index]}"
 		if variant_id not in self.ability_ids:
 			variant = json.loads(json.dumps(ability))
 			variant["id"] = variant_id
 			variant["attack_stat"] = "strength"
-			next(e for e in variant["effects"] if e["type"] == damage[0]["type"])["stat_percent"] = percent
+			next(e for e in variant["effects"] if e["type"] == damage[0]["type"])["stat_permille"] = permille
 			self.add_ability(variant)
 			self.notes["enemy skill copies attacking with the ROM's strength byte"] += 1
 		return variant_id
