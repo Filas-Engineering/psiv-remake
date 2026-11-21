@@ -1406,6 +1406,7 @@ item dimate chaz
 item dimate rika
 item dimate rune
 item dimate kyra
+tech wren recover_2 wren
 close
 # Before the Xe-A-Thouls' room: Rever and Dimates on whoever the floors left down or hurt, then macros.
 menu
@@ -1479,6 +1480,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 63 77
 menu
@@ -1500,6 +1502,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 32 26
 menu
@@ -1521,6 +1524,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 31 31
 menu
@@ -1542,6 +1546,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 42 37
 menu
@@ -1563,6 +1568,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 43 27
 menu
@@ -1584,6 +1590,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 45 17
 menu
@@ -1605,6 +1612,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 42 37
 menu
@@ -1626,6 +1634,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 21 35
 menu
@@ -1647,6 +1656,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 20 16
 menu
@@ -1668,6 +1678,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 21 29
 menu
@@ -1689,6 +1700,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 20 39
 menu
@@ -1710,6 +1722,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 18 11
 menu
@@ -1731,6 +1744,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 walk 31 25
 menu
@@ -1752,6 +1766,7 @@ item monomate chaz
 item monomate rika
 item monomate rune
 item monomate kyra
+tech wren recover_2 wren
 close
 # The fake chest's Spector, then Lashiec: Barrier and Deban first, then Flare, Nathu, Efess, Nafoi and Gisar.
 set auto -
@@ -1857,6 +1872,7 @@ item dimate chaz
 item dimate rika
 item dimate rune
 item dimate kyra
+tech wren recover_2 wren
 close
 menu
 macro create df2a

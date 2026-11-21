@@ -53,44 +53,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -109,44 +84,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -165,44 +115,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -221,44 +146,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -277,44 +177,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -333,44 +208,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -389,44 +239,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -445,44 +270,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -501,44 +301,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -557,44 +332,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -613,44 +363,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-walk 33 40
-walk 30 50
-menu
-item hydrofoil
-walk 119 155
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -669,16 +394,19 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
@@ -697,16 +425,360 @@ walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
 close
 walk 83 79
 walk 56 79
 menu
 tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
+menu
+item hydrofoil
+walk 119 155
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
 close
 walk 57 81
 menu
