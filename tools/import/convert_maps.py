@@ -593,9 +593,130 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 			return None
 		return (address - FIELD_OBJECTS) // FIELD_OBJECT_SIZE
 
+	def run(name: str, held: set) -> tuple[set, list] | None:
+		"""The routine played with the flags in `held` set: the object slots it clears and the flags it tests,
+		or None when a branch depends on anything but a flag test (positions, map ids)."""
+		body = []
+		for line in asm[labels[name] + 1:]:
+			text = line.split(";", 1)[0].rstrip()
+			if re.match(r"^MapDataMan_\w+:", text):
+				break
+			if text.strip():
+				body.append(text)
+		cleared, tested, d0, z, a0, pc, steps = set(), [], None, None, None, 0, 0
+
+		def target(label: str) -> int | None:
+			if label.startswith("+"):
+				hits = [i for i in range(pc + 1, len(body)) if body[i] == "+"]
+				return hits[len(label) - 1] if len(hits) >= len(label) else None
+			if label.startswith("-"):
+				hits = [i for i in range(pc - 1, -1, -1) if body[i] == "-"]
+				return hits[len(label) - 1] if len(hits) >= len(label) else None
+			return next((i for i, t in enumerate(body) if t == label + ":" or t == label), None)
+
+		while pc < len(body):
+			steps += 1
+			if steps > 10000:
+				return None
+			text = body[pc]
+			nxt = pc + 1
+			if m := re.match(r"\s+move\.w\s+#((?:EventFlag|TempEveFlag)_\w+),\s*d0$", text):
+				d0 = ("flag", m.group(1))
+			elif m := re.match(r"\s+moveq\s+#(\d+),\s*d0$", text):
+				d0 = int(m.group(1))
+			elif re.search(r"\b(?:EventFlags_Test|TempEveFlags_Test)\b", text):
+				if not (isinstance(d0, tuple) and d0[1] in flags):
+					return None
+				tested.append(flags[d0[1]])
+				z = flags[d0[1]] not in held
+			elif m := re.match(r"\s+(beq|bne|bra)(?:\.[sw])?\s+(\S+)$", text):
+				if m.group(1) != "bra" and z is None:
+					return None
+				if m.group(1) == "bra" or (z if m.group(1) == "beq" else not z):
+					nxt = target(m.group(2))
+					if nxt is None:
+						return None
+			elif m := re.match(r"\s+dbf\s+d0,\s*(\S+)$", text):
+				if not isinstance(d0, int):
+					return None
+				d0 -= 1
+				if d0 != -1:
+					nxt = target(m.group(1))
+			elif m := re.match(r"\s+lea\s+\$([0-9A-Fa-f]+)\(a0\),\s*a0$", text):
+				if a0 is None:
+					return None
+				a0 += int(m.group(1), 16) // FIELD_OBJECT_SIZE
+			elif m := re.match(r"\s+lea\s+(\S+),\s*a0$", text):
+				a0 = slot(m.group(1))
+			elif m := re.match(r"\s+(?:_?clr\.w|move\.w\s+d0,)\s+(?:\$([0-9A-Fa-f]+))?\(a0\)$", text):
+				if text.split()[0].startswith("move") and d0 != 0:
+					return None
+				if a0 is None:
+					return None
+				cleared.add(a0 + int(m.group(1) or "0", 16) // FIELD_OBJECT_SIZE)
+			elif m := re.match(r"\s+_?clr\.w\s+(\(\S+\)(?:\.w)?)$", text):
+				if slot(m.group(1)) is not None:
+					cleared.add(slot(m.group(1)))
+			elif re.match(r"\s+rts$", text):
+				break
+			elif re.match(r"\s+(cmp|tst|btst|and|or|sub|add)", text):
+				z = None
+			pc = nxt
+		return cleared, tested
+
+	def gates_by_play(name: str) -> list[tuple[int, str, str]] | None:
+		"""Each slot the routine clears, as a require_flag and a block_flag that show it exactly when the routine
+		leaves it, found by playing the routine for every setting of the flags it tests; None when that fails."""
+		first = run(name, set())
+		if first is None:
+			return None
+		names = []
+		for f in first[1]:
+			if f not in names:
+				names.append(f)
+		for _ in range(4):  # flags tested only on some paths
+			found = False
+			for k in range(1 << len(names)):
+				r = run(name, {f for i, f in enumerate(names) if k >> i & 1})
+				if r is None:
+					return None
+				for f in r[1]:
+					if f not in names:
+						names.append(f)
+						found = True
+			if not found:
+				break
+		if len(names) > 8:
+			return None
+		plays = []
+		for k in range(1 << len(names)):
+			held = {f for i, f in enumerate(names) if k >> i & 1}
+			plays.append((held, run(name, held)[0]))
+		out = []
+		for obj in sorted(set().union(*(c for _, c in plays))):
+			if all(obj in c for _, c in plays):
+				continue  # never shown, which no gate says; the object stays as listed
+			fits = None
+			for need in [None] + names:
+				for block in [None] + names:
+					if all((obj not in c) == ((need is None or need in h) and (block is None or block not in h)) for h, c in plays):
+						fits = (need, block)
+						break
+				if fits:
+					break
+			if fits is None:
+				return None
+			out += [(obj, "require_flag", fits[0])] if fits[0] else []
+			out += [(obj, "block_flag", fits[1])] if fits[1] else []
+		return out
+
 	out: dict[int, list[tuple[int, str, str]]] = {}
 	for index, name in enumerate(routines):
 		if name in out or name not in labels:
+			continue
+		played = gates_by_play(name)
+		if played is not None:
+			out[index] = played
 			continue
 		hides, tested, flag, block, base = [], None, None, None, None
 		count, loop = 0, None
@@ -1358,10 +1479,10 @@ def main() -> int:
 		wanted = []
 		tree = trees.get(str(a.record.get("dialogue_tree", "")).lower())
 		# MapDataManager clears these objects at map load by a flag (MapDataMan_*).
-		gates: dict[int, tuple[str, str]] = {}
+		gates: dict[int, dict[str, str]] = {}
 		for routine in manager_list(rom, a.record):
 			for obj, gate, flag in managers.get(routine, []):
-				gates.setdefault(obj, (gate, flag))
+				gates.setdefault(obj, {}).setdefault(gate, flag)
 		world_tree = WORLD_TREES.get(a.region or "", 30)
 		for n, npc in enumerate(a.npcs):
 			if not says(tree, npc["dialogue"]):
@@ -1372,7 +1493,7 @@ def main() -> int:
 			counters = [c for c in neighbours(at) if a.inside(c) and a.codes[c[1]][c[0]] in (0xB, 0xC)]
 			hook = {"id": f"npc_{n}", "trigger": "interact", "event": f"npc.{a.id}.{n}"}
 			if n in gates:
-				hook[gates[n][0]] = gates[n][1]
+				hook.update(gates[n])
 				hook["solid"] = "while_active"
 				report["objects_shown_by_flag"] += 1
 			wanted.append((hook, [at] + counters))
