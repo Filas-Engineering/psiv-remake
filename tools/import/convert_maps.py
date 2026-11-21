@@ -646,8 +646,8 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	floor beside it the party reaches from the area's ways in (the markers exits, ports and the start lead
 	to, else every marker). A floor cell is taken only if everything reached before (exits, markers, and the
 	floor beside every solid thing) is still reached with it solid, from each way in on its own: a talk point
-	stays solid for good, so one that cuts a way in off from the rest of the area (a guard the original
-	removes later) is left out."""
+	stays solid for good, so one that cuts a way in off from the rest of the area is left out. One that comes and
+	goes with a flag stands aside for the data check, so it takes its first free cell."""
 	markers = set(a.markers.values())
 	starts = a.entries or markers
 	exits = {tuple(e["at"]) for e in a.exits}
@@ -684,6 +684,9 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	before_from = served_from(solid)
 	for hook, cells in wanted:
 		choice = None
+		# A talk point that comes and goes with a flag stands aside for the data check, so it may block a corridor
+		# (Hahn and his blocks before the academy basement) and walls nothing off for good.
+		comes_and_goes = hook.get("solid") == "while_active" and ("require_flag" in hook or "block_flag" in hook)
 		if hook["id"].startswith("npc_"):
 			# An object whose own cell has no reached floor beside it (a door in a doorway) is talked to at a wall
 			# next to it, the cells beside it before the corner ones.
@@ -709,7 +712,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 			if not a.inside(c) or c in taken or not any(stand(n) for n in neighbours(c)):
 				continue
 			lost = set()
-			if a.floor(c):
+			if a.floor(c) and not comes_and_goes:
 				now = served(reach(solid | {c}), solid | {c}) | {c}
 				lost = before - now
 				# An object standing in a doorway takes the exit cells beside it that only it reached; the rest
@@ -740,6 +743,8 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 			exits -= lost
 			taken -= lost
 		taken.add(choice)
+		if comes_and_goes:
+			continue
 		solid.add(choice)
 		if a.floor(choice):
 			seen = reach(solid)
