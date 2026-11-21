@@ -1,0 +1,897 @@
+#!/usr/bin/env python3
+"""Convert the Phantasy Star IV (USA) dialogue into the remake's text tables.
+
+Usage:
+	python3 -I tools/import/convert_text.py --dump DUMP/out/handoff [--out DIR]
+		[--disasm PS4DISASM] [--retranslation dialogue_full.json]
+		[--names names-usa.tsv] [--base-text game/data/text/en.json] [--force]
+
+Reads the decompressed US dialogue trees of the dump and writes, to --out
+(default source-material/import/text, which git ignores):
+
+	en.strings      dialogue, party talk, speaker names and the yes/no answers
+	en.json         the source-language text table
+	keymap.json     original tree and message index -> string keys and logic
+	delivery/       the same text as a tools/text delivery, one file per tree
+	delivery_ja/    the Japanese reference for it (with --retranslation)
+	codes.json      the control code registry for tools/text import --codes
+	portraits.txt   the portrait IDs, for tools/text --portraits
+	glossary_shipped.csv   shipped system names, all kept (with --names)
+	report.txt      counts and everything that was dropped or approximated
+
+tools/import/TEXT.md documents the mapping. The output is game text and must
+never be committed; the script refuses an output folder that git tracks.
+"""
+import argparse
+import csv
+import json
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+TREE_COUNT = 43
+# GetDialogueByID takes the message index as a byte.
+MAX_MESSAGES = 256
+# Win_TalkDialogue loads these for the Talk command. Their portrait code has a
+# second byte: the portrait position, 0 left, 1 center, 2 right.
+TALK_TREES = {31, 32}
+POSITIONS = {0: "left", 1: "center", 2: "right"}
+
+# Bytes of arguments after each control code ($F2 is handled on its own).
+CONTROL_ARGS = {0xF3: 0, 0xF4: 1, 0xF5: 2, 0xF6: 2, 0xF7: 0, 0xF9: 1, 0xFA: 2, 0xFC: 0, 0xFD: 0, 0xFE: 0}
+
+# $F2 actions: (name, argument bytes). The argument is big-endian.
+ACTIONS = {
+	0x00: ("panel", 2),
+	0x01: ("panel_hide", 0),
+	0x02: ("panel_clear", 0),
+	0x03: ("sound", 1),
+	0x04: ("sound_alt", 1),
+	0x06: ("palette", 0),
+	0x07: ("zio_eyes_red", 0),
+	0x08: ("music_pause", 0),
+	0x09: ("music_resume", 0),
+	0x0A: ("sabotage_alarm", 0),
+	0x0B: ("set_flag", 1),
+	0x0C: ("elsydeon_breaks", 0),
+}
+# Actions that are staging stay in the text as control tags at their place.
+# set_flag is logic and goes to the keymap.
+TAG_ACTIONS = {
+	"panel": "panel",
+	"panel_hide": "panel_hide",
+	"panel_clear": "panel_clear",
+	"sound": "sound",
+	"sound_alt": "sound_alt",
+	"palette": "palette",
+	"zio_eyes_red": "fx",
+	"music_pause": "music_pause",
+	"music_resume": "music_resume",
+	"sabotage_alarm": "fx",
+	"elsydeon_breaks": "fx",
+}
+
+CODES = {
+	"br": {"arg": "none", "shows": "newline", "reflow": True},
+	"fx": {"arg": "id", "shows": "", "reflow": False},
+	"music_pause": {"arg": "none", "shows": "", "reflow": False},
+	"music_resume": {"arg": "none", "shows": "", "reflow": False},
+	"page": {"arg": "none", "shows": "page", "reflow": False},
+	"palette": {"arg": "none", "shows": "", "reflow": False},
+	"panel": {"arg": "int", "shows": "", "reflow": False},
+	"panel_clear": {"arg": "none", "shows": "", "reflow": False},
+	"panel_hide": {"arg": "none", "shows": "", "reflow": False},
+	"portrait": {"arg": "id", "shows": "", "reflow": False},
+	"portrait_off": {"arg": "none", "shows": "", "reflow": False},
+	"sound": {"arg": "int", "shows": "", "reflow": False},
+	"sound_alt": {"arg": "int", "shows": "", "reflow": False},
+	"wait": {"arg": "int", "shows": "", "reflow": False},
+}
+
+# The original shows a portrait and no name. These display names are the
+# remake's, spelled as the US script and name tables spell them.
+SPEAKER_NAMES = {
+	"alys": "Alys",
+	"alys_wounded": "Alys",
+	"baker": "Baker",
+	"chaz": "Chaz",
+	"d_elm_lars": "D-Elm-Lars",
+	"demi": "Demi",
+	"dorin": "Dorin",
+	"dying_boy": "Boy",
+	"esper": "Esper",
+	"esper_chief": "Esper Chief",
+	"fortune_teller": "Fortune Teller",
+	"gryz": "Gryz",
+	"gumbious_bishop": "Bishop",
+	"gumbious_priest": "Priest",
+	"gyuna": "Gyuna",
+	"hahn": "Hahn",
+	"holt": "Holt",
+	"hunters_guild_receptionist": "Receptionist",
+	"juza": "Juza",
+	"kyra": "Kyra",
+	"lashiec": "Lashiec",
+	"missing_student": "Student",
+	"pana": "Pana",
+	"principal": "Principal",
+	"raja": "Raja",
+	"re_faze": "Re-Faze",
+	"rika": "Rika",
+	"rune": "Rune",
+	"saya": "Saya",
+	"sekreas": "Sekreas",
+	"seth": "Seth",
+	"tallas": "Tallas",
+	"wren": "Wren",
+	"xe_a_thoul": "Xe-A-Thoul",
+	"xe_a_thoul_2": "Xe-A-Thoul",
+	"zio": "Zio",
+}
+PORTRAIT_ID_FIXES = {"hnt_guild_receptionist": "hunters_guild_receptionist"}
+
+# names-usa.tsv tables (tools/extract_names.py) and the glossary category of
+# each run of names in them. Table 6 ends with place names, table 8 starts
+# with them, and table 1 starts with the class names.
+NAME_TABLES = {
+	"1": [(8, None, "enemy")],
+	"2": [(0, None, "enemy")],
+	"3": [(0, None, "skill")],
+	"6": [(0, 37, "skill"), (37, None, "location")],
+	"7": [(0, None, "location")],
+	"8": [(0, 6, "location"), (6, None, "item")],
+}
+
+
+def fail(message):
+	sys.exit(f"convert_text: {message}")
+
+
+def load_json(path):
+	try:
+		return json.loads(Path(path).read_text(encoding="utf-8"))
+	except (OSError, ValueError) as err:
+		fail(f"cannot read {path}: {err}")
+
+
+def snake(name):
+	name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
+	return name.lower()
+
+
+def tree_label(n):
+	return f"t{n:02d}"
+
+
+def msg_ref(n, index):
+	return f"{tree_label(n)}:{index:03d}"
+
+
+def load_charset(dump):
+	raw = load_json(dump / "charset.json")["by_code"]
+	charset = {}
+	for code, ch in raw.items():
+		# charset.asm writes three glyphs in Latin-1 that the dump could not
+		# read. None of them is used by the US dialogue; a use stops the run.
+		if ch != "�":
+			charset[int(code.lstrip("$"), 16)] = ch
+	return charset
+
+
+def load_portraits(dump):
+	ids = {}
+	for row in load_json(dump / "assets_manifest.json")["portraits"]:
+		label = row["label"]
+		m = re.fullmatch(r"ArtNem_(\w+?)DialPortrait(\d*)", label)
+		if not m:
+			continue
+		pid = snake(m.group(1)) + (f"_{m.group(2)}" if m.group(2) else "")
+		ids[row["index"]] = PORTRAIT_ID_FIXES.get(pid, pid)
+	return ids
+
+
+def read_trees(dump):
+	folder = dump / "dialogue" / "decompressed"
+	trees = {}
+	for n in range(1, TREE_COUNT + 1):
+		path = folder / f"DialogueTree{n}.bin"
+		try:
+			data = path.read_bytes()
+		except OSError as err:
+			fail(f"cannot read {path}: {err}")
+		# GetDialogueByID counts $FF bytes from the start of the tree, so the
+		# message index is the number of $FF before it. After the last $FF
+		# there is at most zero padding; anything else is kept as a message.
+		messages = data.split(b"\xff")
+		if not messages[-1].strip(b"\x00"):
+			messages.pop()
+		if len(messages) > MAX_MESSAGES:
+			fail(f"tree {n} has {len(messages)} messages, more than a byte can index")
+		trees[n] = messages
+	return trees
+
+
+def tokenize(raw, talk, charset, where, problems):
+	"""Bytes of one message -> [(kind, value)]; kind 'text' or a control name."""
+	out = []
+	i = 0
+	text = []
+
+	def flush():
+		if text:
+			out.append(("text", "".join(text)))
+			text.clear()
+
+	while i < len(raw):
+		b = raw[i]
+		if b < 0xF2:
+			ch = charset.get(b)
+			if ch is None:
+				problems.append(f"{where}: glyph ${b:02X} has no character")
+				ch = "?"
+			text.append(ch)
+			i += 1
+			continue
+		flush()
+		if b == 0xF2:
+			if i + 1 >= len(raw):
+				problems.append(f"{where}: $F2 without an action")
+				break
+			action = raw[i + 1]
+			if action not in ACTIONS:
+				problems.append(f"{where}: unknown $F2 action ${action:02X}")
+				i += 2
+				continue
+			name, size = ACTIONS[action]
+			arg = int.from_bytes(raw[i + 2:i + 2 + size], "big") if size else None
+			out.append(("action", (name, arg)))
+			i += 2 + size
+			continue
+		size = CONTROL_ARGS.get(b)
+		if size is None:
+			problems.append(f"{where}: unknown control ${b:02X}")
+			i += 1
+			continue
+		if b == 0xF4 and talk:
+			size = 2
+		args = raw[i + 1:i + 1 + size]
+		if len(args) < size:
+			problems.append(f"{where}: control ${b:02X} is cut off by the end of the message")
+		out.append((f"${b:02X}", tuple(args)))
+		i += 1 + size
+	flush()
+	return out
+
+
+def visible(text):
+	return re.sub(r"\{[a-z_]+(?::[^{}]*)?\}", "", text).strip() != ""
+
+
+class Segment:
+	def __init__(self, speaker):
+		self.parts = []
+		self.speaker = speaker
+		self.speaker_set = False
+		self.position = None
+
+	@property
+	def text(self):
+		return "".join(self.parts)
+
+	def add(self, part):
+		self.parts.append(part)
+
+
+def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
+	"""Split one message into displayable segments and the logic around them.
+
+	Returns (segments, ops). Each op is a dict; {"op": "say", "segment": k}
+	marks where segment k is shown.
+	"""
+	segments = []
+	ops = []
+	speaker = None
+	pending = []
+	cur = Segment(speaker)
+
+	def target(rel):
+		if rel == 0:
+			return "self"
+		t = index + rel
+		return msg_ref(n, t)
+
+	def close(reason):
+		nonlocal cur, pending
+		text = cur.text
+		if visible(text):
+			segments.append(cur)
+			ops.append({"op": "say", "segment": len(segments)})
+		else:
+			pending = cur.parts[:]
+			if pending:
+				stats["tag_only_runs"] += 1
+		cur = Segment(speaker)
+		if pending and reason != "end":
+			cur.parts.extend(pending)
+			pending = []
+
+	for kind, value in tokens:
+		if kind == "text":
+			# A segment's speaker is the portrait shown when its text starts.
+			if not visible(cur.text) and not cur.speaker_set:
+				cur.speaker = speaker
+			cur.add(value)
+		elif kind == "action":
+			name, arg = value
+			if name == "set_flag":
+				ops.append({"op": "set_flag", "flag": arg, "flag_name": flag_names.get(arg)})
+			else:
+				tag = TAG_ACTIONS[name]
+				if tag == "fx":
+					cur.add(f"{{fx:{name}}}")
+				elif arg is None:
+					cur.add(f"{{{tag}}}")
+				else:
+					cur.add(f"{{{tag}:{arg}}}")
+				stats[f"tag {tag}"] += 1
+		elif kind == "$FC":
+			cur.add("{br}")
+		elif kind == "$FD":
+			cur.add("{page}")
+		elif kind == "$F9":
+			cur.add(f"{{wait:{value[0] if value else 0}}}")
+		elif kind == "$F4":
+			p = value[0] if value else 0
+			if talk:
+				# Each portrait starts a new speaker line of the Talk command.
+				close("speaker")
+				pending = []
+				speaker = portraits.get(p) if p else None
+				cur = Segment(speaker)
+				cur.speaker_set = True
+				cur.position = POSITIONS.get(value[1] if len(value) > 1 else None)
+				continue
+			if p == 0:
+				cur.add("{portrait_off}")
+				speaker = None
+			else:
+				pid = portraits.get(p)
+				if pid is None:
+					stats["unknown portrait"] += 1
+					pid = f"portrait_{p}"
+				cur.add(f"{{portrait:{pid}}}")
+				speaker = pid
+		elif kind == "$F3":
+			ops.append({"op": "keep_facing"})
+		elif kind == "$F6":
+			ev = int.from_bytes(bytes(value), "big") if value else None
+			ops.append({"op": "event", "event": ev})
+			if visible(cur.text):
+				stats["event after text"] += 1
+		elif kind == "$FA":
+			flag, rel = (value + (0, 0))[:2]
+			if not visible(cur.text) and not segments:
+				ops.append({"op": "if_flag_goto", "flag": flag, "flag_name": flag_names.get(flag), "goto": target(rel)})
+			else:
+				close("branch")
+				ops.append({"op": "if_flag_goto", "flag": flag, "flag_name": flag_names.get(flag), "goto": target(rel), "else": "continue"})
+		elif kind == "$F5":
+			yes, no = (value + (0, 0))[:2]
+			close("ask")
+			ops.append({"op": "ask", "yes": "continue" if yes == 0 else target(yes), "no": "continue" if no == 0 else target(no)})
+		elif kind in ("$F7", "$FE"):
+			close("close")
+			ops.append({"op": "close_window"})
+			speaker = None
+			cur.speaker = None
+	close("end")
+	if pending:
+		ops.append({"op": "tags", "tags": "".join(pending)})
+	return segments, ops
+
+
+def tidy(text, stats, notes=None, key=None):
+	"""Strip what a string table cannot hold at the ends of a segment."""
+	before = text
+	while True:
+		stripped = re.sub(r"(\{page\}|\{br\}|\s)+\Z", "", text)
+		stripped = re.sub(r"\A(\{page\}|\{br\}|\s)+", "", stripped)
+		if stripped == text:
+			break
+		text = stripped
+	if text != before:
+		dropped = before.replace(text, "", 1)
+		for code in ("page", "br"):
+			stats[f"edge {code} dropped"] += dropped.count("{" + code + "}")
+		if re.search(r"\s", re.sub(r"\{[a-z_]+\}", "", dropped)):
+			stats["edge spaces dropped"] += 1
+			if notes is not None:
+				notes.append(f"{key}: dropped spaces at the start or end: {before!r}")
+	return text
+
+
+def codes_in(text):
+	return [m.group(1) for m in re.finditer(r"\{([a-z_]+(?::[^{}]*)?)\}", text)]
+
+
+def load_flag_names(disasm):
+	names = {}
+	if not disasm:
+		return names
+	path = disasm / "ps4.constants.asm"
+	try:
+		src = path.read_text(encoding="latin-1")
+	except OSError as err:
+		fail(f"cannot read {path}: {err}")
+	for m in re.finditer(r"^(EventFlag_\w+)\s*=\s*(\$[0-9A-Fa-f]+|\d+)", src, re.M):
+		value = m.group(2)
+		names.setdefault(int(value[1:], 16) if value.startswith("$") else int(value), m.group(1))
+	return names
+
+
+def load_talk_gates(disasm, flag_names):
+	"""TalkOption_DialogueIDs: the first set flag picks the Talk message."""
+	if not disasm:
+		return []
+	src = (disasm / "ps4.asm").read_text(encoding="latin-1")
+	m = re.search(r"^TalkOption_DialogueIDs:\n((?:\s*dc\.b.*\n)+)", src, re.M)
+	if not m:
+		return []
+	by_name = {v: k for k, v in flag_names.items()}
+	gates = []
+	for flag, talk_id in re.findall(r"dc\.b\s+(EventFlag_\w+),\s*\$([0-9A-Fa-f]+)", m.group(1)):
+		talk_id = int(talk_id, 16)
+		gates.append({"flag": by_name.get(flag), "flag_name": flag, "talk_id": talk_id, "message": msg_ref(31 if talk_id < 0x1A else 32, talk_id)})
+	return gates
+
+
+def map_refs(dump, trees):
+	"""Map objects and interaction areas that name a message of their tree."""
+	by_rom = {}
+	for row in load_json(dump / "dialogue" / "catalogue.json"):
+		m = re.fullmatch(r"DialogueTree(\d+)", row["label"])
+		if m:
+			by_rom[int(row["rom"].lstrip("$"), 16)] = int(m.group(1))
+	refs = defaultdict(list)
+	maps_used = Counter()
+	skipped = 0
+	for path in sorted((dump / "maps").glob("map_*.json")):
+		data = load_json(path)
+		rom = data.get("dialogue_tree")
+		n = by_rom.get(int(rom.lstrip("$"), 16)) if rom else None
+		if n is None:
+			skipped += 1
+			continue
+		map_id = path.stem
+		maps_used[n] += 1
+		count = len(trees[n])
+		for obj in data.get("objects", []):
+			if obj.get("sub_id", 0) == 0 and obj.get("type_id", 0) < 0x40:
+				continue
+			if obj["sub_id"] < count:
+				refs[(n, obj["sub_id"])].append({"map": map_id, "kind": "object", "object_type": obj["type_id"], "at": [obj["x_tile"], obj["y_tile"]]})
+		for area in data.get("interactions", []):
+			if area["interaction_index"] < count:
+				refs[(n, area["interaction_index"])].append({"map": map_id, "kind": "interaction", "interaction_type": area["interaction_type"], "at": [area["x_tile"], area["y_tile"]]})
+	return refs, maps_used, skipped
+
+
+# --- Japanese reference ---------------------------------------------------
+
+def asm_messages(path):
+	"""dc.b lines of a dialogue asm file -> list of messages, each [(kind, v)]."""
+	src = path.read_text(encoding="latin-1")
+	msgs = [[]]
+	for line in src.splitlines():
+		s = line.strip()
+		if not s.startswith("dc.b"):
+			continue
+		for m in re.finditer(r'"((?:[^"]|"")*)"|\$([0-9A-Fa-f]+)|(\d+)', s[4:]):
+			if m.group(1) is not None:
+				msgs[-1].append(("s", m.group(1).replace('""', '"')))
+				continue
+			v = int(m.group(2), 16) if m.group(2) else int(m.group(3))
+			if v == 0xFF:
+				msgs.append([])
+			else:
+				msgs[-1].append(("b", v))
+	# After the last $FF: nothing, or the padding byte, which is a space.
+	if all(k == "s" and not v.strip() or k == "b" and v == 0 for k, v in msgs[-1]):
+		msgs.pop()
+	return msgs
+
+
+def norm_words(s):
+	return re.sub(r"\s+", " ", s).strip()
+
+
+def jp_tokens(jp, talk):
+	"""The retranslation's decoded Japanese -> the token form of tokenize()."""
+	out = []
+	pos = 0
+	strip_next = False
+	for m in re.finditer(r"\{BR\}|\{ctl\.([0-9A-F]{2})(?::([0-9A-F]*))?\}", jp):
+		text = jp[pos:m.start()]
+		if strip_next and text:
+			# The Talk trees' portrait position byte, decoded as a glyph.
+			text = text[1:]
+			strip_next = False
+		if text:
+			out.append(("text", text))
+		pos = m.end()
+		if m.group(0) == "{BR}":
+			out.append(("$FC", ()))
+			continue
+		code = int(m.group(1), 16)
+		args = tuple(bytes.fromhex(m.group(2) or ""))
+		if code == 0xF2:
+			action = args[0] if args else None
+			if action in ACTIONS:
+				name, size = ACTIONS[action]
+				arg = int.from_bytes(bytes(args[1:1 + size]), "big") if size else None
+				out.append(("action", (name, arg)))
+			continue
+		if code == 0xF4 and talk:
+			args = args + (0,)
+			strip_next = True
+		out.append((f"${code:02X}", args))
+	text = jp[pos:]
+	if strip_next and text:
+		text = text[1:]
+	if text:
+		out.append(("text", text))
+	return out
+
+
+def align_japanese(trees, disasm, retranslation, problems):
+	"""US tree and index -> retranslation entry.
+
+	The retranslation project's dialogue asm keeps the US message layout with
+	its own English, and its dialogue_full.json pairs that English with the
+	Japanese. Matching the English text finds the Japanese message.
+	"""
+	entries = load_json(retranslation)["entries"]
+
+	def stream_of(e):
+		return e.get("stream", f"region{e.get('region')}")
+
+	def index_of(e):
+		m = re.search(r"#(\d+)\Z", e["id"])
+		return int(m.group(1)) if m else None
+
+	def norm_en(s):
+		return norm_words(re.sub(r"\{[^}]*\}", " ", s))
+
+	by_text = defaultdict(list)
+	by_pos = {}
+	for e in entries:
+		if e.get("tail"):
+			continue
+		by_pos[(stream_of(e), index_of(e))] = e
+		if e.get("en"):
+			by_text[norm_en(e["en"])].append(e)
+	result = {}
+	counts = Counter()
+	for n, messages in trees.items():
+		path = disasm / "script" / f"dialogue {n}.asm"
+		if not path.exists():
+			continue
+		asm = asm_messages(path)
+		if len(asm) != len(messages):
+			problems.append(f"Japanese: retranslation asm tree {n} has {len(asm)} messages, the US tree {len(messages)}; aligned by text only")
+		keys = [norm_words(" ".join(v for k, v in m if k == "s")) for m in asm]
+		votes = Counter()
+		for i, key in enumerate(keys):
+			for e in by_text.get(key, []) if key else []:
+				if index_of(e) == i:
+					votes[stream_of(e)] += 1
+		stream = votes.most_common(1)[0][0] if votes else None
+		for i in range(len(messages)):
+			key = keys[i] if i < len(keys) else ""
+			if not key:
+				continue
+			e = by_pos.get((stream, i)) if stream is not None else None
+			if e is not None and norm_en(e.get("en", "")) == key:
+				result[(n, i)] = e
+				counts["by position"] += 1
+				continue
+			cands = by_text.get(key, [])
+			if len({c["jp"] for c in cands}) == 1:
+				result[(n, i)] = cands[0]
+				counts["by text"] += 1
+			else:
+				counts["ambiguous" if cands else "unmatched"] += 1
+	return result, counts
+
+
+# --- outputs --------------------------------------------------------------
+
+def strings_value(text):
+	value = text.replace("\\", "\\\\").replace("{br}", "\\n")
+	if "\n" in value or value != value.strip():
+		raise ValueError(f"cannot write {text!r} as a string table value")
+	return value
+
+
+def check_out_dir(out, force):
+	try:
+		inside = out.resolve().relative_to(REPO)
+	except ValueError:
+		inside = None
+	if inside is not None:
+		probe = out / "probe.json"
+		res = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(probe)], capture_output=True)
+		if res.returncode != 0:
+			fail(f"{out} is inside the checkout and not ignored by git; game text must never be committed")
+	if out.exists() and any(out.iterdir()) and not force:
+		fail(f"{out} is not empty; pass --force to overwrite")
+	out.mkdir(parents=True, exist_ok=True)
+
+
+def glossary_rows(names_path, problems):
+	rows = []
+	seen = {}
+	with open(names_path, encoding="utf-8", newline="") as fh:
+		reader = csv.DictReader(fh, delimiter="\t")
+		tables = defaultdict(list)
+		for row in reader:
+			tables[row["table"]].append(row["name"].strip())
+	for table, runs in NAME_TABLES.items():
+		names = tables.get(table, [])
+		for start, end, category in runs:
+			for name in names[start:end]:
+				if not name or name == "NOTHING":
+					continue
+				key = name.lower()
+				if key in seen:
+					continue
+				slug = re.sub(r"[^a-z0-9]+", "_", key).strip("_")
+				gid = f"{category}.{slug}"
+				if gid in {r["id"] for r in rows}:
+					gid = f"{gid}_{table}"
+				seen[key] = gid
+				rows.append({"id": gid, "category": category, "shipped": name, "restored": name, "reason": "", "pronunciation": "", "signoff": ""})
+	return rows
+
+
+def main():
+	ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+	ap.add_argument("--dump", required=True, type=Path, help="psiv-dump out/handoff folder")
+	ap.add_argument("--out", type=Path, default=REPO / "source-material" / "import" / "text")
+	ap.add_argument("--disasm", type=Path, help="ps4disasm folder: event flag names, the Talk table and the retranslation asm")
+	ap.add_argument("--retranslation", type=Path, help="dialogue_full.json of the retranslation project, for the Japanese reference")
+	ap.add_argument("--names", type=Path, help="names-usa.tsv from tools/extract_names.py, for glossary_shipped.csv")
+	ap.add_argument("--base-text", type=Path, default=REPO / "game" / "data" / "text" / "en.json", help="text table whose game.* keys en.json keeps")
+	ap.add_argument("--force", action="store_true")
+	args = ap.parse_args()
+	if args.retranslation and not args.disasm:
+		fail("--retranslation needs --disasm, whose script/ folder holds the retranslation's dialogue asm")
+
+	dump = args.dump
+	charset = load_charset(dump)
+	portraits = load_portraits(dump)
+	trees = read_trees(dump)
+	flag_names = load_flag_names(args.disasm)
+	talk_gates = load_talk_gates(args.disasm, flag_names)
+	refs, maps_used, maps_skipped = map_refs(dump, trees)
+	problems = []
+	notes = []
+	stats = Counter()
+
+	jp_map, jp_counts = ({}, Counter())
+	if args.retranslation:
+		jp_map, jp_counts = align_japanese(trees, args.disasm, args.retranslation, problems)
+
+	check_out_dir(args.out, args.force)
+
+	keymap = {}
+	deliveries = defaultdict(list)
+	deliveries_ja = defaultdict(list)
+	strings = []
+	speakers_used = set()
+	us_checks = Counter()
+
+	for n, messages in trees.items():
+		talk = n in TALK_TREES
+		for index, raw in enumerate(messages):
+			ref = msg_ref(n, index)
+			where = f"tree {n} message {index}"
+			stats["messages"] += 1
+			entry = {"tree": n, "index": index, "hex_index": f"${index:X}", "keys": [], "ops": []}
+			if refs.get((n, index)):
+				entry["candidate_refs"] = refs[(n, index)]
+			if not raw:
+				stats["empty messages"] += 1
+				entry["empty"] = True
+				keymap[ref] = entry
+				continue
+			tokens = tokenize(raw, talk, charset, where, problems)
+			for kind, value in tokens:
+				stats[f"code {kind}" if kind != "action" else f"code $F2 {value[0]}"] += 1
+			segments, ops = build_segments(tokens, n, index, talk, portraits, flag_names, stats)
+			namespace = "talk" if talk else "dlg"
+			tree_id = f"{namespace}.{tree_label(n)}.{index:03d}"
+
+			jp_segments = None
+			jp_entry = jp_map.get((n, index))
+			if jp_entry is not None:
+				jp_stats = Counter()
+				jsegs, _ = build_segments(jp_tokens(jp_entry["jp"], talk), n, index, talk, portraits, flag_names, jp_stats)
+				if len(jsegs) == len(segments):
+					jp_segments = jsegs
+				else:
+					stats["Japanese segment count differs"] += 1
+				if "us" in jp_entry:
+					mine = norm_words(" ".join(v for k, v in tokens if k == "text"))
+					us_checks["same" if mine == norm_words(jp_entry["us"]) else "different"] += 1
+
+			key_of = {}
+			for k, seg in enumerate(segments, 1):
+				key = f"{tree_id}.{k}"
+				text = tidy(seg.text, stats, notes, key)
+				if not visible(text):
+					continue
+				key_of[k] = key
+				if seg.speaker:
+					speakers_used.add(seg.speaker)
+				strings.append((key, text))
+				entry["keys"].append(key)
+				rec = {
+					"tree": tree_id,
+					"index": k,
+					"speaker": seg.speaker,
+					"text": text,
+					"codes": codes_in(text),
+					"branches": [],
+					"map": None,
+					"trigger": None,
+					"kind": "dialogue",
+				}
+				if talk:
+					rec["context"] = "Party talk (Talk command)"
+				deliveries[n].append(rec)
+				if jp_segments is not None:
+					jtext = tidy(jp_segments[k - 1].text, Counter())
+					if visible(jtext):
+						deliveries_ja[n].append(dict(rec, text=jtext, codes=codes_in(jtext), branches=[]))
+						stats["Japanese reference lines"] += 1
+				if talk:
+					stats["party talk lines"] += 1
+				else:
+					stats["dialogue lines"] += 1
+			for op in ops:
+				if op["op"] == "say":
+					seg = segments[op["segment"] - 1]
+					key = key_of.get(op["segment"])
+					if key is None:
+						continue
+					item = {"op": "say", "key": key, "speaker": seg.speaker}
+					if seg.position:
+						item["position"] = seg.position
+					entry["ops"].append(item)
+				else:
+					entry["ops"].append(op)
+			if not entry["keys"]:
+				stats["messages with logic only"] += 1
+			if talk:
+				entry["talk_id"] = index
+			keymap[ref] = entry
+
+	for ref, entry in keymap.items():
+		for op in entry["ops"]:
+			for t in (op.get("goto"), op.get("yes"), op.get("no")):
+				if t not in (None, "continue", "self") and t not in keymap:
+					notes.append(f"{ref}: {op['op']} goes to {t}, past the end of its tree")
+
+	# Branch targets in the delivery, where both ends have text.
+	first_key = {ref: e["keys"][0] for ref, e in keymap.items() if e["keys"]}
+	rec_by_key = {f"{r['tree']}.{r['index']}": r for recs in deliveries.values() for r in recs}
+	for ref, entry in keymap.items():
+		says = [op["key"] for op in entry["ops"] if op["op"] == "say"]
+		last = None
+		for op in entry["ops"]:
+			if op["op"] == "say":
+				last = op["key"]
+				continue
+			if last is None or op["op"] not in ("ask", "if_flag_goto"):
+				continue
+			targets = [op.get("goto"), op.get("yes"), op.get("no")]
+			later = says[says.index(last) + 1:]
+			for t in targets:
+				if t == "continue" and later:
+					dest = later[0]
+				elif t in first_key:
+					dest = first_key[t]
+				else:
+					continue
+				tree, idx = dest.rsplit(".", 1)
+				rec = rec_by_key[last]
+				value = int(idx) if tree == rec["tree"] else f"{tree}:{idx}"
+				if value not in rec["branches"]:
+					rec["branches"].append(value)
+
+	# en.strings
+	lines = [
+		"# Phantasy Star IV (USA) dialogue, converted by tools/import/convert_text.py.",
+		"# Game text: never commit. Mapping: tools/import/TEXT.md.",
+		"language en",
+		"",
+		"choice.yes = Yes",
+		"choice.no = No",
+		"",
+	]
+	for pid in sorted(speakers_used):
+		name = SPEAKER_NAMES.get(pid)
+		if name is None:
+			problems.append(f"speaker {pid}: no display name, wrote the ID")
+			name = pid
+		lines.append(f"speaker.{pid} = {name}")
+	lines.append("")
+	for key, text in strings:
+		try:
+			lines.append(f"{key} = {strings_value(text)}")
+		except ValueError as err:
+			problems.append(f"{key}: {err}")
+	(args.out / "en.strings").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+	# en.json: the original has no text of this table's kinds that the game
+	# can key yet (area names wait for the area ids); keep the engine notices.
+	base = load_json(args.base_text)["text"]
+	table = {k: v for k, v in base.items() if k.startswith("game.")}
+	(args.out / "en.json").write_text(json.dumps({"text": table}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+
+	# tools/text delivery
+	for folder, recs_by_tree in (("delivery", deliveries), ("delivery_ja", deliveries_ja)):
+		if folder == "delivery_ja" and not args.retranslation:
+			continue
+		(args.out / folder).mkdir(exist_ok=True)
+		for n, recs in recs_by_tree.items():
+			(args.out / folder / f"{tree_label(n)}.json").write_text(json.dumps(recs, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+	(args.out / "codes.json").write_text(json.dumps(CODES, indent="\t") + "\n", encoding="utf-8")
+	all_portraits = sorted(set(portraits.values()))
+	(args.out / "portraits.txt").write_text("# Portrait IDs from the dump's portrait table.\n" + "\n".join(all_portraits) + "\n", encoding="utf-8")
+
+	if args.names:
+		rows = glossary_rows(args.names, problems)
+		with open(args.out / "glossary_shipped.csv", "w", encoding="utf-8", newline="") as fh:
+			w = csv.DictWriter(fh, fieldnames=["id", "category", "shipped", "restored", "reason", "pronunciation", "signoff"])
+			w.writeheader()
+			w.writerows(rows)
+		stats["glossary entries (all kept)"] = len(rows)
+
+	keymap_doc = {
+		"source": "Phantasy Star IV (USA) dialogue trees, psiv-dump decompressed banks",
+		"format": "see tools/import/TEXT.md",
+		"portraits": {str(k): v for k, v in sorted(portraits.items())},
+		"talk_gates": talk_gates,
+		"messages": keymap,
+	}
+	(args.out / "keymap.json").write_text(json.dumps(keymap_doc, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+
+	report = ["convert_text report", ""]
+	for k, v in sorted(stats.items()):
+		report.append(f"{k}: {v}")
+	report.append(f"speakers: {len(speakers_used)}")
+	report.append(f"maps naming a tree: {sum(maps_used.values())} (skipped {maps_skipped} map files whose tree address is not a dialogue tree)")
+	report.append(f"messages a map object or area may name (candidate_refs): {len(refs)}")
+	if args.retranslation:
+		report.append("Japanese alignment: " + ", ".join(f"{k} {v}" for k, v in sorted(jp_counts.items())))
+		report.append("US text against the retranslation's US column: " + ", ".join(f"{k} {v}" for k, v in sorted(us_checks.items())))
+	report.append("")
+	report.append(f"notes: {len(notes)}")
+	report.extend(notes)
+	report.append("")
+	report.append(f"problems: {len(problems)}")
+	report.extend(problems)
+	(args.out / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+	print("\n".join(report[:60]))
+	if any(p for p in problems if "glyph" in p or "unknown" in p):
+		sys.exit(1)
+
+
+if __name__ == "__main__":
+	main()
