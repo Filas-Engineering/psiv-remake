@@ -995,7 +995,10 @@ def main() -> int:
 	for a in areas.values():
 		if not a.record["random_battles"]:
 			continue
-		rules = {"min_steps": 10, "max_steps": 72}
+		# RunRandomBattles: 10 steps of grace, then a battle on a 1 in 32 roll each step (1 in 128 aboard a
+		# vehicle), and no roll while any cell around the leader is an exit.
+		rules = {"min_steps": 10, "max_steps": 72, "grace_steps": 10, "step_chance": 32, "vehicle_step_chance": 128,
+			"safe_near_exits": True}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
 			grid = rom.group_grid(a.map_id)
