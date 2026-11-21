@@ -72,7 +72,7 @@ game/build/game_cli --check SP/full
 
 Coordinates: the original keeps the leader's position 16 px above the feet, and collision, doors and spawns all go through that offset, so a position `(x, y)` in 16 px units is the cell `[x, y + 1]`.
 
-A hook goes on the first of its cells that is inside the map, free (no exit, marker or other solid thing), and beside floor the party reaches from the area's ways in. A floor cell is taken only if every exit, marker and solid thing reached before is still reached; an object standing in a doorway may take the exit cells next to it that only it reached, as long as the rest of the door stays (5 objects, in `report.json` `approximated`).
+Interaction areas are placed before objects, as `Interaction_DoChecks` tries the areas first: an area takes its cells walls first and an object's cell last, and an object whose cell an area took is left out (the area answers there in the original too). A hook goes on the first of its cells that is inside the map, free (no exit, marker or other solid thing), and beside floor the party reaches from the area's ways in. A floor cell is taken only if every exit, marker and solid thing reached before is still reached, from each way in on its own: a talk point is solid for good, so a guard the original removes later (Hahn's invisible blocks at the academy basement, `MapDataMan_PiataNearBasement`) must not cut one way in off from the rest. An object standing in a doorway may take the exit cells next to it that only it reached, as long as the rest of the door stays (5 objects, in `report.json` `approximated`).
 
 ## Unlisted maps
 
@@ -101,12 +101,14 @@ Five maps are converted to `unlisted/` and left out of `game_areas.json` and `ex
 
 ## Counts
 
-361 maps converted, 356 listed (210 towns, 143 dungeons, 3 fields) and 5 unlisted; 56 pointer table slots are `ErrorTrap` and skipped. 3,188 exit cells, 883 markers, 154 chests, 50 shops, 18 inns, 6 ports, 848 encounter zones. 1,253 hooks: 1,250 talk points and 3 variant load hooks. 218 talk points have no cell the check accepts (`report.json` `hooks_not_placed`):
+361 maps converted, 356 listed (210 towns, 143 dungeons, 3 fields) and 5 unlisted; 56 pointer table slots are `ErrorTrap` and skipped. 3,188 exit cells, 883 markers, 154 chests, 50 shops, 18 inns, 6 ports, 848 encounter zones. 1,240 hooks: 1,237 talk points and 3 variant load hooks. 231 talk points have no cell the check accepts (`report.json` `hooks_not_placed`):
 
-* 112 interaction areas on doors that are opened here (the tech dungeons' door-opening events): the door is an exit instead.
+* 113 interaction areas on doors that are opened here (the tech dungeons' door-opening events, the Bio-plant's door): the door is an exit instead.
 * 34 shopkeepers and innkeepers behind a counter that holds their shop or inn.
 * 54 objects whose cell and counters are walled in or taken: prisoners behind bars, extras of a scene standing on one cell (Tyler, Gryz's house), keepers whose counter is not next to them.
-* 18 interaction areas on cells that are exits or walled in: the "locked" and "closed" notices on doors (Zema, Meese, the ruined Mile), books and cabinets behind counters, and five weapon or battle events (Phonon, Burstroc, Posi Bolt, Hijammer, the Igglanova battle) in boxes the static layout walls in.
+* 9 objects that would cut a way in off from the rest of their area: the blocks beside Hahn at the academy basement stairs and beside the Igglanova in B2, and guards and blocks in the Air Castle (2), Gumbious, the Inner Sanctuary, the Plate System, Vahal Fort and Zio's Fort.
+* 7 objects on cells an interaction area takes: the Igglanova of the academy basement (its battle is the area's), and townspeople in Aiedo, the Climate Center, Meese, Piata Academy (2) and Tyler.
+* 14 interaction areas on cells that are exits or walled in: the "locked" and "closed" notices on doors (Zema, Meese, the ruined Mile), books and cabinets behind counters, and four weapon events (Phonon, Burstroc, Posi Bolt, Hijammer) in boxes the static layout walls in. Placed before the objects, the Igglanova battle of the academy basement and two notices at Piata Academy now find a cell.
 
 117 objects and interaction areas have nothing to say or do and get no hook.
 

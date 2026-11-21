@@ -473,7 +473,9 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	"""Put each interact hook on the first of its cells the data check accepts: inside the map, free, with
 	floor beside it the party reaches from the area's ways in (the markers exits, ports and the start lead
 	to, else every marker). A floor cell is taken only if everything reached before (exits, markers, and the
-	floor beside every solid thing) is still reached with it solid."""
+	floor beside every solid thing) is still reached with it solid, from each way in on its own: a talk point
+	stays solid for good, so one that cuts a way in off from the rest of the area (a guard the original
+	removes later) is left out."""
 	markers = set(a.markers.values())
 	starts = a.entries or markers
 	exits = {tuple(e["at"]) for e in a.exits}
@@ -484,8 +486,8 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	solid = a.solids()
 	taken = exits | markers | solid
 
-	def reach(blocked: set) -> set:
-		seen, todo = set(), [c for c in starts if a.floor(c) and c not in blocked]
+	def reach(blocked: set, seeds=None) -> set:
+		seen, todo = set(), [c for c in (starts if seeds is None else seeds) if a.floor(c) and c not in blocked]
 		while todo:
 			c = todo.pop()
 			if c in seen:
@@ -498,8 +500,12 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	def served(seen: set, blocked: set) -> set:
 		return {c for c in exits | markers if c in seen} | {c for c in blocked if any(n in seen for n in neighbours(c))}
 
+	def served_from(blocked: set) -> dict:
+		return {st: served(reach(blocked, [st]), blocked) for st in starts if a.floor(st) and st not in blocked}
+
 	seen = reach(solid)
 	before = served(seen, solid)
+	before_from = served_from(solid)
 	for hook, cells in wanted:
 		choice = None
 		for c in cells:
@@ -512,6 +518,9 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 				# An object standing in a doorway takes the exit cells beside it that only it reached; the rest
 				# of the door stays.
 				if any(x not in exits or x not in neighbours(c) or not any(y in now for y in doors[door_of[x]]) for x in lost):
+					continue
+				now_from = served_from(solid | {c})
+				if any(was - lost - {c} - now_from.get(st, set()) for st, was in before_from.items()):
 					continue
 			choice = c
 			break
@@ -529,6 +538,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 		solid.add(choice)
 		if a.floor(choice):
 			seen = reach(solid)
+			before_from = served_from(solid)
 		before = served(seen, solid)
 
 
@@ -994,6 +1004,10 @@ def main() -> int:
 			# Talking across a counter (collision $B, $C) reaches the keeper behind it.
 			counters = [c for c in neighbours(at) if a.inside(c) and a.codes[c[1]][c[0]] in (0xB, 0xC)]
 			wanted.append(({"id": f"npc_{n}", "trigger": "interact", "event": f"npc.{a.id}.{n}"}, [at] + counters))
+		# Interaction_DoChecks tries the interaction areas before the objects, so an area takes a cell first,
+		# an object's cell last.
+		npc_cells = {cells[0] for _, cells in wanted}
+		spots = []
 		for n, it in enumerate(a.interactions):
 			hook = {"id": f"spot_{n}", "trigger": "interact", "event": f"spot.{a.id}.{n}"}
 			if it["flag"] or it["flag_type"] != "story":
@@ -1007,8 +1021,8 @@ def main() -> int:
 				continue
 			w, h = RANGE_BOXES.get(it["range"], (1, 1))
 			box = [(it["at"][0] + dx, it["at"][1] + dy) for dy in range(h) for dx in range(w)]
-			wanted.append((hook, sorted(box, key=lambda c: a.floor(c))))
-		place_hooks(a, wanted, report["hooks_not_placed"], report["approximated"])
+			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c)))))
+		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"])
 	events = []
 	for base, variant, flag, at, routine in variant_hooks:
 		event = f"map.variant.{variant.id}"
