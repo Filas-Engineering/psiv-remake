@@ -11,24 +11,41 @@ Needs the capture harness and its checkpoint states (`tools/import/capture/READM
 converted data (`source-material/import/core`, from `build_all.py`) and `core/build/librules.a` (`make -C core`).
 
 ```bash
+make -C core
 clang++ -std=c++17 -O1 -Icore/include tools/import/verify/remake_probe.cpp core/build/librules.a \
 	-o source-material/import/verify/remake_probe
-for s in basement motavia_attack members_a members_b defend items escape groups bosses levelup levelup_b boss_igglanova; do
+clang++ -std=c++17 -O1 -Icore/include tools/import/verify/vehicle_sim.cpp core/build/librules.a \
+	-o source-material/import/verify/vehicle_sim
+for s in basement motavia_attack members_a members_b defend items escape groups bosses levelup levelup_b boss_igglanova \
+		vehicle_ice_digger vehicle_ice_digger_nspher vehicle_land_rover vehicle_hydrofoil vehicle_escape \
+		levelup_high levelup_high_b boss_tree boss_refaze; do
 	~/tools/venv/bin/python -I tools/import/verify/battlelog.py $s
 done
 ~/tools/venv/bin/python -I tools/import/verify/analyze.py
+~/tools/venv/bin/python -I tools/import/verify/encounters.py
+source-material/import/verify/vehicle_sim source-material/import/verify/core_snapshot ice_digger formation_132 vehicle_n_spher 400
 ```
 
-The battles take about 20 minutes, the analysis seconds. `battlelog.py --list` prints the scenarios; `--battles N`
+The battles take about 25 minutes (scenarios can run as separate processes at once), the analysis and the encounter
+measurement under a minute each. `battlelog.py --list` prints the scenarios; `--battles N`
 overrides a scenario's count. The same scenario and `--seed` give the same log on this core.
 
 * `battlelog.py`: the scenarios (start state, setup, walking, command policy) and the logger. It enters commands
   through the battle menus as a player would. Its only RAM writes are setup, each logged as a `setup` line: the party
   members, experience one short of the next level, hit and technique points between battles, an item kit, and which
   formation group or event battle the next encounter draws. None writes a stat, a damage value, a roll or the RNG.
+  Vehicle scenarios also set Vehicle_Index while the battle loads and runs and the world map whose vehicle formation
+  group it draws (one battle per state load); `levelup_high` sets the level word, so only the level-up is compared.
+* `encounters.py`: the encounter rate per finished step on foot and with Vehicle_Index set on the field (each battle
+  cancelled the frame it is flagged, a logged setup write), and real battles escaped by RUN for the counter at $ECE4
+  and the steps to the next battle. Writes `encounters.json`.
+* `vehicle_sim.cpp`: the rules core playing a vehicle battle many times with one command per round (wins, rounds,
+  damage per hit), to compare with the logged vehicle battles and to try a data fix on a copy of the data.
 * `romdata.py`: the ROM's battle tables read the way the battle code reads them (offsets from the disassembly).
 * `remake_probe.cpp`: the rules core's own numbers (member stats at a level with equipment, enemy stats, the damage
   and heal formulas) for the converted data, one query per line.
-* `analyze.py`: the comparison. Writes `events.jsonl` (every checked event, both sides' inputs, the verdict and the
+* `analyze.py`: the comparison, with rules.json's options (Defend from the defender's turn, the floor of 1 at
+  property 0, the critical bonus's low byte, the 16-bit spread product, the first-round escape, the foe weights, byte
+  stat raises), `stat_permille` and items' `stat_value`. Writes `events.jsonl` (every checked event, both sides' inputs, the verdict and the
   term at fault), `summary.json` (counts and observed against expected rates) and `mismatches.md` (the table), and
   copies the data it read to `core_snapshot/`.
