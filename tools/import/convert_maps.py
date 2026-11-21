@@ -43,10 +43,48 @@ WINDOW_CHARSET.update({0x39 + i: chr(ord("a") + i) for i in range(26)})
 WINDOW_CHARSET.update({0x1B + i: str(i) for i in range(10)})
 
 WORLD_MAPS = {0: "motavia", 1: "dezolis"}
-# Spaceship travel between the planets is an event in the original. Each spaceport becomes a port on the
-# ship's boarding cell, landing travellers two cells below it.
-SPACEPORTS = {"MotaSpaceport": (30, 19), "DezoSpaceport": (30, 19)}
+# The dialogue tree an interaction area's message comes from (Interaction_DisplayDialogue): 28 on Motavia
+# (29 from message $7F), 30 elsewhere.
+WORLD_TREES = {"motavia": 28, "dezolis": 30}
 FIELD_MAPS = {0, 1, 2}  # Motavia, Dezolis, Rykros
+
+# The spaceship (Cutscene_InsideSpaceship, loc_63BC4) flies between six places, each a port here. Boarding
+# is a run-event that fires when the leader steps on the ship's row (RunEvent_EnterSpaceship x $1E0-$1F0,
+# y $120; RunEvent_KuranEnterSpaceship y $2F0; RunEvent_AirCstlEnterSpaceship y $370;
+# RunEvent_SilenceTmEnterSpaceship y $120): the port stands on that row in the landing cell's column. The menu
+# lists a place while its bit is set in the mask of the first flag of loc_63EF2 that is set; the port opens
+# with the earliest flag whose mask has the bit (the air castle's closes again on Lashiec, which a port
+# cannot say). The landing cells are loc_64B5A's, read from the disassembly.
+SHIP_PORTS = {
+	"MotaSpaceport": ((30, 19), "EventFlag_MotaSpaceport"),  # the spaceport rises on Motavia with this flag
+	"DezoSpaceport": ((30, 19), "EventFlag_DezoSpaceport"),
+	"LeRoofRoom": ((31, 19), "EventFlag_DarkForce3Defeated"),
+	"Zelan": ((31, 48), "EventFlag_AlysFound"),
+	"Kuran": ((31, 48), "EventFlag_DezoSpaceport"),
+	"AirCastle": ((63, 56), "EventFlag_AirCastleFound"),
+}
+SHIP_LANDINGS = "loc_64B5A"
+
+# Map variants the loader swaps in (AdjustReshelMap, AdjustMileMap): the base map, the variant and the flag,
+# in the order the loader tests them. Each is a load hook in the base map that warps to the variant.
+VARIANTS = [("Reshel1", "Reshel3", "EventFlag_DarkForce3Defeated", "AdjustReshelMap"), ("Reshel1", "Reshel2", "EventFlag_DarkForce2", "AdjustReshelMap"),
+	("Mile", "MileDead", "EventFlag_Reunion", "AdjustMileMap")]
+
+# Maps nothing in the original leads into, and the spaceship's flight backdrops, which only the flight
+# cutscene (loc_64568) shows: written to `unlisted/`, left out of the game's area list and of extras.json.
+UNLISTED = {
+	"ValleyMazeUnused": "unused: no transition, warp or table names it",
+	"MonsenCave": "unused: its only way in is behind Monsen's fence ('Danger: Cracks in the Ground No Trespassing'), which nothing opens",
+	"ZelanSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
+	"KuranSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
+	"AirCastleSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
+}
+EVENTS_FILE = "events/import_maps/maps.ev"
+
+# Chest table entries that are no chest the party can open.
+NOT_CHESTS = {
+	("Hangar", 0x5B): "the slot of ChestFlag_HangarOpen, holding item 1 as filler, in a pocket of the mountains walled in on every side; nothing opens it or tests the flag",
+}
 FIRST_CONSUMABLE = 0x7D  # ItemID_Monomate; ids below are weapons and armor
 
 # Collision code (GetChunkAndCollision): bit 14 of the four nametable words of a 16 px cell.
@@ -99,6 +137,73 @@ def read_constants(path: Path, prefix: str) -> dict[int, str]:
 			if stated != current:
 				raise SystemExit(f"{path}: {m.group(1)} is {stated:#x} but counts as {current:#x}")
 		out[current] = m.group(1)[len(prefix) + 1 :]
+	return out
+
+
+def flag_names(path: Path) -> dict:
+	"""Script names of the event and temporary flags, as convert_events.py writes them: story.<snake> and
+	temp.<snake> of the first constant with that value. Keyed by (prefix, value) and by constant name."""
+	out: dict = {}
+	values = {}
+	for line in path.read_text(errors="replace").splitlines():
+		m = re.match(r"^(EventFlag|TempEveFlag)_(\w+)\s*=\s*(\$[0-9A-Fa-f]+|\d+)\b", line)
+		if m:
+			value = asm_number(m.group(3))
+			group = "story" if m.group(1) == "EventFlag" else "temp"
+			out.setdefault((m.group(1), value), f"{group}.{events_snake(m.group(2))}")
+			values[f"{m.group(1)}_{m.group(2)}"] = (m.group(1), value)
+	out.update({name: out[key] for name, key in values.items()})
+	return out
+
+
+def events_snake(name: str) -> str:
+	"""convert_events.py's snake case, so flag names match the scripts'."""
+	name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
+	return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
+def asm_number(text: str) -> int:
+	text = text.strip().lstrip("#")
+	return int(text[1:], 16) if text.startswith("$") else int(text)
+
+
+def script_warps(asm: list[str], map_ids: dict[str, int]) -> list[tuple[int, tuple[int, int], str]]:
+	"""Every place code sends the party with a constant map and start position: `move.w #MapID_X,
+	(Field_Map_Index)` with `#n, (Map_Start_X_Pos)` and `(Map_Start_Y_Pos)` near it, in events, cutscenes and
+	the map loader. The cell is (x / 2, y / 2 + 1), as convert_events.py computes a warp's."""
+	out = []
+	for i, line in enumerate(asm):
+		m = re.search(r"move\.w\s+#MapID_(\w+),\s*\(Field_Map_Index\)", line)
+		if not m or m.group(1) not in map_ids:
+			continue
+		pos = {}
+		for j in range(max(0, i - 6), min(len(asm), i + 12)):
+			if j > i and re.search(r"RefreshMap\b|\brts\b|Field_Map_Index\)", asm[j]):
+				break
+			p = re.search(r"move\.w\s+#(\$?[0-9A-Fa-f]+),\s*\(Map_Start_([XY])_Pos\)", asm[j])
+			if p:
+				pos[p.group(2)] = asm_number(p.group(1))
+		if len(pos) == 2:
+			out.append((map_ids[m.group(1)], (pos["X"] // 2, pos["Y"] // 2 + 1), f"ps4.asm line {i + 1}"))
+	return out
+
+
+def asm_table(asm: list[str], label: str, map_ids: dict[str, int]) -> list[tuple[int, int, int]]:
+	"""A table of `dc.w MapID_X` followed by `dc.w x, y` entries after `label:`, as (map, x, y)."""
+	start = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+	out = []
+	current = None
+	for line in asm[start + 1 :]:
+		if re.match(r"^\w+:", line):
+			break
+		m = re.match(r"\s*dc\.w\s+MapID_(\w+)\s*$", line)
+		if m:
+			current = map_ids[m.group(1)]
+			continue
+		m = re.match(r"\s*dc\.w\s+(\$?[0-9A-Fa-f]+),\s*(\$?[0-9A-Fa-f]+)", line)
+		if m and current is not None:
+			out.append((current, asm_number(m.group(1)), asm_number(m.group(2))))
+			current = None
 	return out
 
 
@@ -279,13 +384,152 @@ class Area:
 		self.kind = "field" if map_id in FIELD_MAPS else "dungeon" if record["random_battles"] else "town"
 		self.region: str | None = None
 		self.arrival: str | None = None
+		self.ship_landing: tuple[int, int] | None = None
+		self.warp_targets: set[tuple[int, int]] = set()
+		self.entries: set[tuple[int, int]] = set()
+		self.opened_doors: list[dict] = []
+		self.hooks: list[dict] = []
+		self._regions: dict = {}
+
+	def inside(self, c: tuple[int, int]) -> bool:
+		return 0 <= c[0] < self.width and 0 <= c[1] < self.height
 
 	def floor(self, c: tuple[int, int]) -> bool:
 		x, y = c
 		return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] == "."
 
 	def solids(self) -> set[tuple[int, int]]:
-		return {tuple(o["at"]) for o in self.chests + self.shops + self.rests + self.ports if "at" in o}
+		return {tuple(o["at"]) for o in self.chests + self.shops + self.rests + self.ports + self.hooks if "at" in o}
+
+	def regions(self, blocked: set) -> dict[tuple[int, int], int]:
+		"""For each free floor cell (not blocked), the size of the walkable region it belongs to."""
+		key = (frozenset(blocked), "".join("".join(r) for r in self.rows))
+		if key in self._regions:
+			return self._regions[key]
+		size: dict[tuple[int, int], int] = {}
+		self._regions = {key: size}
+		for y in range(self.height):
+			for x in range(self.width):
+				if (x, y) in size or not self.floor((x, y)) or (x, y) in blocked:
+					continue
+				region, queue = {(x, y)}, deque([(x, y)])
+				while queue:
+					c = queue.popleft()
+					for n in neighbours(c):
+						if n not in region and self.floor(n) and n not in blocked:
+							region.add(n)
+							queue.append(n)
+				for c in region:
+					size[c] = len(region)
+		return size
+
+	def landing_beside(self, spawn: tuple[int, int], exits: set, facing: tuple[int, int]) -> tuple[int, int] | None:
+		"""The free floor a party standing on the exit cell `spawn` steps onto: reached across exit cells only,
+		in the largest region, then along the facing, then nearest."""
+		blocked = exits | self.solids()
+		size = self.regions(blocked)
+		seen, queue, found = {spawn}, deque([(spawn, 0)]), []
+		while queue:
+			c, d = queue.popleft()
+			for n in neighbours(c):
+				if n in seen or not self.floor(n) or d >= 3:
+					continue
+				seen.add(n)
+				if n in size:
+					along = n == (spawn[0] + facing[0], spawn[1] + facing[1])
+					found.append((-size[n], not along, d, n[1], n[0], n))
+				elif n in exits:
+					queue.append((n, d + 1))
+		return min(found)[-1] if found else None
+
+	def free_near(self, cell: tuple[int, int], exits: set) -> tuple[tuple[int, int] | None, bool]:
+		"""Where a script warp to `cell` lands: the cell if it is free floor, else the free neighbour in the
+		largest region (convert_events.py names a warp by a marker on its cell or a neighbour), else the
+		nearest free floor within three cells. Also whether the result is the cell or a neighbour."""
+		blocked = exits | self.solids()
+		size = self.regions(blocked)
+		if cell in size:
+			return cell, True
+		# convert_events.py looks below, above, right, then left.
+		near = [n for n in ((cell[0], cell[1] + 1), (cell[0], cell[1] - 1), (cell[0] + 1, cell[1]), (cell[0] - 1, cell[1])) if n in size]
+		if near:
+			return max(near, key=lambda n: size[n]), True
+		best = None
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				c = (cell[0] + dx, cell[1] + dy)
+				if c in size:
+					key = (abs(dx) + abs(dy), -size[c], c[1], c[0])
+					if best is None or key < best[0]:
+						best = (key, c)
+		return (best[1] if best else None), False
+
+
+def neighbours(c: tuple[int, int]) -> tuple[tuple[int, int], ...]:
+	return ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
+
+
+def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropped: list[str], doorway: list[str]) -> None:
+	"""Put each interact hook on the first of its cells the data check accepts: inside the map, free, with
+	floor beside it the party reaches from the area's ways in (the markers exits, ports and the start lead
+	to, else every marker). A floor cell is taken only if everything reached before (exits, markers, and the
+	floor beside every solid thing) is still reached with it solid."""
+	markers = set(a.markers.values())
+	starts = a.entries or markers
+	exits = {tuple(e["at"]) for e in a.exits}
+	door_of = {tuple(e["at"]): (e["to"], e["marker"]) for e in a.exits}
+	doors: dict = {}
+	for cell, door in door_of.items():
+		doors.setdefault(door, set()).add(cell)
+	solid = a.solids()
+	taken = exits | markers | solid
+
+	def reach(blocked: set) -> set:
+		seen, todo = set(), [c for c in starts if a.floor(c) and c not in blocked]
+		while todo:
+			c = todo.pop()
+			if c in seen:
+				continue
+			seen.add(c)
+			if c not in exits or c in markers:
+				todo += [n for n in neighbours(c) if a.floor(n) and n not in blocked and n not in seen]
+		return seen
+
+	def served(seen: set, blocked: set) -> set:
+		return {c for c in exits | markers if c in seen} | {c for c in blocked if any(n in seen for n in neighbours(c))}
+
+	seen = reach(solid)
+	before = served(seen, solid)
+	for hook, cells in wanted:
+		choice = None
+		for c in cells:
+			if not a.inside(c) or c in taken or not any(n in seen and n not in solid for n in neighbours(c)):
+				continue
+			lost = set()
+			if a.floor(c):
+				now = served(reach(solid | {c}), solid | {c}) | {c}
+				lost = before - now
+				# An object standing in a doorway takes the exit cells beside it that only it reached; the rest
+				# of the door stays.
+				if any(x not in exits or x not in neighbours(c) or not any(y in now for y in doors[door_of[x]]) for x in lost):
+					continue
+			choice = c
+			break
+		if choice is None:
+			dropped.append(f"{a.id}: {hook['id']} ({hook['event']}) at {list(cells[0])}: no free cell beside floor the party reaches that blocks nothing")
+			continue
+		hook["at"] = list(choice)
+		a.hooks.append(hook)
+		if lost:
+			doorway.append(f"{a.id}: {hook['id']} ({hook['event']}) at {list(choice)} stands in a doorway; the exit cells {sorted(list(x) for x in lost)} only it reached are left out")
+			a.exits = [e for e in a.exits if tuple(e["at"]) not in lost]
+			exits -= lost
+			taken -= lost
+		taken.add(choice)
+		solid.add(choice)
+		if a.floor(choice):
+			seen = reach(solid)
+		before = served(seen, solid)
 
 
 def marker_name(c: tuple[int, int]) -> str:
@@ -342,6 +586,7 @@ def main() -> int:
 	ap.add_argument("--scratch", type=Path, default=None, help="also build DIR: a copy of --game-data with these areas added, for game_cli --check")
 	ap.add_argument("--game-data", type=Path, default=REPO / "game" / "data", help="data directory --scratch starts from")
 	ap.add_argument("--core", type=Path, default=None, help="converted battle data: item ids by name, and --scratch's core_data")
+	ap.add_argument("--text", type=Path, default=REPO / "source-material" / "import" / "text", help="convert_text.py output: which objects have something to say")
 	args = ap.parse_args()
 
 	handoff = args.dump / "out" / "handoff"
@@ -349,6 +594,9 @@ def main() -> int:
 	map_names = read_constants(constants, "MapID")
 	item_names = read_constants(constants, "ItemID")
 	music_names = read_constants(constants, "MusicID")
+	flags = flag_names(constants)
+	map_ids = {name: map_id for map_id, name in map_names.items()}
+	asm = (args.disasm / "ps4.asm").read_text(errors="replace").splitlines()
 	rom = Rom(args.dump, args.rom)
 	ids = Ids(item_names, rom.item_names(), args.core)
 	shops_json = json.loads((handoff / "shops.json").read_text())
@@ -399,6 +647,7 @@ def main() -> int:
 							a.rows[y][x] = "."
 						if cells:
 							report["approximated"].append(f"{where}: no walkable trigger cell in the static layout; opened {[list(c) for c in cells]} to floor")
+							a.opened_doors.append({"cells": [list(c) for c in cells], "to": dest.id})
 					elif kind_key == "doors":
 						report["approximated"].append(f"{where}: no map-change cell; the floor of its box {[list(c) for c in cells]} is the exit")
 				if not cells:
@@ -406,8 +655,18 @@ def main() -> int:
 					continue
 				data.append({"cells": cells, "to": dest, "spawn": feet(t["spawn_x"], t["spawn_y"]), "facing": t["spawn_facing"], "where": where})
 
-	# Arrival cells. Spawning on a cell that is itself an exit would leave the party stuck on it, so a spawn
-	# that is not free floor moves along the spawn facing, then to the nearest free floor.
+	# The spaceship's ports, on the boarding row, landing on loc_64B5A's cell.
+	landings = {m: (x // 2, y // 2 + 1) for m, x, y in asm_table(asm, SHIP_LANDINGS, map_ids)}
+	for a in areas.values():
+		if a.name in SHIP_PORTS:
+			at, flag = SHIP_PORTS[a.name]
+			a.ports.append({"id": f"{a.id}_ship", "at": list(at), "marker": "ship", "flag": flags[flag]})
+			a.ship_landing = landings[a.map_id]
+
+	# Arrival cells. Spawning on a cell that is itself an exit would leave the party stuck on it. A spawn on an
+	# exit (the door the party came through) moves to the free floor next to it that opens on the largest
+	# part of the map, which is the side the door leads into; any other spawn off floor moves along the spawn
+	# facing, then to the nearest free floor.
 	exit_cells = {m: {c for e in a.door_exits + a.edge_exits for c in e["cells"]} for m, a in areas.items()}
 	steps = {0: (0, 1), 4: (0, -1), 8: (1, 0), 0xC: (-1, 0)}
 	for a in areas.values():
@@ -415,8 +674,10 @@ def main() -> int:
 			dest = e["to"]
 			spawn = e["spawn"]
 			taken_cells = exit_cells[dest.map_id]
-			free = lambda c: dest.floor(c) and c not in taken_cells  # noqa: E731
+			free = lambda c: dest.floor(c) and c not in taken_cells and c not in dest.solids()  # noqa: E731
 			target = spawn if free(spawn) else None
+			if target is None and spawn in taken_cells:
+				target = dest.landing_beside(spawn, taken_cells, steps.get(e["facing"], (0, 1)))
 			if target is None:
 				dx, dy = steps.get(e["facing"], (0, 1))
 				for n in (1, 2):
@@ -455,6 +716,9 @@ def main() -> int:
 			at = feet(c["x_tile"], c["y_tile"])
 			if not a.floor(at) or at in a.solids():
 				report["dropped"].append(f"{cid}: cell {list(at)} is not free floor")
+				continue
+			if (a.name, c["chest_flag"]) in NOT_CHESTS:
+				report["dropped"].append(f"{cid}: {NOT_CHESTS[(a.name, c['chest_flag'])]}")
 				continue
 			flag = f"chest.{c['chest_flag']:02x}"
 			if flag in flag_owner:
@@ -525,12 +789,33 @@ def main() -> int:
 		elif number not in stocked[a.map_id]:
 			a.shops.append({"id": f"{a.id}_shop_{number}", "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
 
+	# Script warps and the ship's landings need a marker on their cell or next to it.
+	report["warp_markers"] = []
 	for a in areas.values():
-		if a.name in SPACEPORTS:
-			x, y = SPACEPORTS[a.name]
-			a.ports.append({"id": f"{a.id}_ship", "at": [x, y], "marker": "ship"})
-			a.port_markers["ship"] = (x, y + 2)
-			report["approximated"].append(f"{a.id}: the spaceship is a port at {[x, y]}, always open")
+		if a.ship_landing:
+			at, _ = a.free_near(a.ship_landing, exit_cells[a.map_id])
+			a.port_markers["ship"] = at
+	for map_id, cell, where in script_warps(asm, map_ids):
+		a = areas.get(map_id)
+		if a is None:
+			continue
+		at, near = a.free_near(cell, exit_cells[map_id])
+		if at is None:
+			report["dropped"].append(f"warp to {a.id} {list(cell)} ({where}): no free floor near it")
+			continue
+		if not near:
+			report["warp_markers"].append(f"warp to {a.id} {list(cell)} ({where}): no free floor on or next to it; marker at {list(at)}, which convert_events.py does not match")
+		a.warp_targets.add(at)
+
+	# Map variants: the base map's way in from the world map, on the same cell of the variant.
+	variant_hooks = []
+	for base_name, variant_name, flag, routine in VARIANTS:
+		base = next(a for a in areas.values() if a.name == base_name)
+		variant = next(a for a in areas.values() if a.name == variant_name)
+		door = next(d for w in WORLD_MAPS for d in areas[w].door_exits + areas[w].edge_exits if d["to"] is base and "target" in d)
+		at, _ = variant.free_near(door["target"], exit_cells[variant.map_id])
+		variant.warp_targets.add(at)
+		variant_hooks.append((base, variant, flags[flag], at, routine))
 
 	# Encounters: a map's group, or on the world maps a group per 64 px square (curr position, so a
 	# square covers feet rows 4ry+1 to 4ry+4). A group is 32 equally likely formation slots.
@@ -583,6 +868,7 @@ def main() -> int:
 		ins[start_area.map_id].add(piata_door["target"])
 		for a in areas.values():
 			ins[a.map_id].update(a.port_markers.values())
+			ins[a.map_id].update(a.warp_targets)
 			for e in a.door_exits + a.edge_exits:
 				if e["cells"]:
 					ins[e["to"].map_id].add(e["target"])
@@ -663,28 +949,101 @@ def main() -> int:
 			if dest.kind == "town" and dest.arrival is None and d["cells"]:
 				dest.arrival = marker_name(d["target"])
 
+	# Objects and interaction areas, as extras.json lists them and convert_events.py numbers their events.
+	for a in areas.values():
+		r = a.record
+		a.npcs = [
+			{"at": list(feet(o["x_tile"] // 2, o["y_tile"] // 2)), "object": f"${o['type_id']:X}", "routine": f"${o['sub_id']:X}", "dialogue": o["tile_props"], "facing": FACINGS.get(o["facing"], o["facing"])}
+			for o in r["objects"]
+		]
+		a.interactions = [
+			{"at": list(feet(i["x_tile"] // 2, i["y_tile"] // 2)), "range": i["range_index"], "flag_type": ["story", "chest", "temp"][i["event_type"]] if i["event_type"] < 3 else i["event_type"], "flag": i["event_flag"], "type": ["dialogue", "item", "event", "dialogue2", "money", "shop", "battle"][i["interaction_type"]] if i["interaction_type"] < 7 else i["interaction_type"], "index": i["interaction_index"]}
+			for i in r["interactions"]
+			if i["interaction_type"] != 5
+		]
+
+	# Hooks: a talk point per object (event npc.<area>.<n>) and per interaction area (spot.<area>.<n>), the
+	# names convert_events.py gives their events; the map variants' load hooks (map.variant.<area>).
+	report["hooks_not_placed"] = []
+	report["hooks_without_talk"] = 0
+	messages = json.loads((args.text / "keymap.json").read_text())["messages"] if (args.text / "keymap.json").is_file() else None
+	trees = {e["rom"].lower(): int(e["label"].removeprefix("DialogueTree")) for e in json.loads((handoff / "dialogue" / "catalogue.json").read_text())}
+
+	def says(tree: int | None, index: int) -> bool:
+		# convert_events.py writes a talk event only for a message with text or logic.
+		m = messages.get(f"t{tree:02d}:{index:03d}") if messages is not None and tree else None
+		return messages is None or bool(m and not m.get("empty") and m.get("ops"))
+
+	start_area.entries.add(piata_door["target"])
+	for a in areas.values():
+		a.entries |= set(a.port_markers.values())
+		for e in a.door_exits + a.edge_exits:
+			if e["cells"]:
+				e["to"].entries.add(e["target"])
+	for a in areas.values():
+		if a.name in UNLISTED:
+			continue
+		wanted = []
+		tree = trees.get(str(a.record.get("dialogue_tree", "")).lower())
+		world_tree = WORLD_TREES.get(a.region or "", 30)
+		for n, npc in enumerate(a.npcs):
+			if not says(tree, npc["dialogue"]):
+				report["hooks_without_talk"] += 1
+				continue
+			at = tuple(npc["at"])
+			# Talking across a counter (collision $B, $C) reaches the keeper behind it.
+			counters = [c for c in neighbours(at) if a.inside(c) and a.codes[c[1]][c[0]] in (0xB, 0xC)]
+			wanted.append(({"id": f"npc_{n}", "trigger": "interact", "event": f"npc.{a.id}.{n}"}, [at] + counters))
+		for n, it in enumerate(a.interactions):
+			hook = {"id": f"spot_{n}", "trigger": "interact", "event": f"spot.{a.id}.{n}"}
+			if it["flag"] or it["flag_type"] != "story":
+				flag = (f"chest.{it['flag']:02x}" if it["flag_type"] == "chest"
+					else flags.get(("EventFlag" if it["flag_type"] == "story" else "TempEveFlag", it["flag"])) if it["flag_type"] in ("story", "temp") else None)
+				if flag:
+					hook["block_flag"] = flag
+			talks = it["type"] in ("event", "battle") or (it["type"] == "dialogue" and says(29 if world_tree == 28 and it["index"] >= 0x7F else world_tree, it["index"]))
+			if not talks and "block_flag" not in hook:
+				report["hooks_without_talk"] += 1
+				continue
+			w, h = RANGE_BOXES.get(it["range"], (1, 1))
+			box = [(it["at"][0] + dx, it["at"][1] + dy) for dy in range(h) for dx in range(w)]
+			wanted.append((hook, sorted(box, key=lambda c: a.floor(c))))
+		place_hooks(a, wanted, report["hooks_not_placed"], report["approximated"])
+	events = []
+	for base, variant, flag, at, routine in variant_hooks:
+		event = f"map.variant.{variant.id}"
+		base.hooks.append({"id": f"variant_{variant.id}", "trigger": "load", "event": event, "require_flag": flag})
+		events.append(f"# {base.name} is loaded as {variant.name} once {flag} is set ({routine}).\nevent {event} unskippable\n\twarp {variant.id} {marker_name(at)}\nend\n")
+
 	# Write.
 	args.out.mkdir(parents=True, exist_ok=True)
 	meta = args.out / "meta"
 	meta.mkdir(exist_ok=True)
-	for old in args.out.glob("*.json"):
+	unlisted_dir = args.out / "unlisted"
+	unlisted_dir.mkdir(exist_ok=True)
+	for old in list(args.out.glob("*.json")) + list(unlisted_dir.glob("*.json")):
 		old.unlink()
-	ordered = [start_area] + [a for m, a in sorted(areas.items()) if a is not start_area]
+	ordered = [start_area] + [a for m, a in sorted(areas.items()) if a is not start_area and a.name not in UNLISTED]
+	report["unlisted"] = {}
+	for a in areas.values():
+		if a.name in UNLISTED:
+			report["unlisted"][a.id] = UNLISTED[a.name]
+			(unlisted_dir / f"{a.id}.json").write_text(dumps(area_json(a)))
+	listed = {a.id for a in ordered}
+	for a in ordered:
+		kept = [e for e in a.exits if e["to"] in listed]
+		for e in a.exits:
+			if e["to"] not in listed:
+				report["dropped"].append(f"{a.id} exit at {e['at']} to {e['to']}: that map is unlisted")
+		a.exits = kept
 	names = {}
 	extras = {}
+	hooks = {}
 	for a in ordered:
-		area: dict = {"id": a.id, "kind": a.kind, "encounter_mode": "random"}
-		if a.region:
-			area["region"] = a.region
-		if a.arrival:
-			area["arrival"] = a.arrival
-		area["map"] = ["".join(r) for r in a.rows]
-		area["markers"] = {k: list(v) for k, v in a.markers.items()}
-		for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones)):
-			if items:
-				area[key] = items
-		(args.out / f"{a.id}.json").write_text(dumps(area))
+		(args.out / f"{a.id}.json").write_text(dumps(area_json(a)))
 		names[f"area.{a.id}"] = words(a.name)
+		if a.hooks:
+			hooks[a.id] = a.hooks
 		r = a.record
 		extras[a.id] = {
 			"map_id": f"${a.map_id:03X}",
@@ -696,20 +1055,27 @@ def main() -> int:
 			"town_teleport": r["town_teleport"],
 			"dungeon_teleport": r["dungeon_teleport"],
 			"map_data_manager": r["map_data_manager"],
-			"npcs": [
-				{"at": list(feet(o["x_tile"] // 2, o["y_tile"] // 2)), "object": f"${o['type_id']:X}", "routine": f"${o['sub_id']:X}", "dialogue": o["tile_props"], "facing": FACINGS.get(o["facing"], o["facing"])}
-				for o in r["objects"]
-			],
-			"interactions": [
-				{"at": list(feet(i["x_tile"] // 2, i["y_tile"] // 2)), "range": i["range_index"], "flag_type": ["story", "chest", "temp"][i["event_type"]] if i["event_type"] < 3 else i["event_type"], "flag": i["event_flag"], "type": ["dialogue", "item", "event", "dialogue2", "money", "shop", "battle"][i["interaction_type"]] if i["interaction_type"] < 7 else i["interaction_type"], "index": i["interaction_index"]}
-				for i in r["interactions"]
-				if i["interaction_type"] != 5
-			],
+			"npcs": a.npcs,
+			"interactions": a.interactions,
 		}
+		if a.opened_doors:
+			# Doors the static layout keeps shut, opened here; the interaction areas on them (by index) are
+			# what the original shows or runs there while they are shut.
+			for door in a.opened_doors:
+				cells = {tuple(c) for c in door["cells"]}
+				door["spots"] = [n for n, it in enumerate(a.interactions) if cells & {(it["at"][0] + dx, it["at"][1] + dy)
+					for dx in range(RANGE_BOXES.get(it["range"], (1, 1))[0]) for dy in range(RANGE_BOXES.get(it["range"], (1, 1))[1])}]
+			extras[a.id]["opened_doors"] = a.opened_doors
 	(meta / "area_names.json").write_text(json.dumps(names, indent="\t") + "\n")
 	(meta / "extras.json").write_text(json.dumps(extras, indent="\t") + "\n")
+	(meta / "hooks.json").write_text(json.dumps(hooks, indent="\t") + "\n")
+	events_path = args.out / EVENTS_FILE.removeprefix("events/")
+	events_path.parent.mkdir(parents=True, exist_ok=True)
+	events_path.write_text("# Converted from Phantasy Star IV (USA) by tools/import/convert_maps.py. Do not edit; rerun the converter.\n\n" + "\n".join(events))
+	used_flags = sorted({p["flag"] for a in ordered for p in a.ports if "flag" in p} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
-	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing}}
+	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
+		"events": [EVENTS_FILE], "flags": used_flags}
 	(meta / "game_areas.json").write_text(json.dumps(game, indent="\t") + "\n")
 	counts = {
 		"areas": len(ordered),
@@ -721,6 +1087,10 @@ def main() -> int:
 		"rests": sum(len(a.rests) for a in ordered),
 		"ports": sum(len(a.ports) for a in ordered),
 		"zones": sum(len(a.zones) for a in ordered),
+		"hooks": sum(len(h) for h in hooks.values()),
+		"hooks_not_placed": len(report["hooks_not_placed"]),
+		"hooks_without_talk": report["hooks_without_talk"],
+		"unlisted_maps": len(report["unlisted"]),
 		"skipped_maps": len(skipped),
 		"dropped": len(report["dropped"]),
 		"approximated": len(report["approximated"]),
@@ -731,24 +1101,57 @@ def main() -> int:
 	print(json.dumps(counts))
 	print(f"wrote {len(ordered)} areas to {args.out}")
 	if args.scratch:
-		build_scratch(args, ordered, names, game)
+		build_scratch(args, ordered, names, game, hooks)
 	return 0
 
 
-def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict) -> None:
-	"""A copy of the game data with the converted areas listed, their names in every text table, and the original's start."""
+def area_json(a: Area) -> dict:
+	area: dict = {"id": a.id, "kind": a.kind, "encounter_mode": "random"}
+	if a.region:
+		area["region"] = a.region
+	if a.arrival:
+		area["arrival"] = a.arrival
+	area["map"] = ["".join(r) for r in a.rows]
+	area["markers"] = {k: list(v) for k, v in a.markers.items()}
+	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones)):
+		if items:
+			area[key] = items
+	return area
+
+
+def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, hooks: dict[str, list[dict]]) -> None:
+	"""A copy of the game data with the converted areas listed (replacing copies the game data already lists),
+	their names in every text table, the original's start, the map events and their flags, and the hooks
+	whose events the scripts there define."""
 	import shutil  # noqa: PLC0415
 
 	if args.scratch.exists():
 		shutil.rmtree(args.scratch)
 	shutil.copytree(args.game_data, args.scratch)
 	config = json.loads((args.scratch / "game.json").read_text())
+	shutil.copytree(args.out / "import_maps", args.scratch / "events" / "import_maps", dirs_exist_ok=True)
+	for rel in game["events"]:
+		if rel not in config["events"]:
+			config["events"].append(rel)
+	defined = set()
+	for rel in config["events"]:
+		defined |= set(re.findall(r"^event\s+(\S+)", (args.scratch / rel).read_text(), re.M))
+	kept = dropped = 0
 	for a in ordered:
 		dest = args.scratch / "areas" / f"{a.id}.json"
-		if dest.exists():
+		rel = f"areas/{a.id}.json"
+		if dest.exists() and rel not in config["areas"]:
 			raise SystemExit(f"{dest} exists in {args.game_data}; an area id collides")
-		shutil.copyfile(args.out / f"{a.id}.json", dest)
-	config["areas"] += game["areas"]
+		area = json.loads((args.out / f"{a.id}.json").read_text())
+		mine = [h for h in hooks.get(a.id, []) if h["event"] in defined]
+		kept += len(mine)
+		dropped += len(hooks.get(a.id, [])) - len(mine)
+		if mine:
+			area["hooks"] = mine
+		dest.write_text(dumps(area))
+		if rel not in config["areas"]:
+			config["areas"].append(rel)
+	config["flags"] = sorted(set(config["flags"]) | set(game["flags"]))
 	config["start"].update(game["start"])
 	# The loader appends core_data to the data directory, so it stays relative.
 	core = (args.core or (args.game_data / config["core_data"])).resolve()
@@ -760,6 +1163,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict) 
 			table["text"].setdefault(key, value)
 		path.write_text(json.dumps(table, indent="\t", ensure_ascii=False) + "\n")
 	(args.scratch / "game.json").write_text(json.dumps(config, indent="\t", ensure_ascii=False) + "\n")
+	print(f"hooks: {kept} added, {dropped} left out (no such event in the scripts)")
 	print(f"wrote {args.scratch}: game_cli --check {args.scratch}")
 
 
