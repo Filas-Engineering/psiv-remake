@@ -6,12 +6,12 @@
 R=PATH/TO/retranslation   # holds ps4disasm/ and work/dialogue_full.json
 python3 -I tools/import/build_all.py --disasm $R/ps4disasm --rom PATH/psiv-usa.md \
 	[--dump ~/opencode/psiv-dump] [--retranslation $R/work/dialogue_full.json] \
-	[--names PATH/names-usa.tsv] [--merge-only] [--no-audio] [--no-check]
+	[--names PATH/names-usa.tsv] [--merge-only] [--no-audio] [--no-art] [--builtin DIR] [--no-check]
 cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/game_full \
 	--assets ../source-material/import/assets_full
 ```
 
-`--rom` defaults to `PSIV_ROM`, then `source-material/usa/psiv-usa.md`. `--merge-only` skips the text and battle converters and the first maps run, and merges what is already in `source-material/import/`. `--no-audio` skips `convert_audio.py` and merges the audio already rendered. The exit code is the check's. Logs go to `source-material/import/build/logs/`.
+`--rom` defaults to `PSIV_ROM`, then `source-material/usa/psiv-usa.md`. `--merge-only` skips the text and battle converters and the first maps run, and merges what is already in `source-material/import/`. `--no-audio` skips `convert_audio.py` and merges the audio already rendered. `--no-art` skips `convert_assets.py` and `convert_ui.py` and merges the art already drawn; `--builtin` names the sample's `--export-placeholders` directory, which `convert_ui.py` needs (without it the layout files are not rewritten). The exit code is the check's. Logs go to `source-material/import/build/logs/`.
 
 ## Steps
 
@@ -22,8 +22,9 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 5. The events import's `run_hooks` (run-event triggers and the new game's opening) go into the areas, and the `game.json` fields only the whole game knows: `core_data` (`../core`), `clear_flag` and `outside_experience_until`, and a `ui.track.*` title per audio id for the sample's sound test.
 6. A test that no actor, flag, area or script of the placeholder is left.
 7. `convert_audio.py --game game_full` ([AUDIO.md](AUDIO.md)), whose manifest covers the audio ids `game_full` uses, so it runs after it.
-8. `assets_full/`: the art import's `source-material/import/assets/` (when there is one) and the audio import's `audio/`, files hard-linked, manifests merged (lists joined, a later entry of the same kind and id replacing an earlier one, objects merged).
-9. `game/build/game_cli --check game_full`.
+8. `convert_assets.py --data game_full -o assets` ([ASSETS.md](ASSETS.md)), then `convert_ui.py --builtin DIR -o assets` ([UI.md](UI.md)), which writes the sample's layout files into the same folder.
+9. `assets_full/`: the art import's `source-material/import/assets/` (when there is one) and the audio import's `audio/`, files hard-linked, manifests merged (lists joined, a later entry of the same kind and id replacing an earlier one, objects merged).
+10. `game/build/game_cli --check game_full`.
 
 `game.json` choices:
 
