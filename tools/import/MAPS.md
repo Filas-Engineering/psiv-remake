@@ -98,10 +98,11 @@ Five maps are converted to `unlisted/` and left out of `game_areas.json` and `ex
 * The air castle's port stays open after `Lashiec`, when the original's menu drops it; a port opens on one flag and never closes. Rykros's port opens with `DarkForce3Defeated`, so a party the story puts on Rykros earlier cannot leave by ship from there, which the original allows.
 * Music ids are in `extras.json`; `music` needs ids from `presentation.audio`, which no converter writes yet.
 * The hangar's chest-table entry for `ChestFlag_HangarOpen` (item 1 as filler, in a pocket of the mountains walled in on every side, never set or tested) is no chest and is dropped.
+* A new game sets 11 chest flags (the table `loc_44414` copies to `Chest_Flags`), so those chests are open and empty from the start: the 10 that are in the maps (eight hold item 1, a Dagger, as filler; Kadary's storage room 100 meseta and the Weapon Plant a Repair-Kit) are dropped, the 11th is the hangar's.
 
 ## Counts
 
-361 maps converted, 356 listed (210 towns, 143 dungeons, 3 fields) and 5 unlisted; 56 pointer table slots are `ErrorTrap` and skipped. 3,188 exit cells, 883 markers, 154 chests, 50 shops, 18 inns, 6 ports, 848 encounter zones. 1,240 hooks: 1,237 talk points and 3 variant load hooks. 231 talk points have no cell the check accepts (`report.json` `hooks_not_placed`):
+361 maps converted, 356 listed (210 towns, 143 dungeons, 3 fields) and 5 unlisted; 56 pointer table slots are `ErrorTrap` and skipped. 3,188 exit cells, 883 markers, 144 chests, 50 shops, 18 inns, 6 ports, 848 encounter zones. 1,240 hooks: 1,237 talk points and 3 variant load hooks. 231 talk points have no cell the check accepts (`report.json` `hooks_not_placed`):
 
 * 113 interaction areas on doors that are opened here (the tech dungeons' door-opening events, the Bio-plant's door): the door is an exit instead.
 * 34 shopkeepers and innkeepers behind a counter that holds their shop or inn.
