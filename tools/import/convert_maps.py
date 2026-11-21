@@ -1337,6 +1337,14 @@ def main() -> int:
 			"npcs": a.npcs,
 			"interactions": a.interactions,
 		}
+		# Floor cells whose collision code the run-event triggers test under the leader (RunEvent_Recovery: 2).
+		coded = {}
+		for y, row in enumerate(a.codes):
+			for x, code in enumerate(row):
+				if code in (2, 3, 4, 5, 6, 7, 0xD, 0xE, 0xF):
+					coded.setdefault(f"{code:X}", []).append([x, y])
+		if coded:
+			extras[a.id]["collision_cells"] = coded
 		if a.opened_doors:
 			# Doors the static layout keeps shut, opened here; the interaction areas on them (by index) are
 			# what the original shows or runs there while they are shut.

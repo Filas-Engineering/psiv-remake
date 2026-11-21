@@ -194,7 +194,7 @@ Map updates (`MapUpdateJmpTbl`, run every frame from each map's update list) tha
 
 The new game's opening is not a trigger: `Title_StartOption` sets `Event_Index` to `Event_GameStart`. It becomes the load hook `game_start` in the start area, blocked by the last flag the event sets (`story.piata_first_time`).
 
-Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hooks, 9 load hooks, 181 step hooks for 24 triggers, the opening's hook. Not hooked: 9 triggers whose test is a tile id under the leader, a range table or several events (the elevators, moving platforms and conveyor belts, the recovery spots, Garuberk Tower's doors, the Carnivorous Trees, the Pengu-Feed thief), `report.txt` lists them.
+Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hooks, 9 load hooks, 181 step hooks for 24 triggers, the opening's hook. The recovery spots (`RunEvent_Recovery`: collision code 2 under the leader, entered from another code) are step hooks on the reached floor cells of code 2 (the maps import's `collision_cells`) that run `evt.recovery`: 32 hooks; walking from one cell of a pad to the next rests again, where the original rests once per entry. Not hooked: 8 triggers whose test is a chunk id under the leader, a range table or several events (the elevators, moving platforms and conveyor belts, Garuberk Tower's doors, the Carnivorous Trees, the Pengu-Feed thief), `report.txt` lists them.
 
 ## Coverage
 
@@ -203,7 +203,7 @@ Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hoo
 | Message slots | 1,638 with text or logic, as 1,768 part events (1,843 lines; 522 flag branches, 27 questions, 69 event calls, 1 flag set) | 1,098 empty slots. 1 branch past the end of its tree (`t27:053`) |
 | `EventPtrs` handlers | 153 of 161 | 8 do nothing |
 | Cutscenes | 33 of 33 | |
-| Run-event triggers | 97 of 106 converted; 77 of the 93 that maps poll hooked, 4 left to the ports | 9 null entries; 12 not hooked |
+| Run-event triggers | 97 of 106 converted; 78 of the 93 that maps poll hooked, 4 left to the ports | 9 null entries; 11 not hooked |
 | Fragments | 4 with commands | 34 others hold only drawing |
 | NPC talk events | 829 | 116 objects name an empty message (doors, decorations and the like) |
 | Interaction area events | 639 | |

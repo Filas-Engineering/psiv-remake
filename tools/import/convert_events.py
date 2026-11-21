@@ -1493,6 +1493,22 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 		name = "run." + snake(lab.removeprefix("RunEvent_"))
 		if name not in by_name or not polls.get(rid):
 			continue
+		if name in TILE_TRIGGERS:
+			code, index = TILE_TRIGGERS[name]
+			for area in sorted(set(polls[rid])):
+				data = areas.data.get(area)
+				if data is None:
+					continue
+				solid = {tuple(e["at"]) for kind in ("chests", "shops", "rests", "ports") for e in data.get(kind, []) if "at" in e}
+				solid |= {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h}
+				floor = reachable_floor(data, solid)
+				cells = {tuple(c) for c in areas.extras.get(area, {}).get("collision_cells", {}).get(f"{code:X}", [])} & floor
+				# The trigger fires when the leader steps onto the code from another (Saved_Tile_Collision_Standing).
+				edge = sorted(c for c in cells if any(n not in cells for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1))))
+				for x, y in edge:
+					out[area].append({"id": f"run_{name.removeprefix('run.')}_{x}_{y}", "at": [x, y], "trigger": "step", "event": events_by_index[index]})
+				stats["run-event tile step hooks"] += len(edge)
+			continue
 		cond = run_event_conditions(asm, const, names, lab)
 		started = events_by_index.get(cond[2]) if cond else None
 		if started == "cut.inside_spaceship":
@@ -1569,6 +1585,10 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 			stats["run-event step hooks"] += len(cells)
 			stats["run-event triggers on cells"] += 1
 	return out
+
+
+# Run-event triggers that test the collision code under the leader: the code and the Event_Index they start.
+TILE_TRIGGERS = {"run.recovery": (2, 0x21)}
 
 
 def flight_maps(asm, const):
