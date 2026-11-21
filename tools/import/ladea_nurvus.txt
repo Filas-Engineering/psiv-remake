@@ -5,13 +5,13 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
 #
 # Not played to the original's demands yet: Ladea Tower's floors beat a party of 16 to 17 (Flyscreamers,
-# Gy-Laguiah's 2,580 HP), so the script raises the party to 22 first (marked SCAFFOLDING), and the Nurvus Zio
+# Gy-Laguiah's 2,580 HP), so the script raises the party to 24 first (marked SCAFFOLDING), and the Nurvus Zio
 # cannot be won until core has opening moves and a transform on use (INTEGRATION.md, changes 27 and 28).
 # SCAFFOLDING (developer command, marks the game): levels for Ladea Tower until the script grinds for them.
-dev level chaz 22
-dev level gryz 22
-dev level rika 22
-dev level demi 22
+dev level chaz 24
+dev level gryz 24
+dev level rika 24
+dev level demi 24
 walk 46 48
 walk 56 62
 walk 60 61
