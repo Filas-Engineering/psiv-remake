@@ -455,6 +455,10 @@ class Area:
 		self.warp_targets: set[tuple[int, int]] = set()
 		self.entries: set[tuple[int, int]] = set()
 		self.opened_doors: list[dict] = []
+		# Exit cells a world patch makes or unmakes with a flag: cell to (require_flag or block_flag, flag).
+		self.exit_gates: dict[tuple[int, int], tuple[str, str]] = {}
+		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
+		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
 		self._regions: dict = {}
 
@@ -630,6 +634,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 		a.hooks.append(hook)
 		if took_exit:
 			doorway.append(f"{a.id}: {hook['id']} ({hook['event']}) stands on the exit cell {list(took_exit)}, which it takes; the rest of the door stays")
+			a.exit_takers.append((hook["event"], door_of[took_exit]))
 			a.exits = [e for e in a.exits if tuple(e["at"]) != took_exit]
 			exits.discard(took_exit)
 			doors[door_of[took_exit]].discard(took_exit)
@@ -780,8 +785,9 @@ def main() -> int:
 			for tile, cells in changed.items():
 				a.changes.append({"flag": flags[flag], "tile": tile, "cells": cells})
 			if doors:
-				state = "becomes a door" if a.codes[doors[0][1]][doors[0][0]] != CODE_MAP_CHANGE else "stops being a door"
-				report["approximated"].append(f"{a.id} {doors} {state} once {flag} is set ({label}); exits cannot follow a flag, the static layout's stays")
+				appears = a.codes[doors[0][1]][doors[0][0]] != CODE_MAP_CHANGE
+				for x, y in doors:
+					a.exit_gates[(x, y)] = ("require_flag" if appears else "block_flag", flags[flag])
 
 	# Exits. Doors fire on code-1 cells inside their range, edge exits on the other floor cells. A door
 	# the static layout has not drawn yet (a building that appears later, a sliding door a map update
@@ -995,10 +1001,10 @@ def main() -> int:
 	for a in areas.values():
 		if not a.record["random_battles"]:
 			continue
-		# RunRandomBattles: 10 steps of grace, then a battle on a 1 in 32 roll each step (1 in 128 aboard a
-		# vehicle), and no roll while any cell around the leader is an exit.
-		rules = {"min_steps": 10, "max_steps": 72, "grace_steps": 10, "step_chance": 32, "vehicle_step_chance": 128,
-			"safe_near_exits": True}
+		# RunRandomBattles: a battle on a 1 in 32 roll each step (1 in 128 aboard a vehicle), and no roll while
+		# any cell around the leader is an exit. Its 10 steps of grace are left out: the game's grace never ends
+		# (Session::arrive stops counting at grace_steps, which stepRolls still reads as grace; INTEGRATION.md).
+		rules = {"min_steps": 10, "max_steps": 72, "step_chance": 32, "vehicle_step_chance": 128, "safe_near_exits": True}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
 			grid = rom.group_grid(a.map_id)
@@ -1243,7 +1249,8 @@ def main() -> int:
 	events_path = args.out / EVENTS_FILE.removeprefix("events/")
 	events_path.parent.mkdir(parents=True, exist_ok=True)
 	events_path.write_text("# Converted from Phantasy Star IV (USA) by tools/import/convert_maps.py. Do not edit; rerun the converter.\n\n" + "\n".join(events))
-	used_flags = sorted({p["flag"] for a in ordered for p in a.ports + a.changes if "flag" in p} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
+	used_flags = sorted({p["flag"] for a in ordered for p in a.ports + a.changes if "flag" in p} |
+		{g[1] for a in ordered for g in a.exit_gates.values()} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags}
@@ -1284,6 +1291,10 @@ def area_json(a: Area) -> dict:
 		area["arrival"] = a.arrival
 	area["map"] = ["".join(r) for r in a.rows]
 	area["markers"] = {k: list(v) for k, v in a.markers.items()}
+	for e in a.exits:
+		gate = a.exit_gates.get(tuple(e["at"]))
+		if gate:
+			e[gate[0]] = gate[1]
 	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes)):
 		if items:
 			area[key] = items
@@ -1305,8 +1316,26 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 		if rel not in config["events"]:
 			config["events"].append(rel)
 	defined = set()
+	bodies = {}
 	for rel in config["events"]:
-		defined |= set(re.findall(r"^event\s+(\S+)", (args.scratch / rel).read_text(), re.M))
+		text = (args.scratch / rel).read_text()
+		defined |= set(re.findall(r"^event\s+(\S+)", text, re.M))
+		bodies.update(dict(re.findall(r"^event\s+(\S+)[^\n]*\n(.*?)^end$", text, re.M | re.S)))
+
+	def first_set(event, seen):
+		if event in seen or event not in bodies:
+			return None
+		seen.add(event)
+		for line in bodies[event].splitlines():
+			m = re.match(r"\s*(set|call) (\S+)", line)
+			if m and m.group(1) == "set" and m.group(2).startswith("story."):
+				return m.group(2)
+			if m and m.group(1) == "call":
+				found = first_set(m.group(2), seen)
+				if found:
+					return found
+		return None
+
 	kept = dropped = 0
 	for a in ordered:
 		dest = args.scratch / "areas" / f"{a.id}.json"
@@ -1314,6 +1343,15 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 		if dest.exists() and rel not in config["areas"]:
 			raise SystemExit(f"{dest} exists in {args.game_data}; an area id collides")
 		area = json.loads((args.out / f"{a.id}.json").read_text())
+		# The rest of a door an object stood on (Tyler's grave, the rusted storage room door) opens once the
+		# object's event has set its flag.
+		for event, door in a.exit_takers:
+			flag = first_set(event, set())
+			if flag:
+				for e in area.get("exits", []):
+					if (e["to"], e["marker"]) == door and "require_flag" not in e:
+						e["require_flag"] = flag
+						config["flags"] = sorted(set(config["flags"]) | {flag})
 		mine = [h for h in hooks.get(a.id, []) if h["event"] in defined]
 		kept += len(mine)
 		dropped += len(hooks.get(a.id, [])) - len(mine)
