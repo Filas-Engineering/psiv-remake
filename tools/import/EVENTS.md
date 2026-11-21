@@ -5,7 +5,7 @@
 * The dialogue's own logic, which `convert_text.py` left in its key map: flag branches, yes/no questions, flag sets and event calls.
 * The event, cutscene and run-event handlers of the disassembly. These are 68000 code, not a table. The script reads them one instruction at a time and keeps what a script can say.
 
-It writes scripts, the flags and actors for `game.json`, and proposed hooks for the converted areas. Everything goes to `source-material/import/events/`, which git ignores. The script refuses an output folder that git tracks.
+It writes scripts, the flags, actors and vehicles for `game.json`, and hooks for the converted areas: the run-event triggers and the new game's opening (`run_hooks`), and a proposed placement of the talk points, which the maps import owns. Everything goes to `source-material/import/events/`, which git ignores. The script refuses an output folder that git tracks.
 
 Python 3.10 or later, standard library only.
 
@@ -24,23 +24,23 @@ python3 -I tools/import/convert_events.py \
 | Output | What |
 |---|---|
 | `events/*.ev` | The scripts: `msg_tNN.ev` and `talk_tNN.ev` (one per dialogue tree), `handlers.ev`, `cutscenes.ev`, `run_events.ev`, `fragments.ev`, `npcs.ev`, `spots.ev`, `party_talk.ev` |
-| `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`) |
-| `hooks.json` | `hooks`: interact hooks per area that start the NPC and interaction events. `not_placed`: the ones with no valid cell. `markers_needed`: markers the warps need. `run_events`: for each run-event trigger, the events it starts and the areas that poll it |
+| `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`), `vehicles` (field rules for the vehicles the scripts give) |
+| `hooks.json` | `run_hooks`: per area, the hooks that start the run-event triggers and, in the start area, the new game's opening (see [Run-event triggers](#run-event-triggers)). `hooks`: interact hooks per area that start the NPC and interaction events, a proposal the maps import replaces with its own (same ids). `not_placed`: the ones with no valid cell. `markers_needed`: markers the warps need. `run_events`: for each run-event trigger, the events it starts and the areas that poll it |
 | `entries.txt` | Events that no event calls, for `event_cli lint --entries` |
-| `report.txt` | Counts, and every `NOTE` kind with its count |
+| `report.txt` | Counts, every `NOTE` kind with its count, and the run-event triggers left without a hook |
 
 ### Validate
 
-`--scratch DIR` also builds a game folder for `game_cli --check`. It copies `--game-data` (default: the battle import's `source-material/import/game`), then adds:
+`build_all.py` builds and checks the whole game with these scripts in it ([INTEGRATION.md](INTEGRATION.md)). `--scratch DIR` also builds a game folder for `game_cli --check` on its own. It copies `--game-data` (default: the battle import's `source-material/import/game`), then adds:
 
 * The converted areas, with the original's start.
 * The text tables: `en.strings` from the text import, plus the placeholder lines it lacks. `en.json` with the text import's keys and the area names. Only `en` stays in `languages`.
-* These scripts, flags, actors and audio ids.
+* These scripts, flags, actors, audio ids and vehicles.
 
-`--scratch-hooks` also writes `hooks.json`'s hooks into the scratch copies of the areas. Two things are changed in the scratch only:
+`--scratch-hooks` also writes `hooks.json`'s hooks and run hooks into the scratch copies of the areas (`build_all.py` does not use it: the maps import places the talk points). Two things are changed in the scratch only:
 
 * The text import's `speaker.<character>` strings are dropped. With the battle import's characters, no actor has those IDs, so the strict check would report them as unused.
-* Chest items and shop stock that the battle import lacks (key items) are dropped, so the data loads.
+* Chest items and shop stock that the battle import lacks are dropped, so the data loads. The battle import now lists the key items, so none is dropped.
 
 ```bash
 SP=SCRATCH; S=$SP/game; E=source-material/import/events
@@ -57,15 +57,14 @@ python3 -I tools/import/convert_events.py --dump ~/opencode/psiv-dump --disasm $
 game/build/game_cli --check $SP/game_noareas
 ```
 
-Results:
+Results, on `build_all.py`'s `game_full` (the four imports merged, no placeholder content):
 
-* `event_cli check`: ok, 50 files, 3,528 events.
-* Strict check, with the registry `game_cli` builds from the scratch (converted areas and their markers included), the game's string IDs and the string table: ok.
+* `event_cli check`: ok, 50 files, 3,524 events.
+* Strict check, with the registry and the string IDs `game_cli` builds from `game_full`, and its string table, over these scripts and the maps import's `maps.ev`: ok, 51 files, 3,527 events.
 * `strings check`: 0 findings.
-* `lint`: 49 warnings, all flag questions. 26 flags are read and never set by a script; the game or a chest sets them, or the setting code was not converted. 23 flags are set and never read by a script.
-* `game_cli --check` with the converted areas and hooks: 58 problems, all in the area data. 49 areas cannot be reached through exits from the start, because travel between planets is an event in the original. 6 areas have no way in. 3 chests have no reachable floor beside them. None of the problems is in the scripts, flags, actors or text. The scripts are compiled and checked in this run.
-* `game_cli --check` without the converted areas: `OK: no problems`.
-* `event_cli run` on every one of the 1,760 non-message events: each finishes, with no runtime error.
+* `lint`: 49 warnings, all flag questions: flags read and never set by a script (the game, a chest or code that was not converted sets them) or set and never read.
+* `game_cli --check game_full`: `OK: no problems`.
+* `event_cli run` on every one of the 1,756 non-message events, battles won: each finishes, with no runtime error.
 
 ## Names
 
@@ -128,9 +127,11 @@ A handler is the code from its label to the next handler label, or to the next n
 | `move.b #Sound_Stop…, (Sound_Index)` | `music stop` |
 | `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` or `flee` section: a lost boss battle is a game over, as in the original |
 | `move.w #n, (Event_Index)` | `call` that handler (bit 15: a cutscene) |
-| `Event_AddMacro` with a CharID; `move.b #CharID_X, (Current_Party_Slot_N)` | `party add x`, once per event |
+| `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way) |
 | `loc_5A6E8` with `d0` = character, `d1` = -1 / a character | `party remove x` / `party remove x` + `party add y` |
-| `GetFreeInventorySlot` + `move.b #ItemID_X, (a0)` | `give x` |
+| `GetFreeInventorySlot` + `move.b #ItemID_X, (a0)`, or the inline scan `lea (Inventory), a0` / `tst.b (a0)+` / `bne` back / `move.b #ItemID_X, -$1(a0)` | `give x` |
+| `lea (<Char>_Stats), a0` + `move.b #ItemID_X, <slot>(a0)` (equipment an event puts on a character) | `give x`, with `NOTE(equipment)`: no script command equips, so the piece goes to the bag and the old piece stays worn |
+| A give of `ItemID_LandRover`, `ItemID_IceDigger` or `ItemID_HydroFoil` | `vehicle give <vehicle> <world> <marker>`: the marker the event warped the party to on the vehicle's world (Motavia for the Land Rover and the Hydrofoil, Dezolis for the Ice Digger), else the one its spaceport's door leads to; the Hydrofoil, which crosses only water, at the marker beside water nearest to that one |
 | `GetItem` + `clr.b (a0)` | `take x` |
 | `move.w #MapID_X, (Field_Map_Index)` + `Map_Start_X_Pos` / `Map_Start_Y_Pos` | `warp <area> <marker>`. The cell is (x / 2, y / 2 + 1), as `convert_maps.py` computes cells. The marker is the area's marker on that cell or a cell next to it |
 | `RecoverStats` | `rest` (a free heal) |
@@ -145,7 +146,7 @@ A handler is the code from its label to the next handler label, or to the next n
 | Drawing, VRAM, decompression, sprite, camera-scroll and object-update routines (`VInt_Prepare`, `NemDecomp`, `Field_*`, `FieldObj_*`, …) | Nothing (counted as `engine calls dropped`) |
 | `Event_UpdateObjFacing`, `Event_MoveCharacter`, `Event_MoveObject`, `Event_MoveCamera`, `Panel_Create`, `Panel_Destroy*`, `RefreshMap`, palette effects, object removal | `NOTE(face|move|camera|panel|map|palette|hide)`. The original's objects are RAM slots with no actor ids, and no cameras or panel layouts exist for them |
 | `addi/subi … (Current_Money)` | `NOTE(money)`. No script command changes money |
-| Writes of `ItemID_X` to a character's equipment | `NOTE(equipment)` |
+| `move.w #n, (Event_Index)` in `Title_StartOption` | The new game's opening (`evt.game_start`): a load hook in the start area, blocked by the last flag the event sets |
 | `move.b #…, (Saved_Sound_Index)` | `NOTE(audio)`: the area's music changes |
 | A call to an event that has no script command left | `NOTE(empty)`; a conditional call to one becomes `if … return` |
 | A call that would call back into its caller | `NOTE(cycle)` |
@@ -166,7 +167,23 @@ Which tree a handler reads its messages from: the trees of the messages whose `$
 
 An interaction area with a flag sets it first and gets that flag as its hook's `block_flag`, as `InteractionAreas_InRange` does (test and set).
 
-`hooks.json` puts each hook on a cell the data check accepts. An NPC uses its own cell. An interaction area uses a cell of its range box (`XYRangeJmpTbl`), walls first. A floor cell is taken only if every exit and object that could be reached before can still be reached. Stepping on an exit leaves the area, so a path never runs through an exit. 1,213 hooks are placed and 259 have no such cell. The hooks are a proposal for the maps import, which owns the area files.
+`hooks.json` `hooks` puts each hook on a cell the data check accepts. An NPC uses its own cell. An interaction area uses a cell of its range box (`XYRangeJmpTbl`), walls first. A floor cell is taken only if every exit and object that could be reached before can still be reached. Stepping on an exit leaves the area, so a path never runs through an exit. 1,241 hooks are placed and 227 have no such cell. The maps import places the same talk points with the same ids (`areas/meta/hooks.json`, with the original's order: interaction areas first), and `build_all.py` uses those.
+
+## Run-event triggers
+
+Each map polls a list of run-event triggers every frame (`run_event_poll_ids`, read from the ROM). A trigger tests flags and the leader's position, then sets `Event_Index`. `run_hooks` turns the triggers whose code is only that into hooks in the areas that poll them; the hook runs `run.<name>`, which tests the flags again:
+
+| Trigger | Hook |
+|---|---|
+| Flags only, one flag blocks it, at most one more is required, and the event it starts sets the blocking flag | `flag` (fires whenever the flags hold, so the event's own `set` stops it) |
+| Flags only, otherwise (two required flags, or no blocking flag the event sets) | `load` with the first required and blocking flag, so it cannot fire again and again |
+| Position tests (`cmpi #v, curr_x_pos(a4)` / `curr_y_pos(a4)` then a branch to `RunEvent_NoEvent`) | `step` hooks on the reachable floor cells that pass, on the region's edge and on markers inside it, with the first required and blocking flag. A cell (x, y) is the leader at x × 16 and (y − 1) × 16 px, or 8 px more. When every reachable cell passes, the flag or load hook above |
+| A per-frame roll (`UpdateRNGSeed`, `RNG_Seed & $1F`: the Mile sand worm) | as position tests: at 60 rolls a second the original fires within a second of entering the region |
+| `cut.inside_spaceship` (the spaceship's boarding rows) | none: the maps import's ports |
+
+The new game's opening is not a trigger: `Title_StartOption` sets `Event_Index` to `Event_GameStart`. It becomes the load hook `game_start` in the start area, blocked by the last flag the event sets (`story.piata_first_time`).
+
+Results: 46 flag hooks, 9 load hooks, 181 step hooks for 24 triggers, the opening's hook. Not hooked: 9 triggers whose test is a tile id under the leader, a range table or several events (the elevators, moving platforms and conveyor belts, the recovery spots, Garuberk Tower's doors, the Carnivorous Trees, the Pengu-Feed thief), and 3 whose cells are walls in the static layout (Landale's hangar, both Anger Tower tops). `report.txt` lists them.
 
 ## Coverage
 
@@ -175,28 +192,28 @@ An interaction area with a flag sets it first and gets that flag as its hook's `
 | Message slots | 1,638 with text or logic, as 1,768 part events (1,843 lines; 522 flag branches, 27 questions, 69 event calls, 1 flag set) | 1,098 empty slots. 1 branch past the end of its tree (`t27:053`) |
 | `EventPtrs` handlers | 153 of 161 | 8 do nothing |
 | Cutscenes | 33 of 33 | |
-| Run-event triggers | 97 of 106 | 9 null entries |
+| Run-event triggers | 97 of 106 converted; 77 of the 93 that maps poll hooked, 4 left to the ports | 9 null entries; 12 not hooked |
 | Fragments | 4 with commands | 34 others hold only drawing |
-| NPC talk events | 833 | 116 objects name an empty message (doors, decorations and the like) |
+| NPC talk events | 829 | 116 objects name an empty message (doors, decorations and the like) |
 | Interaction area events | 639 | |
 | Handler instructions read | 14,870 | |
-| Dialogue shown by handlers | 327 calls | 27 NOTEs: 9 messages an object names at run time, 3 in handlers with no known tree, 3 continuations of those, 12 parts missing from the assumed tree |
+| Dialogue shown by handlers | 324 calls | 31 NOTEs: messages an object names at run time, handlers with no known tree and their continuations, parts missing from the assumed tree |
 | Battles | 28 | |
-| Party changes | 11 joins, 8 leaves | 10 NOTEs (slot reorders, slots emptied) |
-| Items | 3 taken | 12 key items (no battle import id), 23 equipment changes |
-| Warps | 18 to an existing marker | 26 need a marker (`markers_needed`) |
+| Party changes | 16 joins, 38 leaves (the opening's lineup writes leave Chaz alone) | 2 NOTEs (a macro for a character known at run time) |
+| Items | 11 taken, 2 given (Silver Tusk, Eclipse Torch), 21 equipment pieces given to the bag (Rune at Ladea Tower, Elsydeon, the Reunion's Laconian and Mahlay sets), 3 vehicles given | |
+| Warps | 43 to an existing marker | 1 needs a marker (the crash landing's camera shot) |
 | Flags | 194, plus 10 chest flags the areas declare | |
 | Actors | 22 speakers that are not characters | |
 
-NOTE counts from `report.txt`: branch 521, panel 239, face 200, move 137, loop 99, call 81, palette 62, map 54, camera 52, presentation 36, hide 35, audio 32, dialogue 28, warp 26, equipment 23, item 12, party 10, money 7, flag 6.
+NOTE counts from `report.txt`: branch 519, panel 239, face 200, move 137, loop 97, call 81, palette 62, map 54, camera 52, presentation 36, hide 35, audio 32, dialogue 31, equipment 21 (beside the gives), money 7, flag 6, party 2, item 1, warp 1.
 
 ## What is lost
 
 * **Presentation.** Moves, turns, camera moves, panels and palette effects are NOTE comments. The original's actors are RAM object slots, and its panels are art indices. Neither has an id the registry can list.
-* **Conditions on anything but flags and the yes/no answer.** These are positions (run-event triggers check the leader's cell), the RNG (the Mile sand worm), money, items held, party members and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. A run-event trigger therefore fires anywhere in its area. `hooks.json`'s `run_events` lists the areas that poll each trigger. The cell ranges are in the NOTEs.
+* **Conditions on anything but flags and the yes/no answer** inside a script: money, items held (Short Cake, Wood Carving, Perolymate, Pennant, Pengu-Feed), party members, map ids, music and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. The run-event triggers' own position and roll tests are hooks instead (above).
 * **Money.** The format has no money command: 7 NOTEs, including the 50,000-meseta bail and the 500-meseta penguin.
-* **Key items.** The battle import has no key items (Alshline, Eclipse Torch, Land Rover and the others), so giving and taking them are NOTEs.
-* **Equipment set by events** (Rune's starting gear): NOTEs.
+* **Equipment set by events** (Rune's gear at Ladea Tower, Elsydeon, the Reunion sets): given to the bag, since no script command equips; the member keeps the old piece on.
+* **Vehicles as items.** The original's vehicles are items used anywhere on their world; the remake's stand at a marker until boarded.
 * **Map music changes** (`Saved_Sound_Index`): NOTEs.
 * **Messages an object names at run time** (`dialogue_id(a4)` of a scripted NPC): NOTEs.
 * **Branch targets in a dialogue that a handler continues.** The cursor follows the message the handler started. If that message branched, the later parts come from the one message its branches reach with that part, or a NOTE is written.
@@ -206,6 +223,5 @@ NOTE counts from `report.txt`: branch 521, panel 239, face 200, move 137, loop 9
 
 ## Gaps for the other imports
 
-* **Maps:** add the markers in `hooks.json` `markers_needed` (named `spawn_<x>_<y>`, the maps import's own scheme), and the converter turns those warps into real ones. Merge or adapt `hooks.json` `hooks`. Hook the run-event triggers (`run_events`) with step or flag hooks once their cell ranges are decoded. The area graph problems of the full check belong here too.
-* **Battle:** key items, so `give` / `take` and the key-item chests work.
+* **Maps:** the crash landing's camera shot (`dezolis spawn_16_94`) has no free cell. The 12 unhooked triggers need tile-id tests or the runtime layout. Vehicle terrain (sand) is in [INTEGRATION.md](INTEGRATION.md).
 * **Text:** with the battle import's characters, `speaker.<character>` strings are never used. The scratch drops them. The text import should leave them out once the battle import ships.

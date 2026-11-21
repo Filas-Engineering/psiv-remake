@@ -13,8 +13,9 @@ interaction areas of convert_maps.py, and the battle import's ids. Writes, to
 
 	events/*.ev       the scripts
 	game_events.json  the events, flags, actors and audio ids for game.json
-	hooks.json        hooks that would start the scripts, per area, and the
-	                  markers the warps need
+	hooks.json        run_hooks (the run-event triggers and the new game's
+	                  opening, per area), a proposed talk point placement,
+	                  and the markers the warps need
 	entries.txt       the events the game starts itself, for event_cli lint
 	report.txt        counts, and every construct left as a NOTE comment
 
@@ -23,6 +24,7 @@ references and logic taken from the ROM, so the script refuses an output
 folder that git tracks.
 """
 import argparse
+import ast
 import json
 import re
 import subprocess
@@ -38,6 +40,15 @@ ANSWER_FLAG = "ui.answered_yes"
 # Never set: a branch on a condition scripts cannot test stays in the script, behind this flag, so it reads
 # as "not taken" while its target code stays for a person to finish.
 UNKNOWN_FLAG = "import.unknown_condition"
+
+# The vehicles the events give as items (ItemID_ name -> the battle import's vehicle id), and the world each one
+# runs on (TileCollLandRoverPtrs and the rest: the Land Rover and the Hydrofoil on Motavia, the Ice Digger on
+# Dezolis), with the spaceport whose world-map door it waits at when the event leaves the party elsewhere.
+VEHICLES = {"LandRover": "land_rover", "IceDigger": "ice_digger", "HydroFoil": "hydrofoil"}
+VEHICLE_WORLDS = {"land_rover": "motavia", "ice_digger": "dezolis", "hydrofoil": "motavia"}
+VEHICLE_HOMES = {"motavia": "mota_spaceport", "dezolis": "dezo_spaceport"}
+# Terrain each vehicle crosses, for game.json's field rules: the converted maps have floor, wall and water only.
+VEHICLE_TERRAIN = {"land_rover": ["floor"], "ice_digger": ["floor"], "hydrofoil": ["water"]}
 
 # Interaction_DisplayDialogue (loc_58934): shared trees for interaction areas, by World_Index.
 WORLD_TREES = {"motavia": 28, "dezolis": 30}
@@ -169,6 +180,34 @@ class Constants:
 		if isinstance(value, int):
 			return value
 		return self.value.get(value)
+
+	def expr(self, text):
+		"""An immediate built from constants, $hex, <<, | and +, such as #(CharID_Alys<<8)|CharID_Chaz."""
+		text = text.strip().lstrip("#")
+		out = []
+		for tok in re.findall(r"\$[0-9A-Fa-f]+|\d+|\w+|<<|>>|[|&+()]|\S", text):
+			if tok.startswith("$"):
+				out.append(str(int(tok[1:], 16)))
+			elif tok.isdigit() or tok in ("<<", ">>", "|", "&", "+", "(", ")"):
+				out.append(tok)
+			elif re.fullmatch(r"\w+", tok) and tok in self.value:
+				out.append(str(self.value[tok]))
+			else:
+				return None
+		ops = {ast.BitOr: lambda a, b: a | b, ast.BitAnd: lambda a, b: a & b, ast.LShift: lambda a, b: a << b,
+			ast.RShift: lambda a, b: a >> b, ast.Add: lambda a, b: a + b}
+
+		def value(node):
+			if isinstance(node, ast.Constant) and isinstance(node.value, int):
+				return node.value
+			if isinstance(node, ast.BinOp) and type(node.op) in ops:
+				return ops[type(node.op)](value(node.left), value(node.right))
+			raise ValueError(node)
+
+		try:
+			return value(ast.parse("".join(out), mode="eval").body)
+		except (SyntaxError, ValueError):
+			return None
 
 
 class Line:
@@ -353,6 +392,7 @@ class Names:
 		self.flags = set()
 		self.audio = set()
 		self.actors = set()
+		self.vehicles = set()
 
 	def flag(self, prefix, value):
 		"""A flag of the event (EventFlag_), chest (ChestFlag_) or temporary (TempEveFlag_) set."""
@@ -620,6 +660,9 @@ class Translator:
 			self.step(sc, st, ln, i, lines, target_of, label_name)
 		if st["battle"] is not None:
 			self.note(sc, "battle", f"Event_Battle_Index {st['battle']} is set but the battle flag is not")
+		slots = st.get("slots", {})
+		if None in slots.values() and not all(n in slots for n in range(1, 6)):
+			self.note(sc, "party", f"party slots {sorted(n for n, c in slots.items() if c is None)} emptied: who leaves is known only when all five slots are written")
 		self.scripts[name] = sc
 		return sc
 
@@ -671,6 +714,12 @@ class Translator:
 			regs.pop(dest, None)
 		if op == "lea" and dest == "a0":
 			st["a0"] = None
+			stats_of = re.fullmatch(r"\((\w+)_Stats\)(?:\.w)?", args[0])
+			if args[0].startswith("(Inventory)"):
+				# The inline free-slot scan: tst.b (a0)+ / bne back / move.b #ItemID_X, -$1(a0).
+				st["a0"] = ("free", None)
+			elif stats_of and stats_of.group(1).lower() in CHARACTERS:
+				st["a0"] = ("char", stats_of.group(1).lower())
 		st["cc"] = None
 		st["cc_text"] = ln.text
 
@@ -713,16 +762,22 @@ class Translator:
 			self.warp(sc, st)
 			return
 		if "Current_Party_Slot" in dst:
-			char = self.names.character(value)
-			if char and ln.size == "b":
-				self.party_add(sc, st, char)
+			self.party_slots(sc, st, src, dst, ln)
+			return
+		if "ItemID_" in src and ("(a0)" in dst) and st["a0"] and st["a0"][0] == "char":
+			# Equipment the event puts on a character. No script command equips; the piece goes to the bag.
+			item, sym = self.names.item(value)
+			if item:
+				sc.add("cmd", f"give {item}")
+				self.note(sc, "equipment", f"{sym} worn by {st['a0'][1]} in the original ({dst}); given to the bag, no script command equips")
+				self.stats["equipment given"] += 1
 			else:
-				self.note(sc, "party", f"party slots set to {src}")
+				self.note(sc, "equipment", f"{src.lstrip('#')} written to {st['a0'][1]}'s {dst}: no such equipment in the battle import")
 			return
 		if "ItemID_" in src and ("(a0)" in dst) and st["a0"]:
 			if st["a0"][0] == "item":
 				self.take_give(sc, "take", st["a0"][1])
-			self.take_give(sc, "give", value)
+			self.take_give(sc, "give", value, st)
 			st["a0"] = None
 			return
 		if "ItemID_" in src:
@@ -736,9 +791,43 @@ class Translator:
 		sc.add("cmd", f"party add {char}")
 		self.stats["party add"] += 1
 
-	def take_give(self, sc, verb, value):
+	def party_slots(self, sc, st, src, dst, ln):
+		"""A write of one, two or four party slots (Current_Party_Slots is slot 1)."""
+		m = re.search(r"Current_Party_Slot(?:s\b|_(\d))", dst)
+		width = {"b": 1, "w": 2, "l": 4}.get(ln.size)
+		value = self.names.const.expr(src)
+		if not m or width is None or value is None:
+			self.note(sc, "party", f"party slots set to {src}")
+			return
+		first = int(m.group(1)) if m.group(1) else 1
+		slots = st.setdefault("slots", {})
+		for k in range(width):
+			byte = (value >> (8 * (width - 1 - k))) & 0xFF
+			slots[first + k] = CHARACTERS[byte] if byte < len(CHARACTERS) else None
+		for k in range(width):
+			if slots[first + k]:
+				self.party_add(sc, st, slots[first + k])
+		if all(n in slots for n in range(1, 6)):
+			# The whole lineup is known: everyone else leaves.
+			here = set(slots.values())
+			for char in CHARACTERS:
+				if char not in here and char not in st.setdefault("removed", set()):
+					st["removed"].add(char)
+					sc.add("cmd", f"party remove {char}")
+					self.stats["party remove"] += 1
+
+	def take_give(self, sc, verb, value, st=None):
 		item, sym = self.names.item(value)
-		if item:
+		vehicle = VEHICLES.get(sym.split("_", 1)[1]) if sym.startswith("ItemID_") else None
+		if vehicle and verb == "give":
+			place = self.names.areas.vehicle_marker(vehicle, (st or {}).get("last_warp"))
+			if place:
+				sc.add("cmd", f"vehicle give {vehicle} {place[0]} {place[1]}")
+				self.stats["vehicle give"] += 1
+				self.names.vehicles.add(vehicle)
+			else:
+				self.note(sc, "item", f"give {sym}: no marker on {VEHICLE_WORLDS[vehicle]} for the vehicle")
+		elif item:
 			sc.add("cmd", f"{verb} {item}")
 			self.stats[verb] += 1
 		else:
@@ -768,6 +857,7 @@ class Translator:
 		marker = self.names.areas.marker_near(area, cell)
 		if marker:
 			sc.add("cmd", f"warp {area} {marker}")
+			st["last_warp"] = (area, marker)
 			self.stats["warp"] += 1
 		else:
 			wanted = f"spawn_{cell[0]}_{cell[1]}"
@@ -936,6 +1026,9 @@ class Translator:
 			else:
 				self.call(sc, st, ln.args[0], i, target_of, label_name, tail=False)
 			return
+		if kind == "local" and ref <= i and st["a0"] == ("free", None) and re.match(r"tst\.b\s+\(a0\)\+", st["cc_text"]):
+			self.stats["inventory scans"] += 1
+			return  # the scan for a free inventory slot before a give
 		cond = None
 		if op != "bra":
 			if cc and cc[0] in ("flag", "answer") and op in ("bne", "beq"):
@@ -983,6 +1076,9 @@ class Areas:
 		self.chest_flags = set()
 		self.needed = defaultdict(set)
 		self.tree_of_map = {}
+		self.meta_hooks = {}
+		if folder and (folder / "meta" / "hooks.json").exists():
+			self.meta_hooks = load_json(folder / "meta" / "hooks.json")
 		if folder and (folder / "meta" / "extras.json").exists():
 			self.extras = load_json(folder / "meta" / "extras.json")
 			for area, extra in self.extras.items():
@@ -1007,6 +1103,33 @@ class Areas:
 			if (cell[0] + dx, cell[1] + dy) in marks:
 				return marks[(cell[0] + dx, cell[1] + dy)]
 		return None
+
+	def vehicle_marker(self, vehicle, last_warp):
+		"""Where a vehicle the event gives waits: the marker the event warped the party to on the vehicle's world,
+		else the one its spaceport's door leads to; a vehicle that crosses only water, the marker beside water
+		nearest to that one."""
+		world = VEHICLE_WORLDS[vehicle]
+		if world not in self.data:
+			return None
+		named = {m: c for c, m in self.markers[world].items()}
+		if last_warp and last_warp[0] == world:
+			home = last_warp[1]
+		else:
+			port = self.data.get(VEHICLE_HOMES[world], {})
+			home = next((e["marker"] for e in port.get("exits", []) if e["to"] == world and e["marker"] in named), None)
+		if home is None:
+			return None
+		if "floor" in VEHICLE_TERRAIN[vehicle]:
+			return world, home
+		grid = self.data[world]["map"]
+
+		def wet(c):
+			return any(0 <= y < len(grid) and 0 <= x < len(grid[y]) and grid[y][x] == "~"
+				for x, y in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)))
+
+		hx, hy = named[home]
+		shore = sorted((abs(c[0] - hx) + abs(c[1] - hy), m) for m, c in named.items() if wet(c))
+		return (world, shore[0][1]) if shore else None
 
 	def tree(self, area):
 		extra = self.extras.get(area)
@@ -1082,6 +1205,197 @@ def place_hooks(data, wanted, dropped):
 		before = served(seen, solid)
 		placed.append(hook)
 	return placed
+
+
+NO_EVENT = "RunEvent_NoEvent"
+# Branch to RunEvent_NoEvent after cmpi #v, pos: the event needs the opposite relation of pos to v.
+NEEDS = {"bne": "==", "beq": "!=", "bcs": ">=", "blo": ">=", "bcc": "<", "bhs": "<", "bhi": "<=", "bls": ">"}
+FLAG_TESTS = {"EventFlags_Test": "EventFlag_", "TempEveFlags_Test": "TempEveFlag_", "ChestFlags_Test": "ChestFlag_"}
+
+
+def run_event_conditions(asm, const, names, label):
+	"""A run-event trigger read as a conjunction: [(flag, must_be_set)], [(axis, relation, pixels)] and the
+	Event_Index it starts. None when the code is anything else (tile tests, range tables, several events)."""
+	flags, pos, target, d0, pending, axis_reg = [], [], None, None, None, {}
+	i = asm.labels[label] + 1
+	while i < len(asm.lines):
+		ln = asm.lines[i]
+		i += 1
+		if ln.label and ln.label[0] not in "+-/":
+			return None
+		op, args = ln.op, ln.args
+		if op is None:
+			continue
+		if op in ("moveq", "move") and len(args) == 2 and args[0].startswith("#") and args[1] == "d0":
+			d0 = const.resolve(args[0])
+		elif op in ("jsr", "bsr") and re.sub(r"[()]|\.[lw]$", "", args[0]) in FLAG_TESTS:
+			prefix = FLAG_TESTS[re.sub(r"[()]|\.[lw]$", "", args[0])]
+			flag = names.flag(prefix, d0) if d0 is not None else None
+			if not flag:
+				return None
+			pending = ("flag", flag)
+		elif op == "lea" and args[0].startswith("(Character_1)"):
+			continue
+		elif op == "jsr" and args[0].startswith("(UpdateRNGSeed)"):
+			# A roll each frame (RunEvent_MileSandWorm: 1 in 32), so it fires within a second of entering.
+			pending = ("rng", None)
+		elif op == "move" and args[0].startswith("(RNG_Seed)") and args[1] == "d0" and pending and pending[0] == "rng":
+			continue
+		elif op == "andi" and args[1] == "d0" and pending and pending[0] == "rng":
+			continue
+		elif op == "move" and len(args) == 2 and re.fullmatch(r"curr_([xy])_pos\(a4\)", args[0]) and re.fullmatch(r"d[0-7]", args[1]):
+			axis_reg[args[1]] = args[0][5]
+		elif op == "cmpi" and len(args) == 2:
+			v = const.num(const.resolve(args[0]))
+			m = re.fullmatch(r"curr_([xy])_pos\(a4\)", args[1])
+			axis = m.group(1) if m else axis_reg.get(args[1])
+			if v is None or axis is None:
+				return None
+			pending = ("pos", axis, v)
+		elif op in NEEDS:
+			if not args[0].startswith(NO_EVENT) or pending is None:
+				return None
+			if pending[0] == "flag":
+				if op not in ("bne", "beq"):
+					return None
+				flags.append((pending[1], op == "beq"))  # bne NoEvent: set means no event
+			elif pending[0] == "rng":
+				if op != "bne":
+					return None
+			else:
+				pos.append((pending[1], NEEDS[op], pending[2]))
+			pending = None
+		elif op == "move" and len(args) == 2 and "Event_Index" in args[1] and target is None:
+			target = const.num(const.resolve(args[0]))
+		elif op == "moveq" and args == ["#1", "d7"]:
+			continue
+		elif op == "rts":
+			return (flags, pos, target) if target is not None else None
+		else:
+			return None
+	return None
+
+
+def holds(axis_rel, x, y):
+	"""Whether the leader standing on cell (x, y) meets every position test. A cell spans 16 px and the
+	original's positions move in 8 px, so either half of the cell counts."""
+	for px, py in ((16 * x, 16 * (y - 1)), (16 * x + 8, 16 * (y - 1) + 8)):
+		if all(_rel({"x": px, "y": py}[a], r, v) for a, r, v in axis_rel):
+			return True
+	return False
+
+
+def _rel(a, r, v):
+	return {"==": a == v, "!=": a != v, ">=": a >= v, "<": a < v, "<=": a <= v, ">": a > v}[r]
+
+
+def script_sets(name, by_name, seen=None):
+	"""Every flag a script sets, with the scripts it calls."""
+	seen = set() if seen is None else seen
+	if name in seen or name not in by_name:
+		return set()
+	seen.add(name)
+	out = set()
+	for it in by_name[name].items:
+		texts = [it[1]] if it[0] == "cmd" else (it[1] if it[0] == "block" else [])
+		for t in texts:
+			m = re.match(r"\s*set (\S+)", t)
+			if m:
+				out.add(m.group(1))
+	for callee in by_name[name].calls():
+		out |= script_sets(callee, by_name, seen)
+	return out
+
+
+def reachable_floor(data, solid):
+	"""Floor cells the party walks to from the area's markers, never through an exit (as place_hooks)."""
+	grid = data["map"]
+	h, w = len(grid), len(grid[0]) if grid else 0
+	exits = {tuple(e["at"]) for e in data.get("exits", [])}
+	markers = {tuple(c) for c in data.get("markers", {}).values()}
+
+	def floor(c):
+		return 0 <= c[0] < w and 0 <= c[1] < h and grid[c[1]][c[0]] == "." and c not in solid
+
+	seen, todo = set(), [c for c in markers if floor(c)]
+	while todo:
+		c = todo.pop()
+		if c in seen:
+			continue
+		seen.add(c)
+		if c not in exits or c in markers:
+			todo += [n for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)) if floor(n)]
+	return seen - exits
+
+
+def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, by_name, stats, report):
+	"""Hooks that start the run-event triggers in the areas that poll them.
+
+	A trigger whose conditions are flags only becomes a flag hook (whenever the flags hold) when one flag
+	blocks it, at most one more is required, and the event it starts sets the blocking flag, so it fires
+	once; otherwise a load hook, since the script tests its own flags again. A trigger with position tests
+	becomes a step hook on every reachable floor cell that passes them. The spaceship's triggers are the
+	maps import's ports. Anything else stays unhooked and is listed in the report."""
+	out = defaultdict(list)
+	for rid, lab in enumerate(run_ptrs):
+		name = "run." + snake(lab.removeprefix("RunEvent_"))
+		if name not in by_name or not polls.get(rid):
+			continue
+		cond = run_event_conditions(asm, const, names, lab)
+		started = events_by_index.get(cond[2]) if cond else None
+		if started == "cut.inside_spaceship":
+			stats["run-event triggers left to ports"] += 1
+			continue
+		if not cond or not started:
+			report.append(f"  {name}: not hooked (polled by {', '.join(sorted(set(polls[rid])))}): its test is not flags and leader position only")
+			stats["run-event triggers not hooked"] += 1
+			continue
+		flags, pos, _ = cond
+		need = [f for f, s in flags if s]
+		block = [f for f, s in flags if not s]
+		base = {"event": name}
+		if need:
+			base["require_flag"] = need[0]
+		if block:
+			base["block_flag"] = block[0]
+		short = name.removeprefix("run.")
+		for area in sorted(set(polls[rid])):
+			data = areas.data.get(area)
+			if data is None:
+				continue
+			if not pos:
+				if block and len(need) <= 1 and len(block) == 1 and block[0] in script_sets(name, by_name):
+					out[area].append({"id": f"run_{short}", "trigger": "flag", **base})
+					stats["run-event flag hooks"] += 1
+				else:
+					out[area].append({"id": f"run_{short}", "trigger": "load", **base})
+					stats["run-event load hooks"] += 1
+				continue
+			solid = set()
+			for kind in ("chests", "shops", "rests", "ports"):
+				solid |= {tuple(e["at"]) for e in data.get(kind, []) if "at" in e}
+			solid |= {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h}
+			floor = reachable_floor(data, solid)
+			region = {c for c in floor if holds(pos, *c)}
+			if not region:
+				report.append(f"  {name}: no reachable floor cell of {area} passes {pos}")
+				stats["run-event triggers with no cell"] += 1
+				continue
+			if region == floor:
+				# Every cell the party reaches passes: the test is the flags alone here.
+				trigger = "flag" if block and len(need) <= 1 and len(block) == 1 and block[0] in script_sets(name, by_name) else "load"
+				out[area].append({"id": f"run_{short}", "trigger": trigger, **base})
+				stats[f"run-event {trigger} hooks"] += 1
+				continue
+			# The party enters the region across its edge, or arrives on a marker inside it.
+			markers = {tuple(c) for c in data.get("markers", {}).values()}
+			cells = sorted(c for c in region if c in markers or any(
+				n in floor and n not in region for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1))))
+			for x, y in cells:
+				out[area].append({"id": f"run_{short}_{x}_{y}", "at": [x, y], "trigger": "step", **base})
+			stats["run-event step hooks"] += len(cells)
+			stats["run-event triggers on cells"] += 1
+	return out
 
 
 def run_event_maps(dump_repo, rom, areas):
@@ -1395,11 +1709,32 @@ def main():
 	entries = sorted(n for n in kept_names if n not in called)
 	(args.out / "entries.txt").write_text("\n".join(entries) + "\n", encoding="utf-8")
 
+	# Run-event triggers, and the event a new game starts (Title_StartOption sets Event_Index).
+	run_report = []
+	run_hooks = run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls,
+		{s.name: s for s in kept}, stats, run_report)
+	start_lab = "Title_StartOption"
+	game_start = None
+	for ln in asm.lines[asm.labels[start_lab] + 1:asm.labels[start_lab] + 20]:
+		if ln.op == "move" and len(ln.args) == 2 and "Event_Index" in ln.args[1]:
+			game_start = events_by_index.get(const.num(const.resolve(ln.args[0])))
+			break
+	start_area = (load_json(args.areas / "meta" / "game_areas.json")["start"].get("area")
+		if (args.areas / "meta" / "game_areas.json").exists() else None)
+	if game_start in kept_names and start_area:
+		sets = [it[1].split()[1] for it in by_name[game_start].items if it[0] == "cmd" and it[1].startswith("set ")]
+		hook = {"id": "game_start", "trigger": "load", "event": game_start}
+		if sets:
+			hook["block_flag"] = sets[-1]
+		run_hooks[start_area].insert(0, hook)
+		stats["game start hook"] += 1
+
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
 	actors = sorted(names.actors)
-	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio)}
+	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio),
+		"vehicles": [{"id": v, "crosses": VEHICLE_TERRAIN[v], "speed_percent": 200, "encounters": []} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
-	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "not_placed": unplaced,
+	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "run_hooks": dict(sorted(run_hooks.items())), "not_placed": unplaced,
 		"markers_needed": {a: sorted(f"{m} {c[0]} {c[1]}" for m, c in ms) for a, ms in sorted(areas.needed.items())},
 		"run_events": {name: {"starts": sorted(run_targets.get(name, [])), "polled_by": sorted({a for rid, lab in enumerate(run_ptrs)
 			if events_by_label[lab] == name for a in polls.get(rid, [])})} for name in sorted(set(run_by_index.values())) if name in kept_names}}
@@ -1431,14 +1766,16 @@ def main():
 		"",
 		f"markers the warps need: {sum(len(v) for v in areas.needed.values())} in {len(areas.needed)} areas (hooks.json markers_needed)",
 		f"run-event polls known: {'yes' if polls else 'no (pass --rom)'}",
-	]
+		"",
+		"run-event triggers left without a hook:",
+	] + run_report
 	(args.out / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
 	print("\n".join(report[:14]))
 	if args.scratch:
-		build_scratch(args, fragment, hook_out["hooks"])
+		build_scratch(args, fragment, hook_out["hooks"], hook_out["run_hooks"])
 
 
-def build_scratch(args, fragment, hooks):
+def build_scratch(args, fragment, hooks, run_hooks):
 	"""A copy of the game data with the converted areas, text and scripts listed, for game_cli --check."""
 	import shutil  # noqa: PLC0415
 
@@ -1458,8 +1795,8 @@ def build_scratch(args, fragment, hooks):
 					chest[kind] = {k: v for k, v in chest[kind].items() if k in known}
 		for shop in area.get("shops", []):
 			shop["stock"] = [k for k in shop["stock"] if k in known]
-		if args.scratch_hooks and hooks.get(area["id"]):
-			area["hooks"] = area.get("hooks", []) + hooks[area["id"]]
+		if args.scratch_hooks and (hooks.get(area["id"]) or run_hooks.get(area["id"])):
+			area["hooks"] = area.get("hooks", []) + hooks.get(area["id"], []) + run_hooks.get(area["id"], [])
 		dest = args.scratch / rel
 		if dest.exists():
 			fail(f"{dest} exists in {args.game_data}; an area id collides")
@@ -1489,6 +1826,8 @@ def build_scratch(args, fragment, hooks):
 	config["flags"] = sorted(set(config["flags"]) | set(fragment["flags"]))
 	config["actors"] = sorted(set(config["actors"]) | set(fragment["actors"]))
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | set(fragment["audio"]))
+	listed = {v["id"] for v in config.get("vehicles", [])}
+	config["vehicles"] = config.get("vehicles", []) + [v for v in fragment["vehicles"] if v["id"] not in listed]
 	(args.scratch / "game.json").write_text(json.dumps(config, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 	print(f"wrote {args.scratch}: game/build/game_cli --check {args.scratch}")
 
