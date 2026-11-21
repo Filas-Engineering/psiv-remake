@@ -24,7 +24,7 @@ python3 -I tools/import/convert_events.py \
 | Output | What |
 |---|---|
 | `events/*.ev` | The scripts: `msg_tNN.ev` and `talk_tNN.ev` (one per dialogue tree), `handlers.ev`, `cutscenes.ev`, `run_events.ev`, `fragments.ev`, `npcs.ev`, `spots.ev`, `party_talk.ev` |
-| `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`), `vehicles` (field rules for the vehicles the scripts give) |
+| `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`), `portraits` (for `presentation.portraits`: the shop window's keepers, `ShopPortrGroup_Innkeepers` and `ShopPortrGroup_Shopkeepers`, which no line names), `music` (for `presentation.music`: each event battle's track from `EventBattleMusicData`, by `boss_NN`), `vehicles` (field rules for the vehicles the scripts give) |
 | `hooks.json` | `run_hooks`: per area, the hooks that start the run-event triggers and, in the start area, the new game's opening (see [Run-event triggers](#run-event-triggers)). `hooks`: interact hooks per area that start the NPC and interaction events, a proposal the maps import replaces with its own (same ids). `not_placed`: the ones with no valid cell. `markers_needed`: markers the warps need. `run_events`: for each run-event trigger, the events it starts and the areas that poll it |
 | `entries.txt` | Events that no event calls, for `event_cli lint --entries` |
 | `report.txt` | Counts, every `NOTE` kind with its count, and the run-event triggers left without a hook |
@@ -122,7 +122,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `Event_RunDialogue[2-5]`, `RunText[2,3]` | `call` the next part of the cursor's message. If that message has no such part, but exactly one message its branches reach does, that message is used, with a NOTE |
 | `GetDialogueByID` | Moves the cursor without showing anything |
 | `move.l #DialogueTreeN, d0` + `DialogueTreesToRAM` | Current tree = N |
-| `move.b #MusicID_X, (Sound_Index)` | `music play music.x` |
+| `move.b #MusicID_X, (Sound_Index)`, also through a data register (`Event_StrippersAppearing`) | `music play music.x` |
 | `move.b #SFXID_X, (Sound_Index)` | `sound sfx_x nowait` |
 | `move.b #Sound_Stop…, (Sound_Index)` | `music stop` |
 | `move.b #MusicID_X, (Saved_Sound_Index)` (the track the map plays after battles and menus until the next map loads) | `music area music.x` |
