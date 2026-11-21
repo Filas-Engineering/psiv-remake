@@ -1100,8 +1100,9 @@ def main() -> int:
 			continue
 		# RunRandomBattles: a battle on a 1 in 32 roll each step (1 in 128 aboard a vehicle), and no roll while
 		# any cell around the leader is an exit. The timer at $FFFFECE4, set to 10 on entering a map, counts the
-		# steps down and rolls once it reaches 0, so the first roll is on the 10th step: 9 steps of grace.
-		rules = {"min_steps": 10, "max_steps": 72, "grace_steps": GRACE_STEPS, "step_chance": 32, "vehicle_step_chance": 128,
+		# steps down and rolls once it reaches 0, so the first roll is on the 10th step: 9 steps of grace. loc_585C8 sets
+		# the timer to 10 again as every battle starts.
+		rules = {"min_steps": 10, "max_steps": 72, "grace_steps": GRACE_STEPS, "grace_after_battle": True, "step_chance": 32, "vehicle_step_chance": 128,
 			"safe_near_exits": True}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
