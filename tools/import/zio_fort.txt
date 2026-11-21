@@ -1652,6 +1652,7 @@ fight juza
 autobattle on
 # Dimates again after Juza.
 menu
+macro delete juza
 item dimate chaz
 item dimate alys
 item dimate hahn

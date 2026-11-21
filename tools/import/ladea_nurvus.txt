@@ -1160,5 +1160,10 @@ item rika psyco_wand e0
 round
 fight zio
 autobattle on
+menu
+macro delete nurvus
+macro delete zio
+macro delete zio1
+close
 status
 quests
