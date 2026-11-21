@@ -323,8 +323,10 @@ def parse_level(raw):
 
 
 def parse_vehicle(raw):
-	return {"hp": raw[0] << 8 | raw[1], "men": raw[3], "agi": raw[4], "dex": raw[5], "attack": raw[6],
-		"defense": raw[7], "props": list(raw[9:23]), "skills": raw[23], "uses": [raw[24], raw[25]]}
+	"""loc_77AE: hit points, the strength byte, mental, agility, dexterity, attack, defense, magic defense, the 14
+	properties, the skill bits and the uses of the skills they enable."""
+	return {"hp": raw[0] << 8 | raw[1], "str": raw[2], "men": raw[3], "agi": raw[4], "dex": raw[5], "attack": raw[6],
+		"defense": raw[7], "magic_defense": raw[8], "props": list(raw[9:23]), "skills": raw[23], "uses": [raw[24], raw[25]]}
 
 
 def parse_formation(raw):
@@ -851,12 +853,20 @@ class Converter:
 				if ability is None:
 					self.dropped.append(skill_name)
 					continue
+				damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
+				if row["stat"] == 1 and damage:
+					# Every vehicle skill row names the strength byte (loc_26DA), and each vehicle has its own skills:
+					# the attack at the percent that core's truncation turns into the byte.
+					attack = max(1, vehicle["attack"])
+					ability["attack_stat"] = "strength"
+					for effect in damage:
+						effect["stat_percent"] = min(range(0, 1001), key=lambda p: (abs(attack * p // 100 - vehicle["str"]), -p))
 				self.add_ability(ability)
 				abilities.append(ability["id"])
 			entry = {"id": unique_ids(self.src["item_names"])[item - 1], "name": self.src["item_names"][item - 1], "stats": {
 				"hp": vehicle["hp"], "tp": 0, "strength": max(1, vehicle["attack"]), "mental": max(1, vehicle["men"]),
-				"agility": max(1, vehicle["agi"]), "dexterity": max(1, vehicle["dex"]), "defense": vehicle["defense"]},
-				"basic_attack": "vehicle_attack", "abilities": abilities}
+				"agility": max(1, vehicle["agi"]), "dexterity": max(1, vehicle["dex"]), "defense": vehicle["defense"],
+				"magic_defense": vehicle["magic_defense"]}, "basic_attack": "vehicle_attack", "abilities": abilities}
 			if affinities(vehicle["props"]):
 				entry["affinities"] = affinities(vehicle["props"])
 			# The status rolls read the vehicle's properties as they read a character's.
