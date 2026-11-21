@@ -5,8 +5,9 @@
 # mantle from what they paid, Tyler's grave and the Landale in the hangar, the Dezolis spaceport's ship to Kuran,
 # and Kuran down to the first Dark Force on F3. No developer commands.
 #
-# Dark Force (boss_09, 4,540 HP) is fought at the levels rounds of battles outside the Dezolis spaceport give (26
-# to 28) with the field menu's macros (INTEGRATION.md, changes 44 to 46; tools/import/PLAYTHROUGH.md).
+# Dark Force (boss_09, 4,540 HP) is fought at the levels five rounds of battles outside the Dezolis spaceport give
+# (27 to 28), with silver shields for Chaz, Rune and Raja and silver mail for Rika bought at Tyler with what the
+# rounds paid, and the field menu's macros (INTEGRATION.md, changes 44 to 46; tools/import/PLAYTHROUGH.md).
 walk 52 90
 walk 30 20
 face north
@@ -398,6 +399,60 @@ walk 38 69
 walk 13 70
 walk 12 73
 walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+# Tyler's armor counter with what the rounds paid: silver shields for Chaz, Rune and Raja, silver mail for Rika;
+# then the recovery floor again.
+walk 30 44
+walk 14 69
+walk 50 23
+walk 36 32
+face north
+talk
+buy silvshield 3
+buy silv_mail
+leave
+menu
+equip chaz silvshield
+equip rune silvshield
+equip raja silvshield
+equip rika silv_mail
+close
+walk 34 40
+walk 46 54
+walk 12 73
+walk 26 38
 status
 menu
 macro new kuran
@@ -415,9 +470,9 @@ macro step df raja ability rever
 macro new df2
 macro step df2 wren ability flare e0
 macro step df2 chaz ability githu e0
-macro step df2 rika ability gires
-macro step df2 raja ability rever
-macro step df2 rune ability gifoi e0
+macro step df2 rika ability sar
+macro step df2 raja ability sar
+macro step df2 rune ability rever
 close
 set auto kuran
 walk 30 20
@@ -440,8 +495,8 @@ walk 18 34
 walk 47 35
 walk 46 45
 status
-# Dark Force (weak to anti-evil): Barrier and Deban in the first round, then Githu, Gifoi, Flare and Gires on
-# whoever is hurt most. Rever and Gires first on whoever Kuran's floors left down or hurt.
+# Dark Force (weak to anti-evil): Barrier and Deban in the first round, then Githu, Flare, Sar from Rika and Raja,
+# and Rune's Rever on whoever falls (his strongest technique otherwise). Rever and Gires first on whoever Kuran's floors left down or hurt.
 walk 30 33
 menu
 tech rune rever raja
