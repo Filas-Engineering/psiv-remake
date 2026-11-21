@@ -496,7 +496,8 @@ walk 47 35
 walk 46 45
 status
 # Dark Force (weak to anti-evil): Barrier and Deban in the first round, then Githu, Flare, Sar from Rika and Raja,
-# and Rune's Rever on whoever falls (his strongest technique otherwise). Rever and Gires first on whoever Kuran's floors left down or hurt.
+# and Rune's Rever on whoever falls (his strongest technique otherwise). Rever and Gires first on whoever Kuran's
+# floors left down or hurt.
 walk 30 33
 menu
 tech rune rever raja
