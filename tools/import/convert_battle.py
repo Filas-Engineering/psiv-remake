@@ -72,6 +72,11 @@ BUILT_IN_ELEMENTS = {"heat": "Heat", "chill": "Chill", "shock": "Shock", "gale":
 # Battle_CalculateDamage multiplies by the property and shifts right by 2: affinities are 50 x property
 # over 200, so a property of 2 (what nearly everyone has) is 100.
 AFFINITY_DIVISOR = 200
+# The ROM's normal property is 2 (every character's physical property, and nearly every enemy's): 100 at the divisor
+# of 200. Character_Defend sets the defender's battle physical property to 1 for the round: 50.
+NEUTRAL_AFFINITY = 100
+DEFEND_AFFINITY = 50
+PHYSICAL = 1
 # Instant death rolls against the target's property for the ability's element; 0 is immunity.
 DEATH_PROPERTIES = (8, 9, 10, 12, 14)
 # Stats an enemy skill's row names (loc_26DA) that core has: the attack word is core's strength. The strength
@@ -304,12 +309,12 @@ def parse_character(raw):
 		"profession": raw[0] << 8 | raw[1], "level": raw[2] << 8 | raw[3], "hp": raw[8] << 8 | raw[9], "tp": raw[10] << 8 | raw[11],
 		"str": raw[12], "men": raw[13], "agi": raw[14], "dex": raw[15], "props": list(raw[16:30]),
 		"equipment": list(raw[30:34]), "techs": [t for t in raw[34:50] if t], "skills": [s for s in raw[50:58] if s],
-		"skill_uses": list(raw[58:66]),
+		"skill_uses": list(raw[58:66]), "exp": raw[4] << 24 | raw[5] << 16 | raw[6] << 8 | raw[7],
 	}
 
 
 def parse_level(raw):
-	return {"hp": raw[4] << 8 | raw[5], "tp": raw[6] << 8 | raw[7], "str": raw[8], "men": raw[9], "agi": raw[10],
+	return {"exp": raw[0] << 24 | raw[1] << 16 | raw[2] << 8 | raw[3], "hp": raw[4] << 8 | raw[5], "tp": raw[6] << 8 | raw[7], "str": raw[8], "men": raw[9], "agi": raw[10],
 		"dex": raw[11], "tech": raw[12], "skill": raw[13], "skill_uses": list(raw[14:22])}
 
 
@@ -424,6 +429,12 @@ def convert_effect(row, source):
 		power = row["item_power"] + value if source == "item" else value
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
+		# A physical row reads the target's property for its element byte (loc_659E); $10 and up is the user's
+		# weapon element (loc_26DA), which core's skills cannot read. An enemy's physical-element hit is written
+		# without an element: every character's physical property is 2 (neutral_affinity) and Defend sets it to 1
+		# (defend_affinity), which core gives to hits without an element alone.
+		if physical and element(row["element"]) and not (source == "enemy" and row["element"] == PHYSICAL):
+			effect["element"] = element(row["element"])
 		if not combo:
 			effect["power"] = power if physical else max(1, power)
 		return [effect]
@@ -577,7 +588,8 @@ class Converter:
 			# over 200; ability resistance stat 7 (every elemental damage row) is the target's magic defense.
 			# loc_B62A sets the ambush bit on every enemy after an Enemy first opening.
 			"rules.json": {"ambush_opening": "enemy_first", "surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1,
-				"affinity_divisor": AFFINITY_DIVISOR, "magic_defense": True, "elements": PROPERTIES},
+				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
+				"magic_defense": True, "elements": PROPERTIES},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -719,7 +731,10 @@ class Converter:
 			stats = {k: v for k, v in bonus.items() if v}
 			if stats:
 				entry["stats"] = stats
-			if entry["slot"] in ARMOR_SLOTS and element(item["attack_element"]):
+			# A physical armor element is left out: enemies' physical hits are written without an element (Defend's
+			# affinity), and Battle_RestoreStatsAtTurnEnd copies the innate physical property back over the armor's
+			# 1 when the first round ends.
+			if entry["slot"] in ARMOR_SLOTS and element(item["attack_element"]) and item["attack_element"] != PHYSICAL:
 				percent = self.armor_percent(users, item["attack_element"])
 				if percent != 100:
 					entry["affinities"] = {element(item["attack_element"]): percent}
@@ -759,27 +774,27 @@ class Converter:
 		# A property of 0 (immunity) cannot be scaled up to 1.
 		return max(1, round(100 / common)) if common else 100
 
-	def fit(self, name, character, stat):
-		"""The whole-number base and growth whose line base + growth * (level - 1) gives the ROM's value at the
-		join level and is closest, in least squares, to the ROM's value at every level from there to 50."""
-		minimum = 0 if stat == "tp" else 1
-		join, value = character["level"], max(minimum, character[stat])
-		points = [(level, record[stat]) for level, record in self.src["levels"][name].items() if level <= 50]
-		best = None
-		for growth in range(0, (value - minimum) // max(1, join - 1) + 1 if join > 1 else value + 1):
-			base = value - growth * (join - 1)
-			error = sum((base + growth * (level - 1) - v) ** 2 for level, v in points)
-			if best is None or error < best[0]:
-				best = (error, base, growth)
-		return best[1], best[2]
+	def level_tables(self, name, character):
+		"""The ROM's per-level rows (CharLevelTablePtrs: the total experience a level needs, then the stats at it),
+		as level_stats from level 1 and experience_table totals from level 2. Below the join level, which the
+		character never is, the rows repeat the join stats and the totals rise evenly to the character's starting
+		experience (InitialCharStats), so a member joins with the ROM's cost to its next level."""
+		join, rows = character["level"], self.src["levels"][name]
+		stats = []
+		for level in range(1, 100):
+			r = character if level <= join else rows[level]
+			stats.append({"hp": max(1, r["hp"]), "tp": r["tp"], "strength": max(1, r["str"]), "mental": max(1, r["men"]),
+				"agility": max(1, r["agi"]), "dexterity": max(1, r["dex"]), "defense": r["agi"], "magic_defense": r["men"]})
+		totals = [character["exp"] * (level - 1) // max(1, join - 1) for level in range(2, join + 1)]
+		totals += [rows[level]["exp"] for level in range(join + 1, 100)]
+		if any(t <= 0 for t in totals) or any(a >= b for a, b in zip(totals, totals[1:])):
+			sys.exit(f"{name}: the experience totals do not rise")
+		return stats, totals
 
 	def convert_party(self):
 		characters = []
 		for name, character in zip(CHARACTERS, self.src["characters"]):
-			base, growth = {}, {}
-			for key, stat in (("hp", "hp"), ("tp", "tp"), ("strength", "str"), ("mental", "men"), ("agility", "agi"),
-				("dexterity", "dex"), ("defense", "agi"), ("magic_defense", "men")):
-				base[key], growth[key] = self.fit(name, character, stat)
+			level_stats, experience = self.level_tables(name, character)
 			known = [self.party_abilities[("tech", t)] for t in character["techs"] if ("tech", t) in self.party_abilities]
 			known += [self.party_abilities[("skill", s)] for s in character["skills"] if ("skill", s) in self.party_abilities]
 			known = list(dict.fromkeys(known))
@@ -793,8 +808,8 @@ class Converter:
 						self.notes["learned after level 50"] += 1
 						continue
 					learns.append({"level": level, "ability": ability})
-			entry = {"id": name, "name": name.capitalize(), "base": base, "growth": growth, "basic_attack": "attack",
-				"abilities": known}
+			entry = {"id": name, "name": name.capitalize(), "level_stats": level_stats, "experience_table": experience,
+				"basic_attack": "attack", "abilities": known}
 			if learns:
 				entry["learns"] = learns
 			taught = [self.party_abilities[k] for k in TAUGHT.get(name, []) if k in self.party_abilities]
@@ -879,31 +894,29 @@ class Converter:
 		return self.with_enemy_stat(ability_id, skill, index)
 
 	def with_enemy_stat(self, ability_id, skill, index):
-		"""An enemy skill's damage uses the stat its row names (loc_26DA): the enemy's strength byte, mental, attack
-		word and so on. Core uses the strength stat (the attack word) for physical damage and mental for elemental,
-		so where they differ the enemy gets its own copy of the skill with power + (ROM stat - core stat), which
-		gives the ROM's damage at the average spread (the bonus counts twice, as the stat does)."""
+		"""An enemy skill's damage uses the stat its row names (loc_26DA). The strength byte (1) is no core stat, so the
+		enemy gets its own copy of the skill that attacks with its core stat closest below that byte (attack_stat)
+		and adds the difference to the power: the bonus counts twice, as the stat does at the average spread, so the
+		copy deals the ROM's damage on average without a negative power."""
 		row = self.src["enemy_skills"][skill - 1]
 		ability = self.ability(ability_id)
 		damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
-		if row["effect"] not in ENEMY_DAMAGE_CODES and row["effect"] != 0x01 or len(damage) != 1:
-			return ability_id
-		if row["stat"] in ATTACK_STATS:
-			# The stat is one core has: build_ability gave the skill its attack_stat, the same for every enemy.
+		if row["effect"] not in ENEMY_DAMAGE_CODES and row["effect"] != 0x01 or len(damage) != 1 or row["stat"] != 1:
 			return ability_id
 		enemy = self.src["enemies"][index]
-		rom = {1: enemy["str"]}.get(row["stat"])
+		rom = enemy["str"]
+		stats = {"strength": max(1, min(999, enemy["attack"])), "mental": max(1, enemy["men"]), "agility": max(1, enemy["agi"]),
+			"dexterity": max(1, enemy["dex"]), "defense": enemy["defense"], "magic_defense": enemy["magic_defense"]}
+		stat, value = max(((k, v) for k, v in stats.items() if v <= rom), key=lambda kv: kv[1], default=("defense", 0))
 		physical = damage[0]["type"] == "physical_damage"
-		core = max(1, min(999, enemy["attack"])) if physical else max(1, enemy["men"])
-		if rom is None or rom == core:
-			return ability_id
-		power = max(0 if physical else 1, min(9999, damage[0]["power"] + rom - core))
-		if power == damage[0]["power"]:
+		power = min(9999, damage[0]["power"] + rom - value)
+		if stat == ("strength" if physical else "mental") and power == damage[0]["power"]:
 			return ability_id
 		variant_id = f"{ability_id}_{self.enemy_ids[index]}"
 		if variant_id not in self.ability_ids:
 			variant = json.loads(json.dumps(ability))
 			variant["id"] = variant_id
+			variant["attack_stat"] = stat
 			next(e for e in variant["effects"] if e["type"] == damage[0]["type"])["power"] = power
 			self.add_ability(variant)
 			self.notes["enemy skill copies with the power of the ROM's attack stat"] += 1
@@ -980,8 +993,9 @@ class Converter:
 				"basic_attack": attack}
 			if enemy["magic_defense"]:
 				entry["stats"]["magic_defense"] = enemy["magic_defense"]
-			if element(enemy["attack_element"]):
-				# Record byte 2: the basic attack reads the target's property for it (physical, energy, electric).
+			if element(enemy["attack_element"]) and enemy["attack_element"] != PHYSICAL:
+				# Record byte 2: the basic attack reads the target's property for it (energy, electric); a physical
+				# one is a hit without an element, which Defend quarters (see convert_effect).
 				entry["attack_element"] = element(enemy["attack_element"])
 			if abilities:
 				entry["abilities"] = abilities
