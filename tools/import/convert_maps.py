@@ -577,13 +577,23 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	def served_from(blocked: set) -> dict:
 		return {st: served(reach(blocked, [st]), blocked) for st in starts if a.floor(st) and st not in blocked}
 
+	def stand(n) -> bool:
+		# The party talks from reached floor; it never stands on an exit cell, which leaves the area.
+		return n in seen and n not in solid and (n not in exits or n in markers)
+
 	seen = reach(solid)
 	before = served(seen, solid)
 	before_from = served_from(solid)
 	for hook, cells in wanted:
 		choice = None
+		if hook["id"].startswith("npc_"):
+			# An object whose own cell has no reached floor beside it (a door in a doorway) is talked to at a wall
+			# next to it, the cells beside it before the corner ones.
+			x, y = cells[0]
+			ring = [(x + dx, y + dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dx or dy) and a.inside((x + dx, y + dy))]
+			cells = cells + sorted((c for c in ring if not a.floor(c)), key=lambda c: abs(c[0] - x) + abs(c[1] - y))
 		for c in cells:
-			if not a.inside(c) or c in taken or not any(n in seen and n not in solid for n in neighbours(c)):
+			if not a.inside(c) or c in taken or not any(stand(n) for n in neighbours(c)):
 				continue
 			lost = set()
 			if a.floor(c):
