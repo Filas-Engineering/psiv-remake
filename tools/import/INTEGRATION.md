@@ -54,7 +54,7 @@ Two problems the merge showed were fixed in `convert_maps.py` (separate commits;
 
 ## Playthrough
 
-The chapter scripts (`opening.txt`, `zio_fort.txt`, `ladea_nurvus.txt`, `zelan_dezolis.txt`) play the story from the new game to the first Dark Force on Kuran; [PLAYTHROUGH.md](PLAYTHROUGH.md) has how to run them, the seeds that reach each chapter's end, every converter fix they found and the blockers. Without developer commands all of seeds 1 to 16 clear the opening and 13 reach Ladea Tower; past the Ladea levels and the Nurvus Zio's flag, 7 reach the first Dark Force on Kuran.
+The chapter scripts (`opening.txt`, `zio_fort.txt`, `ladea_nurvus.txt`, `zelan_dezolis.txt`, `dezolis_kyra.txt`) play the story from the new game to Kyra at the carnivorous forest on Dezolis, with no developer command; [PLAYTHROUGH.md](PLAYTHROUGH.md) has how to run them, the seeds that reach each chapter's end, the boss tactics, every converter fix they found and the blockers. The bosses need the terminal commands of changes 44 to 46: with them all 16 seeds clear the opening, 11 reach Ladea Tower, 6 beat the Nurvus Zio, 4 Kuran's Dark Force and 2 meet Kyra.
 
 `game_cli --bot --encounters random --route tools/import/opening.txt --goal story.bio_plant_escape` plays the opening's route.
 
