@@ -1,0 +1,1215 @@
+# Continues tools/import/df2_df3.txt after the third Dark Force: the Telepipe to Zema for a night and Escapipes,
+# the Hydrofoil to the Mota spaceport, the Landale to Dezolis for Moon Dews and Star Dews at Meese, and the Landale
+# to Rykros, whose first sight plays Cutscene_Rykros at Le Roof's room. Rounds of battles on Rykros outside the
+# Silence Temple, each ended on Le Roof's recovery floor; the Courage Tower (Sa-Lews with macros: Barrier, Nathu,
+# Nawat, Gisar and Moon Dews; the Rykr Ring and the Algo Ring) and the Strength Tower (De-Vars with macros: Deban,
+# Nathu, Nawat, Gisar and Moon Dews; the three rings), each left with an Escapipe and healed with Rever, Moon Dews,
+# Monomates and Wren's Recover; Le Roof's story; the Landale to Dezolis and Chaz alone into the cave under the
+# inner sanctuary for the Elsydeon.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
+#       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt \
+#       tools/import/df2_df3.txt tools/import/df3_elsydeon.txt > RUN.txt
+# A Telepipe to Zema: a night at the inn and Escapipes from its item shop.
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 42 43
+walk 26 30
+face north
+talk
+buy escapipe 4
+leave
+walk 27 40
+walk 30 50
+menu
+item hydrofoil
+walk 52 90
+walk 26 38
+# The Landale to Dezolis for Moon Dews from Meese and a night at its inn, then back to the Dezolis spaceport and
+# the Landale to Rykros, where Le Roof waits.
+walk 30 20
+face north
+talk
+travel port dezo_spaceport_ship
+walk 26 38
+walk 30 44
+menu
+item ice_digger
+walk 147 53
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+walk 31 40
+walk 44 27
+walk 31 32
+face north
+talk
+buy moon_dew 8
+buy star_dew 5
+leave
+walk 31 40
+walk 28 50
+menu
+item ice_digger
+walk 13 73
+walk 26 38
+walk 30 20
+face north
+talk
+travel port le_roof_room_ship
+# Rounds of battles on Rykros outside the Silence Temple, each ended on Le Roof's recovery floor.
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+status
+# The Courage Tower: Sa-Lews answers attacks with Legeon: Barrier, then Nathu, Nawat, Gisar and Moon Dews.
+menu
+macro create sl1
+macro step sl1 0 wren ability barrier_2
+macro step sl1 1 chaz ability nathu e0
+macro step sl1 2 rune ability nawat e0
+macro step sl1 3 rika ability gisar
+macro create sl2
+macro step sl2 0 wren item moon_dew
+macro step sl2 1 chaz ability nathu e0
+macro step sl2 2 rune ability nawat e0
+macro step sl2 3 rika ability gisar
+close
+walk 31 47
+walk 47 82
+walk 96 97
+walk 16 24
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 16 40
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 46 24
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 30 38
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+status
+walk 31 31
+autobattle random
+face north
+talk
+macro sl1
+round
+fight sl2
+autobattle on
+menu
+macro delete sl1
+macro delete sl2
+close
+# The Rykr Ring and the Algo Ring in the tower's chests, then an Escapipe and back to Le Roof's recovery floor.
+walk 27 36
+face north
+talk
+walk 36 36
+face north
+talk
+menu
+travel dungeon_exit escapipe
+menu
+item moon_dew rune
+item moon_dew rika
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item trimate chaz
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+# The Strength Tower: De-Vars answers techniques with Disrupt Arm: Deban, then Nathu, Nawat, Gisar and Moon Dews.
+menu
+macro create dv1
+macro step dv1 0 rika ability deban
+macro step dv1 1 chaz ability nathu e0
+macro step dv1 2 rune ability nawat e0
+macro step dv1 3 wren ability flare e0
+macro create dv2
+macro step dv2 0 wren item moon_dew
+macro step dv2 1 chaz ability nathu e0
+macro step dv2 2 rune ability nawat e0
+macro step dv2 3 rika ability gisar
+close
+walk 31 47
+walk 47 82
+walk 32 33
+walk 30 24
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 44 22
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 26 28
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 32 34
+menu
+tech rune rever chaz
+tech rune rever rika
+tech chaz rever rune
+tech rika gisar
+tech wren recover_2 wren
+close
+status
+walk 32 30
+autobattle random
+face north
+talk
+macro dv1
+round
+fight dv2
+autobattle on
+menu
+macro delete dv1
+macro delete dv2
+close
+# The three rings in the tower's chests, then an Escapipe and back to Le Roof, who tells of the Profound Darkness.
+walk 30 36
+face north
+talk
+walk 32 36
+face north
+talk
+walk 34 36
+face north
+talk
+menu
+travel dungeon_exit escapipe
+menu
+item moon_dew rune
+item moon_dew rika
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate chaz
+item monomate rika
+item monomate rune
+item trimate chaz
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+status
+walk 31 31
+walk 31 20
+face north
+talk
+# The Landale to Dezolis, the Ice Digger to the Esper Mansion, where Chaz goes alone into the cave under the inner
+# sanctuary for the Elsydeon.
+travel port dezo_spaceport_ship
+walk 26 38
+walk 30 44
+menu
+item ice_digger
+walk 230 54
+walk 33 35
+walk 27 25
+walk 48 20
+walk 32 43
+walk 31 31
+walk 30 37
+status
+walk 30 25
+walk 32 43
+walk 32 22
+face north
+talk
+status
+quests
