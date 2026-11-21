@@ -1,338 +1,1045 @@
-"""Convert animations.json to the sample's draft battle animation schema (docs/battle-animation.md on main).
+"""Convert animations.json to the sample's battle animation scripts (docs/battle-animation.md, as built).
 
-    ~/tools/venv/bin/python -I tools/import/anim/to_schema.py
+    ~/tools/venv/bin/python -I tools/import/anim/to_schema.py [--assets DIR]
 
-Reads source-material/import/anim/(animations.json, sheets.json, ability_map.json) and the converted core data,
-writes beside them:
+Reads source-material/import/anim/(animations.json, sheets.json, ability_map.json), the converted core data and the
+art import's asset directory (its figures, which the recorded pictures are matched against), and writes beside the
+recordings:
 
-    battle_animation.json         version 1: select, scripts, effects, figures, numbers, transitions
-    battle_animation.assets.json  the assets.json entries the scripts name: `effects` (one per sheet) and
-                                  `figures` (members seen from behind, enemies) with their animations
-    battle_animation.report.json  what the draft could not take: per script and in total
+    battle_animation.json         settings, weapon_classes, placements, select, scripts, figures, numbers, transitions
+    battle_animation.assets.json  what install.py adds to the asset directory: one effect per recorded sheet, and per
+                                  figure the recorded pictures to append and the poses the scripts play
+    battle_animation.report.json  coverage, and what the schema could not take: per script and in total
 
-animations.json stays the source of truth; this file only re-expresses it. Times are the recorded 60 Hz frames.
-A recorded turn has no banner or animate step of its own (the name window opens while the member comes out),
-so `forward` runs to the first effect, `effect` to the hit, `result` to the number's end and `back` to the
-turn's end; `banner` and `animate` are 0 long.
+animations.json stays the source of truth; this file only re-expresses it, frame for frame, at the original's
+59.92 Hz. Phases follow the recording: `forward` until the name window opens, `banner` until the first effect,
+`effect` until the first hit, `result` until the last number closes, `back` until the next turn.
 """
+import argparse
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import psiv  # noqa: E402
-from rec import OUT, ROOT  # noqa: E402
+from sheetlib import FigureSheet, SheetCache, hex_level  # noqa: E402
 
-CORE = ROOT / "source-material/import/core"
-MAX_SCRIPT = 600
+ROOT = HERE.parents[2]
+OUT = ROOT / "source-material/import/anim"
+GAME = ROOT / "source-material/import/game_full"
+RATE = 59.92            # NTSC Genesis frames a second: the recordings' frame
+GROUND = 120            # the enemies' ground row on the 320x224 screen
+MIDDLE = 160            # the acting member's column centre
+PARTY_FOOT = 168
+HIDE = [0, 120]         # how far below its place a member not drawn this turn is put
+MAX_KEYS = 64
+MAX_OFFSETS = 600
+PHASES = ["forward", "banner", "animate", "effect", "result", "back"]
+GENERATED = {"slash", "burst", "nova", "ring_status", "ring_stat", "ring_cure", "motes_heal", "motes_revive", "motes_item", "shield",
+	"motes_join", "ring_merge", "nova_transform", "mark_defeat"}
+SOLID = "psiv_solid"    # a white sheet the size of the stage, drawn additively to brighten the backdrop
+ASSET = 100000          # a recovered picture: the art import's frame ASSET + N
+NUMBER_KINDS = ["damage", "critical", "weak", "resisted", "immune", "heal", "tp", "revive", "felled"]
 
 
-def ms(frames):
-	return max(1, round(frames * 1000 / 60))
+def snake(name: str) -> str:
+	"""`sfx_EnemyAttack3` -> `sfx_enemy_attack3`, as the audio import names cues."""
+	head, _, rest = name.partition("_")
+	rest = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", rest)
+	return f"{head}_{rest}".lower().strip("_")
 
 
-def ct(transform):
-	if "multiply" in transform:
-		return {"multiply": transform["multiply"]}
-	if "tint" in transform:
-		return {"tint": transform["tint"], "amount": transform["amount"]}
-	if "add" in transform:
-		return {"add": transform["add"]}
-	return {"tint": transform["recolor"], "amount": 0.5}
+def pose_name(sid: str, role: str) -> str:
+	return re.sub(r"[^a-z0-9_]", "_", f"a_{sid}_{role}".lower())
+
+
+def runs_at(runs, t, default=None):
+	"""The value of `[[frame, value], ...]` change keys at frame t."""
+	v = default
+	for f, x in runs:
+		if f > t:
+			break
+		v = x
+	return v
+
+
+def frames_ms(seq):
+	"""[(frames, index)] -> manifest frames and ms, each boundary at the nearest millisecond of 59.92 Hz frames."""
+	frames, ms, cum, last = [], [], 0, 0
+	for n, idx in seq:
+		if n <= 0:
+			continue
+		cum += n
+		edge = round(cum * 1000 / RATE)
+		if frames and frames[-1] == idx:
+			ms[-1] += edge - last
+		else:
+			frames.append(idx)
+			ms.append(max(1, edge - last))
+		last = edge
+	return {"frames": frames, "ms": ms}
 
 
 class Converter:
-	def __init__(self):
+	def __init__(self, assets: Path):
 		self.anims = json.loads((OUT / "animations.json").read_text())["animations"]
 		self.sheets = json.loads((OUT / "sheets.json").read_text())["sheets"]
 		self.amap = json.loads((OUT / "ability_map.json").read_text())
-		self.enemy_ids = [e["id"] for e in json.loads((CORE / "enemies.json").read_text())["enemies"]]
-		self.combos = json.loads((CORE / "combos.json").read_text())["combos"]
-		self.equipment = json.loads((CORE / "equipment.json").read_text())["equipment"]
-		self.scripts, self.effects, self.select = {}, {}, {}
-		self.figure_anims = defaultdict(dict)       # figure key -> {animation: {"frames", "ms"}}
-		self.figure_sheet = {}
-		self.figure_states = defaultdict(dict)
+		game = json.loads((GAME / "game.json").read_text())
+		core = (GAME / game["core_data"]).resolve()
+		self.enemy_ids = [e["id"] for e in json.loads((core / "enemies.json").read_text())["enemies"]]
+		self.combos = json.loads((core / "combos.json").read_text())["combos"]
+		self.equipment = json.loads((core / "equipment.json").read_text())["equipment"]
+		abilities = json.loads((core / "abilities.json").read_text())
+		self.ability_ids = {a["id"] for a in abilities.get("abilities", abilities)}
+		self.encounters = {e["id"]: e for e in json.loads((core / "enemies.json").read_text()).get("encounters", [])}
+		self.manifest = json.loads((assets / "assets.json").read_text())
+		# A directory install.py changed keeps the art import's figure entries in figures/anim/base.json.
+		base = json.loads((assets / "figures/anim/base.json").read_text()) if (assets / "figures/anim/base.json").exists() else {}
+		self.manifest["figures"] = [base.get(f"{f['side']}:{f.get('view', 'side')}:{f['id']}", f) for f in self.manifest.get("figures", [])]
+		self.cache = SheetCache(OUT, self.sheets, assets)
+		self.entries = {}
+		characters = {c["id"] for c in json.loads((core / "party.json").read_text())["characters"]}
+		for f in self.manifest.get("figures", []):
+			if f["side"] == "party" and f["id"] not in characters or "frame" not in f:
+				continue
+			key = f"party:{f['id']}" if f["side"] == "party" and f.get("view") == "back" else f"enemy:{f['id']}" if f["side"] == "enemy" else None
+			if key:
+				self.entries[key] = f
+		# The sample scales every pixel distance by the battle layout's motion_percent (25 at 320x224), so the scripts
+		# give screen pixels divided by it.
+		front = assets / "ui/battle_front.json"
+		motion = json.loads(front.read_text()).get("params", {}).get("motion_percent", 100) if front.exists() else 100
+		self.motion = motion / 100
+		self.fig: dict[str, FigureSheet] = {}
+		self.poses = defaultdict(dict)          # figure key -> pose name -> [(frames, index or -2)]
+		self.scripts, self.select, self.states = {}, {}, defaultdict(dict)
+		self.effects_used = set()
+		self.target_map = {}
 		self.gaps = defaultdict(list)
 		self.gap_count = Counter()
+		self.used = set()
+
+	def px(self, xy):
+		"""Screen pixels as the sample's pixel distances (whole when the layout's motion divides them)."""
+		out = [v / self.motion for v in xy]
+		return [int(v) if v == int(v) else round(v, 3) for v in out]
 
 	def gap(self, script, kind, detail=None):
 		self.gap_count[kind] += 1
 		self.gaps[script].append(kind if detail is None else f"{kind}: {detail}")
 
-	# --- figures -------------------------------------------------------
-	def figure_key(self, fig):
-		if fig["side"] == "member":
-			return f"party:{fig['id']}"
-		eid = int(fig["sheet"].split("_")[1], 16) if fig["sheet"] else None
-		return f"enemy:{self.enemy_ids[eid]}" if eid is not None and eid < len(self.enemy_ids) else None
+	# --- figures ----------------------------------------------------------
+	def figure_key(self, f):
+		if f["side"] == "member":
+			return f"party:{f['id']}"
+		if not f.get("sheet") or not f["sheet"].startswith("enemy_"):
+			return None
+		eid = int(f["sheet"].split("_")[1], 16)
+		return f"enemy:{self.enemy_ids[eid]}" if eid < len(self.enemy_ids) else None
 
-	def add_pose(self, fig, name, t0, t1):
-		"""A figure animation from the pictures a figure showed in [t0, t1)."""
-		key = self.figure_key(fig)
-		if not key or not fig["sheet"]:
+	def sheet_of(self, key):
+		if key not in self.entries:
 			return None
-		self.figure_sheet[key] = fig["sheet"]
-		runs = fig["frames"] + [[t1, None]]
-		frames, lengths = [], []
-		for (a, f), (b, _) in zip(runs, runs[1:]):
+		if key not in self.fig:
+			self.fig[key] = FigureSheet(self.cache, self.entries[key], cut_below=key.startswith("enemy:"))
+		return self.fig[key]
+
+	def is_white(self, sheet, picture):
+		cell = self.cache.cell(sheet, picture)
+		# The figure's cells all white (its shadow under it stays black).
+		colors = {c for c in cell.get_flattened_data() if c[3]}
+		return (255, 255, 255, 255) in colors and colors <= {(255, 255, 255, 255), (0, 0, 0, 255)}
+
+	def member_roles(self, key):
+		"""Art import frame -> (animation name, position) for a member, from its manifest entry."""
+		e = self.entries[key]
+		roles = {}
+		for name, run in [("idle", e["idle"])] + sorted(e.get("animations", {}).items()):
+			for k, idx in enumerate(run["frames"]):
+				roles.setdefault(idx, (name, k))
+		return roles
+
+	def frame_for_role(self, key, role):
+		e = self.entries[key]
+		name, k = role
+		run = e["idle"] if name == "idle" else e.get("animations", {}).get(name)
+		if not run:
+			return e["idle"]["frames"][0]
+		return run["frames"][min(k, len(run["frames"]) - 1)]
+
+	def member_pose(self, sid, role, f, t0, t1):
+		"""The recorded member's pictures in [t0, t1) as a pose every member has: the recorded member's own pictures,
+		and for the others the frames of the same standard animation (a picture none of theirs is holds the last)."""
+		key = self.figure_key(f)
+		fs = self.sheet_of(key)
+		if not fs:
+			return None
+		runs = f["frames"] + [[t1, None]]
+		seq = []      # (frames, token): an index of the figure's sheet, or 'blank'
+		shown = ASSET + self.entries[key]["idle"]["frames"][0]
+		for (a, p), (b, _) in zip(runs, runs[1:]):
+			# A white picture is the hit's flash, drawn as a color track over the picture before it.
+			if p is not None and 0 <= p < ASSET and self.is_white(f["sheet"], p):
+				p = shown
+			elif p is not None and p >= 0:
+				shown = p
 			a, b = max(a, t0), min(b, t1)
-			if b > a and f is not None and f >= 0:
-				frames.append(f)
-				lengths.append(b - a)
-		if not frames:
+			if b <= a:
+				continue
+			seq.append((b - a, "blank" if p is None or p < 0 else p - ASSET if p >= ASSET else fs.index(f["sheet"], p)))
+		if not seq:
 			return None
-		self.figure_anims[key].setdefault(name, {"frames": frames, "ms": [ms(x) for x in lengths]})
-		self.figure_states[key].setdefault(name.replace("attack_", "attack:", 1) if name.startswith("attack_") else name,
-			{"pose": name, "length": sum(lengths)})
+		name = pose_name(sid, role)
+		own_roles = self.member_roles(key)
+		self.poses[key][name] = [(n, -2 if tok == "blank" else tok) for n, tok in seq]
+		for other in self.entries:
+			if not other.startswith("party:") or other == key:
+				continue
+			out, last = [], None
+			for n, tok in seq:
+				if tok == "blank":
+					out.append((n, -2))
+					self.sheet_of(other).blank()
+					continue
+				role_k = own_roles.get(tok)
+				if role_k is not None:
+					last = self.frame_for_role(other, role_k)
+				out.append((n, last if last is not None else self.entries[other]["idle"]["frames"][0]))
+			self.poses[other][name] = out
+		fs.blank()
 		return name
 
-	def state_span(self, fig, names, end):
-		spans = [(t, s) for t, s in fig["states"]] + [(end, "end")]
-		t0 = next((t for t, s in spans if s in names), None)
-		if t0 is None:
+	def enemy_pose(self, sid, role, f, t0, t1):
+		key = self.figure_key(f)
+		fs = self.sheet_of(key) if key else None
+		if not fs:
 			return None
-		t1 = next((t for t, s in spans if t > t0 and s not in names), end)
-		return t0, t1
+		runs = f["frames"] + [[t1, None]]
+		seq = []
+		for (a, p), (b, _) in zip(runs, runs[1:]):
+			a, b = max(a, t0), min(b, t1)
+			if b > a:
+				seq.append((b - a, -2 if p is None or p < 0 else fs.index(f["sheet"], p)))
+		if any(i == -2 for _, i in seq):
+			fs.blank()
+		name = pose_name(sid, role)
+		self.poses[key][name] = seq
+		return name
 
-	# --- one script ----------------------------------------------------
-	def script(self, sid, a, pose_name):
+	# --- one turn ---------------------------------------------------------
+	def turn(self, sid, a, *, vehicle=False, start=0, until=None):
+		a = self.one_target_first(sid, a)
 		marks, length = a["marks"], a["length"]
 		turns = marks.get("turns", [0])
-		end = min(marks.get("round_end", length), length)
-		user = next((f for f in a["figures"] if f.get("role") == "user"), None)
-		t_fx = marks.get("effect")
-		t_hit = marks.get("hit", marks.get("number"))
-		sounds = [s for s in a["sounds"] if s[0] < end]
-		if t_fx is None:
-			t_fx = t_hit if t_hit is not None else (sounds[0][0] if sounds else end)
-		if t_hit is None:
-			t_hit = max([s["start"] + s["length"] for s in a["sprites"]] + [t_fx])
-			t_hit = min(t_hit, end)
-		t_hit = max(t_hit, t_fx)
-		closes = [x["close"] for x in a["numbers"]]
-		t_res = min(end, max(closes)) if closes else t_hit
-		t_res = max(t_res, t_hit)
-		phases = {"forward": t_fx, "banner": 0, "animate": 0, "effect": t_hit - t_fx, "result": t_res - t_hit,
-			"back": max(0, end - t_res)}
-		total = sum(phases.values())
-		if total > MAX_SCRIPT:
-			self.gap(sid, "longer than 600 frames", total)
-			over = total - MAX_SCRIPT
-			for ph in ("back", "result", "effect", "forward"):
-				cut = min(over, phases[ph])
-				phases[ph] -= cut
-				over -= cut
-			total = MAX_SCRIPT
-		tracks = []
-		if user and pose_name:
-			name = self.add_pose(user, pose_name, 0, end)
-			if name:
-				tracks.append({"id": "user", "type": "pose", "on": "user", "at": 0, "pose": name, "length": min(end, total)})
-		for k, s in enumerate(a["sprites"]):
-			if s["start"] >= total or not s["sheet"]:
-				continue
-			sh = self.sheets[s["sheet"]]
-			eid = f"{sid}.{k}"
-			frames = [f if f >= 0 else sh["blank"] for f, d in s["frames"]]
-			eff = {"sheet": s["sheet"], "frames": frames, "durations": [d for f, d in s["frames"]],
-				"origin": [round(sh["origin"][0] / sh["cell"][0], 4), round(sh["origin"][1] / sh["cell"][1], 4)],
-				"anchor": "center"}
-			track = {"id": f"sprite{k}", "type": "sprite", "at": s["start"], "effect": eid, "length": min(s["length"], total - s["start"])}
-			anc = s["anchor"]
-			path = s["path"]
-			moves = len(path) > 2 or (len(path) == 2 and path[0][1:] != path[-1][1:])
-			if anc["to"] == "screen" or anc["to"].startswith("fighter:"):
-				x, y = path[0][1], path[0][2]
-				track["spawn"] = f"screen:{x / 3.2:.1f}%,{y / 2.24:.1f}%"
-				if anc["to"] != "screen":
-					self.gap(sid, "sprite beside a figure that is neither the user nor a target")
-			else:
-				track["spawn"] = anc["to"]
-				fig = next(f for f in a["figures"] if f["fighter"] == anc["fighter"])
-				w, h = fig["rect"][2], fig["rect"][3]
-				eff["offset"] = [f"{anc['offset'][0] / w:.3f}w", f"{anc['offset'][1] / h:.3f}h"]
-			if s["priority"]:
-				track["layer"] = "top"
-			if moves:
-				self.gap(sid, "sprite moves along a recorded path", f"{s['object']} {len(path)} keys")
-			self.effects[eid] = eff
-			tracks.append(track)
-		for t, _, name in sounds:
-			if t < total:
-				tracks.append({"type": "sound", "at": t, "cue": name.lower()})
-		for line in a["palette"]:
-			on = {"backdrop": "backdrop", "enemies": "enemies", "members_and_windows": "party"}.get(line["role"])
-			if not on:
-				continue
-			keys = [[k["t"], ct(k["transform"]) if "transform" in k else {}] for k in line["keys"] if k["t"] < total]
-			if any(c for _, c in keys):
-				tracks.append({"type": "color", "on": on, "at": 0, "mode": "keys", "keys": keys, "ease": "step"})
-				if any("recolor" in k.get("transform", {}) for k in line["keys"]):
-					self.gap(sid, "palette line recolored (not a multiply, add or single tint)", line["role"])
-		if "scroll" in a:
-			keys = [k for k in a["scroll"]["keys"] if k[0] < total]
-			busy = [k[0] for k in keys if any(k[1:])]
-			if busy:
-				t0 = busy[0]
-				t1 = next((k[0] for k in keys if k[0] > busy[-1]), total)
-				tracks.append({"type": "shake", "at": t0, "amplitude": min(32, a["scroll"]["amplitude"] * 3),
-					"length": max(1, t1 - t0), "decay": "none", "pattern": "script"})
-				self.gap(sid, "shake follows recorded scroll offsets (per plane, per frame)")
-		opens = sorted({x["open"] for x in a["numbers"] if x["open"] >= t_hit and x["open"] < total})
+		last = min(marks.get("round_end", length), length)
+		if until is not None:
+			last = until
+			marks = {k: v for k, v in marks.items() if not isinstance(v, int) or v < until}
+		fx = marks.get("effect")
+		hit = marks.get("hit")
+		opens = sorted(x["open"] for x in a["numbers"] if start <= x["open"] < last)
+		closes = [min(x["close"], last) for x in a["numbers"] if start <= x["open"] < last and x["close"] is not None]
+		if hit is None:
+			hit = opens[0] if opens else None
+		if hit is None:
+			ends = [s["start"] + s["length"] for s in a["sprites"]]
+			hit = min(max(ends), last) if ends else (fx if fx is not None else start)
 		if opens:
-			tracks.append({"type": "release", "at": [max(t_hit, t) for t in opens] if len(opens) > 1 else max(t_hit, opens[0]),
-				"unit": "target"})
-		if len(turns) > 2 and a["source"].get("kind") not in ("combo",):
-			self.gap(sid, "sequence holds more than one turn; the script is the first", len(turns) - 1)
+			hit = min(hit, opens[0])
+		if fx is None or fx > hit:
+			fx = min(hit, fx) if fx is not None else hit
+		res = max([hit] + closes)
+		end = next((t for t in turns if t >= res and t > start), last)
+		end = max(end, res)
+		# The action's name window: from its first frame to the frame it is gone.
+		name_spans = self.name_windows(a, start, end)
+		banner = name_spans[0][0] if name_spans and name_spans[0][0] <= fx else fx
+		banner = max(banner, start)
+		fx = max(fx, banner)
+		phases = {"forward": banner - start, "banner": fx - banner, "animate": 0, "effect": hit - fx, "result": res - hit, "back": end - res}
+		starts, s = {}, start
+		for p in PHASES:
+			starts[p] = s
+			s += phases[p]
+		total = end - start
+
+		def at(frame):
+			frame = min(max(frame, start), end)
+			for p in reversed(PHASES):
+				if frame >= starts[p] and (phases[p] > 0 or p == "forward"):
+					off = frame - starts[p]
+					return p if off == 0 else f"{p}+{off}"
+			return "forward"
+
+		tracks = []
+		for o, c, fade in name_spans:
+			tracks.append({"type": "name_window", "at": at(o), "length": max(1, c - o), "fade": fade})
+		figs = {f["fighter"]: f for f in a["figures"]}
+		user = next((f for f in a["figures"] if f.get("role") == "user"), None)
+		self.flashes = []
+		tracks += self.figure_tracks(sid, a, start, end, at, user, vehicle)
+		tracks += self.sprite_tracks(sid, a, start, end, at, figs, user)
+		seen = set()
+		for t, _, name in a["sounds"]:
+			if start <= t < end and not name.startswith("music_") and (t, name) not in seen:
+				seen.add((t, name))
+				tracks.append({"type": "sound", "at": at(t), "cue": snake(name)})
+		tracks += self.palette_tracks(sid, a, start, end, at)
+		tracks += self.shake_tracks(sid, a, start, end, at)
+		# A hit's white goes over any colour the line has then.
+		for f, subject in self.flashes:
+			tracks += self.white_flash(f, subject, start, end, at)
+		rel = [x for x in a["numbers"] if start <= x["open"] < end]
+		by_target = {}
+		for x in sorted(rel, key=lambda x: x["open"]):
+			if x["role"] and x["role"].startswith("target:"):
+				by_target.setdefault(int(x["role"].split(":")[1]), x["open"])
+		if by_target:
+			ats = [at(by_target[k]) for k in sorted(by_target)]
+			tracks.append({"type": "release", "at": ats if len(ats) > 1 else ats[0], "unit": "target"})
+		elif rel:
+			tracks.append({"type": "release", "at": at(min(x["open"] for x in rel)), "unit": "all"})
 		self.scripts[sid] = {"phases": phases, "tracks": tracks}
 		return sid
 
-	# --- everything ----------------------------------------------------
+	def one_target_first(self, sid, a):
+		"""When every effect stands on one target that is not the first (the recorder hit every enemy, the effect played
+		on the middle one), that target becomes target:0, so a turn on one target still shows its effect."""
+		figs = {f["fighter"]: f for f in a["figures"]}
+		user = next((f for f in a["figures"] if f.get("role") == "user"), None)
+		used = set()
+		for sp in a["sprites"]:
+			if sp["sheet"]:
+				spawn = self.resolve_anchor(sid, sp, figs, user, 0, a["length"], quiet=True)[0]
+				if spawn.startswith("target:"):
+					used.add(int(spawn.split(":")[1]))
+		order = {}
+		for f in a["figures"]:
+			if (f.get("role") or "").startswith("target:"):
+				order[int(f["role"].split(":")[1])] = f["fighter"]
+		if len(used) != 1 or used == {0}:
+			self.target_map[sid] = [order[k] for k in sorted(order)]
+			return a
+		n = used.pop()
+		swap = {f"target:{n}": "target:0", "target:0": f"target:{n}"}
+		a = json.loads(json.dumps(a))
+		for f in a["figures"]:
+			f["role"] = swap.get(f.get("role"), f.get("role"))
+		for x in a["numbers"]:
+			x["role"] = swap.get(x.get("role"), x.get("role"))
+		order[0], order[n] = order.get(n), order.get(0)
+		self.target_map[sid] = [order[k] for k in sorted(order)]
+		return a
+
+	def name_windows(self, a, start, end):
+		"""The name window's spans: (first frame, frame gone, frames it takes to open). It is 24 pixels high on row 144."""
+		spans, cur, widest, opened = [], None, 0, None
+		for t, rects in a["windows"] + [[end, []]]:
+			has = [r for r in rects if r[3] == 24 and r[1] == 144]
+			if has and cur is None and start <= t < end:
+				cur, widest, opened = t, has[0][2], t
+			elif has and cur is not None:
+				if has[0][2] > widest:
+					widest, opened = has[0][2], t
+			elif not has and cur is not None:
+				spans.append((cur, min(t, end), max(1, opened - cur + 1)))
+				cur = None
+		return spans
+
+	def figure_tracks(self, sid, a, start, end, at, user, vehicle):
+		tracks = []
+		members = [f for f in a["figures"] if f["side"] == "member" and f["fighter"] <= 4]
+		if a["source"].get("kind") == "combo":
+			members = [self.recovered(a, f, start, end) for f in members]
+		if not vehicle and members:
+			tracks.append({"id": "hide", "type": "pose", "on": "party", "at": at(start), "length": end - start, "place_of": "slot:0", "offset": self.px(HIDE)})
+		action = (a["source"].get("actions") or [{}])[0]
+		user_x = runs_at(user["x"], start) if user and user["side"] == "enemy" else None
+		for f in members:
+			role = f.get("role")
+			if role is None:
+				target = action.get("target")
+				role = "target:0" if action.get("cmd") and target == f["fighter"] + 1 else f"slot:{f['fighter']}"
+			subject = role
+			# Visible spans, each at one column.
+			spans, cur = [], None
+			for t in range(start, end):
+				p = runs_at(f["frames"], t)
+				x = runs_at(f["x"], t)
+				on = p is not None and p >= 0 and x is not None
+				if on and (cur is None or cur[2] != x):
+					if cur:
+						spans.append((cur[0], t, cur[2]))
+					cur = [t, None, x]
+				elif not on and cur:
+					spans.append((cur[0], t, cur[2]))
+					cur = None
+			if cur:
+				spans.append((cur[0], end, cur[2]))
+			if not spans:
+				continue
+			slot_x = runs_at(f["x"], a["length"] - 1)
+			for t0, t1, x in spans:
+				track = {"type": "pose", "on": subject, "at": at(t0), "length": t1 - t0}
+				if x == MIDDLE:
+					track.update({"place_of": "slot:0", "offset": [0, 0]})
+				elif user_x is not None and x == user_x:
+					track.update({"place_of": "user", "offset": self.px([0, PARTY_FOOT - GROUND])})
+				elif x == slot_x:
+					track.update({"place_of": subject, "offset": [0, 0]})
+				else:
+					track.update({"place_of": "slot:0", "offset": self.px([x - MIDDLE, 0])})
+				tracks.append(track)
+			t0, t1 = spans[0][0], spans[-1][1]
+			name = self.member_pose(sid, role.replace(":", ""), f, t0, t1)
+			if name:
+				tracks.append({"type": "pose", "on": subject, "at": at(t0), "length": t1 - t0, "pose": name})
+			self.flashes.append((f, subject))
+		for f in a["figures"]:
+			if f["side"] != "enemy" or not f.get("role"):
+				continue
+			role = f["role"]
+			if role.startswith("actor:"):
+				continue
+			if role == "user":
+				name = self.enemy_pose(sid, role.replace(":", ""), f, start, end)
+				if name:
+					tracks.append({"type": "pose", "on": role, "at": at(start), "length": end - start, "pose": name})
+				x0 = runs_at(f["x"], start)
+				for t, x in f["x"]:
+					if start < t < end and x is not None and x0 is not None and x != x0:
+						tracks.append({"type": "move", "on": role, "at": at(max(start, t - 1)), "kind": "offset", "by": self.px([x - x0, 0]), "length": 1, "ease": "linear"})
+				continue
+			self.flashes.append((f, role))
+		return tracks
+
+	def white_flash(self, f, subject, start, end, at):
+		"""A hit: the figure's own cells redrawn white, as an added white."""
+		keys, white = [], False
+		for t, p in f["frames"]:
+			if not start <= t < end:
+				continue
+			w = p is not None and 0 <= p < ASSET and self.is_white(f["sheet"], p)
+			if w != white:
+				keys.append([t - start, {"add": "#ffffff"} if w else {}])
+				white = w
+		return self.segments(subject, keys, start, end, at)
+
+	def recovered(self, a, f, start, end):
+		"""A combination's participant the recorder never found: its pictures read off the recorded frames in the
+		middle column, against its own art import frames."""
+		role = f.get("role") or ""
+		if not (role == "user" or role.startswith("actor:")) or any(p is not None and p >= 0 for t, p in f["frames"] if start <= t < end):
+			return f
+		key = self.figure_key(f)
+		if key not in self.entries:
+			return f
+		from PIL import Image, ImageChops
+		from sheetlib import converted
+		frames_dir = OUT / "frames" / a["source"]["name"]
+		fs = self.sheet_of(key)
+		fw, fh = fs.size
+		x0, y0 = MIDDLE - fw // 2, PARTY_FOOT - fs.foot
+		masks = [fr.getchannel("A") for fr in fs.frames]
+		runs, xs, last = [], [], None
+		for t in range(start, end):
+			path = frames_dir / f"{t:04d}.png"
+			if not path.exists():
+				continue
+			screen = converted(Image.open(path)).crop((x0, y0, x0 + fw, y0 + fh))
+			best, best_score = -1, 0.0
+			for i, (fr, m) in enumerate(zip(fs.frames, masks)):
+				n = m.histogram()[255]
+				if not n:
+					continue
+				diff = ImageChops.difference(fr.convert("RGB"), screen.convert("RGB")).convert("L").point(lambda v: 255 if v > 8 else 0)
+				bad = ImageChops.darker(diff, m.point(lambda v: 255 if v else 0)).histogram()[255]
+				score = 1 - bad / n
+				if score > best_score:
+					best, best_score = i, score
+			pic = ASSET + best if best_score >= 0.9 else -1
+			if pic != last:
+				runs.append([t, pic])
+				xs.append([t, MIDDLE if pic >= 0 else None])
+				last = pic
+		if not any(p >= 0 for _, p in runs):
+			return f
+		return dict(f, frames=[[0, -1]] + runs, x=[[0, None]] + xs)
+
+	@staticmethod
+	def segments(subject, keys, start, end, at):
+		"""Colour changes as one `set` track per span that is not the figure's own colours: an identity key in a
+		long track would hide another track's colour on the same figure, since the last track drawn wins."""
+		tracks = []
+		keys = sorted(keys, key=lambda k: k[0]) + [[end - start, None]]
+		for (t0, ct), (t1, _) in zip(keys, keys[1:]):
+			if ct and t1 > t0:
+				if tracks and tracks[-1]["to"] == ct and tracks[-1]["_end"] == t0:
+					tracks[-1]["length"] += t1 - t0
+					tracks[-1]["_end"] = t1
+				else:
+					tracks.append({"type": "color", "on": subject, "at": at(start + t0), "length": t1 - t0, "mode": "set", "to": ct, "_end": t1})
+		for t in tracks:
+			del t["_end"]
+		return tracks
+
+	@staticmethod
+	def chunks(keys):
+		for i in range(0, len(keys), MAX_KEYS):
+			yield keys[i:i + MAX_KEYS]
+
+	def dominant(self, s, start, end):
+		"""Where a sprite spends its visible frames: the time-weighted median of its origin's x and y."""
+		xs, ys = [], []
+		t, runs = s["start"], []
+		for p, d in s["frames"]:
+			runs.append((t, p, d))
+			t += d
+		keys = s["path"]
+		for t0, p, d in runs:
+			if p < 0:
+				continue
+			for t in range(max(t0, start), min(t0 + d, end)):
+				x, y = self.pos_at(keys, t)
+				xs.append(x)
+				ys.append(y)
+		if not xs:
+			x, y = keys[0][1], keys[0][2]
+			return x, y
+		xs.sort()
+		ys.sort()
+		return xs[len(xs) // 2], ys[len(ys) // 2]
+
+	def resolve_anchor(self, sid, s, figs, user, start, end, quiet=False):
+		"""Where a recorded sprite is placed: (spawn, base x, base y). The recorder names the figure the object was
+		near when it started; one that then stands on an enemy is placed on that enemy, so the effect follows it in
+		another formation."""
+		anc = s["anchor"]
+		to = anc["to"]
+		f = figs.get(anc.get("fighter"))
+		t = max(s["start"], start)
+		dx, dy = self.dominant(s, start, end)
+		if f is not None and f["side"] == "enemy" and f.get("role") and abs((runs_at(f["x"], t) or -999) - dx) <= 40:
+			return f"{f['role']}:place", runs_at(f["x"], t), GROUND
+		if dy < GROUND:
+			# Over the enemies' row: the target (or the enemy acting) whose column it sits in.
+			best = None
+			for g in figs.values():
+				role = g.get("role") or ""
+				if g["side"] != "enemy" or not (role.startswith("target:") or role == "user"):
+					continue
+				gx = runs_at(g["x"], t)
+				if gx is None or not 0 <= gx <= 320:
+					continue
+				if abs(gx - dx) <= 40 and (best is None or abs(gx - dx) < abs(best[1] - dx)):
+					best = (role, gx)
+			if best:
+				return f"{best[0]}:place", best[1], GROUND
+		if to == "screen" or f is None:
+			return "screen:0,0", 0, 0
+		if f["side"] == "enemy":
+			x = runs_at(f["x"], t)
+			if x is None:
+				x = next((v for _, v in f["x"] if v is not None), MIDDLE)
+			if to.startswith("fighter:") or not f.get("role"):
+				if not quiet:
+					self.gap(sid, "sprite beside an enemy that is neither the user nor a target: placed by formation place")
+				return f"place:{f['fighter'] - 5}:place", x, GROUND
+			return f"{f['role']}:place", x, GROUND
+		# A member: drawn in the middle, under the enemy that attacks it, or at its own place.
+		x = runs_at(f["x"], t)
+		if user and user["side"] == "enemy" and x == runs_at(user["x"], t):
+			return "user:place", x, GROUND
+		return "screen:0,0", 0, 0
+
+	def sprite_tracks(self, sid, a, start, end, at, figs, user):
+		tracks = []
+		for k, s in enumerate(a["sprites"]):
+			if not s["sheet"] or s["start"] >= end or s["start"] + s["length"] <= start:
+				continue
+			sh = self.sheets[s["sheet"]]
+			self.effects_used.add(s["sheet"])
+			spawn, bx, by = self.resolve_anchor(sid, s, figs, user, start, end)
+			ox, oy = sh["origin"]
+			# Sprites without priority go under the members' cells (plane A with priority) but over the enemies.
+			layer = "top" if s["priority"] else "under_figures" if self.dominant(s, start, end)[1] >= GROUND else "effects"
+			# The picture runs as (frame, picture, frames shown) from the sprite's start.
+			runs, t = [], s["start"]
+			for p, d in s["frames"]:
+				runs.append((t, p, d))
+				t += d
+			# A few recorded objects sit at nonsense coordinates while hidden: kept off the screen, inside the schema's range.
+			clamp = lambda v: max(-999, min(999, v))  # noqa: E731
+			keys = [(f, *self.px([clamp(x - ox - bx), clamp(y - oy - by)])) for f, x, y in s["path"]]
+			t0, t1 = max(s["start"], start), min(s["start"] + s["length"], end)
+			# Split into windows of at most 64 path keys and 256 frames.
+			cuts = [t0]
+			while True:
+				inside = [f for f, _, _ in keys if cuts[-1] < f < t1]
+				pics = [r for r in runs if cuts[-1] <= r[0] < t1]
+				if len(inside) < MAX_KEYS - 2 and len(pics) < 250:
+					break
+				nxt = min(inside[MAX_KEYS - 3] if len(inside) >= MAX_KEYS - 2 else t1, pics[249][0] if len(pics) >= 250 else t1)
+				cuts.append(max(nxt, cuts[-1] + 1))
+			cuts.append(t1)
+			for w0, w1 in zip(cuts, cuts[1:]):
+				if w1 <= w0:
+					continue
+				frames, durations = [], []
+				for r0, p, d in runs:
+					a0, a1 = max(r0, w0), min(r0 + d, w1)
+					if a1 > a0:
+						frames.append(p if p >= 0 else -1)
+						durations.append(a1 - a0)
+				path = [[0, *self.pos_at(keys, w0)]]
+				path += [[f - w0, x, y] for f, x, y in keys if w0 < f < w1]
+				if len(path) > 1 or keys[-1][0] > w0:
+					path.append([w1 - w0, *self.pos_at(keys, w1)])
+				path = [k for i, k in enumerate(path) if i == 0 or k[1:] != path[i - 1][1:] or i == len(path) - 1]
+				if all(k[1:] == path[0][1:] for k in path):
+					path = [path[0]]
+				track = {"type": "sprite", "at": at(w0), "length": w1 - w0, "effect": s["sheet"], "spawn": spawn, "frames": frames,
+					"durations": durations, "origin": [0, 0], "path": path}
+				if layer != "effects":
+					track["layer"] = layer
+				tracks.append(track)
+		return tracks
+
+	@staticmethod
+	def pos_at(keys, t):
+		if t <= keys[0][0]:
+			return [keys[0][1], keys[0][2]]
+		for (f0, x0, y0), (f1, x1, y1) in zip(keys, keys[1:]):
+			if f0 <= t < f1:
+				u = (t - f0) / (f1 - f0)
+				return [round(x0 + (x1 - x0) * u), round(y0 + (y1 - y0) * u)]
+		return [keys[-1][1], keys[-1][2]]
+
+	def palette_tracks(self, sid, a, start, end, at):
+		tracks, done = [], set()
+		for line in sorted(a["palette"], key=lambda p: p["line"]):
+			on = {"backdrop": "backdrop", "enemies": "enemies", "members_and_windows": "party"}.get(line["role"])
+			if not on or on in done:
+				continue
+			if on == "backdrop":
+				done.add(on)
+				tracks += self.backdrop_tracks(sid, line, start, end, at)
+				continue
+			rest = [hex_level(c) for c in line["keys"][0]["colors"]]
+			keys = []
+			for k in line["keys"]:
+				if not start <= k["t"] < end:
+					continue
+				tr = k.get("transform")
+				colors = [hex_level(c) for c in k["colors"]]
+				if not tr:
+					ct = {}
+				else:
+					ct = self.figure_ct(sid, line["role"], rest, colors)
+				keys.append([k["t"] - start, ct])
+			if not any(c for _, c in keys):
+				continue
+			done.add(on)
+			tracks += self.segments(on, keys, start, end, at)
+		return tracks
+
+	def figure_ct(self, sid, role, rest, colors):
+		"""A figures' line change: the multiply and add nearest it when they reproduce it (any enemy's own colours
+		then change the same way), else the recorded colours mapped one by one."""
+		m, a = self.fit(rest, colors)
+		err = 0
+		for r, c in [(r, c) for r, c in zip(rest[1:], colors[1:]) if r != c]:
+			for ch in range(3):
+				rv, cv = int(r[1 + 2 * ch:3 + 2 * ch], 16), int(c[1 + 2 * ch:3 + 2 * ch], 16)
+				err = max(err, abs(min(255, m[ch] * rv + a[ch]) - cv))
+		if err <= 40:
+			ct = {}
+			if any(v < 0.999 for v in m):
+				ct["multiply"] = m
+			if any(v > 2 for v in a):
+				ct["add"] = "#" + "".join(f"{v:02x}" for v in a)
+			return ct
+		pairs, seen = [], set()
+		for i, (r, c) in enumerate(zip(rest, colors)):
+			if i and r != c and r not in seen:
+				seen.add(r)
+				pairs.append([r, c])
+		if pairs:
+			self.gap(sid, "palette line recolored: exact for the recorded figures only (a palette maps colours, not palette indexes)", role)
+		return {"palette": pairs[:64]} if pairs else {}
+
+	@staticmethod
+	def fit(rest, colors):
+		"""Per channel, the multiply m (0 to 1) and add a (0 to 255) with m * rest + a nearest the new colours, least
+		squares over the line's 15 colours."""
+		# Entries the change leaves alone (reserved colours) say nothing about it.
+		moved = [(r, c) for r, c in zip(rest[1:], colors[1:]) if r != c]
+		if not moved:
+			return [1.0] * 3, [0] * 3
+		m, add = [], []
+		for ch in range(3):
+			r = [int(a[1 + 2 * ch:3 + 2 * ch], 16) for a, _ in moved]
+			k = [int(b[1 + 2 * ch:3 + 2 * ch], 16) for _, b in moved]
+			n = len(r)
+			sse = lambda mm, aa: sum((min(255.0, mm * x + aa) - y) ** 2 for x, y in zip(r, k))  # noqa: E731
+			cands = []
+			den = sum(x * x for x in r)
+			cands.append((max(0.0, min(1.0, sum(x * y for x, y in zip(r, k)) / den)) if den else 1.0, 0.0))
+			cands.append((1.0, max(0.0, min(255.0, sum(y - x for x, y in zip(r, k)) / n))))
+			mr, mk = sum(r) / n, sum(k) / n
+			var = sum((x - mr) ** 2 for x in r)
+			if var:
+				mj = sum((x - mr) * (y - mk) for x, y in zip(r, k)) / var
+				aj = mk - mj * mr
+				if 0 <= mj <= 1 and 0 <= aj <= 255:
+					cands.append((mj, aj))
+			mm, aa = min(cands, key=lambda c: sse(*c))
+			m.append(round(mm, 3))
+			add.append(round(aa))
+		return m, add
+
+	def backdrop_tracks(self, sid, line, start, end, at):
+		"""A backdrop palette change as a multiply on the backdrop and, for what brightens, an additive white sheet
+		over the backdrop and under the figures (a backdrop color track draws only its multiply)."""
+		rest = [hex_level(c) for c in line["keys"][0]["colors"]]
+		keys, adds = [], []
+		for k in line["keys"]:
+			if not start <= k["t"] < end:
+				continue
+			if not k.get("transform"):
+				m, a = [1.0] * 3, [0] * 3
+			else:
+				m, a = self.fit(rest, [hex_level(c) for c in k["colors"]])
+			keys.append([k["t"] - start, {"multiply": m} if any(v < 0.999 for v in m) else {}])
+			adds.append((k["t"] - start, a))
+		if not keys:
+			return []
+		tracks = self.segments("backdrop", keys, start, end, at)
+		for i, (t0, a) in enumerate(adds):
+			t1 = adds[i + 1][0] if i + 1 < len(adds) else end - start
+			if any(v > 2 for v in a) and t1 > t0:
+				self.effects_used.add(SOLID)
+				tracks.append({"type": "sprite", "at": at(start + t0), "length": t1 - t0, "effect": SOLID, "spawn": "screen:0,0", "origin": [0, 0],
+					"layer": "under_figures", "blend": "additive", "color": {"multiply": [round(v / 255, 3) for v in a]}, "reduced": "damp"})
+		return tracks
+
+	def shake_tracks(self, sid, a, start, end, at):
+		if "scroll" not in a:
+			return []
+		keys = [k for k in a["scroll"]["keys"]]
+		frames = list(range(start, end))
+		vals = [runs_at([[k[0], k[1:]] for k in keys], t, [0, 0, 0, 0]) for t in frames]
+		busy = [i for i, v in enumerate(vals) if any(v)]
+		if not busy:
+			return []
+		if max(abs(x) for v in vals for x in v) > 64:
+			self.gap(sid, "screen scrolled by more than 64 pixels (a scene change, not a shake)")
+			return []
+		tracks = []
+		i0, i1 = busy[0], busy[-1] + 2
+		for c0 in range(i0, min(i1, len(vals)), MAX_OFFSETS):
+			c1 = min(c0 + MAX_OFFSETS, i1, len(vals))
+			chunk = vals[c0:c1]
+			tracks.append({"type": "shake", "at": at(frames[c0]), "length": c1 - c0, "amplitude": 0,
+				"offsets": {"figures": [[v[0], -v[2]] for v in chunk], "backdrop": [[v[1], -v[3]] for v in chunk]}})
+		return tracks
+
+	# --- the battle's own moments ------------------------------------------
+	def transitions(self):
+		trans, scripts = {}, {}
+		trans["psiv.slide_in"] = {"kind": "split", "color": "#ffffff00", "speed": 16, "frames": 14}
+		events = [(k, None) for k in sorted(self.anims) if k.startswith("system.encounter_event_")]
+		for name, opening in [("system.encounter_normal", None), ("system.encounter_surprise", "party_first"), ("system.encounter_ambush", "enemy_first")] + events:
+			a = self.anims.get(name)
+			if not a:
+				continue
+			self.used.add(name)
+			line = next((l for l in a["palette"] if l["line"] == 0), None)
+			white = [k["t"] for k in line["keys"] if set(hex_level(c) for c in k["colors"][1:]) == {"#ffffff"}] if line else []
+			if not white:
+				continue
+			cover = white[0]
+			cover_keys = [k["t"] for k in line["keys"] if 0 < k["t"] <= cover]
+			# The reveal: the run of steps right after the white, each a few frames after the one before.
+			reveal_keys, prev = [], white[-1]
+			for k in line["keys"]:
+				if k["t"] > white[-1]:
+					if k["t"] - prev > 4:
+						break
+					reveal_keys.append(k["t"])
+					prev = k["t"]
+			reveal = (reveal_keys[-1] - white[-1] + 1) if reveal_keys else 14
+			steps = max(2, len(reveal_keys))
+			step_frames = max(1, round(reveal / steps))
+			trans["psiv.white"] = {"kind": "fade", "color": "#ffffff", "steps": steps, "step_frames": step_frames}
+			event = name.startswith("system.encounter_event_")
+			sid = "psiv.transition_in" + ("." + opening if opening else "." + name.rsplit("_event_", 1)[1] if event else "")
+			phases = {"cover": cover, "hold": white[-1] - cover, "reveal": reveal}
+			if event:
+				# An event battle: its own script when it times differently, on the boss encounters of its enemy.
+				if phases == scripts.get("psiv.transition_in", {}).get("phases"):
+					continue
+				squash = lambda v: re.sub(r"[^a-z0-9]", "", v)  # noqa: E731
+				foes = {squash(k.split(":", 1)[1]) for k in (self.figure_key(f) for f in a["figures"] if f["side"] == "enemy" and f.get("sheet")) if k}
+				encs = [e for e, d in self.encounters.items() if e.startswith("boss_") and foes & {squash(x) for x in d.get("enemies", []) if x}]
+				scripts[sid] = {"phases": phases, "tracks": [{"type": "transition", "transition": "psiv.white"}, {"type": "transition", "transition": "psiv.slide_in"}]}
+				for e in encs:
+					self.select[f"battle:transition_in/encounter:{e}"] = sid
+				continue
+			if opening and phases == scripts.get("psiv.transition_in", {}).get("phases"):
+				continue
+			scripts[sid] = {"phases": phases,
+				"tracks": [{"type": "transition", "transition": "psiv.white"}, {"type": "transition", "transition": "psiv.slide_in"}]}
+			self.select["battle:transition_in" + (f"/opening:{opening}" if opening else "")] = sid
+			if len(cover_keys) and abs(len(cover_keys) * step_frames - cover) > 2:
+				self.gap(sid, "the cover rises one level every 4 frames and the reveal falls one every 2: a fade has one step_frames for both")
+			self.gap(sid, "the reveal slides the figures' plane up and the backdrop down (vertical): the split transition slides sideways")
+			# The intro: from the reveal's end to the members coming out.
+			if opening is None:
+				appear = min((t for f in a["figures"] if f["side"] == "member" for t, p in f["frames"] if p is not None and p >= 0), default=None)
+				done = white[-1] + reveal
+				if appear and appear > done:
+					scripts["psiv.intro"] = {"phases": {"step": appear - done}, "tracks": []}
+					self.select["step:intro"] = "psiv.intro"
+		for name in ("system.victory", "system.defeat"):
+			a = self.anims.get(name)
+			if not a:
+				continue
+			line = next((l for l in a["palette"] if l["line"] == 0), None)
+			fade = [k["t"] for k in (line["keys"] if line else []) if k.get("transform", {}).get("multiply")]
+			if fade and name == "system.victory":
+				self.used.add(name)
+				gaps = [b - a2 for a2, b in zip(fade, fade[1:])] or [2]
+				step_frames = max(1, Counter(gaps).most_common(1)[0][0])
+				trans["psiv.black"] = {"kind": "fade", "color": "#000000", "steps": len(fade) + 1, "step_frames": step_frames}
+				cover = (len(fade) + 1) * step_frames
+				scripts["psiv.transition_out"] = {"phases": {"cover": cover, "hold": 2, "reveal": cover}, "tracks": [{"type": "transition", "transition": "psiv.black"}]}
+				self.select["battle:transition_out"] = "psiv.transition_out"
+				self.gap("psiv.transition_out", "the field's way back after the black is not recorded: the reveal mirrors the cover")
+		# Victory: from the last enemy gone to the result window.
+		a = self.anims.get("system.victory")
+		if a:
+			gone = max((t for f in a["figures"] if f["side"] == "enemy" for t, x in f["x"] if x is None and t > 0), default=None)
+			window = min((t for t, rects in a["windows"] if gone and t > gone and rects), default=None)
+			if gone and window:
+				scripts["psiv.outcome.victory"] = {"phases": {"step": window - gone}, "tracks": []}
+				self.select["step:outcome.victory"] = "psiv.outcome.victory"
+		# The round's banner and its end: none in the original, the command window comes back after the members.
+		scripts["psiv.none_step"] = {"phases": {"step": 0}, "tracks": []}
+		for key in ("step:round", "step:opening.normal"):
+			self.select[key] = "psiv.none_step"
+		return trans, scripts
+
+	def escape(self):
+		a = self.anims.get("system.flee")
+		if not a:
+			return
+		self.used.add("system.flee")
+		chosen = next((t for t, _, n in a["sounds"] if n == "sfx_Selection"), 0) + 1
+		gone = max((t for f in a["figures"] if f["side"] == "member" for t, x in f["x"] if x is None), default=a["length"])
+		end = min(a["marks"].get("turns", [0, a["length"]])[-1], a["length"])
+		tracks = []
+		for f in a["figures"]:
+			if f["side"] == "member" and f["fighter"] <= 4:
+				name = self.member_pose("psiv.escape", f"slot{f['fighter']}", f, chosen, gone)
+				if name:
+					tracks.append({"type": "pose", "on": f"slot:{f['fighter']}", "at": 0, "length": gone - chosen, "pose": name})
+		for t, _, n in a["sounds"]:
+			if chosen <= t < gone and not n.startswith("music_"):
+				tracks.append({"type": "sound", "at": "banner+" + str(t - chosen) if t > chosen else "banner", "cue": snake(n)})
+		self.scripts["psiv.escape"] = {"phases": {"forward": 0, "banner": gone - chosen, "animate": 0, "effect": 0, "result": max(0, end - gone), "back": 0},
+			"tracks": tracks}
+		self.select["turn:escape"] = "psiv.escape"
+
+	def defeat_states(self):
+		for enemy, acts in self.amap["enemies"].items():
+			k = acts.get("felled")
+			if not k:
+				continue
+			a = self.anims[k]
+			self.used.add(k)
+			f = next((f for f in a["figures"] if f["side"] == "enemy" and (f.get("role") or "").startswith("target")), None)
+			if not f:
+				continue
+			key = self.figure_key(f)
+			dead = next((t for t, s in f["states"] if s == "dead"), None)
+			gone = next((t for t, x in f["x"] if x is None and dead is not None and t > dead), None)
+			if key is None or dead is None or gone is None or not self.sheet_of(key):
+				continue
+			name = self.enemy_pose("defeat", "fall", f, dead, gone)
+			self.poses[key]["defeat"] = self.poses[key].pop(name)
+			self.states[key]["defeat"] = {"kind": "frames", "pose": "defeat", "length": gone - dead}
+		for k, a in self.anims.items():
+			if not k.startswith("reaction.") or not k.endswith("_felled"):
+				continue
+			char = k[9:-7]
+			f = next((f for f in a["figures"] if f["side"] == "member" and f["id"] == char), None)
+			if not f:
+				continue
+			dead = next((t for t, s in f["states"] if s == "dead"), None)
+			gone = next((t for t, x in f["x"] if x is None and dead is not None and t >= dead), None)
+			if dead is None or gone is None or gone <= dead:
+				continue
+			self.used.add(k)
+			key = f"party:{char}"
+			name = self.member_pose("defeat", "fall", f, dead, gone)
+			if name:
+				for other in list(self.poses):
+					if name in self.poses[other] and other.startswith("party:"):
+						if other == key:
+							self.poses[other]["defeat"] = self.poses[other].pop(name)
+						else:
+							self.poses[other].pop(name)
+				self.states[key]["defeat"] = {"kind": "frames", "pose": "defeat", "length": gone - dead}
+
+	def numbers(self):
+		opening, shown = Counter(), Counter()
+		for a in self.anims.values():
+			for x in a["numbers"]:
+				if x["shown"] is not None and x["close"] is not None:
+					opening[x["shown"] - x["open"]] += 1
+					shown[x["close"] - x["shown"]] += 1
+		o = opening.most_common(1)[0][0] if opening else 2
+		s = shown.most_common(1)[0][0] if shown else 39
+		style = {"motion": "window", "row": 40, "open": o, "pad": 4, "life": o + s + 2}
+		self.gap("numbers", "a member's number window stands on its own cells (row 144), an enemy's on row 40: `row` is one value for every side")
+		self.gap("numbers", "the window is 8 pixels of frame each side and 16 high: `pad` is one value for both axes")
+		out = {k: dict(style) for k in NUMBER_KINDS}
+		out["miss"] = {"motion": "none", "color": "#00000000", "shadow": False}
+		return out
+
+	# --- everything -------------------------------------------------------
 	def run(self):
 		sid_of = lambda k: k.lower()
 		for aid, k in self.amap["abilities"].items():
 			if not k:
 				continue
-			kind = self.anims[k]["source"].get("kind")
-			pose = "cast" if kind == "tech" else "item" if kind == "item" else f"skill_{aid}"
-			sid = self.script(sid_of(k), self.anims[k], pose)
-			self.select[f"item:{aid[4:]}" if aid.startswith("use_") else f"ability:{aid}"] = sid
+			self.used.add(k)
+			sid = self.turn(sid_of(k), self.anims[k])
+			self.select[f"ability:{aid}"] = sid
 		for iid, k in self.amap["items"].items():
 			if k:
-				self.select[f"item:{iid}"] = self.script(sid_of(k), self.anims[k], "item")
+				self.used.add(k)
+				self.select[f"item:{iid}"] = self.turn(sid_of(k), self.anims[k])
 		for combo_id, k in self.amap["combos"].items():
 			if not k:
 				continue
-			sid = self.script(sid_of(k), self.anims[k], f"combo_{combo_id[6:]}")
+			self.used.add(k)
+			sid = self.turn(sid_of(k), self.anims[k])
 			for recipe in self.combos:
 				if recipe["result"] == combo_id:
 					self.select[f"combo:{recipe['id']}"] = sid
+			if combo_id in self.ability_ids:
+				self.select[f"ability:{combo_id}"] = sid
 		for enemy, acts in self.amap["enemies"].items():
 			for act, k in acts.items():
-				if not k:
+				if not k or act == "felled":
 					continue
-				a = self.anims[k]
-				if act == "felled":
-					fig = next((f for f in a["figures"] if f["side"] == "enemy" and f.get("role", "") and f["role"].startswith("target")), None)
-					if fig:
-						hurt = self.state_span(fig, ("damage_animation",), a["length"])
-						dead = self.state_span(fig, ("dead",), a["length"])
-						if hurt:
-							self.add_pose(fig, "hurt", *hurt)
-							self.add_pose(fig, "idle", 0, hurt[0])
-						if dead and self.add_pose(fig, "defeat", *dead):
-							self.figure_states[self.figure_key(fig)]["defeat"] = {"kind": "fade", "pose": "defeat",
-								"length": dead[1] - dead[0]}
-					continue
-				action = "attack" if "attack" in act.split("_")[:2] else act
-				pose = "attack" if action == "attack" else f"skill_{act[6:] if act.startswith('enemy_') else act}"
-				self.select[f"enemy:{enemy}/{action}"] = self.script(sid_of(k), a, pose)
+				self.used.add(k)
+				sid = self.turn(sid_of(k), self.anims[k])
+				self.select[f"enemy:{enemy}/{act}"] = sid
+				if "attack" in act.split("_")[:2]:
+					self.select.setdefault(f"enemy:{enemy}/attack", sid)
 		for aid, found in self.amap["vehicles"].items():
 			for veh, k in found.items():
 				if k:
-					sid = self.script(sid_of(k), self.anims[k], None)
+					self.used.add(k)
+					sid = self.turn(sid_of(k), self.anims[k], vehicle=True)
+					if f"ability:{aid}" in self.select:
+						self.gap(sid, "a vehicle's action has no /vehicle:ID qualifier: the first vehicle's script plays for every vehicle")
 					self.select.setdefault(f"ability:{aid}", sid)
-		variants = []
-		cat_of = {psiv.norm(e["id"]): e["category"] for e in self.equipment if e.get("slot") == "weapon"}
+		# Basic attacks: one class per battle weapon index of the original.
+		weapon_classes, variants = {}, []
+		equip_ids = {e["id"] for e in self.equipment if e.get("slot") == "weapon"}
+		norm = lambda name: re.sub(r"[^a-z0-9]", "", name.lower())  # noqa: E731
+		by_norm = {norm(e): e for e in equip_ids}
 		for at in self.amap["attacks"]:
 			k = at["animation"]
-			pose = f"attack_w{at['weapon_index']:02x}_{at['hands']}"
-			sid = self.script(sid_of(k), self.anims[k], pose)
-			cat = cat_of.get(psiv.norm(at["item"]))
-			variants.append({"character": at["character"], "weapon_index": at["weapon_index"], "hands": at["hands"],
-				"category": cat, "items": self.amap["weapon_indexes"].get(f"{at['weapon_index']:02X}", []), "script": sid})
-			if cat:
-				self.select.setdefault(f"weapon:{cat}", sid)
-		# members hit, felled and defending: figure states
-		for k, a in self.anims.items():
-			if not k.startswith("reaction."):
-				continue
-			char, what = k[9:].rsplit("_", 1)
-			fig = next((f for f in a["figures"] if f["side"] == "member" and f["id"] == char), None)
-			if not fig:
-				continue
-			if what == "hit":
-				span = self.state_span(fig, ("damage_animation",), a["length"])
-				if span:
-					self.add_pose(fig, "hurt", *span)
-				idle = self.state_span(fig, ("targeted",), a["length"])
-				if idle:
-					self.add_pose(fig, "idle", idle[0], idle[0] + 1)
-			elif what == "felled":
-				span = self.state_span(fig, ("dead",), a["length"])
-				if span:
-					self.add_pose(fig, "defeat", *span)
-			elif what == "defend":
-				span = self.state_span(fig, ("defend",), a["length"])
-				if span:
-					self.add_pose(fig, "defend", *span)
-		transitions, battle = self.transition()
+			self.used.add(k)
+			cls = f"w{at['weapon_index']:02x}"
+			for item in self.amap["weapon_indexes"].get(f"{at['weapon_index']:02X}", []):
+				eid = item if item in equip_ids else by_norm.get(norm(item))
+				if eid:
+					weapon_classes[f"equipment:{eid}"] = cls
+			hands = "both" if at["hands"] == "two" else "one"
+			sid = self.turn(sid_of(k), self.anims[k])
+			self.select[f"weapon:{cls}/{hands}/character:{at['character']}"] = sid
+			self.select.setdefault(f"weapon:{cls}/{hands}", sid)
+			self.select.setdefault(f"weapon:{cls}", sid)
+			variants.append({"character": at["character"], "class": cls, "hands": hands, "script": sid})
+		# Defend: a member's own Defend turn, one standing at its own place (not the middle one's, which hides that).
+		d = self.anims.get("reaction.alys_defend")
+		if d:
+			self.used.add("reaction.alys_defend")
+			self.select["shape:defend"] = self.turn("psiv.defend", d, until=d["marks"]["turns"][1])
+			self.gap("psiv.defend", "Defend has no /character: qualifier: one member's recording plays for all")
+		self.escape()
+		self.defeat_states()
+		# The table's own reactions draw what the original does not: a shake and a red tint at the release.
+		self.scripts["psiv.react_none"] = {"length": "$rest", "tracks": []}
+		for key in ("react:damage", "react:critical", "react:instant_defeat"):
+			self.select[key] = "psiv.react_none"
+		transitions, battle = self.transitions()
 		self.scripts.update(battle)
+		placements = self.placements()
 		numbers = self.numbers()
-		figures = {key: {"states": states} for key, states in sorted(self.figure_states.items())}
-		doc = {"version": 1, "select": dict(sorted(self.select.items())), "scripts": self.scripts, "effects": self.effects,
-			"figures": figures, "numbers": numbers, "transitions": transitions}
+		# Poses: blanks resolved, then frames and ms.
+		figure_plans = []
+		for key, fs in sorted(self.fig.items()):
+			plan = fs.plan()
+			anims = {}
+			for name, seq in self.poses.get(key, {}).items():
+				blank = fs.final_blank()
+				anims[name] = frames_ms([(n, blank if i == -2 else i) for n, i in seq])
+			if plan or anims:
+				side, fid = key.split(":")
+				figure_plans.append({"side": side, "id": fid, "view": "back" if side == "party" else "side", "plan": plan, "animations": anims})
+		figures = {key: {"states": states} for key, states in sorted(self.states.items())}
+		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release"}, "weapon_classes": dict(sorted(weapon_classes.items())),
+			"placements": placements, "select": dict(sorted(self.select.items())), "scripts": self.scripts, "figures": figures,
+			"numbers": numbers, "transitions": transitions}
 		(OUT / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
-		used = {e["sheet"] for e in self.effects.values()}
-		assets = {"effects": [{"id": name, "image": sh["image"], "frame": sh["cell"], "frames": list(range(sh["frames"] + 1)),
-				"ms": 17, "scale": 1} for name, sh in sorted(self.sheets.items()) if name in used],
-			"figures": []}
-		for key, anims in sorted(self.figure_anims.items()):
-			side, fid = key.split(":")
-			sh = self.sheets[self.figure_sheet[key]]
-			entry = {"id": fid, "side": side, "image": sh["image"], "frame": sh["cell"], "foot": sh["origin"][1], "scale": 1,
-				"idle": anims.get("idle", {"frames": [0], "ms": [400]}),
-				"animations": {n: v for n, v in anims.items() if n != "idle"}}
-			if side == "party":
-				entry["view"] = "back"
-			assets["figures"].append(entry)
-		(OUT / "battle_animation.assets.json").write_text(json.dumps(assets, separators=(",", ":")))
-		report = {"scripts": len(self.scripts), "select_keys": len(self.select), "effects": len(self.effects),
-			"figures": len(assets["figures"]), "not_expressible": dict(self.gap_count.most_common()),
-			"attack_variants": variants, "by_script": dict(sorted(self.gaps.items()))}
+		effects = []
+		for name in sorted(self.effects_used - {SOLID}):
+			sh = self.sheets[name]
+			if name in GENERATED or any(name.startswith(g + "_") for g in ("slash", "burst", "nova")):
+				raise SystemExit(f"sheet '{name}' collides with a generated effect id")
+			effects.append({"id": name, "image": f"effects/anim/{name}.png", "frame": sh["cell"], "frames": list(range(sh["frames"] + 1)), "ms": 17, "scale": 1,
+				"source": sh["image"]})
+		if SOLID in self.effects_used:
+			effects.append({"id": SOLID, "image": f"effects/anim/{SOLID}.png", "frame": [320, 232], "frames": [0], "ms": 1000, "scale": 1, "solid": True})
+		(OUT / "battle_animation.assets.json").write_text(json.dumps({"effects": effects, "figures": figure_plans}, separators=(",", ":")))
+		unused = sorted(set(self.anims) - self.used)
+		report = {"scripts": len(self.scripts), "select_keys": len(self.select), "effects": len(effects), "figures_changed": len(figure_plans),
+			"recordings": len(self.anims), "recordings_used": len(self.used & set(self.anims)), "recordings_unused": unused,
+			"keys_by_kind": dict(Counter(k.split(":")[0] for k in self.select)), "not_expressible": dict(self.gap_count.most_common()),
+			"attack_variants": variants, "target_fighters": self.target_map, "by_script": dict(sorted(self.gaps.items()))}
 		(OUT / "battle_animation.report.json").write_text(json.dumps(report, indent="\t"))
-		print(f"{len(self.scripts)} scripts, {len(self.select)} select keys, {len(self.effects)} effect animations, "
-			f"{len(assets['figures'])} figures; not expressible: {dict(self.gap_count.most_common())}")
+		print(f"{len(self.scripts)} scripts, {len(self.select)} select keys, {len(effects)} effect sheets, {len(figure_plans)} figures; "
+			f"{report['recordings_used']}/{len(self.anims)} recordings used")
+		for kind, n in self.gap_count.most_common():
+			print(f"  {n:5d}  {kind}")
 
-	def transition(self):
-		"""The encounter's way in, measured on system.encounter_normal: the field's palette rises to white, the
-		screen stays white while the battle loads, then the battle's palette comes down from white."""
-		a = self.anims.get("system.encounter_normal")
-		line = next((l for l in (a or {}).get("palette", []) if l["line"] == 0), None)
-		if not line:
-			return {}, {}
-		white = [k["t"] for k in line["keys"] if set(k["colors"][1:]) == {"#fcfcfc"}]
-		if not white:
-			return {}, {}
-		cover, last_white = white[0], white[-1]
-		reveal_end = max(k["t"] for k in line["keys"]) + 2
-		transitions = {"psiv.encounter": {"kind": "fade", "color": "#fcfcfc"}}
-		script = {"psiv.transition_in": {"phases": {"cover": cover, "hold": last_white - cover, "reveal": reveal_end - last_white},
-			"tracks": [{"type": "transition", "transition": "psiv.encounter"}]}}
-		self.select["battle:transition_in"] = "psiv.transition_in"
-		self.gap("psiv.transition_in", "the cover rises to white one colour level every 4 frames, the reveal falls one level every "
-			"2 frames (stepped, not smooth), and during the reveal the figures' plane slides up into place while the backdrop "
-			"slides down into place, 16 px a frame for 14 frames")
-		return transitions, script
-
-	def numbers(self):
-		"""The damage window's timing: frames it takes to open, stays and closes, over every recording."""
-		opening, shown = Counter(), Counter()
+	def placements(self):
+		places = defaultdict(Counter)
 		for a in self.anims.values():
-			for x in a["numbers"]:
-				if x["shown"] is not None:
-					opening[x["shown"] - x["open"]] += 1
-					shown[x["close"] - x["shown"]] += 1
-		if not shown:
-			return {}
-		o, s = opening.most_common(1)[0][0], shown.most_common(1)[0][0]
-		style = {"motion": "pop", "pop": 1, "pop_time": o, "life": o + s, "fade": 1, "rise": 0}
-		self.gap("numbers", "the number stands in a framed window that opens sideways over the target's column, at a fixed row; it does not rise or fade")
-		return {k: dict(style) for k in ("damage", "critical", "weak", "resisted", "heal", "miss")}
+			en = [f for f in a["figures"] if f["side"] == "enemy" and f["fighter"] <= 8]
+			xs = [runs_at(f["x"], 0) for f in en]
+			xs = [x for x in xs if x is not None and 0 <= x <= 320]
+			if xs and len(xs) == len([f for f in en if runs_at(f["x"], 0) is not None]):
+				places[len(xs)][tuple(xs)] += 1
+		return {f"count:{n}": [[x, GROUND] for x in c.most_common(1)[0][0]] for n, c in sorted(places.items()) if 1 <= n <= 5}
+
+
+def main():
+	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+	ap.add_argument("--assets", type=Path, default=ROOT / "source-material/import/assets", help="the art import's asset directory")
+	args = ap.parse_args()
+	Converter(args.assets).run()
 
 
 if __name__ == "__main__":
-	Converter().run()
+	main()

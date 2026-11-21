@@ -705,9 +705,19 @@ def main() -> int:
 	else:
 		manifest["pictures"] = previous.get("pictures", {})
 
+	# ---- the recorded battle animations (anim/install.py), when anim/to_schema.py has written them
+	anim_plan = REPO / "source-material/import/anim/battle_animation.assets.json"
+	if anim_plan.exists():
+		sys.path.insert(0, str(Path(__file__).resolve().parent / "anim"))
+		import install as anim_install
+
+		summary = anim_install.merge(manifest, out)
+		report["notes"].append(f"battle animations: {summary['effects']} effect sheets, {summary['figures']} figures")
+		report["notes"].extend(f"battle animations: skipped {line}" for line in summary["skipped"])
+
 	order = ["version", "tilesets", "characters", "portraits", "figures", "battle_figures", "field_enemies", "vehicles",
 		"backdrops", "backdrop_maps", "vehicle_overlays", "effects", "sprites", "status_icons", "ui", "bitmap_fonts", "maps",
-		"objects", "field", "audio", "title_art", "command_icons", "pictures", "keepers"]
+		"objects", "field", "audio", "title_art", "command_icons", "pictures", "keepers", "battle_animation"]
 	manifest = {k: manifest[k] for k in order if k in manifest}
 	(out / "assets.json").write_text(json.dumps(manifest, indent="\t", ensure_ascii=False) + "\n")
 	(out / "report.json").write_text(json.dumps(report, indent="\t") + "\n")

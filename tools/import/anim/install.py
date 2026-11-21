@@ -1,0 +1,148 @@
+"""Install the recorded battle animations into an asset directory.
+
+    ~/tools/venv/bin/python -I tools/import/anim/install.py [--dir source-material/import/assets] [--dir ...]
+
+Reads what to_schema.py wrote beside the recordings (battle_animation.json, battle_animation.assets.json) and, for
+each directory, builds a new copy (files hard-linked) with:
+
+    battle_animation.json     the scripts
+    effects/anim/NAME.png     each recorded sheet the scripts play, in the art import's colour levels
+    figures/anim/*.png        figures with the recorded pictures their poses need appended
+    figures/anim/base.json    the art import's figure entries those replace, so to_schema.py reads the originals
+    assets.json               `battle_animation`, the sheets as `effects` entries, the figures' new sheets and poses
+
+then swaps it in with two renames (the old one stays as DIR.prev-anim until the next install). convert_assets.py calls
+`merge` on its output so a new art import keeps the animations.
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from sheetlib import SheetCache, converted, draw_figure  # noqa: E402
+
+ROOT = HERE.parents[2]
+ANIM = ROOT / "source-material/import/anim"
+BASE = "figures/anim/base.json"
+
+
+def installed(entry: dict) -> bool:
+	"""An entry a previous install changed: its sheet is ours, or it has the poses ours add (`a_...`)."""
+	return entry.get("image", "").startswith("figures/anim/") or any(n.startswith("a_") for n in entry.get("animations", {}))
+
+
+def figure_key(entry: dict) -> str:
+	return f"{entry['side']}:{entry.get('view', 'side')}:{entry['id']}"
+
+
+def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
+	"""Writes the sheets, figures and scripts into `out` and adds their entries to `manifest` (edited in place)."""
+	plan = json.loads((anim / "battle_animation.assets.json").read_text())
+	sheets = json.loads((anim / "sheets.json").read_text())["sheets"]
+	base_path = out / BASE
+	base = json.loads(base_path.read_text()) if base_path.exists() else {}
+	figures = manifest.setdefault("figures", [])
+	# Entries a previous install changed go back to the art import's first (a new art import's own entries win).
+	for i, e in enumerate(figures):
+		if installed(e) and figure_key(e) in base:
+			figures[i] = json.loads(json.dumps(base[figure_key(e)]))
+	cache = SheetCache(anim, sheets, out)
+
+	effects_dir = out / "effects/anim"
+	effects_dir.mkdir(parents=True, exist_ok=True)
+	ids = set()
+	for fx in plan["effects"]:
+		if fx.get("solid"):
+			Image.new("RGBA", tuple(fx["frame"]), (255, 255, 255, 255)).save(effects_dir / f"{fx['id']}.png")
+		else:
+			converted(Image.open(anim / fx["source"])).save(effects_dir / f"{fx['id']}.png")
+		ids.add(fx["id"])
+	manifest["effects"] = [e for e in manifest.get("effects", []) if e.get("id") not in ids] + \
+		[{k: v for k, v in fx.items() if k not in ("source", "solid")} for fx in plan["effects"]]
+
+	by_key = {figure_key(e): e for e in figures}
+	changed, skipped = 0, []
+	for fp in plan["figures"]:
+		key = f"{fp['side']}:{fp['view']}:{fp['id']}"
+		entry = by_key.get(key)
+		if entry is None:
+			skipped.append(f"{key}: not in the manifest")
+			continue
+		base[key] = json.loads(json.dumps(entry))
+		if fp["plan"]:
+			fw, fh = entry["frame"]
+			img = cache.asset(entry["image"])
+			frames = (img.width // fw) * (img.height // fh)
+			if frames != fp["plan"]["asset_frames"]:
+				skipped.append(f"{key}: the art import's sheet has {frames} frames, the plan {fp['plan']['asset_frames']}: run to_schema.py again")
+				continue
+			name = f"figures/anim/{fp['side']}_{fp['view']}_{fp['id']}.png"
+			draw_figure(cache, entry, fp["plan"], out / name)
+			entry["image"] = name
+			entry["frame"] = fp["plan"]["frame"]
+			entry["foot"] = fp["plan"]["foot"]
+		entry.setdefault("animations", {}).update(fp["animations"])
+		changed += 1
+	base_path.parent.mkdir(parents=True, exist_ok=True)
+	base_path.write_text(json.dumps(base, indent="\t") + "\n")
+	shutil.copyfile(anim / "battle_animation.json", out / "battle_animation.json")
+	manifest["battle_animation"] = "battle_animation.json"
+	return {"effects": len(plan["effects"]), "figures": changed, "skipped": skipped}
+
+
+def link_tree(src: Path, dst: Path):
+	def link(a, b):
+		try:
+			os.link(a, b)
+		except OSError:
+			shutil.copy2(a, b)
+	shutil.copytree(src, dst, copy_function=link, symlinks=True)
+
+
+def install(directory: Path, anim: Path = ANIM):
+	directory = directory.resolve()
+	new = directory.with_name(directory.name + ".anim-new")
+	prev = directory.with_name(directory.name + ".prev-anim")
+	if new.exists():
+		shutil.rmtree(new)
+	link_tree(directory, new)
+	# Files merge() rewrites must not be links into the live directory.
+	for rel in ("assets.json", "battle_animation.json", BASE):
+		p = new / rel
+		if p.exists():
+			data = p.read_bytes()
+			p.unlink()
+			p.write_bytes(data)
+	for sub in ("effects/anim", "figures/anim"):
+		if (new / sub).exists():
+			for p in (new / sub).glob("*.png"):
+				p.unlink()
+	manifest = json.loads((new / "assets.json").read_text())
+	summary = merge(manifest, new, anim)
+	(new / "assets.json").write_text(json.dumps(manifest, indent="\t", ensure_ascii=False) + "\n")
+	if prev.exists():
+		shutil.rmtree(prev)
+	os.rename(directory, prev)
+	os.rename(new, directory)
+	print(f"installed into {directory}: {summary['effects']} effect sheets, {summary['figures']} figures")
+	for line in summary["skipped"]:
+		print("  skipped", line)
+
+
+def main():
+	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+	ap.add_argument("--dir", type=Path, action="append", help="an asset directory (repeatable); default source-material/import/assets")
+	ap.add_argument("--anim", type=Path, default=ANIM)
+	args = ap.parse_args()
+	for d in args.dir or [ROOT / "source-material/import/assets"]:
+		install(d, args.anim)
+
+
+if __name__ == "__main__":
+	main()

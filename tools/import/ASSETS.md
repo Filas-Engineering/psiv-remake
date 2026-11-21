@@ -112,12 +112,11 @@ psiv-dump's `nemesis.py` fails on blocks whose longest code is under 6 bits, and
 
 ## Changes the manifest or the sample needs
 
-Covered by the manifest now (the converter writes them): whole-area maps and their above layer, figure scale and natural size, per-object pictures and objects of any size, tile animation, no wall shadows or foam, backdrops by terrain, by Motavia's cell and by flag, the vehicle cockpit, bitmap fonts, an actor's resting facing, portrait expressions, title art, story panels and keepers. Still open:
+Covered by the manifest now (the converter writes them): whole-area maps and their above layer, figure scale and natural size, per-object pictures and objects of any size, tile animation, no wall shadows or foam, backdrops by terrain, by Motavia's cell and by flag, the vehicle cockpit, bitmap fonts, an actor's resting facing, portrait expressions, title art, story panels and keepers. Battle effects, the figures' battle poses, enemies' dissolves and `battle_animation` come from the recorded battles ([`anim/README.md`](anim/README.md)): when `anim/to_schema.py` has written them, this converter merges them in as `anim/install.py` does. Still open:
 
-1. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` and the presentation table stay generated; enemies have no `defeat` frames in the original (they flash out), so none is written.
-2. **Party extra field poses.** Dorin's chair and Holt petrified need `poses` entries tied to the script animations that play them.
-3. **Keeper portraits by their own id.** `presentation.portraits` ids for the 7 shopkeepers and the baker in the game data would let `keepers` name them instead of borrowing nameless actors' ids.
-4. **The text's portrait id `xe_a_thoul_2`** should be `{portrait:xe_a_thoul:2}` (the expression the manifest gives).
+1. **Party extra field poses.** Dorin's chair and Holt petrified need `poses` entries tied to the script animations that play them.
+2. **Keeper portraits by their own id.** `presentation.portraits` ids for the 7 shopkeepers and the baker in the game data would let `keepers` name them instead of borrowing nameless actors' ids.
+3. **The text's portrait id `xe_a_thoul_2`** should be `{portrait:xe_a_thoul:2}` (the expression the manifest gives).
 
 ## Validation
 
