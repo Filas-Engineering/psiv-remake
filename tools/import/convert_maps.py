@@ -469,6 +469,7 @@ class Area:
 		self.opened_doors: list[dict] = []
 		# Exit cells a world patch makes or unmakes with a flag: cell to (require_flag or block_flag, flag).
 		self.exit_gates: dict[tuple[int, int], tuple[str, str]] = {}
+		self.kept_doors: list[tuple[tuple[int, int], str]] = []
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
 		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
@@ -629,6 +630,11 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 					hides.append((base + int(m.group(1) or "0", 16) // FIELD_OBJECT_SIZE, block[1], block[0]))
 		out[index] = hides
 	return out
+
+
+# AdjustGumbiousMap: once EventFlag_DarkForce2 is set, entering the Gumbious entrance from Dezolis lands in Gumbious
+# B2 at Map_Start ($3C, $44) (8 px units; the cell under the leader is two rows lower).
+LOADER_REDIRECTS = {("gumbious_entrance", "EventFlag_DarkForce2"): ("gumbious_b2", (0x3C, 0x44))}
 
 
 def layout_swaps(asm: list[str], flags: dict) -> dict[str, list[tuple[str, str, int]]]:
@@ -920,6 +926,16 @@ def main() -> int:
 							doors.append([x, y])
 			for tile, cells in changed.items():
 				a.changes.append({"flag": flags[flag], "tile": tile, "cells": cells})
+			# Door cells the patch keeps beside floor it opens (Gumbious's crater after Dark Force 2).
+			opened = {tuple(c) for t, cells in changed.items() if t != "#" for c in cells}
+			opened |= {tuple(c) for c in doors if a.codes[c[1]][c[0]] == CODE_MAP_CHANGE}
+			for cx, cy, chunk in writes:
+				for dy in (0, 1):
+					for dx in (0, 1):
+						x, y = cx * 2 + dx, cy * 2 + dy
+						if a.codes[y][x] == CODE_MAP_CHANGE == chunk_code(table, chunk, dx, dy) and any(
+								n in opened for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))):
+							a.kept_doors.append(((x, y), flag))
 			if doors:
 				appears = a.codes[doors[0][1]][doors[0][0]] != CODE_MAP_CHANGE
 				for x, y in doors:
@@ -1249,6 +1265,7 @@ def main() -> int:
 				e["cells"] = [c for c in e["all_cells"] if c in reached]
 
 	ins = entrances()
+	redirects: list = []
 	for a in areas.values():
 		ports = set(a.port_markers.values())
 		for c in sorted(ins[a.map_id] - ports, key=lambda c: (c[1], c[0])):
@@ -1264,6 +1281,17 @@ def main() -> int:
 		for e in a.edge_exits:
 			if not e["cells"] and e["all_cells"]:
 				report["dropped"].append(f"{a.id} edge exit to {e['to'].id}: none of its {len(e['all_cells'])} cells can be walked to")
+		# A door the patch shrinks to the cells it keeps stays a way in (its gates dropped); where the loader then
+		# sends the party elsewhere, the destination gets a load hook that warps there.
+		for c, flag in a.kept_doors:
+			door = next((e for e in a.door_exits if c in e["all_cells"]), None)
+			if door is None:
+				continue
+			for cell in door["all_cells"]:
+				a.exit_gates.pop(cell, None)
+			if (door["to"].id, flag) in LOADER_REDIRECTS and (door["to"], flag) not in {(r[0], r[3]) for r in redirects}:
+				target, (x8, y8) = LOADER_REDIRECTS[(door["to"].id, flag)]
+				redirects.append((door["to"], next(t for t in areas.values() if t.id == target), (x8 // 2, y8 // 2 + 2), flag))
 
 	# Regions follow exits from the world maps; a town entered straight from one lands at that door's marker.
 	region_of: dict[int, str] = {}
@@ -1368,6 +1396,11 @@ def main() -> int:
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c)))))
 		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"])
 	events = []
+	for base, target, cell, flag in redirects:
+		event = f"map.redirect.{base.id}"
+		base.hooks.append({"id": f"redirect_{target.id}", "trigger": "load", "event": event, "require_flag": flags[flag]})
+		events.append(f"# Entering {base.name} lands in {target.name} once {flag} is set (AdjustGumbiousMap).\nevent {event} unskippable\n\twarp {target.id} {marker_name(cell)}\nend\n")
+		target.warp_targets.add(cell)
 	for base, variant, flag, at, routine in variant_hooks:
 		event = f"map.variant.{variant.id}"
 		base.hooks.append({"id": f"variant_{variant.id}", "trigger": "load", "event": event, "require_flag": flag})
