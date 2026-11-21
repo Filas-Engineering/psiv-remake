@@ -430,10 +430,9 @@ def convert_effect(row, source):
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
 		# A physical row reads the target's property for its element byte (loc_659E); $10 and up is the user's
-		# weapon element (loc_26DA), which core's skills cannot read. An enemy's physical-element hit is written
-		# without an element: every character's physical property is 2 (neutral_affinity) and Defend sets it to 1
-		# (defend_affinity), which core gives to hits without an element alone.
-		if physical and element(row["element"]) and not (source == "enemy" and row["element"] == PHYSICAL):
+		# weapon element (loc_26DA), which core's skills cannot read. An enemy's physical-element hit keeps its
+		# element, so a vehicle's physical property 1 halves it (change 42 for Defend).
+		if physical and element(row["element"]):
 			effect["element"] = element(row["element"])
 		if not combo:
 			effect["power"] = power if physical else max(1, power)
@@ -586,10 +585,12 @@ class Converter:
 			# bits; Battle_AndroidRecover stands a fallen android up with 1 HP after a win or an escape.
 			# Battle_CalculateDamage multiplies by the property and divides by 4, so affinities at 50 x property
 			# over 200; ability resistance stat 7 (every elemental damage row) is the target's magic defense.
-			# loc_B62A sets the ambush bit on every enemy after an Enemy first opening.
+			# loc_B62A sets the ambush bit on every enemy after an Enemy first opening. Character_Defend sets only the
+			# physical property to 1, and every enemy physical hit carries that element, so Defend holds elemental hits
+			# at defend_affinity; it also halves the other elements, which the ROM does not (change 42).
 			"rules.json": {"ambush_opening": "enemy_first", "surprise_rounds": 1, "rest_revives": True, "machine_recover_hp": 1,
 				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
-				"magic_defense": True, "elements": PROPERTIES},
+				"defend_elemental": True, "magic_defense": True, "elements": PROPERTIES},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -731,9 +732,8 @@ class Converter:
 			stats = {k: v for k, v in bonus.items() if v}
 			if stats:
 				entry["stats"] = stats
-			# A physical armor element is left out: enemies' physical hits are written without an element (Defend's
-			# affinity), and Battle_RestoreStatsAtTurnEnd copies the innate physical property back over the armor's
-			# 1 when the first round ends.
+			# A physical armor element is left out: Battle_RestoreStatsAtTurnEnd copies the innate physical property
+			# back over the armor's 1 when the first round ends.
 			if entry["slot"] in ARMOR_SLOTS and element(item["attack_element"]) and item["attack_element"] != PHYSICAL:
 				percent = self.armor_percent(users, item["attack_element"])
 				if percent != 100:
@@ -862,6 +862,8 @@ class Converter:
 				"basic_attack": "vehicle_attack", "abilities": abilities}
 			if affinities(vehicle["props"]):
 				entry["affinities"] = affinities(vehicle["props"])
+			# The status rolls read the vehicle's properties as they read a character's.
+			entry["status_resist"] = status_resist(vehicle["props"], self.status_props["party"])
 			vehicles.append(entry)
 		return {"characters": characters, "vehicles": vehicles, "lineup": ["chaz", "alys"], "inventory": {}}
 
@@ -993,9 +995,8 @@ class Converter:
 				"basic_attack": attack}
 			if enemy["magic_defense"]:
 				entry["stats"]["magic_defense"] = enemy["magic_defense"]
-			if element(enemy["attack_element"]) and enemy["attack_element"] != PHYSICAL:
-				# Record byte 2: the basic attack reads the target's property for it (energy, electric); a physical
-				# one is a hit without an element, which Defend quarters (see convert_effect).
+			if element(enemy["attack_element"]):
+				# Record byte 2: the basic attack reads the target's property for it (physical, energy, electric).
 				entry["attack_element"] = element(enemy["attack_element"])
 			if abilities:
 				entry["abilities"] = abilities
