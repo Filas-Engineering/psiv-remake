@@ -11,6 +11,7 @@ Reads the decompressed US dialogue trees of the dump and writes, to --out
 
 	en.strings      dialogue, party talk, speaker names and the yes/no answers
 	en.json         the source-language text table
+	ui.json         the sample's ui.* menu words the cartridge's windows name (with --disasm)
 	keymap.json     original tree and message index -> string keys and logic
 	delivery/       the same text as a tools/text delivery, one file per tree
 	delivery_ja/    the Japanese reference for it (with --retranslation)
@@ -658,6 +659,72 @@ def glossary_rows(names_path, problems):
 	return rows
 
 
+# The window words of the English cartridge the sample's ui.* keys stand for: (label, string index, template).
+# The strings are the labels' dc.b text, read with the menu options off (vwf_menu*: the retranslation's
+# proportional menus), as the cartridge assembles them; a leading cursor cell ($67) and padding are dropped.
+UI_WORDS = {
+	"ui.menu.tab.items": ("WinTiles_ItemString", 0, "{}"),
+	"ui.menu.tab.equip": ("loc_2AA0B2", 0, "{}"),
+	"ui.menu.tab.status": ("loc_2AA3B4", 0, "{}"),
+	"ui.menu.tab.order": ("WinTiles_OrderString", 0, "{}"),
+	"ui.menu.tab.macros": ("WinTiles_MACROString", 0, "{}"),
+	"ui.confirm.yes": ("loc_2AA126", 0, "{}"),
+	"ui.confirm.no": ("loc_2AA126", 1, "{}"),
+	"ui.common.money": ("WinTiles_Meseta", 0, "{{0}} {}"),
+	"ui.status.exp": ("loc_2AA422", 0, "{} {{0}}"),
+	"ui.stat.strength": ("loc_2AA3E6", 0, "{}"),
+	"ui.stat.mental": ("loc_2AA3E6", 1, "{}"),
+	"ui.stat.agility": ("loc_2AA3E6", 2, "{}"),
+	"ui.stat.dexterity": ("loc_2AA3E6", 3, "{}"),
+	"ui.battle.command.item": ("WinTiles_MainOptions", 0, "{}"),
+	"ui.battle.command.technique": ("WinTiles_MainOptions", 1, "{}"),
+	"ui.battle.command.skill": ("WinTiles_MainOptions", 2, "{}"),
+	"ui.battle.command.attack": ("loc_27E756", 0, "{}"),
+	"ui.battle.command.escape": ("loc_27E75E", 2, "{}"),
+}
+
+
+def label_strings(disasm):
+	"""Each label's dc.b strings in order, as the cartridge assembles them (the vwf_menu options off)."""
+	options = {}
+	for line in (disasm / "ps4.options.asm").read_text(encoding="latin-1").splitlines():
+		m = re.match(r"^(\w+)\s*=\s*(\d+)", line)
+		if m:
+			options[m.group(1)] = 0 if m.group(1).startswith("vwf_") else int(m.group(2))
+	out, label, stack = defaultdict(list), None, []
+	for raw in (disasm / "ps4.asm").read_text(encoding="latin-1").splitlines():
+		text = raw.split(";", 1)[0].rstrip()
+		word = text.split(None, 1)
+		if word and text[0].isspace() and word[0].lower() in ("if", "else", "endif"):
+			if word[0].lower() == "if":
+				m = re.fullmatch(r"(\w+)\s*=\s*(\d+)", word[1].strip()) if len(word) > 1 else None
+				stack.append(bool(m) and options.get(m.group(1), -1) == int(m.group(2)) if m and m.group(1) in options else True)
+			elif word[0].lower() == "else" and stack:
+				stack[-1] = not stack[-1]
+			elif stack:
+				stack.pop()
+			continue
+		if not all(stack):
+			continue
+		m = re.match(r"^([A-Za-z_]\w*):", text)
+		if m:
+			label = m.group(1)
+			continue
+		if label and word and word[0] == "dc.b":
+			out[label] += re.findall(r'"([^"]*)"', text)
+	return out
+
+
+def ui_words(disasm):
+	strings = label_strings(disasm)
+	words = {}
+	for key, (label, index, template) in UI_WORDS.items():
+		found = strings.get(label, [])
+		if index < len(found) and found[index].strip(" :"):
+			words[key] = template.format(found[index].strip(" :"))
+	return words
+
+
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
 	ap.add_argument("--dump", required=True, type=Path, help="psiv-dump out/handoff folder")
@@ -843,6 +910,9 @@ def main():
 	base = load_json(args.base_text)["text"]
 	table = {k: v for k, v in base.items() if k.startswith("game.")}
 	(args.out / "en.json").write_text(json.dumps({"text": table}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+	# ui.json: the sample's menu words that the cartridge's windows name.
+	if args.disasm:
+		(args.out / "ui.json").write_text(json.dumps({"text": ui_words(args.disasm)}, indent="\t") + "\n", encoding="utf-8")
 
 	# tools/text delivery
 	for folder, recs_by_tree in (("delivery", deliveries), ("delivery_ja", deliveries_ja)):

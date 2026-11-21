@@ -93,6 +93,9 @@ def base_game(battle_game, dest):
 	# still gives every key the game and the sample ask for.
 	text = load(REPO / "game" / "data" / "text" / "en.json")["text"]
 	text.update(load(battle_game / "text" / "en.json")["text"])
+	# The menu words the original's windows name (convert_text.py's ui.json) replace the placeholder's.
+	if (OUT / "text" / "ui.json").exists():
+		text.update(load(OUT / "text" / "ui.json")["text"])
 	keep = {k: v for k, v in text.items() if k.startswith(("game.", "ui.")) and not k.startswith("ui.track.")}
 	# The element names are the battle import's (its declared elements and the built-in ones).
 	keep.update({k: v for k, v in load(battle_game / "text" / "en.json")["text"].items() if k.startswith("name.element.")})
