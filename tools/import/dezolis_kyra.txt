@@ -120,6 +120,9 @@ autobattle random
 walk 186 13
 fight flee
 autobattle on
+menu
+macro delete flee
+close
 status
 walk 186 20
 status
