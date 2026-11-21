@@ -63,7 +63,7 @@ game/build/game_cli --check SP/full
 | Map variants the loader swaps in: Reshel 1 as Reshel 3 after `DarkForce3Defeated`, else as Reshel 2 after `DarkForce2` (`AdjustReshelMap`); Mile as Mile Dead after `Reunion` (`AdjustMileMap`) | load hooks in the base map, in the loader's order, with `require_flag`, running `map.variant.<variant>`: a warp to the variant's marker on the cell the world map's door leads to |
 | Objects (NPCs) with a message in the map's dialogue tree | interact hook `npc_<n>` on the object's cell, else on a counter cell beside it (collision $B, $C: talking across a counter) |
 | Interaction areas that show a message, run an event, start a battle or set a flag | interact hook `spot_<n>` on a cell of the trigger's box, walls first (signs), with the area's flag as `block_flag` (story, temp or chest flag, named as `convert_events.py` names them) |
-| Map type | `kind`: Motavia, Dezolis and Rykros `field`; random battles on `dungeon`; else `town` |
+| Map type | `kind`: Motavia, Dezolis and Rykros `field`; random battles or an Escapipe exit in the header (`Dungeon_Teleport_Index`) `dungeon`; else `town` |
 | World map a map is reached from | `region` (`motavia` or `dezolis`) |
 | Door of a world map into a town | the town's `arrival` |
 | Treasure chests | `chests`: item (by `--core` name, else the snake_case `ItemID` name; ids $7D and up are items, below equipment), or money `item_id × 100`; flag `chest.<hex>` |
