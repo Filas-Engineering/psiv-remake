@@ -253,12 +253,55 @@ def split_args(text):
 	return args
 
 
+def asm_options(path):
+	"""The build options of ps4.options.asm (revision 1 is the English cartridge)."""
+	options = {}
+	for line in path.read_text(encoding="latin-1").splitlines():
+		m = re.match(r"^(\w+)\s*=\s*(\d+)", line)
+		if m:
+			options[m.group(1)] = int(m.group(2))
+	return options
+
+
+def asm_condition(text, options):
+	"""An if/elseif condition on the build options; anything else (the size checks on *) holds."""
+	expr = text.replace("<>", "!=").replace("||", " or ").replace("&&", " and ")
+	expr = re.sub(r"(?<![<>!=])=(?!=)", "==", expr)
+	names = set(re.findall(r"[A-Za-z_]\w*", expr)) - {"or", "and"}
+	if not names or not names <= options.keys() or re.search(r"[*$]", expr):
+		return True
+	return bool(eval(expr, {"__builtins__": {}}, dict(options)))
+
+
 class Asm:
 	def __init__(self, path):
 		self.lines = []
 		self.labels = {}
+		options = asm_options(path.parent / "ps4.options.asm")
+		# Conditional assembly: (this branch assembles, an earlier branch did) per open if.
+		stack = []
 		for no, raw in enumerate(path.read_text(encoding="latin-1").splitlines()):
 			text = raw.split(";", 1)[0].rstrip()
+			word = text.split(None, 1)
+			directive = word[0].lower() if word and text[0].isspace() else None
+			if directive in ("if", "elseif", "else", "endif"):
+				outer = all(on for on, _ in stack[:-1]) if directive != "if" else all(on for on, _ in stack)
+				cond = word[1] if len(word) > 1 else ""
+				if directive == "if":
+					on = outer and asm_condition(cond, options)
+					stack.append((on, on))
+				elif directive == "elseif":
+					_, taken = stack[-1]
+					on = outer and not taken and asm_condition(cond, options)
+					stack[-1] = (on, taken or on)
+				elif directive == "else":
+					_, taken = stack[-1]
+					stack[-1] = (outer and not taken, True)
+				else:
+					stack.pop()
+				continue
+			if not all(on for on, _ in stack):
+				continue
 			m = re.match(r"^([A-Za-z_.][\w.]*|[+\-/]+):?\s*(.*)$", text) if text and not text[0].isspace() else None
 			label, rest = (m.group(1), m.group(2)) if m else (None, text.strip())
 			if label is not None and not label.startswith(("+", "-", "/")) and not text.split()[0].endswith(":") and rest:
@@ -412,6 +455,7 @@ class Names:
 		self.audio = set()
 		self.actors = set()
 		self.vehicles = set()
+		self.abilities = {}
 
 	def flag(self, prefix, value):
 		"""A flag of the event (EventFlag_), chest (ChestFlag_) or temporary (TempEveFlag_) set."""
@@ -437,6 +481,14 @@ class Names:
 		if not sym:
 			return None, str(value)
 		return self.core_items.get(norm(sym.split("_", 1)[1])), sym
+
+	def ability(self, value):
+		"""The core ability of a TechID_ or SkillID_ constant."""
+		for prefix, kind in (("TechID_", "technique"), ("SkillID_", "skill")):
+			sym = self.const.name(prefix, value)
+			if sym:
+				return self.abilities.get((kind, norm(sym.split("_", 1)[1]))), sym
+		return None, str(value)
 
 	def character(self, value):
 		n = self.const.num(value)
@@ -764,6 +816,9 @@ class Translator:
 				st["a0"] = ("free", None)
 			elif stats_of and stats_of.group(1).lower() in CHARACTERS:
 				st["a0"] = ("char", stats_of.group(1).lower())
+			elif stats_of and stats_of.group(1) == "Character":
+				# Character_Stats is the first record, Chaz's.
+				st["a0"] = ("char", CHARACTERS[0])
 		st["cc"] = None
 		st["cc_text"] = ln.text
 
@@ -779,9 +834,17 @@ class Translator:
 				sc.add("cmd", "music stop")
 			else:
 				self.note(sc, "audio", f"sound {src}")
-			if "Saved_Sound_Index" in dst:
+			if re.search(r"\(Saved_Sound_Index\)", dst):
+				# The track the map plays from now on, after battles and menus, until the next map loads.
 				sc.items.pop()
-				self.note(sc, "audio", f"the area's music becomes {src}")
+				if kind == "music":
+					sc.add("cmd", f"music area {audio}")
+					self.stats["area music changes"] += 1
+				else:
+					self.note(sc, "audio", f"the area's music becomes {src}")
+			elif "Saved_Sound_Index" in dst:
+				# The battle sound effects' slots (Saved_Sound_Index_2 to _4).
+				sc.items.pop()
 			return
 		if "Event_Battle_Index" in dst:
 			st["battle"] = self.names.const.num(value)
@@ -807,6 +870,16 @@ class Translator:
 			return
 		if "Current_Party_Slot" in dst:
 			self.party_slots(sc, st, src, dst, ln)
+			return
+		if re.match(r"#(TechID|SkillID)_", src) and re.match(r"(techs|skills)\+\d+\(a0\)", dst) and st["a0"] \
+			and st["a0"][0] == "char":
+			# An ability the event writes into a character's technique or skill slots (Megid, Phonon, Wren's skills).
+			ability, sym = self.names.ability(value)
+			if ability:
+				sc.add("cmd", f"learn {st['a0'][1]} {ability}")
+				self.stats["abilities taught"] += 1
+			else:
+				self.note(sc, "ability", f"{sym} written to {st['a0'][1]}'s {dst}: no such ability in the battle import")
 			return
 		if "ItemID_" in src and ("(a0)" in dst) and st["a0"] and st["a0"][0] == "char":
 			# Equipment the event puts on a character. No script command equips; the piece goes to the bag.
@@ -1629,6 +1702,10 @@ def main():
 	encounters = {e["id"] for e in load_json(args.core / "enemies.json")["encounters"]}
 	areas = Areas(args.areas, handoff)
 	names = Names(const, core_items, areas, encounters)
+	# Techniques and skills by name and kind, for the abilities events write into a character's slots.
+	for a in load_json(args.core / "abilities.json")["abilities"]:
+		if a["kind"] in ("technique", "skill"):
+			names.abilities.setdefault((a["kind"], norm(a["name"])), a["id"])
 
 	# Handler tables.
 	event_ptrs = asm.table("EventPtrs", "dc")
