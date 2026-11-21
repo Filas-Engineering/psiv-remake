@@ -10,7 +10,7 @@ Python 3.10 or later, standard library only. The output stays in `source-materia
 python3 -I tools/import/convert_assets.py \
 	--dump ~/opencode/psiv-dump --disasm PATH/ps4disasm --rom ROM \
 	[--data source-material/import/game_full] [--areas source-material/import/areas] [--ui source-material/import/ui] \
-	[-o source-material/import/assets] [--jobs N] [--only maps,people,figures,backdrops,ui]
+	[-o source-material/import/assets] [--jobs N] [--only maps,people,figures,backdrops,ui,pictures]
 cd bindings
 dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/game_full --check-assets --assets ../source-material/import/assets_full
 ```
@@ -32,19 +32,23 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 | `objects`: chests (144 on 32 sheets) | `LoadTreasureChests` | Real closed and open chest, 16x24 open chest whole |
 | `objects`: animated tiles (236 cells, 7 areas) | `TileAnimJmpTbl`, `loc_5175E` | Real: the flames of Kadary and Jut churches and Gumbious, frame for frame |
 | `characters` (33: 11 party, 22 actors) | Field sprite art and mappings | Real; walk cycle per facing |
-| `characters`, object actors (`obj.AREA.N`) | Each map object's art, routine mappings and map palette | Real (738 map objects with a picture, 105 sheets), party members on the party's sheets, the 52 elevators drawn as nothing (below) |
-| `portraits` (33) | Dialogue portrait art | Real, 48x48, field palette |
+| `characters`, object actors (`obj.AREA.N`) | Each map object's art, routine mappings and map palette | Real (738 map objects with a picture), every facing as drawn and `facing.start` the one the map places it with; party members on the party's sheets, the 52 elevators drawn as nothing (below) |
+| `portraits` (33, and 8 keepers) | Dialogue portrait art, the shop window's keepers | Real, 48x48, field palette; Xe-A-Thoul's second portrait as his expression `2` |
+| `keepers` (68), `objects`: keepers (52) | `ShopPortraitGroupsPtrs`, `areas/meta/keepers.json` | Real: each shop's and inn's portrait; the keepers that are no actor stand behind their counter as objects |
 | `figures`, party (11, back and side) | Battle plane maps and art | Real, at the ROM's resolution, natural size |
 | `figures`, enemies (153) | Enemy graphics table, piece animations, palette table | Real, idle animation and palette cycling, natural size |
 | `figures`, vehicles (3) | | Clear: the original shows the cockpit instead |
-| `battle_figures` | | `reference_height` 224 (3x), no shadows |
+| `battle_figures` | | `reference_height` 224 (1x at 320x224), no shadows |
 | `vehicles` (3) | Vehicle field art | Real, per facing |
-| `vehicle_overlays` (3) | `loc_740E` cockpits | Real |
-| `backdrops` (184: 3 kinds, 2 terrains, 152 areas, 27 bosses) | `BattleBGArtPtrs` | Real, cut to the stage's shape at 3x |
-| `ui.frame`, `ui.panel_frames`, `ui.cursor` | `Window_Draw` tiles, `FieldObj_RedCursor` | Real |
+| `vehicle_overlays` (3) | `loc_740E` cockpits | Real, 320x224 |
+| `backdrops` (188: 3 kinds, 2 terrains, 4 named, 151 areas, 1 flag, 27 bosses), `backdrop_maps` (1) | `BattleBGArtPtrs`, `MotaBattleBGIndexes` | Real, the screen's plane B with the shake's margin (336x232); Motavia's ground per cell, Dezolis's after Dark Force 2 |
+| `ui.frame`, `ui.battle_frame`, `ui.panel_frames`, `ui.cursor` | `Window_Draw` tiles, `FieldObj_RedCursor` | Real, at 1x |
+| `title_art` | Title planes B and A, `Pal_TitleScreen` | Real: background and logo (the PS title with "The end of the millennium"); traveler and creature clear (the title has none) |
+| `command_icons` (7) | `loc_771C` icons | Real: the command window's five; a combination the technique's, escape the "?" |
+| `pictures` (163) | `PanelPtrs`, the text's `{panel:N}` | Real: the story panels up at each `{panel:N}`, whole-screen, clear where the field shows |
 | `ui/` pictures for `convert_ui.py`'s layouts | Battle window frame, option slot, can-equip mark, panel divider, title background, battle command icons, panel marks and command cursor | Real |
 | `ui.bar_track`, `ui.bar_fill` | | Clear: the original shows numbers only |
-| `bitmap_fonts` (dialogue, menu, battle numbers) | `Art_DialogueFont`, `ArtNem_Font` | Real; 11 menu and 1 dialogue glyphs the original lacks drawn in its style |
+| `bitmap_fonts` (dialogue, menu, battle numbers) | `Art_DialogueFont`, `ArtNem_Font` | Real, 1x for text of size 8; 11 menu and 1 dialogue glyphs the original lacks drawn in its style |
 | `sprites` | | Shadow and bubble clear (the original has neither); pointer the scroll arrow |
 | `field_enemies`, `effects`, `status_icons` | | Generated (the original has no field enemies; effects need an interpreter, below) |
 
@@ -78,14 +82,29 @@ The map import stands each visible map object on its talk point as the nameless 
 
 ### Battle backdrops
 
-`Battle_SetupBackground`: the row of `BattleBGArtPtrs` chosen by `Battle_BackgroundIndexes` (by map), `EventBattleBGIndexes` (the `boss_NN` encounters) and, on Motavia, `GetMotaBattleBGIndex` (the chunk under the leader). Each picture is cut to 427x160, the front stage's 1280x480 at 3x: the outdoor rows show more of their 64-column plane, the indoor ones repeat their 40 columns, and the flat ground under row 160 is left out (the sample draws the ground's lower part again below the stage). On Motavia the sea is under every water cell and the desert under the sand (`terrain` entries; only Motavia has sand and only a vehicle stands on water); its plain ground is desert, grass or beach by chunk (50, 30 and 20 %), which no key can say, so the desert stands. Dezolis's row 4 turns into row 5 after `EventFlag_DarkForce2`; only row 4 is used.
+`Battle_SetupBackground`: the row of `BattleBGArtPtrs` chosen by `Battle_BackgroundIndexes` (by map), `EventBattleBGIndexes` (the `boss_NN` encounters) and, on Motavia, `GetMotaBattleBGIndex`. Each picture is the battle's plane B as the screen shows it, unscrolled, with the front stage's margin: 336x232, the screen's 320x224 from (8, 8). The margin repeats the plane's columns (all 64 where the art fills them, the outdoor rows; else the 40 shown); under the plane's 24 rows plane B is clear, the backdrop color.
+
+* Motavia: `GetMotaBattleBGIndex` reads `MotaBattleBGIndexes` (a byte per chunk id, past its 42 entries too) at the chunk under the leader. `backdrop_maps/motavia.png` gives every cell (two a chunk of the static layout) its row among the four named backdrops `mota_desert`, `mota_beach`, `mota_grass`, `mota_sea`; the terrain entries stand for the rest.
+* Row 4 (Dezolis) is drawn as row 5 once `EventFlag_DarkForce2` is set: a `flag` entry (`story.dark_force2`) per area of row 4. An event battle on row 4 keeps it (encounters come first in the lookup).
 
 ### Window frame, cursor and fonts
 
 * `Window_Draw`: corner tile `$6E9`, top `$6EA`, side `$6F3`, fill `$680`, palette line 2: a 24x24 nine-slice with an 8 px border drawn at 3x, untinted. The cursor is window tile `$6E8` (the red box), the pointer the scroll arrow (`$7F6`, `$7F7`).
-* Dialogue font: `Art_DialogueFont`, 1 bit a pixel, 8x16, glyph n for text byte n (`script/charset.asm`), monospaced at 8, drawn at 3x (48 pixels a line, as the original's 224-line screen).
-* Menu font: `ArtNem_Font`, 8x8, text byte n is window tile `$680 + n` (the font at `$681`, the slash `$677` in the window tiles), monospaced at 8 as the original. `%()*+;>[\]_` and the dialogue's `\` are not in the original's fonts and are drawn in their style. HP and TP numbers use the font's bold digits (text bytes `$25`-`$2E`), money and experience the charset's thin ones (`$1B`-`$24`): `fonts/menu_numbers.png` is the menu font with the bold digits, the battle numbers' font, which `convert_ui.py`'s layouts switch to for HP and TP (at size 30, 3x with its scale of 0.8). Both fonts draw at 3x for text of size 20 (scales 1.2 and 2.4), the size every text of `convert_ui.py`'s layouts uses; the sample's own 16-pixel text snaps to 2x, battle numbers to 3x and 4x.
+* Dialogue font: `Art_DialogueFont`, 1 bit a pixel, 8x16, glyph n for text byte n (`script/charset.asm`), monospaced at 8, drawn at 1x for text of size 8 (scale 2 over its size 16).
+* Menu font: `ArtNem_Font`, 8x8, text byte n is window tile `$680 + n` (the font at `$681`, the slash `$677` in the window tiles), monospaced at 8 as the original. `%()*+;>[\]_` and the dialogue's `\` are not in the original's fonts and are drawn in their style. HP and TP numbers use the font's bold digits (text bytes `$25`-`$2E`), money and experience the charset's thin ones (`$1B`-`$24`): `fonts/menu_numbers.png` is the menu font with the bold digits, the battle numbers' font, which `convert_ui.py`'s layouts switch to for HP and TP. Every font draws at 1x for text of size 8 (scales 1, 2 and 1), the size every text of `convert_ui.py`'s layouts uses at 320x224.
 * For `convert_ui.py`'s layouts: `ui/frame_battle.png` (the frame on the battle's palette line 3, `loc_76A4`), `ui/slot.png` and `ui/slot_battle.png` (the empty option slot `$6E7` with its paper), `ui/mark.png` (`$6E6` flipped, the can-equip and comparison arrow), `ui/divider_battle.png` (the party panel's divider, `$6F4` and `$6F5`, in the middle of a 24x24 nine-slice) `ui/battle_NAME.png` (loc_771C's 16x16 icons on the battle's palette line 3, art `loc_27D860` at tile `$15E`: `none`, the panel's "?", the command window's `attack`, `technique`, `skill`, `item`, `defend`, the panel's `paralyzed`, `asleep`, `fallen` and `empty`; and `cursor`, `Mappings_ComdCursor`'s first frame from `loc_27DA70` at `$17C`) and `ui/title.png` (the title's plane B once its side wipe has run, `loc_426E0`: `MapEni_TitleBGLeftPart`, `MapEni_TitleBarBGBottomPart` and `MapEni_TitleBGRightPart` from tile `$60E3` over `ArtNem_TitleBackground`, palette `Pal_TitleScreen`).
+
+### Title art
+
+`title_art.background` is `ui/title.png` (plane B, above). `logo` is plane A once the title has faded in (`loc_427DA`): `MapEni_TitlePSTitle` at cell (11, 3), 17x13, on `ArtNem_TitlePSTitle` from tile `$10`, and `MapEni_TitleTheEndOfTheMillennium` at (5, 17), 29x3, on its art from tile `$92`, palette `Pal_TitleScreen`, cut to (40, 24) 232x136; it matches the capture's start screen pixel for pixel. The original's title has no traveler or creature: both are a clear frame. `reference_height` 224 draws them at 1x.
+
+### Story panels (`pictures`)
+
+`TextAction_LoadPanel` (`{panel:N}`): `Panel_Create` loads the panel's Nemesis art at its VRAM tile (unless `$FFFF`), copies each layer's 16 colors into its base word's palette line and draws its Enigma map at its screen cell, layer 1 into plane A and layer 2 into plane B, over what is there; `{panel_hide}` puts back what the last panel covered, `{panel_clear}` and the end of the message every panel (`PanelPtrs`, 30-byte entries, part `N >> 6`, entry `N & $3F`). The converter plays the text's tags in order (`text/en.strings`, one message per `dlg.tXX.NNN`), VRAM and palette lines carrying on as the art loads in the game, and writes, at each panel's first `{panel:N}`, the screen as the panels up then make it: `pictures/panel_N.png`, 320x224, clear where the field shows. `pictures/panel_values.json` maps each `N` to its picture for `convert_ui.py`'s tag table. Two panels shown again over other panels keep their first look.
+
+### Keepers
+
+`Win_ShopMain` loads the keeper's portrait from `ShopPortrGroup_Innkeepers` (inns) or `ShopPortrGroup_Shopkeepers` (shops, both types) by the shop's index, the number in the map import's point id (`AREA_inn_N`, `AREA_shop_N`): one of `Shopkeeper 1`-`7` and the baker. `keepers` must name a portrait the game data knows and the data has no `presentation.portraits`, so each of the 8 portraits goes under a nameless actor's id (no line names one as a speaker). The keepers that are not actors (`areas/meta/keepers.json`, the playthrough's: the object behind each counter) stand on their cell as `objects`, their placed facing's first frame on whole cells.
 
 ### Decoders
 
@@ -93,14 +112,13 @@ psiv-dump's `nemesis.py` fails on blocks whose longest code is under 6 bits, and
 
 ## Changes the manifest or the sample needs
 
-Covered by the manifest now (the converter writes them): whole-area maps and their above layer, figure scale and natural size, per-object pictures and objects of any size, tile animation, no wall shadows or foam, backdrops by terrain, the vehicle cockpit and bitmap fonts. Still open:
+Covered by the manifest now (the converter writes them): whole-area maps and their above layer, figure scale and natural size, per-object pictures and objects of any size, tile animation, no wall shadows or foam, backdrops by terrain, by Motavia's cell and by flag, the vehicle cockpit, bitmap fonts, an actor's resting facing, portrait expressions, title art, story panels and keepers. Still open:
 
-1. **Backdrops by cell.** Motavia's backdrop follows the chunk under the party (desert, grass, beach, sea). A backdrop keyed by area and a cell picture (`{"area": "motavia", "cells": "backdrops/motavia_cells.png", "colors": {"#rrggbb": "backdrops/00_MotaDesert.png", ...}}`), or by area and terrain, would carry it. Dezolis's backdrop after `story.dark_force_2` needs an `area` entry that takes a flag.
-2. **An actor's resting facing.** A `facing` on a `characters` entry (the facing an actor rests in until a script turns it) would let object actors keep honest sheets; the converter now puts the placed facing's frames under south.
-3. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` and the presentation table stay generated; enemies have no `defeat` frames in the original (they flash out), so none is written.
-4. **Status icons.** The original marks statuses by recoloring the member's name (poison, paralysis or sleep, death) and by icons 6 to 8 in the command slot. The icons are in `ui/` (`battle_paralyzed.png`, `battle_asleep.png`, `battle_fallen.png`); the layouts show the fallen one, and the others need the battle screen to say a member is paralyzed or asleep.
-5. **Party extra field poses and portraits by expression.** Dorin's chair, Holt petrified and a second Xe-A-Thoul portrait need `poses` entries tied to the script animations that play them.
+1. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` and the presentation table stay generated; enemies have no `defeat` frames in the original (they flash out), so none is written.
+2. **Party extra field poses.** Dorin's chair and Holt petrified need `poses` entries tied to the script animations that play them.
+3. **Keeper portraits by their own id.** `presentation.portraits` ids for the 7 shopkeepers and the baker in the game data would let `keepers` name them instead of borrowing nameless actors' ids.
+4. **The text's portrait id `xe_a_thoul_2`** should be `{portrait:xe_a_thoul:2}` (the expression the manifest gives).
 
 ## Validation
 
-`--check-assets` on this directory against `game_full`: `OK: no problems.` (356 tilesets, 700 characters, 33 portraits, 181 figures, 3 vehicles, 184 backdrops, 356 area pictures, 380 objects, 3 vehicle overlays, 3 bitmap fonts, 29 layout files); on `assets_full` (merged with the audio import's) only the audio manifest's music ids are reported. The field probes read `fieldpicture piata above patched 0 tiled 0` and `fieldlook shadows off foam off`, and Jut church's animated cells in `objects`. Window screenshots are in `source-material/import/previews/assets/`. No capture of the running original exists on this machine; `ui/reference/` (reconstructed from the extracted layout) and the map pictures are what the screens are compared with.
+`--check-assets` on `assets_full` against a frozen `game_full` on the sample of `787881e`: 356 tilesets, 700 characters, 42 portraits, 181 figures, 3 vehicles, 188 backdrops, 356 area pictures, 432 objects, 3 vehicle overlays, 3 bitmap fonts, 1 backdrop map, title art, 7 command icons, 163 pictures, 68 keepers and 29 layout files (320x224); the only problems are 25 music ids of the audio manifest the game data does not play. Comparisons with the original's captures are in `source-material/import/previews/ui/` ([UI.md](UI.md)).

@@ -102,3 +102,53 @@ One correction to the research is applied: the red cursor and the scroll arrow s
 No Mega Drive emulator is installed on this machine, and the retranslation project's BlastEm harness needs BlastEm. PSIV Recomp's headless renderer would need its listing, the `asl` assembler and third-party sources that are not present. So no frame of the running game was captured, and the layout rests on code reading.
 
 `--reference` composes four screens from the extracted data instead: the field menu (options, meseta box, party panel for five), the dialogue box with the field portrait box, the text area outline, the page arrow and the yes/no window, the battle screen (party panel with its dividers and HP/TP labels, main options, the slot 0 command window, and outlines at the four-enemy x positions), and the title menu. They draw the real frame tiles, font and palettes at the extracted rectangles. Use them to check rectangles and text anchors against the original; they are not captures, and they show no field or battle art. To validate against the real game, capture the same screens in an emulator and compare.
+
+## Layouts for the sample (`convert_ui.py`)
+
+`convert_ui.py` writes the sample's layout files ([`docs/ui-layout.md`](../../docs/ui-layout.md)) from `original-ui.json` into an asset directory's `ui/`, next to what `convert_assets.py` puts there (the field and battle frames, the option slot, the can-equip mark, the battle panel's divider and icons, the title art, the story panels and their value map `pictures/panel_values.json`) and the fonts' scales it sets.
+
+```bash
+cd bindings && dotnet run --project monogame/Psiv.Sample -- --export-placeholders /tmp/builtin
+python3 -I tools/import/convert_ui.py --builtin /tmp/builtin [--ui source-material/import/ui] [--audio source-material/import/audio] [-o source-material/import/assets] [--scale 1]
+```
+
+* The logical screen is the original's 320x224 (times `--scale`, 1 by default), integer scaling, point filter: the sample shows it at any whole multiple of the window (3x at 960x672). The styles' `params` set the field's cell to the original's 16 pixels and its shake to 3; every coordinate is the original's pixel.
+* Every text is size 8 in the dialogue (8x16) or menu (8x8) font, which `convert_assets.py`'s scales (2 and 1) draw one file pixel a pixel; HP and TP use the font's bold digits (the battle numbers role). Colors are the window palette on the DAC ladder; frames are `ui/frame.png` (field) and `ui/frame_battle.png` (battle) as nine-slices; options are the empty slot with the label two cells right and the red box over the chosen one, blinking with the cursor's 26-frame period.
+* Windows open and close as `Window_Draw` and `Battle_CreateWindow` do: from the middle, full height, two cells wider a frame (`grow_x`, 16-pixel steps); the place name shows at once. No screen dims the field (`backdrop_dim` 0) and no screen shows the sample's notices: the original has neither.
+* Title: the title art's background in the `scene` slot, the three-row menu window (`Other.$3`) paging with the cursor. The logo belongs to the start screen ("PRESS START BUTTON"), which the sample has not, so no window draws it.
+* Dialogue: the box at the bottom always (`box_h` 48, `box_margin` 16, `box_top` 160), the portrait window above it, the story panels as whole-screen pictures under the windows. Tags: `{sound:N}` and `{sound_alt:N}` play the cue the audio import gives that ROM sound (`values` from `catalog.json` and the audio manifest's cues); `{panel:N}` shows `convert_assets.py`'s picture of the panels up at that point (`values` from `panel_values.json`); `{panel_hide}`, `{panel_clear}` and `{panels_clear}` take the picture away; `{portrait_off}`, `{music}` and `{music_stop}` act; `{palette}`, `{fx:...}`, `{music_pause}` and `{music_resume}` are logged.
+* Field menu: the options and the meseta box (the money as the original's seven-digit number), and the party panel (`Menu.$2`: name, LV, HP and TP current/maximum per member, five rows each, the window as tall as the party). Shop and inn: the meseta box, the keeper's portrait (`Shop.$1`, from the assets' `keepers`).
+* Battle: plane B over the whole screen (`backdrop_h` 232 from 8 above), the enemy groups' name windows (`enemy_group_name.0` and `.1`) in place of the code's labels and with no HP bars, the figures on their sections' middles (`party_slot_N_x`, feet at the panel's top), the party panel with each member's chosen command as its icon (the assets' `command_icons`), "?" before, the paralyzed, asleep and fallen marks, and the status inks of `loc_7634` on name, labels and numbers (the `statuses` table, no status icons); the command window's five icons and cursor; the technique, skill and item windows by the chooser's slot, each its own width (96, 120, 112), four rows with their empty slots, the TP cost or the uses at the right; the results window's two lines (the outcome and the first line).
+* `--builtin` gives the five field menu pages the original has no screen for (`menu_macros`, `menu_combos`, `menu_quests`, `menu_codex`, `menu_log`): their built-in files go into one framed window. `options`, `controls` and `panels` are not written: the built-in files stand in, drawn with these styles at 1280x720 sizes.
+* Not in the files: the fine scroll of field windows (`cell x 8 - (camera & 7)`), and what the sample's screens give no field for (below).
+
+### What the sample cannot draw yet
+
+Measured against the captures (`capture/`, recipe states) with the window at 960x672, in Mega Drive levels (`source-material/import/previews/ui/`, `report.json`; `tools/diffui.py` makes them). Share of differing pixels, frame (the state's own field or battle behind) and windows, last round's 3x layouts then these:
+
+| Screen | Capture | Frame | Windows |
+| --- | --- | --- | --- |
+| Title menu | `title_menu_continue_b` | 6.4 to 0.8 % | menu 16.1 to 9.3 % (the sample's words) |
+| Battle command | `battle_command_bar_alys` | 47.1 to 4.9 % | group name 100 to 0 %, command 0 %, party panel 4.5 % |
+| Battle COMD/MACR/RUN | `battle_comd_macr_run_b` | 49.4 to 6.9 % | group name 100 to 0 %, options 4.0 % |
+| Battle technique list | `battle_tech_list_chaz` | 57.6 to 22.5 % | the list window stands by the chooser, who is another member in the sample's save |
+| Field menu, items | `menu_item` | 74.7 to 4.8 % | party panel 100 to 6.2 %, meseta 0.4 % |
+| Field menu, status | `menu_status` | 50.6 to 14.9 % | |
+| Field menu, order | `menu_order_b` | 75.7 to 10.4 % | |
+| Shop | `shop_stock`, `shop_buy_sell` | 61.6 to 4.0 %, 66.1 to 8.6 % | BUY/SELL 0 %, meseta 0.4 % |
+| Inn | `inn_yes_no` | 6.5 to 3.3 % | meseta 0 %, YES/NO 6.7 % (the sample's words) |
+| Town (Piata, at the capture's cell) | `piata_academy_exterior` | 4.9 to 0.3 % | |
+| World map (outside Piata) | `motavia_piata_outside` | 7.3 to 2.6 % | |
+| Battle result | `game_over_defeated` (a defeat) | 73.8 to 70.2 % | results 15.1 to 9.0 % |
+
+The dialogue box (24,160 272x48) and the meseta box are identical. What is left needs these sample, text or data changes:
+
+1. The front layout's step aside (`FrontMemberCenters`) lines the members up in marching order; with `party_slot_N_x` not rising with the place (the original's middle, left, right, far left, far right) the members right of the chooser are pushed further right while a command is chosen. It should order them by their place's x (or take a param that turns the step aside off).
+2. A tag value that names an action as well as an id: `{sound:N}` is a music track for N from $81 to $B4 and a stop for $FB to $FE (the cue action plays neither); `{music_pause}`, `{music_resume}`, `{palette}` and the three `{fx:...}` (Zio's red eyes, the sabotage alarm, Elsydeon breaking: palette effects) have no action.
+3. Pictures as a stack: the original shows several panels at once and `{panel_hide}` uncovers the one before; the sample shows one picture, so the converter draws each `{panel:N}` with the panels up then, and a hide clears it.
+4. A start screen on the title (the logo, "PRESS START BUTTON" and the copyright before the menu), as a field a layout can read.
+5. The results window's pages: the original shows two lines a page, waiting for a button; the sample gives every line at once.
+6. The enemies' status icons from the `statuses` table: the original shows none.
+7. The chosen command's index while its list is open (the original keeps the command window under it, the cursor on the command) and the acting member's slot for the action name window (`battle.action_name`, by party slot).
+8. The save page: the original's System menu (SAVE, MESSAGE, BTL SPD, BUTTONS) and three numbered slots; the sample's page lists eight named slots. The equip page opens on the member list, the original's on the stats and pieces.
+9. The text tables' `ui.` words in the original's (CONTINUE, START, ERASE DATA; YES, NO): the text import owns them.
