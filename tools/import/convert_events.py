@@ -47,8 +47,22 @@ UNKNOWN_FLAG = "import.unknown_condition"
 VEHICLES = {"LandRover": "land_rover", "IceDigger": "ice_digger", "HydroFoil": "hydrofoil"}
 VEHICLE_WORLDS = {"land_rover": "motavia", "ice_digger": "dezolis", "hydrofoil": "motavia"}
 VEHICLE_HOMES = {"motavia": "mota_spaceport", "dezolis": "dezo_spaceport"}
-# Terrain each vehicle crosses, for game.json's field rules: the converted maps have floor, wall and water only.
-VEHICLE_TERRAIN = {"land_rover": ["floor"], "ice_digger": ["floor"], "hydrofoil": ["water"]}
+# Field rules per vehicle (TileCollLandRoverPtrs, TileCollIceDiggerPtrs, TileCollHydrofoilPtrs): every vehicle
+# crosses collision 0 and sand ($A, soft ground), the Hydrofoil water (9), and the Ice Digger breaks ice blocks
+# ($B, a barrier) through TileColl_IceBlock, which changes only the loaded layout, so they are back on the next
+# entry. Each is called by its item, used from the menu outdoors.
+VEHICLE_FIELD = {
+	"land_rover": {"crosses": ["floor", "soft"]},
+	"ice_digger": {"crosses": ["floor", "soft"], "breaks": ["barrier"], "breaks_for_good": False},
+	"hydrofoil": {"crosses": ["floor", "soft", "water"]},
+}
+# Zio's first battle (event battle 4) ends on Zio's third turn (EnemyAttack_Zio3: Mag.Barrir, a scripted move,
+# then the end of the battle), not by either side falling: rounds the party survives before the scripted end.
+STORY_LOSSES = {4: 2}
+# Events that walk each party member to a seat from a table of characters and end at once when a member has no
+# seat (Event_GettingLandRover, loc_6E0D2: Chaz, Gryz, Rika and Demi): the scan's branches, up to the label the
+# scan leaves by, become a `party` test.
+PARTY_SCANS = {"Event_GettingLandRover": (["chaz", "gryz", "rika", "demi"], "l_loc_6defc")}
 
 # Interaction_DisplayDialogue (loc_58934): shared trees for interaction areas, by World_Index.
 WORLD_TREES = {"motavia": 28, "dezolis": 30}
@@ -432,7 +446,8 @@ class Names:
 		kind, rest = sym.split("_", 1)
 		if kind == "Sound":
 			return "stop", sym
-		audio = f"{'music' if kind == 'MusicID' else 'sfx'}.{snake(rest)}"
+		# Effects take no dot: the sample's GameData reads a script's audio id only up to one.
+		audio = f"music.{snake(rest)}" if kind == "MusicID" else f"sfx_{snake(rest)}"
 		self.audio.add(audio)
 		return ("music" if kind == "MusicID" else "sound"), audio
 
@@ -663,8 +678,17 @@ class Translator:
 		slots = st.get("slots", {})
 		if None in slots.values() and not all(n in slots for n in range(1, 6)):
 			self.note(sc, "party", f"party slots {sorted(n for n, c in slots.items() if c is None)} emptied: who leaves is known only when all five slots are written")
+		if label in PARTY_SCANS:
+			self.party_scan(sc, *PARTY_SCANS[label])
 		self.scripts[name] = sc
 		return sc
+
+	def party_scan(self, sc, seated, leave):
+		start = next(i for i, it in enumerate(sc.items) if it[0] == "note" and it[1] == "branch")
+		end = sc.items.index(("label", leave))
+		others = [c for c in CHARACTERS if c not in seated]
+		sc.items[start:end + 1] = [("block", [f"if {' or '.join(f'party {c}' for c in others)}", "\treturn", "end"])]
+		self.stats["party tests"] += 1
 
 	def step(self, sc, st, ln, i, lines, target_of, label_name):
 		op, args, regs = ln.op, ln.args, st["regs"]
@@ -825,6 +849,9 @@ class Translator:
 				sc.add("cmd", f"vehicle give {vehicle} {place[0]} {place[1]}")
 				self.stats["vehicle give"] += 1
 				self.names.vehicles.add(vehicle)
+				if item:
+					# The vehicle's item, which calls it (game.json call_item).
+					sc.add("cmd", f"give {item}")
 			else:
 				self.note(sc, "item", f"give {sym}: no marker on {VEHICLE_WORLDS[vehicle]} for the vehicle")
 		elif item:
@@ -843,7 +870,11 @@ class Translator:
 		if encounter not in self.names.encounters:
 			self.note(sc, "battle", f"event battle {n}: no encounter {encounter} in the battle import")
 			return
-		sc.add("block", [f"battle {encounter}", "win", "end"])
+		if n in STORY_LOSSES:
+			# Zio's first battle ends on his third turn whatever happens (EnemyAttack_Zio3); the story goes on.
+			sc.add("block", [f"battle {encounter} until survive {STORY_LOSSES[n]}", "win", "lose", "end"])
+		else:
+			sc.add("block", [f"battle {encounter}", "win", "end"])
 		self.stats["battle"] += 1
 
 	def warp(self, sc, st):
@@ -1031,13 +1062,18 @@ class Translator:
 			return  # the scan for a free inventory slot before a give
 		cond = None
 		if op != "bra":
+			item = self.names.item(cc[1])[0] if cc and cc[0] == "item" else None
 			if cc and cc[0] in ("flag", "answer") and op in ("bne", "beq"):
 				positive = (op == "bne") if cc[0] == "flag" else (op == "beq")
 				cond = cc[1] if positive else f"not {cc[1]}"
+			elif item and op in ("bne", "beq"):
+				# GetItem clears d0 (Z set) when the inventory holds the item.
+				cond = f"item {item}" if op == "beq" else f"not item {item}"
+				self.stats["item tests"] += 1
 			else:
 				why = st["cc_text"] or "an earlier instruction"
 				if cc and cc[0] == "item":
-					why = f"whether the party has {cc[1]} (no item test in scripts)"
+					why = f"whether the party has {cc[1]} (not in the battle import)"
 				self.note(sc, "branch", f"{ln.text.split(None, 1)[0]} {ln.args[0]} not taken: depends on {why}")
 				cond = UNKNOWN_FLAG
 				self.names.flags.add(UNKNOWN_FLAG)
@@ -1106,7 +1142,7 @@ class Areas:
 
 	def vehicle_marker(self, vehicle, last_warp):
 		"""Where a vehicle the event gives waits: the marker the event warped the party to on the vehicle's world,
-		else the one its spaceport's door leads to; a vehicle that crosses only water, the marker beside water
+		else the one its spaceport's door leads to; a vehicle that crosses water, the marker beside water
 		nearest to that one."""
 		world = VEHICLE_WORLDS[vehicle]
 		if world not in self.data:
@@ -1119,7 +1155,7 @@ class Areas:
 			home = next((e["marker"] for e in port.get("exits", []) if e["to"] == world and e["marker"] in named), None)
 		if home is None:
 			return None
-		if "floor" in VEHICLE_TERRAIN[vehicle]:
+		if "water" not in VEHICLE_FIELD[vehicle]["crosses"]:
 			return world, home
 		grid = self.data[world]["map"]
 
@@ -1732,7 +1768,8 @@ def main():
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
 	actors = sorted(names.actors)
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio),
-		"vehicles": [{"id": v, "crosses": VEHICLE_TERRAIN[v], "speed_percent": 200, "encounters": []} for v in sorted(names.vehicles)]}
+		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "speed_percent": 200, "encounters": [],
+			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
 	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "run_hooks": dict(sorted(run_hooks.items())), "not_placed": unplaced,
 		"markers_needed": {a: sorted(f"{m} {c[0]} {c[1]}" for m, c in ms) for a, ms in sorted(areas.needed.items())},

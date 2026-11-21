@@ -107,7 +107,7 @@ def game_ids(game_dir):
 		area = json.loads((game_dir / rel).read_text(encoding="utf-8"))
 		areas[area["id"]] = area["kind"].lower()
 		music.add(f"{area['kind'].lower()}_{area['id']}")
-	# GameData's pattern stops at a dot, so an id like sfx.alarm used with `sound` counts as a track there;
+	# GameData's pattern stops at a dot, so an id with a dot used with `sound` counts as a track there;
 	# `misfiled` keeps those, which the manifest cannot give a cue entry
 	scripted, used = {}, {}
 	pattern = re.compile(r"^\s*(music play|ambient play|sound)\s+([A-Za-z0-9_]+)", re.M)
@@ -274,7 +274,7 @@ def main():
 		name = snake(const.split("_", 1)[1])
 		group = "music" if const.startswith("MusicID_") else "cue"
 		jobs[const] = {"const": const, "rom_id": rom_id, "name": name, "group": group,
-			"id": f"{'music' if group == 'music' else 'sfx'}.{name}",
+			"id": f"music.{name}" if group == "music" else f"sfx_{name}",
 			"file": f"audio/{group}/{name}.wav", "path": out / "audio" / group / f"{name}.wav"}
 	settings = {"rate": args.rate, "mono": args.mono, "source": hashlib.sha1((TOOLS / "psiv_sound.c").read_bytes()).hexdigest(),
 		"post": [CUE_LOOP_SECONDS, END_PAD_SECONDS, SEAM_SECONDS]}
