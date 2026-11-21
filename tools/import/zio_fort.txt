@@ -4,14 +4,24 @@
 # and the Land Rover over the sand to Ladea Tower. Battles are auto-battle. No developer commands: the party
 # levels on the plains outside Aiedo and Kadary with a night at an inn after each round, buys titanium and
 # graphite gear at Aiedo, goes back through the Passageway for ceramic weapons once Kadary's battles have paid
-# for them, and uses Dimates in the Juza room.
+# for them. Dimates between walks on whoever the last battles hurt (a member at full health keeps the Dimate),
+# in the Passageway, on Kadary's plain and in the fort; Juza with a macro (Gires from Rika and Hahn, Gifoi,
+# attacks; INTEGRATION.md, changes 44 to 46).
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt > RUN.txt
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle --script RUN.txt --saves EMPTY_DIR
 #
-# Seeds 1 to 16: 11 reach Ladea Tower; seeds 3, 9, 12 and 16 fall on Motavia, seed 4 to Juza
-# (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and ends after two rounds either way
-# (`battle boss_04 until survive 2`, EVENTS.md).
+# Seeds 1 to 16 all reach Ladea Tower (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and
+# ends after two rounds either way (`battle boss_04 until survive 2`, EVENTS.md).
+# Zema's inn first: the Bio-plant's battles leave members fallen.
+walk 98 83
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+walk 33 40
+walk 30 50
 # North over the bridge to Aiedo.
 walk 34 58
 # Aiedo: a night at the supermarket's inn, a titanium dagger for Hahn, a titanium helm and crown.
@@ -295,6 +305,11 @@ face north
 talk
 buy titn_mail 2
 leave
+walk 39 24
+face north
+talk
+buy dimate 20
+leave
 menu
 equip alys grptshield
 equip hahn grptshield
@@ -304,11 +319,49 @@ close
 status
 walk 31 32
 walk 13 14
-# The Passageway to the Kadary side of Motavia.
+# The Passageway to the Kadary side of Motavia, with techniques on whoever its battles hurt.
 walk 36 53
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 31 31
+walk 43 15
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
+walk 24 36
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
+walk 19 71
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 22 81
 walk 31 36
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 status
 # Kadary: a night at the inn.
 walk 48 82
@@ -324,14 +377,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -344,14 +418,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -364,14 +459,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -384,14 +500,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -404,14 +541,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -424,14 +582,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -444,14 +623,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -464,14 +664,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -484,14 +705,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -504,14 +746,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -524,14 +787,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -544,14 +828,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -564,14 +869,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -584,14 +910,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -604,14 +951,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -624,14 +992,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -644,14 +1033,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -664,14 +1074,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -684,14 +1115,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -704,14 +1156,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -724,14 +1197,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -744,14 +1238,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -764,14 +1279,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -784,14 +1320,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -804,14 +1361,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -824,14 +1402,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -844,14 +1443,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -864,14 +1484,35 @@ walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 32 77
 walk 49 85
 walk 32 77
 walk 49 85
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 48 83
 walk 44 45
 walk 30 38
@@ -915,7 +1556,7 @@ walk 22 45
 walk 31 34
 face north
 talk
-buy dimate 15
+buy dimate 30
 leave
 walk 31 40
 walk 44 45
@@ -928,12 +1569,61 @@ walk 37 52
 # Zio's Fort: the inner court, the west tower, the east tower, the east tunnel to Juza.
 walk 56 94
 walk 47 24
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 27 32
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 19 44
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 29 35
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 76 44
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 23 33
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 walk 16 31
+menu
+item dimate chaz
+item dimate alys
+item dimate hahn
+item dimate gryz
+item dimate rika
+close
 status
 walk 32 20
 # Dimates on whoever the fort has hurt (a member at full health refuses one).
@@ -948,9 +1638,18 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
+macro new juza
+macro step juza chaz attack e0
+macro step juza alys ability gifoi e0
+macro step juza hahn ability gires
+macro step juza gryz attack e0
+macro step juza rika ability gires
 close
+autobattle random
 face north
 talk
+fight juza
+autobattle on
 # Dimates again after Juza.
 menu
 item dimate chaz
