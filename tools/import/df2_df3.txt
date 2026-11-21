@@ -899,5 +899,9 @@ macro df3a
 round
 fight df3b
 autobattle on
+menu
+macro delete df3a
+macro delete df3b
+close
 status
 quests
