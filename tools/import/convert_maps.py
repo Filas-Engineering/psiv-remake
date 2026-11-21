@@ -542,6 +542,27 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 		before = served(seen, solid)
 
 
+def chests_opened_at_start(asm: list[str]) -> set[int]:
+	"""Chest flags a new game sets (loc_44414 copies a table to Chest_Flags): bit 7 of byte 0 is flag 0, as
+	ChestFlags_Test reads them."""
+	for i, line in enumerate(asm):
+		if re.match(r"\s*lea\s+\(Chest_Flags\)\.w,\s*a1", line):
+			m = re.match(r"\s*lea\s+\((\w+)\)(?:\.l)?,\s*a0", asm[i - 1])
+			if not m:
+				continue
+			start = next(j for j, ln in enumerate(asm) if ln.startswith(m.group(1) + ":"))
+			data = []
+			for ln in asm[start + 1:]:
+				words = re.match(r"\s*dc\.w\s+([^;]*)", ln)
+				if not words:
+					break
+				for w in words.group(1).split(","):
+					v = int(w.strip().lstrip("$"), 16)
+					data += [v >> 8, v & 0xFF]
+			return {n for n in range(len(data) * 8) if data[n >> 3] & (0x80 >> (n & 7))}
+	raise SystemExit("ps4.asm: no table copied to Chest_Flags")
+
+
 def marker_name(c: tuple[int, int]) -> str:
 	return f"spawn_{c[0]}_{c[1]}"
 
@@ -719,6 +740,7 @@ def main() -> int:
 		a.edge_exits = [e for e in a.edge_exits if e["cells"]]
 
 	# Chests stand where the object stands: (x, y) in 16 px units, so the feet cell is one row down.
+	opened = chests_opened_at_start(asm)
 	flag_owner: dict[str, str] = {}
 	for a in areas.values():
 		for n, c in enumerate(a.record["chests"], 1):
@@ -729,6 +751,9 @@ def main() -> int:
 				continue
 			if (a.name, c["chest_flag"]) in NOT_CHESTS:
 				report["dropped"].append(f"{cid}: {NOT_CHESTS[(a.name, c['chest_flag'])]}")
+				continue
+			if c["chest_flag"] in opened:
+				report["dropped"].append(f"{cid}: chest flag {c['chest_flag']:#04x} is set by a new game, so the chest is open and empty from the start")
 				continue
 			flag = f"chest.{c['chest_flag']:02x}"
 			if flag in flag_owner:
