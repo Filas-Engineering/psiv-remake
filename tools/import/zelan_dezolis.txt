@@ -23,4 +23,28 @@ close
 walk 31 49
 walk 30 48
 status
+# Dezolis: out of Raja's temple into the snowstorm, Gyuna in Ryuon's pub tells of the Landale.
+walk 95 38
+walk 37 83
+walk 40 35
+walk 38 30
+face north
+talk
+# No to the storm, Garuberk Tower and Raja; yes to the spaceship.
+choose 1
+choose 1
+choose 1
+choose 0
+status
+# Tyler: the grave of Tyler opens on the hangar, where the Landale waits.
+walk 33 42
+walk 53 36
+walk 15 69
+walk 20 26
+face north
+talk
+status
+walk 21 24
+walk 26 82
+status
 quests
