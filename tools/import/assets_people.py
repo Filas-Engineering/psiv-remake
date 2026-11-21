@@ -1179,7 +1179,7 @@ def _object_entry(ctx: FieldCtx, art: int, x: int, tile: int, pal_byte: int, pal
 				if not complete:
 					continue
 			seqs[FACINGS[f] if n == 4 else f"a{f}"] = [fs.add(m, pcs, lambda t: vram.get(t), pals) for m, pcs in pieces]
-		w, h, frames, (x0, _y0) = fs.render()
+		w, h, frames, (x0, y0) = fs.render()
 	except Exception:
 		return None
 	if not seqs or w <= 0 or h <= 0:
@@ -1190,17 +1190,24 @@ def _object_entry(ctx: FieldCtx, art: int, x: int, tile: int, pal_byte: int, pal
 		return None
 	walker = len(seqs) == 4 and all(len(s) == 4 and s[0] == s[2] for s in seqs.values())
 	walk = {f: _cycle_to_walk(s) for f, s in seqs.items()} if walker else {f: own[:1] * 3 for f in FACINGS}
-	# Widen so the sprite's origin (x = 0 of its pieces) is the middle column: the sample stands a frame on its middle.
-	half = max(-x0, w + x0)
+	# The pieces' x = 0 is the left edge of the object's cell and y = 32 its bottom (the position is 16 px above the
+	# feet cell): widen around x = 8, the cell's middle, since the sample stands a frame on its middle, and make y = 32
+	# the ground row, with rows added below when the pieces end higher and `foot` when they hang lower.
+	half = max(8 - x0, x0 + w - 8)
 	W = 2 * half
+	ground = 32 - y0
+	H = max(h, ground)
+	ox = half - 8 + x0
 	padded = []
 	for px in frames:
-		cv = bytearray(W * h * 4)
-		ox = half + x0
+		cv = bytearray(W * H * 4)
 		for y in range(h):
 			cv[(y * W + ox) * 4 : (y * W + ox + w) * 4] = px[y * w * 4 : (y + 1) * w * 4]
 		padded.append(bytes(cv))
-	return {"width": W, "height": h, "frames": padded, "walk": walk, "facing": name}
+	entry = {"width": W, "height": H, "frames": padded, "walk": walk, "facing": name}
+	if ground < H:
+		entry["foot"] = max(1, ground)
+	return entry
 
 
 def party_back_figures(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.Path | None = None) -> dict:

@@ -18,6 +18,7 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 * `--dump`: a psiv-dump checkout. Its map decoders (`map_parse`, `map_chunks`, `map_render`, `map_vram`, `layout_export`, `lzvar`) are imported; its `nemesis.py` and `enigma.py` are not (below).
 * `--disasm`: the community disassembly, lory90's layout or the retranslation's (binary includes are found in the ROM by their content). `ps4.asm` gives the backdrop tables, the window art label and the world maps' band patches; `ps4.constants.asm` the flag names.
 * `--data`: the game data the manifest is for (areas, characters, actors, enemies, encounters). `--areas`: `convert_maps.py`'s output, for `meta/extras.json` (each area's map id). `--ui`: `extract_ui.py`'s output, for the fonts' addresses and charsets.
+* The layout files that place the sample's windows as the original's come from `convert_ui.py`, run after this ([UI.md](UI.md), "Layouts for the sample").
 * `--only`: rebuilds those sections and keeps the rest of the existing `assets.json`. A full run takes about 30 s on 8 cores. Write a full run to a new directory and swap it in, so `build_all.py` never merges a half-written one.
 
 `build_all.py` merges this directory with the audio import's into `assets_full/`, which the sample takes. Besides `assets.json` and the files it names, the run writes `report.json` (anything left out, per-enemy notes).
@@ -41,6 +42,7 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 | `vehicle_overlays` (3) | `loc_740E` cockpits | Real |
 | `backdrops` (184: 3 kinds, 2 terrains, 152 areas, 27 bosses) | `BattleBGArtPtrs` | Real, cut to the stage's shape at 3x |
 | `ui.frame`, `ui.panel_frames`, `ui.cursor` | `Window_Draw` tiles, `FieldObj_RedCursor` | Real |
+| `ui/` pictures for `convert_ui.py`'s layouts | Battle window frame, option slot, can-equip mark, panel divider, title background | Real |
 | `ui.bar_track`, `ui.bar_fill` | | Clear: the original shows numbers only |
 | `bitmap_fonts` (dialogue, menu, battle numbers) | `Art_DialogueFont`, `ArtNem_Font` | Real; 11 menu and 1 dialogue glyphs the original lacks drawn in its style |
 | `sprites` | | Shadow and bubble clear (the original has neither); pointer the scroll arrow |
@@ -58,7 +60,7 @@ Each area's map (its id from `extras.json`) is drawn whole: Plane B, then Plane 
 
 ### Objects and object actors
 
-The map import stands each visible map object on its talk point as the nameless actor `obj.AREA.N` (object N of the map). `assets_people.map_object_sprites` draws each one as the game does: the art its sprite upload list puts at the object's VRAM tile, the mappings of its routine (`FieldObjectsJmpTbl` inits), palette line 3 of the map (line 2 for party art), widened so the sprite's origin column is the frame's middle. Walkers get their walk cycle; other objects stand on their first frame. Actors rest facing south and nothing turns a nameless one, so the sheet's south shows the facing the map places the object with. Party members standing in towns (`FieldObj_NPCHahn`, `FieldObj_RajaSpaceportWaiting`) use the party's sheet. Elevators (52), `FieldObj_NPCType27`/`28` and two unnamed routines have no art in the uploads and are drawn as nothing.
+The map import stands each visible map object on its talk point as the nameless actor `obj.AREA.N` (object N of the map). `assets_people.map_object_sprites` draws each one as the game does: the art its sprite upload list puts at the object's VRAM tile, the mappings of its routine (`FieldObjectsJmpTbl` inits), palette line 3 of the map (line 2 for party art). The pieces start at the left edge of the object's cell (x 0) and end at its bottom (y 32, the position being 16 px above the feet cell), as the party's do: each frame is widened around x 8 and y 32 is its ground row (`foot` when pieces hang lower), so the sample stands every person on its talk cell. Walkers get their walk cycle; other objects stand on their first frame. Actors rest facing south and nothing turns a nameless one, so the sheet's south shows the facing the map places the object with. Party members standing in towns (`FieldObj_NPCHahn`, `FieldObj_RajaSpaceportWaiting`) use the party's sheet. Elevators (52), `FieldObj_NPCType27`/`28` and two unnamed routines have no art in the uploads and are drawn as nothing.
 
 ### People, portraits and vehicles (`assets_people.py`)
 
@@ -82,7 +84,8 @@ The map import stands each visible map object on its talk point as the nameless 
 
 * `Window_Draw`: corner tile `$6E9`, top `$6EA`, side `$6F3`, fill `$680`, palette line 2: a 24x24 nine-slice with an 8 px border drawn at 3x, untinted. The cursor is window tile `$6E8` (the red box), the pointer the scroll arrow (`$7F6`, `$7F7`).
 * Dialogue font: `Art_DialogueFont`, 1 bit a pixel, 8x16, glyph n for text byte n (`script/charset.asm`), monospaced at 8, drawn at 3x (48 pixels a line, as the original's 224-line screen).
-* Menu font: `ArtNem_Font`, 8x8, text byte n is window tile `$680 + n` (the font at `$681`, the slash `$677` in the window tiles). Drawn at 2x for body text and 3x for titles, since the sample's windows are measured for 20-pixel proportional text; letters keep their 8-pixel advance, narrow ones (I, l, 1, punctuation) advance by their ink and a pixel. `%()*+;>[\]_` and the dialogue's `\` are not in the original's fonts and are drawn in their style. Battle numbers use the menu font at 3x to 4x.
+* Menu font: `ArtNem_Font`, 8x8, text byte n is window tile `$680 + n` (the font at `$681`, the slash `$677` in the window tiles), monospaced at 8 as the original. `%()*+;>[\]_` and the dialogue's `\` are not in the original's fonts and are drawn in their style. Both fonts draw at 3x for text of size 20 (scales 1.2 and 2.4), the size every text of `convert_ui.py`'s layouts uses; the sample's own 16-pixel text snaps to 2x, battle numbers to 3x and 4x.
+* For `convert_ui.py`'s layouts: `ui/frame_battle.png` (the frame on the battle's palette line 3, `loc_76A4`), `ui/slot.png` and `ui/slot_battle.png` (the empty option slot `$6E7` with its paper), `ui/mark.png` (`$6E6` flipped, the can-equip and comparison arrow), `ui/divider_battle.png` (the party panel's divider, `$6F4` and `$6F5`, in the middle of a 24x24 nine-slice) and `ui/title.png` (the title's plane B once its side wipe has run, `loc_426E0`: `MapEni_TitleBGLeftPart`, `MapEni_TitleBarBGBottomPart` and `MapEni_TitleBGRightPart` from tile `$60E3` over `ArtNem_TitleBackground`, palette `Pal_TitleScreen`).
 
 ### Decoders
 
@@ -92,15 +95,11 @@ psiv-dump's `nemesis.py` fails on blocks whose longest code is under 6 bits, and
 
 Covered by the manifest now (the converter writes them): whole-area maps and their above layer, figure scale and natural size, per-object pictures and objects of any size, tile animation, no wall shadows or foam, backdrops by terrain, the vehicle cockpit and bitmap fonts. Still open:
 
-1. **Dialogue paging and control codes.** Lines reach the dialogue box with `{page}` and `{portrait:ID}` in them, which the sample prints as text (with any font), so pages run together and three or four 48-pixel lines overflow the box, which holds two. The sample should break a line's pages at `{page}` and switch the portrait at `{portrait:ID}` (or the text import should split them), and page by the lines the box holds.
-2. **The dialogue hint's font.** The key hint under the dialogue ("Enter next  Tab skip") belongs to the `dialogue` role, so it draws in the 8x16 font at 2x and runs over the box's bottom frame. A `hint` role, or hints drawn with the `menu` font, would keep it inside.
-3. **Backdrops by cell.** Motavia's backdrop follows the chunk under the party (desert, grass, beach, sea). A backdrop keyed by area and a cell picture (`{"area": "motavia", "cells": "backdrops/motavia_cells.png", "colors": {"#rrggbb": "backdrops/00_MotaDesert.png", ...}}`), or by area and terrain, would carry it. Dezolis's backdrop after `story.dark_force_2` needs an `area` entry that takes a flag.
-4. **An actor's resting facing.** A `facing` on a `characters` entry (the facing an actor rests in until a script turns it) would let object actors keep honest sheets; the converter now puts the placed facing's frames under south.
-5. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` and the presentation table stay generated; enemies have no `defeat` frames in the original (they flash out), so none is written.
-6. **A window frame per context.** Battle windows use palette line 3 (a slightly different fill); `ui.frame` serves every window.
-7. **Status icons.** The original marks statuses by recoloring the member's name (poison, paralysis or sleep, death) and by icons 6 to 8 in the command slot; neither has a manifest key.
-8. **The title screen.** The traveler, the creature and the subtitle line are the sample's own; the original's logo screen has no key.
-9. **Party extra field poses and portraits by expression.** Dorin's chair, Holt petrified and a second Xe-A-Thoul portrait need `poses` entries tied to the script animations that play them.
+1. **Backdrops by cell.** Motavia's backdrop follows the chunk under the party (desert, grass, beach, sea). A backdrop keyed by area and a cell picture (`{"area": "motavia", "cells": "backdrops/motavia_cells.png", "colors": {"#rrggbb": "backdrops/00_MotaDesert.png", ...}}`), or by area and terrain, would carry it. Dezolis's backdrop after `story.dark_force_2` needs an `area` entry that takes a flag.
+2. **An actor's resting facing.** A `facing` on a `characters` entry (the facing an actor rests in until a script turns it) would let object actors keep honest sheets; the converter now puts the placed facing's frames under south.
+3. **Enemy attack animations and battle effects.** Enemy attacks and techniques are battle objects with their own art and sprite layouts; extracting them needs an interpreter of those objects. Until then `effects` and the presentation table stay generated; enemies have no `defeat` frames in the original (they flash out), so none is written.
+4. **Status icons.** The original marks statuses by recoloring the member's name (poison, paralysis or sleep, death) and by icons 6 to 8 in the command slot; neither has a manifest key.
+5. **Party extra field poses and portraits by expression.** Dorin's chair, Holt petrified and a second Xe-A-Thoul portrait need `poses` entries tied to the script animations that play them.
 
 ## Validation
 
