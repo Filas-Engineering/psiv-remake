@@ -25,6 +25,10 @@ TOOLS = REPO / "tools" / "import"
 OUT = REPO / "source-material" / "import"
 BUILD = OUT / "build"
 FULL = OUT / "game_full"
+AUDIO = OUT / "audio"
+# The art import's asset directory, and the merged one the sample takes with --assets.
+ART = OUT / "assets"
+ASSETS_FULL = OUT / "assets_full"
 GAME_CLI = REPO / "game" / "build" / "game_cli"
 
 TITLE = "Phantasy Star IV"
@@ -85,12 +89,57 @@ def base_game(battle_game, dest):
 	(dest / "text" / "glossary.txt").write_text(
 		"# Name glossary of the imported game. Empty: the shipped names are the text as it is (tools/import/INTEGRATION.md).\n"
 		"# id | shipped name | restored name | reason\n", encoding="utf-8")
-	text = load(battle_game / "text" / "en.json")["text"]
+	# The game's own keys come from the placeholder's table as well, so a battle import older than the game code
+	# still gives every key the game and the sample ask for.
+	text = load(REPO / "game" / "data" / "text" / "en.json")["text"]
+	text.update(load(battle_game / "text" / "en.json")["text"])
 	keep = {k: v for k, v in text.items() if k.startswith(("game.", "ui.")) and not k.startswith("ui.track.")}
 	dump(dest / "text" / "en.json", {"text": keep})
 	(dest / "text" / "en.strings").write_text("language en\n", encoding="utf-8")
 	if (battle_game / "text" / "glyphs_en.txt").exists():
 		shutil.copyfile(battle_game / "text" / "glyphs_en.txt", dest / "text" / "glyphs_en.txt")
+
+
+def link_or_copy(src, dst):
+	try:
+		os.link(src, dst)
+	except OSError:
+		shutil.copy2(src, dst)
+
+
+def merge_assets():
+	"""One asset directory from the art import's and the audio import's: their manifests merged (lists joined, a
+	later entry of the same kind and id replacing an earlier one; objects merged) and their files linked in."""
+	if ASSETS_FULL.exists():
+		shutil.rmtree(ASSETS_FULL)
+	ASSETS_FULL.mkdir(parents=True)
+	merged = {"version": 1}
+	sources = []
+	for folder, files in ((ART, None), (AUDIO, ["audio"])):
+		if not (folder / "assets.json").exists():
+			continue
+		sources.append(folder.name)
+		manifest = load(folder / "assets.json")
+		for key, value in manifest.items():
+			if key == "version":
+				continue
+			if isinstance(value, list):
+				entries = merged.setdefault(key, [])
+				ids = {(e.get("kind"), e.get("id")) for e in value if isinstance(e, dict) and "id" in e}
+				entries[:] = [e for e in entries if not (isinstance(e, dict) and (e.get("kind"), e.get("id")) in ids)] + value
+			elif isinstance(value, dict):
+				merged.setdefault(key, {}).update(value)
+			else:
+				merged[key] = value
+		# The audio import's folder also holds its build, catalog and report; only audio/ is assets.
+		for item in (files or [p.name for p in folder.iterdir() if p.name != "assets.json"]):
+			src = folder / item
+			if src.is_dir():
+				shutil.copytree(src, ASSETS_FULL / item, copy_function=link_or_copy, dirs_exist_ok=True)
+			elif src.exists():
+				link_or_copy(src, ASSETS_FULL / item)
+	dump(ASSETS_FULL / "assets.json", merged)
+	return sources
 
 
 def finish(full, events_out):
@@ -121,7 +170,7 @@ def finish(full, events_out):
 	# Track titles for the sample's sound test, from the MusicID name.
 	table = load(full / "text" / "en.json")
 	for audio in config["presentation"]["audio"]:
-		words = audio.split(".", 1)[1].replace("_", " ")
+		words = re.sub(r"^(music\.|sfx_)", "", audio).replace("_", " ")
 		table["text"].setdefault(f"ui.track.{audio}", re.sub(r"\b[a-z]", lambda m: m.group(0).upper(), words))
 	dump(full / "text" / "en.json", table)
 	dump(full / "game.json", config)
@@ -148,6 +197,7 @@ def main():
 	ap.add_argument("--retranslation", type=Path, help="dialogue_full.json of the retranslation project, for convert_text.py")
 	ap.add_argument("--names", type=Path, help="names-usa.tsv, for convert_text.py's glossary")
 	ap.add_argument("--merge-only", action="store_true", help="skip the text and battle converters and the first maps run")
+	ap.add_argument("--no-audio", action="store_true", help="skip convert_audio.py; merge the audio already rendered")
 	ap.add_argument("--no-check", action="store_true")
 	args = ap.parse_args()
 
@@ -187,6 +237,13 @@ def main():
 	config = load(FULL / "game.json")
 	print(f"wrote {FULL}: {len(config['areas'])} areas, {len(config['events'])} script files, {len(config['flags'])} flags, "
 		f"{len(config['actors'])} actors, {len(config['vehicles'])} vehicles, {added} run-event and new-game hooks")
+
+	# The audio manifest covers the ids game_full uses, so it is made after it.
+	if not args.no_audio:
+		run(py + [TOOLS / "convert_audio.py", "--disasm", args.disasm, "--rom", args.rom, "--game", FULL, "--out", AUDIO],
+			logs / "audio.log")
+	sources = merge_assets()
+	print(f"wrote {ASSETS_FULL}: {', '.join(sources) or 'no asset directory found'}")
 
 	if args.no_check:
 		return 0
