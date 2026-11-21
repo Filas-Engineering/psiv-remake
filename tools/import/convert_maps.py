@@ -548,6 +548,8 @@ def neighbours(c: tuple[int, int]) -> tuple[tuple[int, int], ...]:
 	return ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
 
 
+# FieldObj_InvisibleBlock: an object nothing draws.
+INVISIBLE_OBJECTS = {"$74"}
 # Field objects load into $40-byte slots from Field_Obj_Secondary, in the map's object order.
 FIELD_OBJECTS = 0xFFFFC300
 FIELD_OBJECT_SIZE = 0x40
@@ -1447,6 +1449,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 		return None
 
 	kept = dropped = 0
+	actors: list[str] = []
 	for a in ordered:
 		dest = args.scratch / "areas" / f"{a.id}.json"
 		rel = f"areas/{a.id}.json"
@@ -1463,6 +1466,13 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 						e["require_flag"] = flag
 						config["flags"] = sorted(set(config["flags"]) | {flag})
 		mine = [h for h in hooks.get(a.id, []) if h["event"] in defined]
+		for h in mine:
+			# A visible object is a nameless actor standing on its talk point (the hook takes the actor's id), so a
+			# front end draws it and hides it with its flags; invisible blocks stay plain talk points.
+			n = int(h["id"].removeprefix("npc_")) if h["id"].startswith("npc_") else None
+			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS:
+				h["id"] = f"obj.{a.id}.{n}"
+				actors.append(h["id"])
 		kept += len(mine)
 		dropped += len(hooks.get(a.id, [])) - len(mine)
 		if mine:
@@ -1471,6 +1481,8 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 		if rel not in config["areas"]:
 			config["areas"].append(rel)
 	config["flags"] = sorted(set(config["flags"]) | set(game["flags"]))
+	config["actors"] = sorted(set(config.get("actors", [])) | set(actors))
+	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(actors))
 	config["start"].update(game["start"])
 	# The loader appends core_data to the data directory, so it stays relative.
 	core = (args.core or (args.game_data / config["core_data"])).resolve()
@@ -1482,7 +1494,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			table["text"].setdefault(key, value)
 		path.write_text(json.dumps(table, indent="\t", ensure_ascii=False) + "\n")
 	(args.scratch / "game.json").write_text(json.dumps(config, indent="\t", ensure_ascii=False) + "\n")
-	print(f"hooks: {kept} added, {dropped} left out (no such event in the scripts)")
+	print(f"hooks: {kept} added, {dropped} left out (no such event in the scripts); {len(actors)} nameless actors")
 	print(f"wrote {args.scratch}: game_cli --check {args.scratch}")
 
 
