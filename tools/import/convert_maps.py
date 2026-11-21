@@ -31,6 +31,10 @@ ENEMY_FORMATION_INDEXES = 0x8050  # Battle_EnemyFormationIndexes: one group per 
 FORMATION_GROUPS = 0x2836EC  # Battle_FormationIndexes (retail build): 32 formation words per group
 MOTAVIA_GROUP_GRID = 0x28501C  # Battle_MotaFormationGroupIndexes: 64 per row, one per 64x64 px
 DEZOLIS_GROUP_GRID = 0x2853CC  # Battle_DezoFormationGroupIndexes
+# Battle_SetupEnemyData: aboard a vehicle on a world map the formation group is $D on Dezolis and, on Motavia,
+# 9 or $A by the battle background under the vehicle (MotaBattleBGIndexes: grass, water) or 8 (sand). The remake
+# has one table per vehicle, so each takes the group of the ground it was made for.
+VEHICLE_GROUPS = {"land_rover": 0x8, "hydrofoil": 0xA, "ice_digger": 0xD}
 SHOP_LOCATIONS = 0x68394  # loc_68394: map, keeper x px, keeper y px, type<<8 | index
 INN_PRICES = 0x68112  # loc_68112: per inn, message variant then price per party member
 ITEM_NAMES = 0x2AAFB4  # item names, then technique and skill names
@@ -1367,7 +1371,7 @@ def main() -> int:
 		{g[1] for a in ordered for g in a.exit_gates.values()} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
-		"events": [EVENTS_FILE], "flags": used_flags}
+		"events": [EVENTS_FILE], "flags": used_flags, "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
 	(meta / "game_areas.json").write_text(json.dumps(game, indent="\t") + "\n")
 	counts = {
 		"areas": len(ordered),
@@ -1486,6 +1490,9 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 	config["actors"] = sorted(set(config.get("actors", [])) | set(actors))
 	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(actors))
 	config["start"].update(game["start"])
+	for vehicle in config.get("vehicles", []):
+		if vehicle["id"] in game["vehicle_encounters"]:
+			vehicle["encounters"] = game["vehicle_encounters"][vehicle["id"]]
 	# The loader appends core_data to the data directory, so it stays relative.
 	core = (args.core or (args.game_data / config["core_data"])).resolve()
 	config["core_data"] = os.path.relpath(core, args.scratch.resolve())
