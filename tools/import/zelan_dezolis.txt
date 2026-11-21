@@ -5,8 +5,8 @@
 # mantle from what they paid, Tyler's grave and the Landale in the hangar, the Dezolis spaceport's ship to Kuran,
 # and Kuran down to the first Dark Force on F3. No developer commands.
 #
-# It stops at Dark Force (boss_09, 4,540 HP): at the levels the script reaches (21 to 26) his Burstroc and Phonon
-# Maser, about 120 to every member a turn, fell the party in two or three rounds (tools/import/PLAYTHROUGH.md).
+# Dark Force (boss_09, 4,540 HP) is fought at the levels rounds of battles outside the Dezolis spaceport give (26
+# to 28) with the field menu's macros (INTEGRATION.md, changes 44 to 46; tools/import/PLAYTHROUGH.md).
 walk 52 90
 walk 30 20
 face north

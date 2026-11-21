@@ -126,7 +126,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `move.b #SFXID_X, (Sound_Index)` | `sound sfx_x nowait` |
 | `move.b #Sound_Stop…, (Sound_Index)` | `music stop` |
 | `move.b #MusicID_X, (Saved_Sound_Index)` (the track the map plays after battles and menus until the next map loads) | `music area music.x` |
-| `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` or `flee` section: a lost boss battle is a game over, as in the original. Zio's first battle (`boss_04`) ends on his third turn whatever happens (`EnemyAttack_Zio3`): `battle boss_04 until survive 2` with an empty `lose`, so the story goes on either way |
+| `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` section: a lost boss battle is a game over, as in the original. A `flee` section when the party may run from the encounter (an escape rating under 240: the carnivorous trees, which grow back for good), so the event goes on after the escape. Zio's first battle (`boss_04`) ends on his third turn whatever happens (`EnemyAttack_Zio3`): `battle boss_04 until survive 2` with an empty `lose`, so the story goes on either way |
 | `move.w #n, (Event_Index)` | `call` that handler (bit 15: a cutscene) |
 | `Event_AddMacro` with a CharID; byte, word and long writes of the party slots (`Current_Party_Slots` is slot 1) | `party add` for each character, once per event. Once an event has written all five slots, `party remove` for every other character (the opening leaves Chaz alone this way) |
 | `loc_5A6E8` with `d0` = character, `d1` = -1 / a character | `party remove x` / `party remove x` + `party add y` |
@@ -187,6 +187,9 @@ Each map polls a list of run-event triggers every frame (`run_event_poll_ids`, r
 | Flags only, one flag required, its others blocking, and not a temporary flag (an aftermath: Lashiec's, D-Elm-Lars's, the Climate Center's, the ending) | `flag` with `once: true`: it fires once, right after its flag is set |
 | Flags only, one flag required and none blocking it (the original leaves the polling map: a warp, or the battle's backdrop map) | `flag`, blocked by the first flag the event it starts sets, so it fires once: the crash landing after the Chaos Sorcerer (`story.raja_temple`) |
 | `cut.inside_spaceship` (the spaceship's boarding rows) | none: the maps import's ports |
+| Position tests that branch to code of their own (another trigger on the rest of the map) instead of `RunEvent_NoEvent`, and tests after `Event_Index` that set it again | `step` hooks for the region as above; the second trigger is a flag hook when listed in `RUN_EVENT_ELSE` (`RunEvent_CarnivorousTrees`: Kyra's meeting once the trees are beaten and until she joins) |
+
+A trigger may set `Event_Index` and set it again under more tests before it returns; only the last value starts (`later_index_wins`: the forest's battle, or Kyra's rescue once Raja is sick).
 
 A spaceship flight backdrop (`ZelanSpace`, `KuranSpace`, `AirCastleSpace`) is no area: the ports replace the flight. Cutscene_SpaceshipSabotage puts the party on `ZelanSpace` (`loc_64B02`) for the Chaos Sorcerer, and that map polls `RunEvent_CrashLanding`, so a backdrop's triggers are polled by the map its flight leaves from (Zelan).
 
