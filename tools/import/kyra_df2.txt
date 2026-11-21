@@ -1908,5 +1908,10 @@ macro df2a
 round
 fight df2b
 autobattle on
+menu
+macro delete air
+macro delete df2a
+macro delete df2b
+close
 status
 quests

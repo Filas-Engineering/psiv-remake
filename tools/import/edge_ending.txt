@@ -1,9 +1,10 @@
-# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, Le Roof's recovery floor, the Landale
-# to the Mota spaceport and the Land Rover to the hole north of Piata (open once story.reunion is set), The Edge
-# with attacks only (an auto macro) so Chaz keeps his technique points and heals between its parts, Trimates
-# before the last room, The Profound
-# Darkness (three forms; Barrier, Deban and Megid first, then Megid, Efess, Gisar and Flare), the ending and the
-# staff roll.
+# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, a hundred rounds of battles on Rykros
+# outside the Silence Temple, each ended on Le Roof's recovery floor, the Landale to the Mota spaceport and the
+# Land Rover to the hole north of Piata (open once story.reunion is set), The Edge with attacks only (an auto macro)
+# so Chaz keeps his technique points and heals between its parts, Trimates before the last room, The Profound
+# Darkness (three forms that change at half health: attacks and Nawat until the third, then Megid every round,
+# Barrier and Deban again every fourth round for the Canceling a macro cannot see, Gisar and Gires between them,
+# and Moon Dews and Rever where a member is down), the ending and the staff roll.
 #
 #   cat tools/import/opening.txt ... tools/import/reunion_anger.txt tools/import/edge_ending.txt > RUN.txt
 #   ~/Code/psiv-scaffold-runner/game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
@@ -11,6 +12,1107 @@
 # Out of the Anger Tower (its Escapipe leads back to the top floor, INTEGRATION.md 58) and back to Le Roof's room.
 walk 25 45
 walk 31 50
+walk 64 65
+walk 47 69
+walk 31 31
+# Rounds of battles on Rykros, each ended on Le Roof's recovery floor.
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
 walk 64 65
 walk 47 69
 walk 31 31
@@ -25,7 +1127,9 @@ item land_rover
 walk 55 111
 walk 55 112
 status
-# Macros: attacks for The Edge, then The Profound Darkness.
+# Macros: attacks for The Edge, then The Profound Darkness. `macro NAME` plays a step as written (a Moon Dew with
+# nobody down is a lost turn), so the conditional steps (a Moon Dew, Rever) are only in the last macro, which `fight`
+# plays with core's automatic choice where a step has no target.
 menu
 macro create edge
 macro step edge 0 chaz attack
@@ -33,18 +1137,42 @@ macro step edge 1 rika attack
 macro step edge 2 rune attack
 macro step edge 3 wren attack
 macro step edge 4 hahn attack
-macro create pd1
-macro step pd1 0 wren ability barrier_2
-macro step pd1 1 rika ability deban
-macro step pd1 2 chaz ability megid
-macro step pd1 3 rune ability efess
-macro step pd1 4 hahn ability nawat e0
-macro create pd2
-macro step pd2 0 wren ability flare e0
-macro step pd2 1 rika ability gisar
-macro step pd2 2 chaz ability megid
-macro step pd2 3 rune ability efess
-macro step pd2 4 hahn ability gires
+macro create pdopen
+macro step pdopen 0 wren ability barrier_2
+macro step pdopen 1 rika ability deban
+macro step pdopen 2 chaz attack
+macro step pdopen 3 rune ability efess
+macro step pdopen 4 hahn ability nawat e0
+macro create pdform
+macro step pdform 0 wren attack
+macro step pdform 1 rika attack
+macro step pdform 2 chaz attack
+macro step pdform 3 rune ability nawat e0
+macro step pdform 4 hahn ability nawat e0
+macro create pdlast
+macro step pdlast 0 wren attack
+macro step pdlast 1 rika attack
+macro step pdlast 2 chaz ability megid
+macro step pdlast 3 rune ability nawat e0
+macro step pdlast 4 hahn ability nawat e0
+macro create pdheal
+macro step pdheal 0 wren attack
+macro step pdheal 1 rika ability gisar
+macro step pdheal 2 chaz ability megid
+macro step pdheal 3 rune ability nawat e0
+macro step pdheal 4 hahn ability gires
+macro create pdbuff
+macro step pdbuff 0 wren ability barrier_2
+macro step pdbuff 1 rika ability deban
+macro step pdbuff 2 chaz ability megid
+macro step pdbuff 3 rune ability nawat e0
+macro step pdbuff 4 hahn ability gires
+macro create pdend
+macro step pdend 0 wren attack
+macro step pdend 1 rika item moon_dew
+macro step pdend 2 chaz ability megid
+macro step pdend 3 rune ability rever
+macro step pdend 4 hahn ability nawat e0
 set auto edge
 close
 # The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Monomates and Wren's Recover between them.
@@ -142,9 +1270,49 @@ status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
 autobattle random
 walk 30 23
-macro pd1
+macro pdopen
 round
-fight pd2
+macro pdform
+round
+macro pdform
+round
+macro pdform
+round
+macro pdform
+round
+macro pdform
+round
+macro pdform
+round
+macro pdform
+round
+macro pdform
+round
+macro pdlast
+round
+macro pdheal
+round
+macro pdbuff
+round
+macro pdlast
+round
+macro pdlast
+round
+macro pdheal
+round
+macro pdbuff
+round
+macro pdlast
+round
+macro pdlast
+round
+macro pdheal
+round
+macro pdbuff
+round
+macro pdlast
+round
+fight pdend
 autobattle on
 status
 quests
