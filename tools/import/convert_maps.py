@@ -64,6 +64,7 @@ SHIP_PORTS = {
 	"AirCastle": ((63, 56), "EventFlag_AirCastleFound"),
 }
 SHIP_LANDINGS = "loc_64B5A"
+SHIP_PORT_CLOSES = {"AirCastle": "EventFlag_Lashiec"}
 
 # Map variants the loader swaps in (AdjustReshelMap, AdjustMileMap): the base map, the variant and the flag,
 # in the order the loader tests them. Each is a load hook in the base map that warps to the variant.
@@ -827,6 +828,9 @@ def main() -> int:
 		if a.name in SHIP_PORTS:
 			at, flag = SHIP_PORTS[a.name]
 			a.ports.append({"id": f"{a.id}_ship", "at": list(at), "marker": "ship", "flag": flags[flag]})
+			if a.name in SHIP_PORT_CLOSES:
+				# loc_63EF2: once Lashiec falls the menu's mask leaves the Air Castle out.
+				a.ports[-1]["block_flag"] = flags[SHIP_PORT_CLOSES[a.name]]
 			a.ship_landing = landings[a.map_id]
 
 	# Arrival cells. Spawning on a cell that is itself an exit would leave the party stuck on it. A spawn on an
@@ -1249,7 +1253,7 @@ def main() -> int:
 	events_path = args.out / EVENTS_FILE.removeprefix("events/")
 	events_path.parent.mkdir(parents=True, exist_ok=True)
 	events_path.write_text("# Converted from Phantasy Star IV (USA) by tools/import/convert_maps.py. Do not edit; rerun the converter.\n\n" + "\n".join(events))
-	used_flags = sorted({p["flag"] for a in ordered for p in a.ports + a.changes if "flag" in p} |
+	used_flags = sorted({p[k] for a in ordered for p in a.ports + a.changes for k in ("flag", "block_flag") if k in p} |
 		{g[1] for a in ordered for g in a.exit_gates.values()} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
