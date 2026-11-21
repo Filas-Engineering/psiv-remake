@@ -112,8 +112,8 @@ rest
 walk 31 40
 walk 28 50
 menu
-macro new flee
-macro step flee chaz escape
+macro create flee
+macro step flee 0 chaz escape
 close
 item ice_digger
 autobattle random

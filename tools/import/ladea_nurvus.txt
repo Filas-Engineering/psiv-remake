@@ -58,16 +58,16 @@ status
 # Macros for Gy-Laguiah (weak to water and anti-evil, Firebreath halved by the ceramic mail): Deban and War
 # Cry in the first round, then Tsu, Giwat, Gires on whoever is hurt most, and attacks.
 menu
-macro new gy
-macro step gy demi attack e0
-macro step gy chaz ability tsu e0
-macro step gy rika ability deban
-macro step gy gryz ability war_cry
-macro new gy2
-macro step gy2 demi item dimate
-macro step gy2 chaz ability tsu e0
-macro step gy2 rika ability gires
-macro step gy2 gryz attack e0
+macro create gy
+macro step gy 0 demi attack e0
+macro step gy 1 chaz ability tsu e0
+macro step gy 2 rika ability deban
+macro step gy 3 gryz ability war_cry
+macro create gy2
+macro step gy2 0 demi item dimate
+macro step gy2 1 chaz ability tsu e0
+macro step gy2 2 rika ability gires
+macro step gy2 3 gryz attack e0
 close
 walk 46 48
 walk 56 62
@@ -85,8 +85,8 @@ item dimate rika
 item dimate rune
 close
 menu
-macro step gy rune ability giwat e0
-macro step gy2 rune ability giwat e0
+macro step gy 4 rune ability giwat e0
+macro step gy2 4 rune ability giwat e0
 close
 status
 walk 46 38
@@ -839,12 +839,12 @@ walk 56 94
 walk 47 49
 # Nurvus, down to B4 and Zio, with Chaz and Rika attacking, so their techniques are left for Zio.
 menu
-macro new nurvus
-macro step nurvus chaz attack
-macro step nurvus rika attack
-macro step nurvus rune ability gifoi
-macro step nurvus gryz attack
-macro step nurvus demi attack
+macro create nurvus
+macro step nurvus 0 chaz attack
+macro step nurvus 1 rika attack
+macro step nurvus 2 rune ability gifoi
+macro step nurvus 3 gryz attack
+macro step nurvus 4 demi attack
 close
 set auto nurvus
 walk 31 27
@@ -1115,20 +1115,19 @@ close
 status
 # Zio: the Psyco-Wand from the bag strips his barrier and turns him into Zio 2 (BattleObj_PsycoWand) while Demi's
 # Barrier raises the magic defense his Hewn and Corrsion meet; then Githu (anti-evil), Gifoi, Gires on whoever is
-# hurt most, and attacks. A macro step cannot name a piece in the bag
-# (INTEGRATION.md, change 47), so the wand is Rika's command over the macro's first round.
+# hurt most, and attacks. Rika swings the wand from the bag in the first macro.
 menu
-macro new zio
-macro step zio rune ability gifoi e0
-macro step zio chaz ability githu e0
-macro step zio rika ability gires
-macro step zio gryz attack e0
-macro step zio demi attack e0
-macro new zio1
-macro step zio1 demi ability barrier
-macro step zio1 chaz ability githu e0
-macro step zio1 rika ability gires
-macro step zio1 gryz attack e0
+macro create zio
+macro step zio 0 rune ability gifoi e0
+macro step zio 1 chaz ability githu e0
+macro step zio 2 rika ability gires
+macro step zio 3 gryz attack e0
+macro step zio 4 demi attack e0
+macro create zio1
+macro step zio1 0 demi ability barrier
+macro step zio1 1 chaz ability githu e0
+macro step zio1 2 rika piece psyco_wand
+macro step zio1 3 gryz attack e0
 close
 set auto -
 walk 30 34
@@ -1156,7 +1155,6 @@ close
 autobattle random
 walk 30 31
 macro zio1
-item rika psyco_wand e0
 round
 fight zio
 autobattle on
