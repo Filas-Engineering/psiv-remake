@@ -9,7 +9,7 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt > RUN.txt
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle --script RUN.txt --saves EMPTY_DIR
 #
-# Seeds 1 to 12: 10 reach Ladea Tower; seed 7 falls in the opening's Bio-plant, seed 3 on Zio's Fort F4
+# Seeds 1 to 16 (rules version 13): 13 reach Ladea Tower; seed 5 falls in the opening's Bio-plant, seed 3 in Zio's Fort, seed 7 to Juza
 # (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and ends after two rounds either way
 # (`battle boss_04 until survive 2`, EVENTS.md).
 # North over the bridge to Aiedo.
