@@ -1,0 +1,854 @@
+#!/usr/bin/env python3
+"""Convert Phantasy Star IV (USA) battle data into the remake's data formats.
+
+Usage:
+	python3 -I tools/import/convert_battle.py --dump PSIV_DUMP/out/handoff \
+		[--rom source-material/usa/psiv-usa.md] [--out source-material/import]
+
+Writes the ten core files into OUT/core and a game data directory into OUT/game.
+Both stay inside source-material/, which git ignores. What is mapped, lost or
+guessed is in tools/import/README.md.
+"""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import sys
+from collections import Counter
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+ROM_SHA1 = "bc7ff6d6a8408f38562bc610f24645cad6c42629"
+
+# USA ROM offsets of the tables psiv-dump does not export (skills, vehicles, boss
+# formations) or exports from the wrong offset (enemies, enemy skills, initial
+# character stats, level tables, combo rows).
+ENEMY_DATA = 0x2816BC
+ENEMY_COUNT = 153
+ENEMY_SKILL_DATA = 0x28336C
+ENEMY_SKILL_COUNT = 112
+SKILL_DATA = 0x2A9D28
+SKILL_COUNT = 54
+COMBO_DATA = 0x28542C
+COMBO_COUNT = 14
+COMBO_SETUP_DATA = 0x28549C
+VEHICLE_DATA = 0x2855E2
+VEHICLE_SKILL_DATA = 0x285670
+INITIAL_CHAR_STATS = 0x2A8ACA
+LEVEL_TABLE_POINTERS = 0x4074
+BOSS_FORMATION_DATA = 0x284F7C
+ENEMY_NAMES = 0x280D42
+ITEM_NAMES = 0x2AAFB4
+COMBO_NAMES = 0x28554B
+TECH_COUNT = 40
+ITEM_COUNT = 160
+
+# The window font codes names use (general/tables/wincharset.asm in the disassembly).
+WINDOW_CHARSET = {0x00: " ", 0x31: "-", 0x32: "!", 0x33: "?", 0x34: ":", 0x53: ".", 0x54: "'", 0x55: ","}
+WINDOW_CHARSET.update({0x01 + i: chr(ord("A") + i) for i in range(26)})
+WINDOW_CHARSET.update({0x39 + i: chr(ord("a") + i) for i in range(26)})
+WINDOW_CHARSET.update({0x1B + i: str(i) for i in range(10)})
+
+CHARACTERS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "raja", "kyra", "seth"]
+VEHICLE_ITEMS = [150, 151, 152]
+# VehicleSkillData rows in order; bit k of a vehicle's skill byte enables row k.
+VEHICLE_SKILLS = ["CLUSTER", "GRAVITN", "TH.GRID", "X-BURST", "NAPALM", "NOTHING", "N-SPHER", "NOTHING"]
+REVER = 36
+# Bosses whose entry in the enemy name table reads NOTHING; names from the disassembly's labels.
+BOSS_NAMES = {129: "CARNIVOROUS TREE", 130: "DARK FORCE", 131: "DARK FORCE", 132: "DARK FORCE",
+	133: "PROFOUND DARKNESS", 134: "PROFOUND DARKNESS", 135: "PROFOUND DARKNESS"}
+
+# Elemental property bytes: 1 physical, 2 energy, 3 fire, 4 gravity, 5 water, 6 anti-evil,
+# 7 electric, 8 holyword, 9 brose, 10 biological, 11 psychic, 12 mechanical, 13 efess, 14 destroy.
+# The remake has four elements. Fire, water and electric keep their own; gale takes the
+# physical property and stands in for every property the remake has no element for.
+ELEMENTS = {3: "heat", 5: "chill", 7: "shock"}
+ELEMENT_PROPERTY = {"heat": 3, "chill": 5, "shock": 7, "gale": 1}
+
+# Target codes name sides, not the user's foes: 1 and 2 are the enemy side, 4 to 9 the party (human,
+# android or anyone), 0 every opponent of the user. The remake's targets are relative to the user.
+TARGETS = {1: "one_enemy", 2: "all_enemies", 3: "self", 4: "one_ally", 5: "all_allies", 6: "one_ally",
+	7: "all_allies", 8: "one_ally", 9: "all_allies", 0: "all_enemies"}
+FROM_ENEMY_SIDE = {"one_enemy": "one_ally", "all_enemies": "all_allies", "one_ally": "one_enemy", "all_allies": "all_enemies"}
+STATUS_EFFECTS = {0x07: "sleep", 0x08: "seal", 0x1B: "poison", 0x1C: "paralysis"}
+STAT_DOWN = {0x03: "strength", 0x04: "defense", 0x06: "agility", 0x21: "dexterity"}
+# Magic defense up raises mental, which is the remake's elemental defense.
+STAT_UP = {0x09: "strength", 0x0A: "defense", 0x0B: "mental", 0x0C: "agility", 0x26: "dexterity"}
+CURES = {0x0E: "sleep", 0x13: "poison", 0x14: "paralysis"}
+# Enemy AI condition codes (EnemyAIInstructionsOffs); the others have no remake condition.
+AI_CONDITIONS = {0x02: "self_hp_half", 0x07: "hit_by_attack", 0x08: "hit_by_ability", 0x09: "last_standing",
+	0x0A: "hit_by_technique", 0x0C: "techniques_blocked", 0x0F: "any_ally_hp_half", 0x11: "self_hp_quarter_once"}
+ENEMY_ATTACK_THRESHOLD = 0x70
+ENEMY_SKILL_USES = 99
+FIELD_EFFECTS = {"heal", "cure_status", "revive", "travel"}
+NO_EFFECT = {"type": "cure_status", "status": "poison"}
+
+STATUSES = [
+	{"id": "poison", "name": "Poison", "stacking": "keep", "persists_outside_battle": True},
+	{"id": "paralysis", "name": "Paralysis", "action": "cannot_act", "stats_to_one": ["agility", "dexterity"],
+		"removes": ["sleep"], "enemy_duration": 1, "stacking": "keep", "counts_toward_defeat": True,
+		"persists_outside_battle": True},
+	{"id": "sleep", "name": "Sleep", "action": "cannot_act", "stats_to_one": ["agility"], "recover_chance": 50,
+		"stacking": "keep"},
+	{"id": "seal", "name": "Seal", "blocks_techniques": True, "stacking": "keep", "survives_defeat": True},
+	{"id": "defeated", "name": "Defeated"},
+]
+STATUS_TEXT = {
+	"poison": ("{0} is poisoned!", "{0} cannot be poisoned.", "The poison leaves {0}.", "{0} resists the poison.", "{0} is already poisoned."),
+	"paralysis": ("{0} is paralyzed!", "{0} cannot be paralyzed.", "{0} can move again.", "{0} resists the paralysis.", "{0} is already paralyzed."),
+	"sleep": ("{0} falls asleep!", "{0} cannot be put to sleep.", "{0} wakes up.", "{0} stays awake.", "{0} is already asleep."),
+	"seal": ("{0}'s techniques are sealed!", "{0} cannot be sealed.", "{0} can use techniques again.", "{0} resists the seal.", "{0} is already sealed."),
+}
+
+# Placeholder game data ids and the imported ids that stand in for them, so the
+# placeholder areas, events and journal still refer to data that exists.
+PLACEHOLDER_IDS = {
+	"fighter": "chaz", "mystic": "alys", "medic": "hahn", "scout": "rune", "engineer": "gryz",
+	"reed_skimmer": "land_rover",
+	"training": "formation_000", "marsh": "formation_001", "warden": "boss_00",
+	"tonic": "monomate", "clear_gel": "antidote", "wake_chime": "cure_paral", "second_wind": "moon_dew",
+	"spark_flask": "dynamite", "loosen_oil": "dimate", "jolt_pod": "trimate", "homing_shell": "telepipe",
+	"waymark_chalk": "escapipe",
+	"copper_blade": "dagger", "ember_rod": "wood_cane", "volley_sling": "boomerang", "tin_cap": "lthr_helm",
+	"padded_coat": "lthr_cloth", "rivet_plate": "crbn_suit", "grip_bands": "lthrshield", "calm_charm": "circlet",
+	"spark_ring": "lthr_crown", "drift_feather": "lthr_band",
+}
+START_LINEUP = ["chaz"]
+
+
+def signed(byte):
+	return byte - 256 if byte > 127 else byte
+
+
+def slug(name):
+	return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
+def unique_ids(names, prefix=""):
+	ids, seen = [], Counter()
+	for name in names:
+		base = prefix + slug(name)
+		seen[base] += 1
+		ids.append(base if seen[base] == 1 else f"{base}_{seen[base]}")
+	return ids
+
+
+def kosinski(data, pos):
+	"""The game's KosDecomp: Kosinski with little-endian descriptor words."""
+	out = bytearray()
+	word = data[pos] | data[pos + 1] << 8
+	pos += 2
+	left = 16
+
+	def bit():
+		nonlocal word, left, pos
+		b = word & 1
+		word >>= 1
+		left -= 1
+		if left == 0:
+			word = data[pos] | data[pos + 1] << 8
+			pos += 2
+			left = 16
+		return b
+
+	while True:
+		if bit():
+			out.append(data[pos])
+			pos += 1
+			continue
+		if not bit():
+			count = (bit() << 1 | bit()) + 2
+			offset = data[pos] - 0x100
+			pos += 1
+		else:
+			low, high = data[pos], data[pos + 1]
+			pos += 2
+			offset = ((high & 0xF8) << 5 | low) - 0x2000
+			count = (high & 7) + 2
+			if high & 7 == 0:
+				count = data[pos] + 1
+				pos += 1
+				if count == 1:
+					return bytes(out)
+				if count == 2:
+					continue
+		for _ in range(count):
+			out.append(out[offset])
+
+
+class Rom:
+	def __init__(self, path):
+		self.data = Path(path).read_bytes()
+		if hashlib.sha1(self.data).hexdigest() != ROM_SHA1:
+			sys.exit(f"{path}: not the Phantasy Star IV (USA) ROM (SHA1 {ROM_SHA1})")
+
+	def rows(self, offset, count, size):
+		return [self.data[offset + i * size:offset + (i + 1) * size] for i in range(count)]
+
+	def word(self, offset):
+		return self.data[offset] << 8 | self.data[offset + 1]
+
+	def long(self, offset):
+		return self.word(offset) << 16 | self.word(offset + 2)
+
+	def names(self, offset, count):
+		"""Names ended by $FE or $FF, decoded with the window font."""
+		names = []
+		for _ in range(count):
+			end = offset
+			while self.data[end] not in (0xFE, 0xFF):
+				end += 1
+			names.append("".join(WINDOW_CHARSET[b] for b in self.data[offset:end]).strip())
+			offset = end + 1
+		return names
+
+
+def parse_enemy(raw):
+	return {
+		"hp": raw[0] << 8 | raw[1], "attack_status": raw[3], "men": raw[5], "agi": raw[6], "dex": raw[7],
+		"attack": raw[8] << 8 | raw[9], "defense": raw[10], "props": list(raw[12:26]),
+		"conditions": list(raw[28:32]), "condition_abilities": list(raw[32:36]), "slots": list(raw[36:44]),
+		"exp": raw[44] << 8 | raw[45], "meseta": raw[46] << 8 | raw[47],
+	}
+
+
+def parse_ability_row(raw):
+	"""The 8-byte row of techniques, skills, enemy skills, vehicle skills and combos."""
+	return {"effect": raw[0], "stat": raw[1] & 0x7F, "target": raw[2], "value": raw[3], "resist": raw[4], "element": raw[5]}
+
+
+def parse_character(raw):
+	return {
+		"level": raw[2] << 8 | raw[3], "hp": raw[8] << 8 | raw[9], "tp": raw[10] << 8 | raw[11],
+		"str": raw[12], "men": raw[13], "agi": raw[14], "dex": raw[15], "props": list(raw[16:30]),
+		"equipment": list(raw[30:34]), "techs": [t for t in raw[34:50] if t], "skills": [s for s in raw[50:58] if s],
+		"skill_uses": list(raw[58:66]),
+	}
+
+
+def parse_level(raw):
+	return {"hp": raw[4] << 8 | raw[5], "tp": raw[6] << 8 | raw[7], "str": raw[8], "men": raw[9], "agi": raw[10],
+		"dex": raw[11], "tech": raw[12], "skill": raw[13], "skill_uses": list(raw[14:22])}
+
+
+def parse_vehicle(raw):
+	return {"hp": raw[0] << 8 | raw[1], "men": raw[3], "agi": raw[4], "dex": raw[5], "attack": raw[6],
+		"defense": raw[7], "props": list(raw[9:23]), "skills": raw[23], "uses": [raw[24], raw[25]]}
+
+
+def parse_formation(raw):
+	"""Awareness, escape rating, drop rate, drop item, count, two group masks, then (enemy, placement)
+	pairs. The game reads pairs up to the $FF, not the count byte, which one record overstates."""
+	return {"awareness": raw[0], "escape_rating": raw[1], "drop_rate": raw[2], "drop_item": raw[3], "enemies": list(raw[7::2])}
+
+
+def split_records(data):
+	records, start = [], 0
+	for i, byte in enumerate(data):
+		if byte == 0xFF:
+			records.append(data[start:i])
+			start = i + 1
+	return records
+
+
+def parse_combo_setups(data, pos):
+	"""Per combo a size byte ($80 = ordered) then component codes ended by $FF; codes of 128 and up are skills."""
+	setups = []
+	for _ in range(COMBO_COUNT):
+		size = data[pos] & 0x7F
+		ordered = bool(data[pos] & 0x80)
+		pos += 1
+		codes = []
+		while data[pos] != 0xFF:
+			codes.append(data[pos])
+			pos += 1
+		pos += 1
+		setups.append({"ordered": ordered, "sequences": [codes[i:i + size] for i in range(0, len(codes), size)]})
+	return setups
+
+
+def load_source(dump_dir, rom_path):
+	dump = Path(dump_dir)
+	rom = Rom(rom_path)
+	enemy_names = rom.names(ENEMY_NAMES, ENEMY_COUNT + ENEMY_SKILL_COUNT)
+	item_names = rom.names(ITEM_NAMES, ITEM_COUNT + TECH_COUNT + SKILL_COUNT)
+	levels = {}
+	for i, character in enumerate(CHARACTERS):
+		join = rom.word(LEVEL_TABLE_POINTERS + 6 * i)
+		table = rom.long(LEVEL_TABLE_POINTERS + 6 * i + 2)
+		levels[character] = {join + 1 + n: parse_level(raw) for n, raw in enumerate(rom.rows(table, 99 - join, 22))}
+	formations = json.loads((dump / "formations.json").read_text())
+	regular = [parse_formation(slot["raw"]) for bank in ("bank1", "bank2", "bank3", "bank4")
+		for slot in formations["slots_by_bank"][bank]]
+	techs = json.loads((dump / "techniques.json").read_text())
+	return {
+		"enemies": [parse_enemy(r) for r in rom.rows(ENEMY_DATA, ENEMY_COUNT, 48)],
+		"enemy_names": [BOSS_NAMES.get(i, name) for i, name in enumerate(enemy_names[:ENEMY_COUNT])],
+		"enemy_skills": [parse_ability_row(r) for r in rom.rows(ENEMY_SKILL_DATA, ENEMY_SKILL_COUNT, 8)],
+		"enemy_skill_names": enemy_names[ENEMY_COUNT:],
+		"items": json.loads((dump / "items.json").read_text()),
+		"item_names": item_names[:ITEM_COUNT],
+		"techs": [{"effect": t["effect"], "cost": t["tp_cost"], "target": t["targeting"], "value": t["power"],
+			"resist": t["resist_stat"], "element": t["element"], "stat": 2} for t in techs],
+		"tech_names": item_names[ITEM_COUNT:ITEM_COUNT + TECH_COUNT],
+		"skills": [parse_ability_row(r) for r in rom.rows(SKILL_DATA, SKILL_COUNT, 8)],
+		"skill_names": item_names[ITEM_COUNT + TECH_COUNT:],
+		"characters": [parse_character(r) for r in rom.rows(INITIAL_CHAR_STATS, len(CHARACTERS), 66)],
+		"levels": levels,
+		"vehicles": [parse_vehicle(r) for r in rom.rows(VEHICLE_DATA, len(VEHICLE_ITEMS), 26)],
+		"vehicle_skills": [parse_ability_row(r) for r in rom.rows(VEHICLE_SKILL_DATA, len(VEHICLE_SKILLS), 8)],
+		"combos": [parse_ability_row(r) for r in rom.rows(COMBO_DATA, COMBO_COUNT, 8)],
+		"combo_setups": parse_combo_setups(rom.data, COMBO_SETUP_DATA),
+		"combo_names": rom.names(COMBO_NAMES, COMBO_COUNT),
+		"formations": regular,
+		"boss_formations": [parse_formation(r) for r in split_records(kosinski(rom.data, BOSS_FORMATION_DATA))],
+	}
+
+
+def element(prop):
+	return ELEMENTS.get(prop, "gale")
+
+
+def affinities(props):
+	"""Property 2 is normal; damage scales with property / 2 against it, written in the remake's percent."""
+	out = {}
+	for name, prop in ELEMENT_PROPERTY.items():
+		if props[prop - 1] != 2:
+			out[name] = props[prop - 1] * 50
+	return out
+
+
+def status_resist(props, status_props):
+	"""The status roll multiplies by the target's property for the ability's element (2 normal),
+	where the remake multiplies by (100 - resistance) * 4 / 100."""
+	return {status: max(0, min(100, 100 - 25 * props[prop - 1])) for status, prop in status_props.items()}
+
+
+def convert_effect(row, source, ability_index=0):
+	"""The remake effects for one ROM effect code, or [] when the remake has none.
+	source is technique, skill, enemy, vehicle, item or combo."""
+	code = row["effect"]
+	value = row["value"]
+	combo = source == "combo"
+	if code == 0x01:
+		power = row["item_power"] if source == "item" else value
+		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
+		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"])}
+		if not combo:
+			effect["power"] = power if physical else max(1, power)
+		return [effect]
+	if code in STATUS_EFFECTS:
+		return [{"type": "apply_status", "status": STATUS_EFFECTS[code], "threshold": value}]
+	if code in STAT_DOWN:
+		return [{"type": "modify_stat", "stat": STAT_DOWN[code], "direction": "down", "threshold": value}]
+	if code in STAT_UP:
+		effect = {"type": "modify_stat", "stat": STAT_UP[code], "direction": "up"}
+		if source == "item":
+			effect["power"] = max(1, row["item_power"])
+		return [effect]
+	if code in CURES:
+		return [{"type": "cure_status", "status": CURES[code]}]
+	if code == 0x12:
+		# The heal formula averages to the stat plus the value; an item's stat is its power.
+		power = row["item_power"] + value if source == "item" else value
+		return [{"type": "heal", "power": max(1, power)}]
+	if code in (0x15, 0x16):
+		# BattleObj_Rever: Rever stands the target up with a quarter of its hit points, the others with all.
+		return [{"type": "revive", "power": 25 if source == "technique" and ability_index == REVER else 100}]
+	if code == 0x19:
+		return [{"type": "travel", "to": "town"}]
+	if code == 0x1A:
+		return [{"type": "travel", "to": "dungeon_exit"}]
+	return []
+
+
+def targeting(row, effects, source):
+	kinds = {e["type"] for e in effects}
+	if "travel" in kinds:
+		return "all_allies"
+	code = row["target"] & 0x0F
+	target = TARGETS.get(code, "one_enemy")
+	if source == "enemy" and code:
+		target = FROM_ENEMY_SIDE.get(target, target)
+	if "revive" in kinds and target != "all_allies":
+		return "one_fallen_ally"
+	return target
+
+
+def field_use(row, effects, target, source):
+	if target not in ("one_ally", "all_allies", "self", "one_fallen_ally"):
+		return False
+	if not all(e["type"] in FIELD_EFFECTS for e in effects):
+		return False
+	return source == "item" or row["target"] >> 4 in (2, 3)
+
+
+def item_row(item):
+	return {"effect": item["effect"], "target": item["target"], "value": item["hit_chance"], "item_power": item["power"],
+		"resist": item["resist_stat"], "element": item["element"], "stat": 0}
+
+
+def build_ability(ability_id, name, kind, row, source, index=0, cost=None, uses=None):
+	effects = convert_effect(row, source, index)
+	if not effects:
+		return None
+	target = targeting(row, effects, source)
+	ability = {"id": ability_id, "name": name, "kind": kind}
+	if kind == "technique":
+		ability["cost"] = cost
+	if kind == "skill":
+		ability["uses"] = uses
+	ability["target"] = target
+	if source in ("technique", "skill") and field_use(row, effects, target, source):
+		ability["field"] = True
+	ability["effects"] = effects
+	return ability
+
+
+class Converter:
+	def __init__(self, src):
+		self.src = src
+		self.notes = Counter()
+		self.abilities = []
+		self.ability_ids = set()
+		self.dropped = []
+
+	def add_ability(self, ability):
+		if ability["id"] in self.ability_ids:
+			return
+		self.ability_ids.add(ability["id"])
+		self.abilities.append(ability)
+
+	def convert(self):
+		src = self.src
+		self.status_props = self.status_properties()
+		self.basic_attacks()
+		self.tech_ids = dict(zip(range(1, TECH_COUNT + 1), unique_ids(src["tech_names"])))
+		self.skill_ids = dict(zip(range(1, SKILL_COUNT + 1), unique_ids(src["skill_names"])))
+		taken = set(self.tech_ids.values())
+		for index, ability_id in self.skill_ids.items():
+			if ability_id in taken:
+				self.skill_ids[index] = ability_id + "_skill"
+		skill_uses = self.skill_uses()
+		self.party_abilities = {}
+		for index, row in enumerate(src["techs"], 1):
+			ability = build_ability(self.tech_ids[index], src["tech_names"][index - 1], "technique", row,
+				"technique", index, cost=row["cost"])
+			self.keep_party_ability(("tech", index), ability, src["tech_names"][index - 1])
+		for index, row in enumerate(src["skills"], 1):
+			name = src["skill_names"][index - 1]
+			ability = build_ability(self.skill_ids[index], name, "skill", row, "skill", index,
+				uses=max(1, min(99, skill_uses.get(index, 1))))
+			self.keep_party_ability(("skill", index), ability, name)
+		self.enemy_skill_ids = dict(zip(range(1, ENEMY_SKILL_COUNT + 1), unique_ids(src["enemy_skill_names"], "enemy_")))
+		self.items = self.convert_items()
+		self.equipment = self.convert_equipment()
+		party = self.convert_party()
+		enemies = self.convert_enemies()
+		combos = self.convert_combos(party)
+		return {
+			"rules.json": {"surprise_rounds": 1, "rest_revives": True},
+			"statuses.json": {"statuses": STATUSES},
+			"abilities.json": {"abilities": self.abilities},
+			"items.json": {"items": self.items},
+			"equipment.json": {"equipment": self.equipment},
+			"party.json": party,
+			"enemies.json": enemies,
+			"combos.json": {"combos": combos},
+			"difficulties.json": {"difficulties": [{"id": "original", "name": "Original"}]},
+		}
+
+	def keep_party_ability(self, key, ability, name):
+		if ability is None:
+			self.dropped.append(name)
+			return
+		self.party_abilities[key] = ability["id"]
+		self.add_ability(ability)
+
+	def status_properties(self):
+		"""The property each status rolls against, per side: the element most often used to inflict it."""
+		def count(rows):
+			found = {}
+			for row in rows:
+				status = STATUS_EFFECTS.get(row["effect"])
+				if status and row["resist"]:
+					found.setdefault(status, Counter())[row["element"]] += 1
+			return found
+		party_items = [item_row(i) for i in self.src["items"] if i["equip_type"] == 8]
+		by_party = count(self.src["techs"] + self.src["skills"] + party_items)
+		by_enemies = count(self.src["enemy_skills"])
+		props = {}
+		for side, first, second in (("enemy", by_party, by_enemies), ("party", by_enemies, by_party)):
+			props[side] = {}
+			for status in STATUS_EFFECTS.values():
+				counter = first.get(status) or second.get(status)
+				if counter:
+					props[side][status] = sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+		return props
+
+	def basic_attacks(self):
+		plain = [{"type": "physical_damage", "power": 0}]
+		self.add_ability({"id": "attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
+		self.add_ability({"id": "vehicle_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
+		self.add_ability({"id": "enemy_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
+
+	def attack_ability(self, prefix, target, status, threshold):
+		ability_id = prefix + ("_all" if target == "all_enemies" else "") + (f"_{status}_{threshold}" if status else "")
+		effects = [{"type": "physical_damage", "power": 0}]
+		if status:
+			effects.append({"type": "apply_status", "status": status, "threshold": threshold})
+		self.add_ability({"id": ability_id, "name": "ATTACK", "kind": "attack", "target": target, "effects": effects})
+		return ability_id
+
+	def skill_uses(self):
+		"""Uses of each skill when its earliest learner gets it; skill uses grow with level in the ROM."""
+		uses = {}
+		for name, character in zip(CHARACTERS, self.src["characters"]):
+			slots = list(character["skills"])
+			for i, skill in enumerate(slots):
+				uses.setdefault(skill, []).append((character["level"], character["skill_uses"][i]))
+			for level, record in sorted(self.src["levels"][name].items()):
+				if record["skill"]:
+					slots.append(record["skill"])
+					uses.setdefault(record["skill"], []).append((level, record["skill_uses"][len(slots) - 1]))
+		return {skill: min(entries)[1] for skill, entries in uses.items()}
+
+
+	def convert_items(self):
+		items = []
+		self.item_ids = {}
+		ids = unique_ids(self.src["item_names"])
+		for item, name, item_id in zip(self.src["items"], self.src["item_names"], ids):
+			if item["equip_type"] != 8 or name == "NOTHING":
+				continue
+			row = item_row(item)
+			effects = convert_effect(row, "item")
+			if not effects:
+				self.dropped.append(name)
+				continue
+			target = targeting(row, effects, "item")
+			entry = {"id": item_id, "name": name, "target": target}
+			if field_use(row, effects, target, "item"):
+				entry["field"] = True
+			entry["effects"] = effects
+			items.append(entry)
+			self.item_ids[item["index"]] = item_id
+		return items
+
+	def convert_equipment(self):
+		equipment = []
+		self.equipment_ids = {}
+		self.categories = {}
+		ids = unique_ids(self.src["item_names"])
+		slots = {1: "weapon", 2: "weapon", 3: "weapon", 4: "weapon", 5: "arms", 6: "head", 7: "body"}
+		for item, name, item_id in zip(self.src["items"], self.src["item_names"], ids):
+			if item["equip_type"] not in slots or name == "NOTHING":
+				continue
+			users = item["used_by"]
+			category = "_".join(users) if users else "nobody"
+			for user in users:
+				self.categories.setdefault(user, [])
+				if category not in self.categories[user]:
+					self.categories[user].append(category)
+			entry = {"id": item_id, "name": name, "slot": slots[item["equip_type"]], "category": category}
+			bonus = {
+				"strength": signed(item["str_bonus"]) + signed(item["attack_bonus"]),
+				"mental": signed(item["men_bonus"]),
+				"agility": signed(item["agi_bonus"]),
+				"dexterity": signed(item["dex_bonus"]),
+				"defense": signed(item["agi_bonus"]) + signed(item["defense_bonus"]),
+			}
+			stats = {k: v for k, v in bonus.items() if v}
+			if stats:
+				entry["stats"] = stats
+			if entry["slot"] == "weapon":
+				if item["attack_element"]:
+					entry["element"] = element(item["attack_element"])
+				target = "all_enemies" if item["equip_type"] in (2, 4) else "one_enemy"
+				status = STATUS_EFFECTS.get(item["post_effect"])
+				if target != "one_enemy" or status:
+					entry["attack"] = self.attack_ability("attack", target, status, item["hit_chance"])
+			equipment.append(entry)
+			self.equipment_ids[item["index"]] = item_id
+		return equipment
+
+	def fit(self, name, character, stat):
+		"""The whole-number base and growth whose line base + growth * (level - 1) gives the ROM's value at the
+		join level and is closest, in least squares, to the ROM's value at every level from there to 50."""
+		minimum = 0 if stat == "tp" else 1
+		join, value = character["level"], max(minimum, character[stat])
+		points = [(level, record[stat]) for level, record in self.src["levels"][name].items() if level <= 50]
+		best = None
+		for growth in range(0, (value - minimum) // max(1, join - 1) + 1 if join > 1 else value + 1):
+			base = value - growth * (join - 1)
+			error = sum((base + growth * (level - 1) - v) ** 2 for level, v in points)
+			if best is None or error < best[0]:
+				best = (error, base, growth)
+		return best[1], best[2]
+
+	def convert_party(self):
+		characters = []
+		for name, character in zip(CHARACTERS, self.src["characters"]):
+			base, growth = {}, {}
+			for key, stat in (("hp", "hp"), ("tp", "tp"), ("strength", "str"), ("mental", "men"), ("agility", "agi"),
+				("dexterity", "dex"), ("defense", "agi")):
+				base[key], growth[key] = self.fit(name, character, stat)
+			known = [self.party_abilities[("tech", t)] for t in character["techs"] if ("tech", t) in self.party_abilities]
+			known += [self.party_abilities[("skill", s)] for s in character["skills"] if ("skill", s) in self.party_abilities]
+			known = list(dict.fromkeys(known))
+			learns = []
+			for level, record in sorted(self.src["levels"][name].items()):
+				for key in (("tech", record["tech"]), ("skill", record["skill"])):
+					ability = self.party_abilities.get(key)
+					if not key[1] or not ability or ability in known or any(l["ability"] == ability for l in learns):
+						continue
+					if level > 50:
+						self.notes["learned after level 50"] += 1
+						continue
+					learns.append({"level": level, "ability": ability})
+			entry = {"id": name, "name": name.capitalize(), "base": base, "growth": growth, "basic_attack": "attack",
+				"abilities": known}
+			if learns:
+				entry["learns"] = learns
+			props = character["props"]
+			if affinities(props):
+				entry["affinities"] = affinities(props)
+			entry["status_resist"] = status_resist(props, self.status_props["party"])
+			entry["equip"] = self.categories.get(name, [])
+			start, used = [], set()
+			for item in character["equipment"]:
+				piece = next((e for e in self.equipment if e["id"] == self.equipment_ids.get(item)), None)
+				if piece and piece["slot"] not in used and piece["category"] in entry["equip"]:
+					start.append(piece["id"])
+					used.add(piece["slot"])
+			if start:
+				entry["equipment"] = start
+			characters.append(entry)
+		vehicles = []
+		for item, vehicle in zip(VEHICLE_ITEMS, self.src["vehicles"]):
+			abilities = []
+			for bit, (skill_name, row) in enumerate(zip(VEHICLE_SKILLS, self.src["vehicle_skills"])):
+				if not vehicle["skills"] >> bit & 1:
+					continue
+				uses = vehicle["uses"][len([b for b in range(bit) if vehicle["skills"] >> b & 1])]
+				ability = build_ability("vehicle_" + slug(skill_name), skill_name, "skill", row, "vehicle",
+					uses=max(1, min(99, uses)))
+				if ability is None:
+					self.dropped.append(skill_name)
+					continue
+				self.add_ability(ability)
+				abilities.append(ability["id"])
+			entry = {"id": unique_ids(self.src["item_names"])[item - 1], "name": self.src["item_names"][item - 1], "stats": {
+				"hp": vehicle["hp"], "tp": 0, "strength": max(1, vehicle["attack"]), "mental": max(1, vehicle["men"]),
+				"agility": max(1, vehicle["agi"]), "dexterity": max(1, vehicle["dex"]), "defense": vehicle["defense"]},
+				"basic_attack": "vehicle_attack", "abilities": abilities}
+			if affinities(vehicle["props"]):
+				entry["affinities"] = affinities(vehicle["props"])
+			vehicles.append(entry)
+		return {"characters": characters, "vehicles": vehicles, "lineup": ["chaz", "alys"], "inventory": {}}
+
+	def enemy_skill(self, skill):
+		"""The ability id an enemy slot names: 0 is the basic attack."""
+		ability_id = self.enemy_skill_ids[skill]
+		if ability_id not in self.ability_ids:
+			row = self.src["enemy_skills"][skill - 1]
+			name = self.src["enemy_skill_names"][skill - 1]
+			ability = build_ability(ability_id, name, "skill", row, "enemy", uses=ENEMY_SKILL_USES)
+			if ability is None:
+				# The turn is still spent, so the slot keeps its share of the enemy's turns.
+				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
+					"effects": [NO_EFFECT]}
+				self.notes["enemy skills with no remake effect"] += 1
+			self.add_ability(ability)
+		return ability_id
+
+	def convert_enemies(self):
+		enemies = []
+		self.enemy_ids = {}
+		ids = unique_ids(self.src["enemy_names"])
+		for index, (enemy, name, enemy_id) in enumerate(zip(self.src["enemies"], self.src["enemy_names"], ids)):
+			if name == "NOTHING":
+				continue
+			status = STATUS_EFFECTS.get(enemy["attack_status"])
+			attack = self.attack_ability("enemy_attack", "one_enemy", status, ENEMY_ATTACK_THRESHOLD) if status else "enemy_attack"
+
+			def slot(skill):
+				return attack if skill == 0 else self.enemy_skill(skill)
+
+			slots = [slot(s) for s in enemy["slots"]]
+			overrides = []
+			for condition, skill in zip(enemy["conditions"], enemy["condition_abilities"]):
+				if condition == 0:
+					break
+				if condition not in AI_CONDITIONS:
+					self.notes["AI conditions with no remake condition"] += 1
+					continue
+				overrides.append({"when": AI_CONDITIONS[condition], "ability": slot(skill)})
+			abilities = list(dict.fromkeys(a for a in slots + [o["ability"] for o in overrides] if a != attack))
+			entry = {"id": enemy_id, "name": name, "stats": {
+				"hp": max(1, enemy["hp"]), "tp": 0, "strength": max(1, min(999, enemy["attack"])), "mental": max(1, enemy["men"]),
+				"agility": max(1, enemy["agi"]), "dexterity": max(1, enemy["dex"]), "defense": enemy["defense"]},
+				"basic_attack": attack}
+			if abilities:
+				entry["abilities"] = abilities
+			if affinities(enemy["props"]):
+				entry["affinities"] = affinities(enemy["props"])
+			entry["status_resist"] = status_resist(enemy["props"], self.status_props["enemy"])
+			entry["slots"] = slots
+			if overrides:
+				entry["overrides"] = overrides
+			entry["experience"] = enemy["exp"]
+			entry["currency"] = enemy["meseta"]
+			enemies.append(entry)
+			self.enemy_ids[index] = enemy_id
+		encounters = []
+		for prefix, width, formations in (("formation_", 3, self.src["formations"]), ("boss_", 2, self.src["boss_formations"])):
+			for number, formation in enumerate(formations):
+				members = [self.enemy_ids.get(e) for e in formation["enemies"]]
+				if not members or None in members:
+					self.notes["formations naming an unused enemy slot"] += 1
+					continue
+				entry = {"id": f"{prefix}{number:0{width}d}", "enemies": members,
+					"awareness": formation["awareness"], "escape_rating": formation["escape_rating"]}
+				# The drop roll compares signed bytes, so a rate of 128 or more never drops.
+				if 0 < formation["drop_rate"] < 128:
+					if formation["drop_item"] in self.item_ids:
+						entry["drop"] = {"item": self.item_ids[formation["drop_item"]], "rate": formation["drop_rate"]}
+					else:
+						self.notes["drops of equipment or key items"] += 1
+				encounters.append(entry)
+		return {"enemies": enemies, "encounters": encounters}
+
+	def convert_combos(self, party):
+		known = {}
+		for character in party["characters"]:
+			known[character["id"]] = set(character["abilities"]) | {l["ability"] for l in character.get("learns", [])}
+
+		def castable(components, used=frozenset()):
+			if not components:
+				return True
+			return any(components[0] in abilities and castable(components[1:], used | {c})
+				for c, abilities in known.items() if c not in used)
+
+		combos, sets = [], set()
+		for row, name, setup in zip(self.src["combos"], self.src["combo_names"], self.src["combo_setups"]):
+			effects = convert_effect(row, "combo")
+			if not effects:
+				self.dropped.append(name)
+				continue
+			result = {"id": "combo_" + slug(name), "name": name, "kind": "combo", "target": TARGETS[row["target"]],
+				"effects": effects}
+			recipes = []
+			for sequence in setup["sequences"]:
+				components = [self.party_abilities.get(("skill", c - 128) if c >= 128 else ("tech", c)) for c in sequence]
+				key = tuple(sorted(str(c) for c in components))
+				if None in components or key in sets:
+					continue
+				if not castable(components):
+					self.notes["combo recipes no character set can cast"] += 1
+					continue
+				sets.add(key)
+				recipe = {"id": slug(name) + (f"_{len(recipes) + 1}" if recipes else ""), "abilities": components}
+				if setup["ordered"] and len(components) < 4:
+					recipe["ordered"] = True
+				recipe["result"] = result["id"]
+				recipes.append(recipe)
+			if recipes:
+				self.add_ability(result)
+				combos += recipes
+		# Longer recipes first: the remake takes the first recipe whose components match.
+		combos.sort(key=lambda r: -len(r["abilities"]))
+		return combos
+
+
+def text_table(statuses):
+	placeholder = json.loads((REPO / "core/data/text_en.json").read_text())["text"]
+	text = {k: v for k, v in placeholder.items() if not k.startswith("status.")}
+	kinds = ("applied", "immune", "removed", "resisted", "unchanged")
+	for status in statuses:
+		if status["id"] in STATUS_TEXT:
+			for kind, template in zip(kinds, STATUS_TEXT[status["id"]]):
+				if kind != "unchanged" or status.get("stacking") == "keep":
+					text[f"status.{status['id']}.{kind}"] = template
+	return {"text": text}
+
+
+def write_json(path, value):
+	path.parent.mkdir(parents=True, exist_ok=True)
+	path.write_text(json.dumps(value, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+QUOTED_ID = re.compile(r'"(' + "|".join(PLACEHOLDER_IDS) + r')"')
+
+
+def replace_ids_in_json(text):
+	"""Strings and keys that are exactly a placeholder id; the file keeps its layout."""
+	return QUOTED_ID.sub(lambda m: f'"{PLACEHOLDER_IDS[m.group(1)]}"', text)
+
+
+ID_TOKEN = re.compile(r"(?<![\w.@{:])(" + "|".join(sorted(PLACEHOLDER_IDS, key=len, reverse=True)) + r")(?![\w.])")
+
+
+def replace_ids_in_script(text):
+	"""Event scripts and routes: whole ids outside comments, string IDs and dotted flags."""
+	lines = []
+	for line in text.split("\n"):
+		code, hash_, comment = line.partition("#")
+		lines.append(ID_TOKEN.sub(lambda m: PLACEHOLDER_IDS[m.group(1)], code) + hash_ + comment)
+	return "\n".join(lines)
+
+
+def write_game(core, out, placeholder, join_levels, prices):
+	"""The placeholder game data with its core references pointed at the imported data."""
+	if out.exists():
+		shutil.rmtree(out)
+	shutil.copytree(placeholder, out)
+	for path in sorted(out.rglob("*")):
+		if path.suffix == ".json" and path.parent.name != "text":
+			path.write_text(replace_ids_in_json(path.read_text(encoding="utf-8")), encoding="utf-8")
+		elif path.suffix in (".ev", ".route", ".txt") and path.parent.name != "text":
+			path.write_text(replace_ids_in_script(path.read_text(encoding="utf-8")), encoding="utf-8")
+	# Descriptions name placeholder ids, and their text describes placeholder content.
+	for path in (out / "text").glob("*.json"):
+		table = json.loads(path.read_text(encoding="utf-8"))
+		table["text"] = {k: v for k, v in table["text"].items() if not k.startswith("desc.")}
+		write_json(path, table)
+	game = json.loads((out / "game.json").read_text(encoding="utf-8"))
+	game["core_data"] = "../core"
+	items = {i["id"] for i in core["items.json"]["items"]}
+	game["start"]["lineup"] = START_LINEUP
+	game["start"]["level"] = 1
+	game["start"]["items"] = {k: v for k, v in game["start"]["items"].items() if k in items}
+	game["join_levels"] = {name: level for name, level in join_levels.items() if name not in START_LINEUP}
+	game["prices"] = prices
+	write_json(out / "game.json", game)
+
+
+def main():
+	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+	parser.add_argument("--dump", required=True, help="psiv-dump handoff directory (out/handoff)")
+	parser.add_argument("--rom", default=str(REPO / "source-material/usa/psiv-usa.md"), help="Phantasy Star IV (USA) ROM")
+	parser.add_argument("--out", default=str(REPO / "source-material/import"), help="output directory")
+	parser.add_argument("--placeholder-game", default=str(REPO / "game/data"), help="game data to copy around the import")
+	args = parser.parse_args()
+	src = load_source(args.dump, args.rom)
+	converter = Converter(src)
+	core = converter.convert()
+	core["text_en.json"] = text_table(STATUSES)
+	out = Path(args.out)
+	for name, value in core.items():
+		write_json(out / "core" / name, value)
+	join_levels = {name: character["level"] for name, character in zip(CHARACTERS, src["characters"])}
+	priced = {i["id"] for i in core["items.json"]["items"]} | {e["id"] for e in core["equipment.json"]["equipment"]}
+	prices = {item_id: item["price"] for item, item_id in zip(src["items"], unique_ids(src["item_names"]))
+		if item_id in priced and item["price"]}
+	write_game(core, out / "game", Path(args.placeholder_game), join_levels, prices)
+	print(f"wrote {out / 'core'} and {out / 'game'}")
+	print(f"no remake effect, left out: {', '.join(converter.dropped)}")
+	for note, count in sorted(converter.notes.items()):
+		print(f"{note}: {count}")
+
+
+if __name__ == "__main__":
+	main()
