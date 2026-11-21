@@ -303,9 +303,9 @@ status
 walk 30 40
 walk 32 11
 walk 30 28
-face west
+face north
 talk
-walk 30 27
+walk 31 27
 walk 32 15
 walk 30 49
 walk 48 53
@@ -496,7 +496,7 @@ close
 walk 31 40
 # Birth Valley again and the Bio-plant, where Rika joins.
 status
-walk 30 11
+walk 31 11
 walk 33 15
 walk 23 15
 walk 32 21
