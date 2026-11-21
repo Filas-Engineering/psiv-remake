@@ -337,8 +337,12 @@ class Rom:
 			return False
 		return True
 
-	def walk_codes(self, map_id: int) -> list[list[int]]:
-		"""Collision code of every 16 px cell of the layer the party walks on, as GetChunkAndCollision reads it."""
+	def walk_layer(self, map_id: int) -> str:
+		return "bg" if self.parse_map(self.data, map_id).camera_flags.get("bg_walk_layer", 0) else "fg"
+
+	def walk_codes(self, map_id: int, layout_rom: int | None = None) -> list[list[int]]:
+		"""Collision code of every 16 px cell of the layer the party walks on, as GetChunkAndCollision reads it;
+		layout_rom names another layout for that layer (a map data manager's swap)."""
 		pm = self.parse_map(self.data, map_id)
 		table = self.load_chunk_table(self.data, map_id)
 		bg = bool(pm.camera_flags.get("bg_walk_layer", 0))
@@ -346,7 +350,7 @@ class Rom:
 			layout = self.world_layout(map_id)
 			stride, rows = 128, 128
 		else:
-			addr = pm.layout_bg_rom if bg else pm.layout_fg_rom
+			addr = layout_rom if layout_rom is not None else pm.layout_bg_rom if bg else pm.layout_fg_rom
 			layout = self.kosinski(addr)
 			# The game takes the row stride from the other plane's size; they match on every retail map.
 			stride = (pm.row_fg if bg else pm.row_bg) + 1
@@ -627,6 +631,36 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 	return out
 
 
+def layout_swaps(asm: list[str], flags: dict) -> dict[str, list[tuple[str, str, int]]]:
+	"""Per MapDataMan_* routine, the layouts it decompresses over the map's while a flag holds (flag, "fg" or "bg",
+	ROM address): `move.w #Flag, d0 / jsr (..._Test) / beq.s + / lea (loc_ADDR).l, a0 / lea (Map_Layout_FG).w, a1 /
+	jsr (KosDecomp)`, as Garuberk Tower's eyeballs open its walls."""
+	out: dict[str, list[tuple[str, str, int]]] = {}
+	name = flag = tested = held = source = None
+	for line in asm:
+		text = line.split(";", 1)[0].rstrip()
+		if m := re.match(r"^(MapDataMan_\w+):", text):
+			name, flag, tested, held, source = m.group(1), None, None, None, None
+			continue
+		if name is None:
+			continue
+		if re.match(r"^\w+:", text) and not text.startswith("loc_") or re.match(r"^\s+rts$", text):
+			name = None
+			continue
+		if m := re.match(r"\s+move\.w\s+#((?:EventFlag|TempEveFlag)_\w+),\s*d0", text):
+			flag = flags.get(m.group(1))
+		elif re.search(r"\b(?:EventFlags_Test|TempEveFlags_Test)\b", text):
+			tested = flag
+		elif (m := re.match(r"\s+beq(?:\.[sw])?\s+\S+", text)) and tested:
+			held, tested = tested, None
+		elif m := re.match(r"\s+lea\s+\(loc_([0-9A-Fa-f]+)\)\.l,\s*a0$", text):
+			source = int(m.group(1), 16)
+		elif (m := re.match(r"\s+lea\s+\(Map_Layout_(FG|BG)\)\.w,\s*a1$", text)) and source is not None and held:
+			out.setdefault(name, []).append((held, m.group(1).lower(), source))
+			source = None
+	return out
+
+
 def manager_list(rom: "Rom", record: dict) -> list[int]:
 	"""The map's MapDataManagerJmpTbl indexes ($FFFF-ended words after the palette pointer and the four flag
 	bytes; the dump keeps only the first)."""
@@ -890,6 +924,34 @@ def main() -> int:
 				appears = a.codes[doors[0][1]][doors[0][0]] != CODE_MAP_CHANGE
 				for x, y in doors:
 					a.exit_gates[(x, y)] = ("require_flag" if appears else "block_flag", flags[flag])
+
+	# Layouts a map data manager swaps in while a flag holds (Garuberk Tower's eyeballs), as changes by flag on the
+	# layer the party walks on.
+	swaps = layout_swaps(asm, flags)
+	routine_names = []
+	for line in asm[next(i for i, l in enumerate(asm) if l.startswith("MapDataManagerJmpTbl:")) + 1:]:
+		m = re.match(r"\s+bra\.w\s+(\w+)", line)
+		if not m:
+			break
+		routine_names.append(m.group(1))
+	report["layout_swaps"] = []
+	for a in areas.values():
+		layer = rom.walk_layer(a.map_id) if a.map_id not in WORLD_MAPS else None
+		for index in manager_list(rom, a.record):
+			name = routine_names[index] if index < len(routine_names) else None
+			for flag, plane, addr in swaps.get(name, []):
+				if plane != layer:
+					continue
+				alt = rom.walk_codes(a.map_id, addr)
+				changed: dict[str, list[list[int]]] = {}
+				for y, row in enumerate(a.codes):
+					for x, old in enumerate(row):
+						new = alt[y][x] if y < len(alt) and x < len(alt[y]) else old
+						if a.tile(new) != a.tile(old):
+							changed.setdefault(a.tile(new), []).append([x, y])
+				for tile, cells in changed.items():
+					a.changes.append({"flag": flag, "tile": tile, "cells": cells})
+				report["layout_swaps"].append(f"{a.id}: {name} {flag} {sum(len(c) for c in changed.values())} cells")
 
 	# Exits. Doors fire on code-1 cells inside their range, edge exits on the other floor cells. A door
 	# the static layout has not drawn yet (a building that appears later, a sliding door a map update
