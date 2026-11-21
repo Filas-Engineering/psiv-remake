@@ -54,27 +54,11 @@ Two problems the merge showed were fixed in `convert_maps.py` (separate commits;
 
 ## Playthrough
 
-`tools/import/opening.txt` plays the opening on `game_full`:
+The chapter scripts (`opening.txt`, `zio_fort.txt`, `ladea_nurvus.txt`, `zelan_dezolis.txt`) play the story from the new game to the first Dark Force on Kuran; [PLAYTHROUGH.md](PLAYTHROUGH.md) has how to run them, the seeds that reach each chapter's end, every converter fix they found and the blockers. Without developer commands 15 of seeds 1 to 16 clear the opening and 13 reach Ladea Tower.
 
-```bash
-game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
-	--script tools/import/opening.txt --saves EMPTY_DIR
-```
+`game_cli --bot --encounters random --route tools/import/opening.txt --goal story.bio_plant_escape` plays the opening's route.
 
-It runs through the intro (Chaz's house, Aiedo, Motavia, the scrolling text), Chaz alone at the academy, Alys found, the principal, the Piata inn, Hahn joining at the basement stairs, the basement's chests and the Igglanova, the principal's confession, Zema and Professor Holt turned to stone in Birth Valley, Rune at Molcum, the valley maze to Tonoe and the Alshline four floors down, the Alshline used at Zema, the Zema Igglanova, and the Bio-plant, where Rika joins and the party is sent to Zio's Fort: about 17 minutes of play time and 40 battles. The opening's events start from the hooks the events import adds: the new game's load hook, flag hooks (Chaz alone, the principal's suspicion, the basement containers, after the Igglanova, the Alshline found and used), step hooks (Alys found, Rika) and talk points.
-
-With the battle rules of rules version 12 (`affinity_divisor` 200, `magic_defense`, party instant defeat, [README.md](README.md)), **17 of seeds 1 to 20 clear the opening** (before: 1 of 10). The three that do not:
-
-* Seed 12: four Sensor Bits on Bio-plant B3 hit Alys and Hahn for 29 to 37 with their basic attack (attack 52 against defense 20 to 25 at levels 6 to 9).
-* Seeds 16 and 17: Chaz, Alys and Hahn fall in Tonoe's basement one battle after another (Abe Frogs, Toadstools, Blobs) and nothing stands them up, so Rune meets the next group alone.
-
-Sampled hits match the ROM's formula (`Battle_CalculateDamage`, the ROM's stats) to the unit at the same spread: an Abe Frog's attack on Chaz at level 5 (13, 34 and 55 at spreads 8, 64 and 120, both ways), Rune's Giwat on Juza (90 to 125, mean 108; the remake log shows 104 to 116), the Shadowsabr's Air Slash at half HP (about 60 on Alys), and the Ripper's Fire Breath (mean 72 before magic defense). The losses come from the route: it moves on at the levels the story first allows (Chaz 5 to 6 in Tonoe's basement, about 9 at Zio's Fort), auto-battle uses no items, and the script visits no inn or church between the Piata inn and Aiedo.
-
-`tools/import/zio_fort.txt` continues the opening (the maps import's; run `opening.txt` and it as one script). Without its `dev level` lines, every seed of 1 to 20 falls: 3 in the opening, 10 to the random battles of Zio's Fort (Rippers, Shadowsabrs, Speards with a Tech User, Infant Worms) and 7 to Juza (1,523 HP; seed 6's party took him to about 350 HP with Rune alone standing). The party reaches Zio's Fort at levels 6 to 10 with 3,000 to 4,000 meseta unspent beyond the script's purchases. With the `dev level` lines (everyone at 20), seeds 4 and 6 beat Juza, play the first Zio battle (two rounds of Waiting, then the scripted end, [README.md](README.md)), Alys wounded at Krup, the Machine Center and its Control Key, and stop at the Land Rover: `evt.getting_land_rover` seats Chaz, Gryz, Rika and Demi and ends when anyone else is in the party (`loc_6E0D2`; now a `party` test), and the route still has Rune, because it skips `cut.dorin` (Rune leaves, Gryz comes back). Seed 2 falls in Zio's Fort even at level 20.
-
-`game_cli --bot --encounters random --route tools/import/opening.txt --goal story.bio_plant_escape` plays the same route.
-
-Along the way: Hahn's fee (100), the 300 and 1,000 meseta deals are not paid (no money command); Hahn says "Long time no see" in the principal's office before he has met the party, because objects the original shows only later stand there from the start; the Alshline's message has Gryz speak although the script skipped Tonoe's Gryz scenes; enemies that a summoner brings in mid-battle print as `?` in the terminal (`Runner::battleName` keeps the names from the battle's start).
+Along the way: the guild's fees (computed at run time) are not paid; objects the original shows only later stand there from the start (change 18 is not used yet); enemies a summoner brings in mid-battle print as `?` in the terminal (`Runner::battleName` keeps the names from the battle's start).
 
 ## What cannot be reproduced yet
 
@@ -125,7 +109,8 @@ The change list for core and the game. Rules version 13 (`origin/main` 6f4feb7) 
 
 ### Converters
 
-* Maps: 156 talk points with no cell; the 120 opened doors until change 16.
-* Routes: `zio_fort.txt` needs `cut.dorin` before the Machine Center, and both scripts would hold up without `dev level` only with a party nearer the original's levels (more battles before Tonoe and Zio's Fort, gear bought with the money the route carries, items used between battles).
-* Events: the 7 item tests and the Land Rover's seat check are `item` and `party` tests; no event tests party membership otherwise. Conditions on money, the leader, a free fifth slot, map ids, music and object state stay NOTEs; 12 run-event triggers are unhooked (9 for change 24, 3 whose cells are walls in the static layout).
+* Maps: 151 talk points with no cell; the doors the tech dungeons' events open stay open (16); the `MapDataMan_*` flags are not on the talk points yet (18).
+* Battle: the rules version 13 options not used yet (2 to 8 above).
+* Events: conditions on the leader, a free fifth slot, map ids, music and object state stay NOTEs; `music area` is not used yet (22).
 * Text: name tokens and a game glossary, so the restored names can be shown.
+
