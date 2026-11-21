@@ -1482,10 +1482,12 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 						config["flags"] = sorted(set(config["flags"]) | {flag})
 		mine = [h for h in hooks.get(a.id, []) if h["event"] in defined]
 		for h in mine:
-			# A visible object is a nameless actor standing on its talk point (the hook takes the actor's id), so a
-			# front end draws it and hides it with its flags; invisible blocks stay plain talk points.
+			# A visible object whose talk point stands on its own cell is a nameless actor there (the hook takes the
+			# actor's id), so a front end draws it and hides it with its flags. A talk point placed beside the object
+			# (a keeper's counter, a wall next to a door) and invisible blocks stay plain talk points, so nothing is
+			# drawn off the object's cell.
 			n = int(h["id"].removeprefix("npc_")) if h["id"].startswith("npc_") else None
-			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS:
+			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
 				actors.append(h["id"])
 		kept += len(mine)
