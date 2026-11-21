@@ -53,7 +53,8 @@ game/build/game_cli --check SP/full
 | Original | Area file |
 | --- | --- |
 | `MapID_PiataAcademy_F1` | id `piata_academy_f1` (snake_case of the label) |
-| Walk layer (BG when the map's walk flag is set, else FG; the world maps' uncompressed bands at `$10BE02` and `$1175C4`) | `map`: one cell per 16 px. A cell's collision code is bit 14 of its four nametable words (`GetChunkAndCollision`). Codes 8, $A (sand), $B, $C (counters and other "shop" tiles) are `#`, 9 is `~`, every other code is `.` |
+| Walk layer (BG when the map's walk flag is set, else FG; the world maps' uncompressed bands at `$10BE02` and `$1175C4`) | `map`: one cell per 16 px. A cell's collision code is bit 14 of its four nametable words (`GetChunkAndCollision`). 9 (water) is `~`; 8 is `#`; $A (sand) and $B (ice block) are `:` and `%` on Motavia, Dezolis and Rykros (below, "Vehicles") and `#` elsewhere, like $C (counters and other "shop" tiles); every other code is `.` |
+| The world maps' chunk patches by flag (the band routines `loc_53CAE` jumps to through `loc_53CD4` and `loc_53CF4`: `GetMapLayoutChunkBG`, then bytes written around the chunk) | `changes`: per flag and tile, the cells whose class the patched chunk changes. Writes to the decoration plane (offsets of -$1000 and beyond) have no collision and are skipped |
 | Doors (`Map_Transition_Data_2`) | `exits` on the code-1 cells inside the trigger's `XYRangeJmpTbl` box |
 | Edge exits (`Map_Transition_Data_1`, often half-planes) | `exits` on the floor cells of the trigger the party can walk to from a way in |
 | Spawn of a door or edge exit | marker `spawn_<x>_<y>` in the destination |
@@ -72,6 +73,47 @@ game/build/game_cli --check SP/full
 
 Coordinates: the original keeps the leader's position 16 px above the feet, and collision, doors and spawns all go through that offset, so a position `(x, y)` in 16 px units is the cell `[x, y + 1]`.
 
+### The world maps' story patches
+
+When a band of a world map's walk layer is copied in, its routine patches chunks by story flag. Three change collision, and are `changes`:
+
+| Flag | Cells | Change |
+| --- | --- | --- |
+| `story.rika_joined` | Motavia `[84..85, 66..67]` | Water to floor: the bridge across the strait north of Zema. It is the only way on foot from the Piata side to Aiedo, and through the Passageway to Kadary, Zio's Fort and the Mota spaceport |
+| `story.bio_plant_escape` | Motavia `[98..99, 81]` | Floor to wall: two map-change cells above Zema's door, outside every door's trigger, become wall |
+| `story.reunion` | Motavia, six cells around The Edge's door | Wall to floor |
+
+The others only make a door appear (the Mota spaceport with `story.mota_spaceport`, the Machine Center with `story.machine_center`, Dezolis's spaceport with `story.dezo_spaceport`, The Edge with `story.reunion`) or go (Garuberk Tower and part of Gumbious's entrance with `story.dark_force2`), or redraw the decoration plane (Zio's fort with `story.zio_nurvus`). An exit cannot follow a flag, so the static door stays: the appearing doors are open from the start, the vanishing ones never close (`report.json` `approximated`).
+
+This was why the converted Motavia cut Kadary, Zio's Fort, the Mota spaceport and Aiedo off from the Piata side: the static layout has the strait as water, and the bridge is a patch. Sand ($A) does block walking in the original (`TileCollNormalPtrs`); the Land Rover is needed later, for Monsen, the Plate System, Termi and Ladea Tower.
+
+### Vehicles
+
+`FieldObj_DoTileCollision` reads `TileCollNormalPtrs` on foot; `loc_45C46` picks the vehicle's table by `Vehicle_Index`:
+
+| Code | On foot | Land Rover | Hydrofoil | Ice Digger | Area tile |
+| --- | --- | --- | --- | --- | --- |
+| 0, 1 | passes | passes | passes | passes | `.` |
+| 2 to 7, $D to $F | passes | blocked | blocked | blocked | `.` (none on the world maps) |
+| 8 | blocked | blocked | blocked | blocked | `#` |
+| 9 (water) | blocked | blocked | passes | blocked | `~` |
+| $A (sand) | blocked | passes | passes | passes | `:` |
+| $B (ice block) | blocked | blocked | blocked | breaks it | `%` |
+
+The Ice Digger enters an ice block through `TileColl_IceBlock`, and standing on a whole block (chunk $4C) turns it to floor (chunk $4D, `MapTransTile_IceBlock`) in RAM only, so the block is back when its band is loaded again. Motavia has water and sand, Dezolis ice blocks and no water.
+
+On foot the converted world maps then split like the original's: on Motavia the Piata side (with Aiedo once the bridge is down), the Kadary side, Monsen and the Plate System, Termi and Ladea Tower, Torinco, Uzo, Vahal Fort, the island cave, and Tonoe (reached through the valley maze); the Land Rover joins the first four; the Hydrofoil joins all but Tonoe. Dezolis is seven parts on foot and one with the Ice Digger.
+
+`game.json`'s `vehicles` come from `convert_events.py` (`VEHICLE_TERRAIN`), which still writes the Land Rover and the Ice Digger as `floor` and the Hydrofoil as `water` only. The tables above are, in the area format:
+
+```json
+{"id": "land_rover", "crosses": ["floor", "soft"]},
+{"id": "hydrofoil", "crosses": ["floor", "water", "soft"]},
+{"id": "ice_digger", "crosses": ["floor", "soft"], "breaks": ["barrier"], "breaks_for_good": false}
+```
+
+A vehicle is an item in the original (`ItemID_LandRover` $96, `ItemID_IceDigger` $97, `ItemID_HydroFoil` $98), used from the item menu on its world: `call_item` would name it, once the battle import lists the three as key items.
+
 Interaction areas are placed before objects, as `Interaction_DoChecks` tries the areas first: an area takes its cells walls first and an object's cell last, and an object whose cell an area took is left out (the area answers there in the original too). A hook goes on the first of its cells that is inside the map, free (no exit, marker or other solid thing), and beside floor the party reaches from the area's ways in. A floor cell is taken only if every exit, marker and solid thing reached before is still reached, from each way in on its own: a talk point is solid for good, so a guard the original removes later (Hahn's invisible blocks at the academy basement, `MapDataMan_PiataNearBasement`) must not cut one way in off from the rest. An object standing in a doorway may take the exit cells next to it that only it reached, as long as the rest of the door stays (5 objects, in `report.json` `approximated`).
 
 ## Unlisted maps
@@ -87,11 +129,11 @@ Five maps are converted to `unlisted/` and left out of `game_areas.json` and `ex
 * Tile art, palettes, animations, priority and the decoration plane: out of scope. Only collision is kept.
 * `RunEvent` polls and map update scripts are events; `convert_events.py` converts them, but nothing hooks a run-event trigger yet (its `hooks.json` lists the areas that poll each one). The spaceship's run-events are the ports.
 * Objects as actors: the format draws an actor on the interact hook named after it, but an actor needs a `game.json` entry and a `speaker.<id>` name, and its id is global, so the original's anonymous townspeople would need around 1,250 invented names. The hooks are plain talk points. The format has no place for an object's sprite, movement routine, starting facing (actors face south), or the map data managers that show and hide objects by story flag (`MapDataMan_*`); those stay in `extras.json`.
-* Runtime layout changes (`MapDataManager`, map updates, the world maps' flag-gated chunk patches): the static layout is converted. A door whose trigger has no walkable cell in the static layout (a sliding door, a building that appears later, a door locked until a story point) is opened: the floor of its box is the exit, else its solid cells become floor (120 doors). Exits cannot depend on a flag, so these doors are open from the start. `extras.json` lists them per area as `opened_doors` (cells, destination, and the interaction areas on them: 118 of the 120 have one, the door-opening event of the tech dungeons or a "locked" message such as Zema's four houses).
+* Runtime layout changes in towns and dungeons (`MapDataManager`, map updates): the static layout is converted. The world maps' chunk patches are `changes` (above). A door whose trigger has no walkable cell in the static layout (a sliding door, a building that appears later, a door locked until a story point) is opened: the floor of its box is the exit, else its solid cells become floor (120 doors). Exits cannot depend on a flag, so these doors are open from the start. `extras.json` lists them per area as `opened_doors` (cells, destination, and the interaction areas on them: 118 of the 120 have one, the door-opening event of the tech dungeons or a "locked" message such as Zema's four houses).
 * Map variants that depend on where the party comes from are not modelled: `AdjustGumbiousMap` (after `DarkForce2`, the Gumbious entrance leads to B2, and B1 back to Dezolis) and `AdjustZioFortNurvusMaps` (after `ZioNurvus`, Zio's fort leads from Motavia to Nurvus and back). A load hook cannot tell which way the party came in; the plain maps stay reachable through their exits.
 * Spawning: the original lands the party on the door it came through. A spawn on an exit cell moves to the free floor next to it, across exit cells only, in the largest walkable region (the side the door leads into), then along the spawn facing (516 spawns). Any other spawn off floor moves along the spawn facing, then to the nearest free floor.
 * Script warps whose cell has no free floor on or beside it: the crash landing's camera shot over Dezolis's mountains (`[16, 94]`, the cutscene then warps to the Raja temple) gets no marker, and the Gumbious exit to Dezolis (`[125, 70]`, map loader only) gets one two cells away.
-* Sand blocks walking (it is `#`); vehicles and their terrain are not converted.
+* Vehicles: sand is soft ground and ice blocks are barriers; what each vehicle crosses is `game.json` data the events import writes (above). With `breaks_for_good: false` a broken ice block is whole again once the party leaves Dezolis; the original's comes back whenever its band is loaded again, which also happens 16 chunk rows away. The Ice Digger only crosses the half-ice chunks ($4E to $51) in the original; a barrier cell is broken whatever its chunk.
 * The encounter rate: 10 grace steps then 1 in 32 per step on foot (1 in 128 in a vehicle). Zones use `min_steps` 10, `max_steps` 72, a uniform draw with the same mean of 41 steps. Vehicle encounter groups are not converted.
 * Dezolis's group grid covers rows 0 to 128 only; the rest of that map is wall.
 * Inn prices are per party member in the original; `cost` is the price for one.
@@ -102,7 +144,7 @@ Five maps are converted to `unlisted/` and left out of `game_areas.json` and `ex
 
 ## Counts
 
-361 maps converted, 356 listed (210 towns, 143 dungeons, 3 fields) and 5 unlisted; 56 pointer table slots are `ErrorTrap` and skipped. 3,188 exit cells, 883 markers, 144 chests, 50 shops, 18 inns, 6 ports, 848 encounter zones. 1,240 hooks: 1,237 talk points and 3 variant load hooks. 231 talk points have no cell the check accepts (`report.json` `hooks_not_placed`):
+361 maps converted, 356 listed (210 towns, 143 dungeons, 3 fields) and 5 unlisted; 56 pointer table slots are `ErrorTrap` and skipped. 3,188 exit cells, 883 markers, 144 chests, 50 shops, 18 inns, 6 ports, 848 encounter zones. 1,240 hooks: 1,237 talk points and 3 variant load hooks. 3 changes by flag on Motavia (12 cells); 6 world-map doors that appear or go with a flag keep their static state. 231 talk points have no cell the check accepts (`report.json` `hooks_not_placed`):
 
 * 113 interaction areas on doors that are opened here (the tech dungeons' door-opening events, the Bio-plant's door): the door is an exit instead.
 * 34 shopkeepers and innkeepers behind a counter that holds their shop or inn.
@@ -115,21 +157,28 @@ Five maps are converted to `unlisted/` and left out of `game_areas.json` and `ex
 
 ## Validation
 
-`game/build/game_cli --check` on the whole game (above), with the battle converter's current `core` and `game`, loads everything and reports 13 problems, none in the area graph, the hooks or the scripts:
-
-* 6 chests with key items (`eclps_torch`, `rykr_ring`, `control_key`, `aero_prism`, `alshline`, `canceller`) and 3 shop stock entries (`pennant`, `wood_carvin`, `pengu_feed`) that the battle data does not have yet; they take the battle data's ids once it lists them by their in-game names.
-* 4 unknown encounters in the placeholder `ember_steps` area, which the battle converter's `game` copies from `game/data`.
-
-The check on this converter's scratch alone (no scripts, so only the variant hooks are added) reports the same 13. Every area reaches every other: `area_not_reached` and `area_no_entrance` are gone, through the ports, the variant warps and the warp markers.
-
-The battle converter's directories, as they stand while it works, need two scratch-only patches to load: `core/rules.json` lacks `machine_recover_hp` (required by core since the rebase; 1, as `core/data`), and `game/events/steps.ev` names the placeholder's `hallow`, `gear_salve`, `cogwright` and `sentinel`, which the imported core does not have.
+`game/build/game_cli --check source-material/import/game_full` after `build_all.py --merge-only` reports 12 problems, none from the maps: core's rebase added the message key `equip.wrong_position`, which the battle import's `core/text_en.json` lacks, and that stops the load before the scripts compile, so the script warps into the map variants (Mile Dead, Reshel 2 and 3 and their houses) are not counted and those 11 areas read as unreached. With `core/data`'s missing keys added to a scratch copy, the check then asks for the game's 11 new text keys (`game.barrier_broken`, `game.fell`, `game.vehicle_called` and the rest), which the base the battle import's `game` gives `build_all.py` lacks; with `game/data`'s added too it reports `OK: no problems.` Both are for the battle import or `build_all.py`.
 
 With the converted areas, `convert_events.py` turns 43 of its 44 warps into real ones (the one left is the crash landing's camera shot, above).
 
 Every listed area, hooks included, round-trips through `tools/maps/area_to_tiled.py` and `tiled_to_area.py --check` unchanged.
 
+## Playthrough
+
+`tools/import/zio_fort.txt` continues `opening.txt` (run the two as one script, as its header says). On the scratch copy above, with seed 2, it runs in 30 minutes of play time: over the bridge to Aiedo (inn, gear), through the Passageway to Kadary (inn), into the Mota spaceport (its port closed), through Zio's Fort to Juza, Juza beaten, Demi and the first Zio battle, Alys wounded at Krup, the Machine Center's door and its Control Key, the Land Rover, and the Land Rover over the sand to Ladea Tower. Before the bridge's flag the strait stops a walk; once `story.rika_joined` is set the same walk crosses it.
+
+It needs, besides the two text patches:
+
+* `dev level` to 20 before Juza (1,523 HP), who beats the party at level 8 at the remake's damage scale (`INTEGRATION.md`, core change 1).
+* The first Zio battle (`cut.demi_rescue`, `battle boss_04`) with an empty `lose` section: the original goes on to Alys wounded after it, the import ends at the game-over screen. Zio's Black Wave is an instant death the party is immune to and Zio takes no damage, so the battle runs past `playBattle`'s 60 rounds (the one failed command, exit 3) before the party falls.
+* `evt.getting_land_rover` to go on past its first message: both branches after it test a condition scripts cannot (`move.b (a1)+, d0` and `cmp.w (a0), d0`), so it returns before the Land Rover.
+* The `vehicles` above; with the events import's, the Land Rover crosses floor only and stops at the sand.
+
+`vehicle give` puts the Land Rover on the party's own cell, so the script steps off and boards it; the original seats the party in it.
+
 ## Change requests for core and game
 
 * **Encounter rate (ENC-005).** `RunRandomBattles` counts down 10 steps after every map load and battle, then rolls on each step: a battle when `RNG & $1F` is 0 on foot (1 in 32), `RNG & $7F` in a vehicle (1 in 128). It does not roll while any of the 8 cells around the leader is a map-change cell. The remake draws a threshold uniformly between `min_steps` and `max_steps`. To be faithful, zones' `random` needs `grace_steps` (10) and `chance_per_step` (1 in N, 32), the vehicle rules in `game.json` a `chance_per_step` (128), and the counter a rule to skip steps next to an exit.
-* **Doors that open on a flag.** An exit with `require_flag` (a wall cell until the flag is set) would let the 120 opened doors stay shut until the story opens them, with the original's "locked" interaction on them meanwhile, and would let the world maps' flag-gated chunk patches (the spaceports appearing, Mile destroyed) be data.
+* **Doors that open or close on a flag.** `changes` hold while their flag is set, and an exit stands on floor in the map as written, so a door can be sealed by a flag but not kept shut until one. Either a change that holds until its flag is set (`"until": "story.mota_spaceport", "tile": "#"` over the exit cells), or `require_flag` and `block_flag` on an exit (gated off, the cell is plain floor), would let the 120 opened doors stay shut until the story opens them, with the original's "locked" interaction on them meanwhile, make the world maps' appearing doors (the Mota and Dezo spaceports, the Machine Center, The Edge) appear with their flags, and close Garuberk Tower and part of Gumbious's entrance after `story.dark_force2`.
+* **Boarding from a script.** `vehicle give <vehicle> <map> <marker> aboard` (or a `board` command) would seat the party in a vehicle an event hands over, as `Vehicle_Index` does in the original; now the party stands on the vehicle's cell and has to step off to board it.
 * **Ports that close.** A port `until` flag would close the air castle after `Lashiec`, as the ship's menu does.
