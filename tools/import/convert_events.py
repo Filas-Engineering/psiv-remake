@@ -790,6 +790,11 @@ class Translator:
 			self.store(sc, st, args[0], args[1], ln)
 			st["cc"] = None
 			return
+		# A track chosen into a register first (Event_StrippersAppearing: Pao Pao).
+		if op == "move" and len(args) == 2 and args[0] in regs and "Sound_Index" in args[1]:
+			self.store(sc, st, regs[args[0]], args[1], ln)
+			st["cc"] = None
+			return
 		if op in ("addi", "subi", "add", "sub") and len(args) == 2 and "Current_Money" in args[1]:
 			amount = self.names.const.num(self.names.const.resolve(args[0])) if args[0].startswith("#") else None
 			if amount:
@@ -2130,7 +2135,25 @@ def main():
 
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
 	actors = sorted(names.actors)
-	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio),
+	# Win_ShopMain's keeper portraits (ShopPortrGroup_Innkeepers, ShopPortrGroup_Shopkeepers), by the asset import's
+	# portrait ids: the shop window names them, no line does.
+	keepers = set()
+	for label in ("ShopPortrGroup_Innkeepers", "ShopPortrGroup_Shopkeepers"):
+		for ln in asm.lines[asm.labels[label] + 1:]:
+			m = re.fullmatch(r"ArtNem_(Shopkeeper|Baker)DialPortrait(\d*)", ln.args[0] if ln.op == "dc" and ln.args else "")
+			if not m:
+				break
+			keepers.add(m.group(1).lower() + (f"_{m.group(2)}" if m.group(2) else ""))
+	# EventBattleMusicData: the track of each event battle, by Event_Battle_Index.
+	battle_music = {}
+	for i, ln in enumerate(ln for ln in asm.lines[asm.labels["EventBattleMusicData"] + 1:] if ln.op != "even"):
+		if ln.op != "dc" or not ln.args or not ln.args[0].startswith("MusicID_"):
+			break
+		if f"boss_{i:02d}" in encounters:
+			battle_music[f"boss_{i:02d}"] = f"music.{snake(ln.args[0].removeprefix('MusicID_'))}"
+	names.audio |= set(battle_music.values())
+	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
+		"music": {"encounters": battle_music},
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "speed_percent": 200, "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
@@ -2226,6 +2249,8 @@ def build_scratch(args, fragment, hooks, run_hooks):
 	config["flags"] = sorted(set(config["flags"]) | set(fragment["flags"]))
 	config["actors"] = sorted(set(config["actors"]) | set(fragment["actors"]))
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | set(fragment["audio"]))
+	config["presentation"]["portraits"] = sorted(set(config["presentation"].get("portraits", [])) | set(fragment["portraits"]))
+	config["presentation"]["music"] = fragment["music"]
 	listed = {v["id"] for v in config.get("vehicles", [])}
 	config["vehicles"] = config.get("vehicles", []) + [v for v in fragment["vehicles"] if v["id"] not in listed]
 	(args.scratch / "game.json").write_text(json.dumps(config, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
