@@ -548,6 +548,92 @@ def neighbours(c: tuple[int, int]) -> tuple[tuple[int, int], ...]:
 	return ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
 
 
+# Field objects load into $40-byte slots from Field_Obj_Secondary, in the map's object order.
+FIELD_OBJECTS = 0xFFFFC300
+FIELD_OBJECT_SIZE = 0x40
+
+
+def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, list[tuple[int, str, str]]]:
+	"""Per MapDataManagerJmpTbl index, the objects its routine clears at map load behind a flag test:
+	(object index, "block_flag" when it clears them once the flag is set, "require_flag" while it is not, flag)."""
+	addresses = {}
+	for line in constants.read_text(errors="replace").splitlines():
+		m = re.match(r"^(\w+)\s*=\s*ramaddr\(\$([0-9A-Fa-f]+)\)", line)
+		if m:
+			addresses[m.group(1)] = int(m.group(2), 16)
+	labels = {m.group(1): i for i, line in enumerate(asm) if (m := re.match(r"^(\w+):", line))}
+	routines = []
+	for line in asm[labels["MapDataManagerJmpTbl"] + 1:]:
+		m = re.match(r"\s+bra\.w\s+(\w+)", line)
+		if not m:
+			break
+		routines.append(m.group(1))
+
+	def slot(operand: str) -> int | None:
+		m = re.fullmatch(r"\((\$[0-9A-Fa-f]+|\w+)\)(?:\.w)?", operand)
+		if not m:
+			return None
+		address = int(m.group(1)[1:], 16) if m.group(1).startswith("$") else addresses.get(m.group(1))
+		if address is None or not FIELD_OBJECTS <= address < FIELD_OBJECTS + 0x40 * FIELD_OBJECT_SIZE:
+			return None
+		return (address - FIELD_OBJECTS) // FIELD_OBJECT_SIZE
+
+	out: dict[int, list[tuple[int, str, str]]] = {}
+	for index, name in enumerate(routines):
+		if name in out or name not in labels:
+			continue
+		hides, tested, flag, block, base = [], None, None, None, None
+		count, loop = 0, None
+		for line in asm[labels[name] + 1:]:
+			text = line.split(";", 1)[0].rstrip()
+			if re.match(r"^MapDataMan_\w+:", text):
+				break
+			label = re.match(r"^([\w+]+):?$", text)
+			if block and label and label.group(1) == block[2]:
+				block = None
+			if text == "-":
+				loop = (len(hides), base)
+			elif (m := re.match(r"\s+dbf\s+d0,\s*-$", text)) and loop and base is not None:
+				# moveq #n, d0 / - / clr.w (a0) / lea $40(a0), a0 / dbf d0, -: n + 1 objects.
+				first, stride = hides[loop[0]:], base - loop[1]
+				hides += [(o + stride * k, gate, f) for k in range(1, count + 1) for o, gate, f in first]
+				loop = None
+			elif m := re.match(r"\s+moveq\s+#(\d+),\s*d0$", text):
+				count = int(m.group(1))
+			if m := re.match(r"\s+move\.w\s+#((?:EventFlag|TempEveFlag)_\w+),\s*d0", text):
+				flag = flags.get(m.group(1))
+			elif re.search(r"\b(?:EventFlags_Test|TempEveFlags_Test)\b", text):
+				tested = flag
+			elif (m := re.match(r"\s+(beq|bne)(?:\.[sw])?\s+(\S+)", text)) and tested:
+				block = (tested, "block_flag" if m.group(1) == "beq" else "require_flag", m.group(2))
+				tested = None
+			elif m := re.match(r"\s+lea\s+(\S+),\s*a0$", text):
+				shift = re.fullmatch(r"\$([0-9A-Fa-f]+)\(a0\)", m.group(1))
+				base = (base + int(shift.group(1), 16) // FIELD_OBJECT_SIZE) if shift and base is not None else slot(m.group(1))
+			elif m := re.match(r"\s+_?clr\.w\s+(?:\$([0-9A-Fa-f]+)|0)?\(a0\)$", text):
+				if block and base is not None:
+					hides.append((base + int(m.group(1) or "0", 16) // FIELD_OBJECT_SIZE, block[1], block[0]))
+		out[index] = hides
+	return out
+
+
+def manager_list(rom: "Rom", record: dict) -> list[int]:
+	"""The map's MapDataManagerJmpTbl indexes ($FFFF-ended words after the palette pointer and the four flag
+	bytes; the dump keeps only the first)."""
+	if record.get("map_data_manager") is None:
+		return []
+	palette = struct.pack(">I", int(record["palette"][1:], 16))
+	pos = rom.data.find(palette, int(record["rom_offset"][1:], 16))
+	if pos < 0:
+		return [record["map_data_manager"]]
+	pos += 8
+	out = []
+	while rom.u16(pos) != 0xFFFF:
+		out.append(rom.u16(pos))
+		pos += 2
+	return out
+
+
 def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropped: list[str], doorway: list[str]) -> None:
 	"""Put each interact hook on the first of its cells the data check accepts: inside the map, free, with
 	floor beside it the party reaches from the area's ways in (the markers exits, ports and the start lead
@@ -1157,11 +1243,18 @@ def main() -> int:
 		for e in a.door_exits + a.edge_exits:
 			if e["cells"]:
 				e["to"].entries.add(e["target"])
+	managers = object_managers(asm, constants, flags)
+	report["objects_shown_by_flag"] = 0
 	for a in areas.values():
 		if a.name in UNLISTED:
 			continue
 		wanted = []
 		tree = trees.get(str(a.record.get("dialogue_tree", "")).lower())
+		# MapDataManager clears these objects at map load by a flag (MapDataMan_*).
+		gates: dict[int, tuple[str, str]] = {}
+		for routine in manager_list(rom, a.record):
+			for obj, gate, flag in managers.get(routine, []):
+				gates.setdefault(obj, (gate, flag))
 		world_tree = WORLD_TREES.get(a.region or "", 30)
 		for n, npc in enumerate(a.npcs):
 			if not says(tree, npc["dialogue"]):
@@ -1170,7 +1263,12 @@ def main() -> int:
 			at = tuple(npc["at"])
 			# Talking across a counter (collision $B, $C) reaches the keeper behind it.
 			counters = [c for c in neighbours(at) if a.inside(c) and a.codes[c[1]][c[0]] in (0xB, 0xC)]
-			wanted.append(({"id": f"npc_{n}", "trigger": "interact", "event": f"npc.{a.id}.{n}"}, [at] + counters))
+			hook = {"id": f"npc_{n}", "trigger": "interact", "event": f"npc.{a.id}.{n}"}
+			if n in gates:
+				hook[gates[n][0]] = gates[n][1]
+				hook["solid"] = "while_active"
+				report["objects_shown_by_flag"] += 1
+			wanted.append((hook, [at] + counters))
 		# Interaction_DoChecks tries the interaction areas before the objects, so an area takes a cell first,
 		# an object's cell last.
 		npc_cells = {cells[0] for _, cells in wanted}
