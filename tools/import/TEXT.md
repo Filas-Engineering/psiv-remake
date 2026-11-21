@@ -1,0 +1,196 @@
+# Dialogue and text import
+
+`convert_text.py` turns the dialogue of Phantasy Star IV (USA) into the remake's text tables (`docs/data-import.md`, "Text tables"). The dialogue is the English text as shipped (TXT-002). The script reads the decompressed dialogue banks of a psiv-dump handoff. It writes a dialogue string table, a text table, a key map for the event-script converter, and the same text as a `tools/text` delivery. Everything it writes is game text. It goes to `source-material/import/text/`, which git ignores, and the script refuses an output folder that git tracks.
+
+Python 3.10 or later, standard library only.
+
+## How to run
+
+```bash
+R=PATH/TO/retranslation          # the project with ps4disasm/ and work/dialogue_full.json
+python3 -I tools/import/convert_text.py \
+	--dump ~/opencode/psiv-dump/out/handoff \
+	--disasm $R/ps4disasm \
+	--retranslation $R/work/dialogue_full.json \
+	--names ~/Code/psiv-remake/source-material/extracted/names-usa.tsv \
+	--force
+```
+
+Only `--dump` is required. Without `--disasm`, flags have numbers and no names, and `talk_gates` is empty. Without `--retranslation`, there is no Japanese reference. Without `--names`, there is no glossary. `--base-text` (default `game/data/text/en.json`) is the table whose `game.*` keys `en.json` keeps. `--out` defaults to `source-material/import/text`.
+
+The script exits 1 on a glyph or control code it does not know. It prints `report.txt`: counts, every change it made to the text at segment edges, and branches that lead nowhere.
+
+### Validate
+
+```bash
+T=source-material/import/text; C=$T/check
+TT="python3 -I tools/text/cli.py"
+$TT import --delivery $T/delivery --db $C/script.db --codes $T/codes.json \
+	--reference $T/delivery_ja --reference-lang ja --portraits $T/portraits.txt
+$TT export-strings --db $C/script.db --out $C/export_en.strings   # same lines as en.strings
+$TT stats --db $C/script.db --out $C/stats.txt
+$TT glyphs --glyphs game/data/text/glyphs_en.txt --strings $T/en.strings --text $T/en.json --db $C/script.db --lang en
+$TT glossary validate --glossary $T/glossary_shipped.csv --out $C/glossary_validate.txt
+$TT glossary mentions --glossary $T/glossary_shipped.csv --db $C/script.db --out $C/mentions.csv
+$TT rename --db $C/script.db --glossary $T/glossary_shipped.csv --out $C/renames.csv
+$TT typos --db $C/script.db --glossary $T/glossary_shipped.csv --out $C/typos.csv
+$TT verify --db $C/script.db --glossary $T/glossary_shipped.csv --delivery $T/delivery --portraits $T/portraits.txt
+```
+
+To load the text in the game (`make -C game`), the check needs a whole game folder:
+
+1. Copy `game/data` to a scratch folder.
+2. Merge `en.json` with the placeholder's `area.*` and `desc.*` keys. Those keys point at the placeholder areas and battle data.
+3. Put `en.strings` first and append the placeholder's strings that it lacks, because the placeholder scripts, actors and journal still use them.
+4. Keep only `en` in `languages`.
+5. Add every speaker ID to `actors`.
+6. Add a check-only script that has one `say <speaker> @key` line for each `say` op in the key map, or `narrate @key` when the line has no speaker. Without this script, all 1,876 converted IDs are reported as unused. Those warnings stop the load before the scripts are compiled.
+7. Run `game/build/game_cli --check SCRATCH --core core/data`.
+
+## Where the text comes from
+
+| Input | Used for |
+|---|---|
+| `dialogue/decompressed/DialogueTree1..43.bin` | The US dialogue, byte for byte |
+| `charset.json` | Glyph codes to characters (`$00` space, `$01-$1A` A-Z, `$1B-$34` a-z, punctuation, `$40-$49` digits) |
+| `assets_manifest.json` `portraits` | Portrait index to portrait ID |
+| `dialogue/catalogue.json`, `maps/*.json` | Which map loads which tree, for `candidate_refs` |
+| `ps4disasm/ps4.constants.asm` | `EventFlag_*` names |
+| `ps4disasm/ps4.asm` `TalkOption_DialogueIDs` | Which flag picks which Talk message |
+| `ps4disasm/script/dialogue N.asm` + `work/dialogue_full.json` | The Japanese reference |
+| `names-usa.tsv` | Shipped names for the glossary |
+
+The dump's `dialogue_decoded/` and `dialogue_plain/` are not used. They stop at the first `$FF` of each bank, so most trees hold only their first message. Its `constants.json` is not used either, because its ID tables overwrite each other.
+
+The retranslation's English and its `script_translated.json` are not used for any English text. The scope keeps the shipped English, and the retranslation renames characters and techniques from the Japanese (for example "Rudy" and "Lyla" for Chaz and Alys). Its `ps4disasm` is a fork of the US disassembly. The script reads only its flag constants and the Talk table from it, plus its dialogue asm, which keeps the US message layout, to pair messages with the Japanese.
+
+## Message model
+
+A tree is one bank. A message is what the game's `GetDialogueByID` finds: it counts `$FF` bytes from the start of the bank, so message *n* follows the *n*-th `$FF`. A message index is a byte. Every bank ends with `$FF`, sometimes followed by a zero byte of padding, which is not a message.
+
+A message becomes one or more **segments**. Each segment is one string, which a script shows with one `say`. A segment ends where the original gives control back to the script or takes a branch:
+
+* `$F7` / `$FE` (close the window; the event resumes the text later)
+* `$F5` (yes/no question)
+* `$FA` after the first text (flag test in the middle of the text)
+
+Trees 31 and 32 are the Talk command, which is party talk in the remake (FLD-072, `journal.json` `party_talk`). Their messages are cut into one **line** per portrait code instead, and each line has its speaker.
+
+## Keys
+
+| Key | What |
+|---|---|
+| `dlg.tNN.MMM.S` | Dialogue: tree NN, message MMM (decimal), segment S (from 1) |
+| `talk.tNN.MMM.L` | Party talk: tree 31 or 32, Talk message MMM, line L |
+| `speaker.<portrait id>` | Speaker name |
+| `choice.yes`, `choice.no` | The yes/no answers the game needs |
+
+The delivery's message ID is the key with its last dot replaced by a colon, for example `dlg.t05.014:2`. The delivery tree is `dlg.t05.014` and the index is the segment. `tools/text export-strings` with no prefix therefore writes exactly the dialogue and talk lines of `en.strings` (checked: 0 differing lines of 1,843).
+
+## Control codes
+
+| Original | Meaning | In the text | In the key map |
+|---|---|---|---|
+| `$FC` | Newline | `{br}` in the delivery, `\n` in `.strings` | |
+| `$FD` | Arrow, wait for the player, clear the box | `{page}` | |
+| `$F4 p` | Portrait p above the box | `{portrait:<id>}`; `p = 0` is `{portrait_off}` | The speaker of each `say` |
+| `$F4 p pos` (trees 31, 32) | Portrait p at a position | Dropped: it starts a new line | `speaker`, `position` (left, center, right) |
+| `$F9 n` | Pause n frames | `{wait:n}`, in frames at 60 Hz | |
+| `$F2 0 w` | Show panel w | `{panel:w}` | |
+| `$F2 1` / `$F2 2` | Hide the last panel / all panels | `{panel_hide}` / `{panel_clear}` | |
+| `$F2 3 n` / `$F2 4 n` | Sound n (two loaders) | `{sound:n}` / `{sound_alt:n}` | |
+| `$F2 6` | Update palettes | `{palette}` | |
+| `$F2 7`, `$F2 A`, `$F2 C` | Zio's eyes, the sabotage alarm, Elsydeon breaking | `{fx:zio_eyes_red}`, `{fx:sabotage_alarm}`, `{fx:elsydeon_breaks}` | |
+| `$F2 8` / `$F2 9` | Pause / resume music | `{music_pause}` / `{music_resume}` | |
+| `$F2 B f` | Set event flag f | Dropped | `set_flag` |
+| `$F3` | The NPC keeps its facing | Dropped | `keep_facing` |
+| `$F6 w` | Run event w | Dropped (always a message of its own) | `event` |
+| `$FA f r` | If flag f is set, go to message +r | Dropped | `if_flag_goto`; after text it also cuts the segment, and `else: continue` means that the rest of the message follows |
+| `$F5 y n` | Yes/no; 0 stays in this message | Dropped; cuts the segment | `ask` with `yes`/`no` as a message or `continue` (the next segment) |
+| `$F7`, `$FE` | Close the window | Dropped; cuts the segment | `close_window` |
+| `$FF` | End of message | | |
+
+Staging codes stay inline as control tags at their place, because when they happen depends on the page they are on. The event format passes unknown tags to the host as written. The event-script converter can lift `{panel:…}` and the sound tags into script commands by splitting a line at the tag. `codes.json` registers every tag for `tools/text import --codes`.
+
+At the two ends of a segment, `{page}`, `{br}` and spaces are dropped, because a string table cannot hold them and a line ends after its last page anyway. That is 142 page codes and 13 trailing or leading spaces, listed in `report.txt`. Nothing else in the text changes: the spaces before line breaks, the doubled spaces and the typos are all kept.
+
+Glyphs `$38`, `$3D` and `$3E` (a middle dot and the two curly double quotes in `charset.asm`) are unreadable in the dump's charset. The US dialogue uses none of them, and the script stops if one appears.
+
+## keymap.json
+
+```json
+{
+	"portraits": {"1": "chaz", ...},
+	"talk_gates": [{"flag": 223, "flag_name": "EventFlag_KyraPicked", "talk_id": 49, "message": "t32:049"}, ...],
+	"messages": {
+		"t07:024": {"tree": 7, "index": 24, "hex_index": "$18",
+			"keys": ["dlg.t07.024.1", "dlg.t07.024.2"],
+			"ops": [{"op": "say", "key": "dlg.t07.024.1", "speaker": "dorin"},
+				{"op": "ask", "yes": "continue", "no": "t07:025"},
+				{"op": "say", "key": "dlg.t07.024.2", "speaker": "dorin"}]}
+	}
+}
+```
+
+Every message slot of every tree is listed, including empty ones (`"empty": true`) and messages with only logic (`keys` empty). `ops` lists what the message does, in order: `say`, `if_flag_goto` (`goto` is a message ref, or `self` when the offset is 0), `ask`, `close_window`, `event`, `keep_facing`, `set_flag`, and `tags` for codes left after the last text. Message refs are `tNN:MMM`. `hex_index` is the number the disassembly and the event code use. `talk_id` marks Talk messages. In `talk_gates`, the first listed flag that is set picks the Talk message.
+
+`candidate_refs` lists map objects (`sub_id`) and interaction areas (`interaction_index`) whose number falls inside the tree that the map loads. **This list is not verified.** About half of these refs point at empty messages, so these fields are not always message indices. The list is only a lead for the map and event converters, and the delivery's `map` and `trigger` stay `null`.
+
+## Speakers
+
+The original shows a portrait and no name. The speaker IDs come from the portrait labels (`ArtNem_<Name>DialPortrait`). Two labels repeat (Esper, Esper Chief), and both indices of a repeated label share one ID. The display names in `SPEAKER_NAMES` are the remake's. They are spelled as the US script and the US enemy name table spell them (D-Elm-Lars, Xe-A-Thoul, Re-Faze). Names for minor characters are plain role names ("Receptionist", "Student", "Boy", "Priest", "Bishop"). These names need a review; they are not shipped text.
+
+A segment's speaker is the portrait shown when its text starts. A portrait carries over a `$F5` or a mid-text `$FA` but not a `$F7`. 971 of 1,843 lines have no portrait. Those are field NPCs and signs, and the key map gives them `speaker: null`. The original does not record who they are; the map object that talks is the only lead.
+
+## en.json
+
+The original has no text of the kinds this table holds that the game can key yet. Area names come from `convert_maps.py` (its `area_names.json`), and the `game.*` notices are the remake's own engine messages. `en.json` keeps the 152 `game.*` keys of `--base-text` unchanged, so the file is a complete source-language table once area names are merged in. It holds no `desc.*` keys. Item descriptions are not in the dialogue banks, and a `desc.<kind>.<id>` key needs the battle import's ids. The battle import is the place to bring in descriptions.
+
+## Japanese reference
+
+`delivery_ja/` holds the Japanese original for the same message IDs, for `tools/text import --reference` (TXT-032). The retranslation's dialogue asm keeps the US message layout, and its `dialogue_full.json` pairs that English with the Japanese. The script matches the asm text of each US message to an entry (1,634 at the same stream and index, 4 by unique text, 133 unmatched). It then cuts the Japanese with the same rules. It keeps the Japanese only when it has as many segments as the English (it differs in 3 messages). Result: 1,683 of 1,843 strings. In the Talk trees, the character after each Japanese portrait code is the portrait position byte read as a glyph, and the script drops it.
+
+The decode was cross-checked against the retranslation's own US column. 1,007 of 1,026 messages match word for word. The 19 that differ are mispaired in that column: the Japanese and the asm English agree with the decoded US message, and the column holds another message's text.
+
+The Japanese original pages differently from the US text. As a `ja.strings` beside the English, `event_cli strings check` reports 872 lines whose `{page}` or `{portrait}` tags differ. So the reference can feed the database (TXT-032) but cannot ship as the Japanese table unless someone reflows it.
+
+## Glossary
+
+`glossary_shipped.csv` lists 469 shipped names from `names-usa.tsv`: enemies, skills and combination attacks, items, and places. Duplicates and `NOTHING` are left out. Every entry is **kept** (restored equals shipped). Restored names belong to the battle and names import and need sign-off. The file is there so the review tools can run: it validates with no errors (229 warnings, mostly names exactly at the 10-character cap). `mentions` finds 636 mentions in the dialogue, mostly place names and Zio. With every name kept, `rename` proposes nothing. Techniques are missing because `names-usa.tsv` has no technique table.
+
+The dialogue already spells some names in full where the name tables cut them (for example "Eclipse Torch" in the dialogue, `ECLPSTORCH` in the item table). A full name typed out in the dialogue is no mention of the shipped name, so the rename pass leaves it as literal text. The event check for typed-out glossary names will flag those lines once that name is restored. The rename review has to handle them by hand.
+
+## Counts
+
+| | |
+|---|---|
+| Trees | 43 |
+| Message slots | 2,736 (1,098 empty) |
+| Messages with text | 1,565, plus 73 with logic only |
+| Dialogue strings | 1,670 |
+| Party talk lines | 173 (trees 31 and 32) |
+| Strings in all | 1,843: 9,902 display lines, 40,824 words, 214,819 characters |
+| Speakers | 33 used of 36 portrait IDs |
+| Codes in the text | `page` 4,268, `br` 3,792, `portrait` 2,002, `portrait_off` 58, `panel` 165, `panel_hide` 35, `panel_clear` 7, `sound` 35, `sound_alt` 14, `wait` 73, `palette` 4, `fx` 3, `music_pause` 1, `music_resume` 1 |
+| Logic in the key map | `if_flag_goto` 522, `close_window` 130, `event` 69, `keep_facing` 33, `ask` 27, `set_flag` 1 |
+| Longest display line | 33 characters |
+
+TXT-006 estimates about 2,170 dialogue messages. The retranslation's `dialogue_full.json` also has 2,170 entries, but 498 of them are uncompressed strings outside the banks, such as copies of the name tables. The US banks hold 1,638 non-empty messages.
+
+## Validation results
+
+* `tools/text import` with the codes, the Japanese reference and the portrait list: valid. 160 IDs have no Japanese.
+* `export-strings`: the same 1,843 lines as `en.strings`.
+* `glyphs` against `game/data/text/glyphs_en.txt`: no character is missing. The US script uses 70 characters, all ASCII.
+* `glossary validate`: 0 errors. `rename`: 0 rows. `typos`: 35 candidates (16 doubled words, 13 doubled spaces, 5 missing spaces after punctuation, 1 space before punctuation), not applied. `verify`: PASS.
+* `game_cli --check` with the scratch folder above: `OK: no problems`, 1,991 dialogue strings loaded.
+
+## Gaps
+
+* **Japanese**: 160 strings have none, and the Japanese pagination does not match the English.
+* **Map and event links**: `candidate_refs` is unverified. Event numbers (`$F6`) are numbers only. They reach 147 while `run_events.json` lists 128 handlers, so they index another table, and no name is given.
+* **Talk gates**: they come from the retranslation's disassembly fork, not the US ROM. The table looks unchanged from the US disassembly, but nobody has checked it against the ROM.
+* **Speaker names** for portrait-less lines: unknown. The display names are proposals.
+* **Branch past the end**: `t27:053` tests `EventFlag_Elsydeon` and jumps to message 59 of a 59-message tree. The original would read past the bank there.
+* **Not imported**: menus, battle messages, location names, item and technique names (the battle and maps converters own those), the shop and inn lines in code, the title and ending text, and the credits. These live outside the dialogue banks.
+* **Line layout**: line breaks are as in the data. Whether the original also wraps lines on its own was not measured.
