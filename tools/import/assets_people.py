@@ -1139,7 +1139,13 @@ def map_object_sprites(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.P
 	its art from the map's sprite uploads with its routine's mappings and the map's palette. `walk` is per facing
 	[stand, walk1, walk2] for walkers; an object without walk frames stands on its first frame of the facing it is
 	placed with, every facing. `facing` is the one it is placed with. Frames share a canvas whose middle column is the
-	sprite's origin. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out."""
+	sprite's origin. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out.
+
+	Routines that set a RAM art_ptr and animate with FieldObj_Animate (FieldObj_NPCType27/28, the Aiedo supermarket's
+	shoppers) DMA each frame's tiles from the map's RAM art (its Kosinski list, loc_51A5C) to their VRAM slot
+	(loc_44C5E): a piece's tile is then a tile of that RAM art."""
+	from convert_assets import ram_art
+
 	_check(rom)
 	ctx = _ctx(rom, disasm_dir)
 	party_pal = palette_line(rom_words(rom, FIELD_PARTY_PAL, 16))
@@ -1147,25 +1153,34 @@ def map_object_sprites(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.P
 	out = {}
 	for mid, (pm, ups, pal) in ctx.maps.items():
 		arts = dict(ups)
+		ram = None
 		for k, o in enumerate(pm.objects):
+			info = ctx.inits.get(o.type_id, {})
 			art = arts.get(o.sub_id)
+			tile = info.get("w16", o.sub_id)
+			if art is None and info.get(0x18, 0) >= 0xFFFF0000:
+				ram = ram_art(rom, mid) if ram is None else ram
+				base = max((a for a in ram if a <= info[0x18]), default=None)
+				if base is None:
+					continue
+				art = (base, info[0x18])
+				tile = 0
 			if art is None:
 				continue
-			info = ctx.inits.get(o.type_id, {})
 			x = info.get(8, STD_WALK_ADULT)
-			tile = info.get("w16", o.sub_id)
 			facing = o.facing // 4 if o.facing in (0, 4, 8, 0xC) else 0
-			key = (art, x, tile, info.get("b13", 0x60), tuple(pal), facing)
+			key = (mid if isinstance(art, tuple) else None, art, x, tile, info.get("b13", 0x60), tuple(pal), facing)
 			if key not in cache:
-				cache[key] = _object_entry(ctx, art, x, tile, info.get("b13", 0x60), [pal, pal, party_pal, pal], facing)
+				tiles = tiles_4bpp(ram[art[0]][art[1] - art[0] :]) if isinstance(art, tuple) else ctx.tiles(art)
+				cache[key] = _object_entry(ctx, tiles, x, tile, info.get("b13", 0x60), [pal, pal, party_pal, pal], facing)
 			if cache[key] is not None:
 				out[(mid, k)] = cache[key]
 	return out
 
 
-def _object_entry(ctx: FieldCtx, art: int, x: int, tile: int, pal_byte: int, pals, facing: int) -> dict | None:
+def _object_entry(ctx: FieldCtx, tiles: list[bytes], x: int, tile: int, pal_byte: int, pals, facing: int) -> dict | None:
 	try:
-		vram = {tile + i: t for i, t in enumerate(ctx.tiles(art))}
+		vram = {tile + i: t for i, t in enumerate(tiles)}
 		keep = facing if ctx.table_len(x) == 4 else None
 		rom = ctx.rom
 		fs = FrameSet()

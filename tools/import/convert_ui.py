@@ -6,7 +6,8 @@ Star IV (USA). This turns them into `ui/styles.json` and one file per screen of 
 coordinates times `--scale` (3 by default: 960x672, see UI.md for why), so an asset directory draws the sample's
 screens with the original's windows, 8x8 menu text, 8x16 dialogue text and red cursor. The art the files name
 (`ui/frame.png`, `ui/frame_battle.png`, `ui/slot.png`, `ui/slot_battle.png`, `ui/mark.png`, `ui/divider_battle.png`,
-`ui/title.png`) and the fonts' scales come from convert_assets.py's `ui` section.
+`ui/title.png`, the battle's command icons and cursor `ui/battle_*.png`) and the fonts' scales come from
+convert_assets.py's `ui` section.
 
 Python 3 standard library only. Writes ROM-derived layout data: the output stays in source-material/, never commit it.
 """
@@ -31,6 +32,11 @@ SIZE = 20
 # The screens whose built-in file is rewritten onto a fixed window rather than drawn from the original (it has no
 # such screen): their `area_*` names become the window's content rectangle.
 AREA_PAGES = ("menu_macros", "menu_combos", "menu_quests", "menu_codex", "menu_log")
+
+# convert_assets.py's ui/battle_NAME.png: loc_771C's icons in the command byte's order. The sample's command menu starts
+# with the command window's five (attack, technique, skill, item, defend), then escape, macro and auto.
+BATTLE_ICONS = ("none", "attack", "technique", "skill", "item", "defend", "paralyzed", "asleep", "fallen", "empty")
+COMMAND_ICONS = BATTLE_ICONS[1:6]
 
 
 def ladder(hex_colour: str) -> str:
@@ -81,6 +87,13 @@ class Builder:
 	def number(self, value: str, right: int, y: int, digits: int, **extra) -> dict:
 		"""A number right-aligned so its last digit ends at `right` (window-relative px), as the digit routines pad."""
 		return self.text(value, right - 8 * digits, y, w=8 * digits, align="right", **extra)
+
+	def hp_number(self, value: str, right: int, y: int, digits: int, **extra) -> list[dict]:
+		"""An HP or TP number: the bold digits (convert_assets.py's battle numbers font), at size 30 for its scale of
+		0.8, the 3x of the menu font's 1.2 at size 20."""
+		number = self.number(value, right, y, digits, **extra)
+		number["size"] = 30
+		return [{"type": "role", "role": "battle_numbers"}, number, {"type": "role", "role": "menu"}]
 
 	def slot(self, x, y, battle: bool = False, **extra) -> dict:
 		return {"type": "pointer", "cursor": "slot_battle" if battle else "slot", "x": self.n(x) if isinstance(x, int) else self.e(x),
@@ -179,6 +192,7 @@ class Builder:
 				"divider": {"type": "nine_slice", "image": "ui/divider_battle.png", "border": 8, "scale": k},
 				# A one-pixel border at the scale draws the 320x224 picture at exactly the scale over the whole frame.
 				"title_art": {"type": "nine_slice", "image": "ui/title.png", "border": 1, "scale": k},
+				**{f"icon_{name}": {"type": "nine_slice", "image": f"ui/battle_{name}.png", "border": 1, "scale": k} for name in BATTLE_ICONS},
 				"fill": {"type": "fill", "color": "panel"},
 				"none": {"type": "none"},
 			},
@@ -188,6 +202,7 @@ class Builder:
 				"slot": {"type": "image", "image": "ui/slot.png", "size": 8 * k},
 				"slot_battle": {"type": "image", "image": "ui/slot_battle.png", "size": 8 * k},
 				"mark": {"type": "image", "image": "ui/mark.png", "size": 8 * k},
+				"command": {"type": "image", "image": "ui/battle_cursor.png", "size": 16 * k},
 			},
 			"timings": {
 				# Message_Speed + 1 frames a character: settings 4, 2 (the default) and 1 of the original's five.
@@ -411,8 +426,10 @@ class Builder:
 			self.window("header", cx, cy, cw, ch, visible=detail, elements=[
 				self.text("name", 112 - cx, 24 - cy, max_width=80),
 				self.text("'LV'", 112 - cx, 56 - cy), self.number("level", 184 - cx, 56 - cy, 3),
-				self.text("'HP:'", 112 - cx, 88 - cy), self.number("hp", 160 - cx, 88 - cy, 3), self.text("'/'", 160 - cx, 88 - cy), self.number("max_hp", 192 - cx, 88 - cy, 3),
-				self.text("'TP:'", 112 - cx, 96 - cy), self.number("tp", 160 - cx, 96 - cy, 3), self.text("'/'", 160 - cx, 96 - cy), self.number("max_tp", 192 - cx, 96 - cy, 3)]),
+				self.text("'HP:'", 112 - cx, 88 - cy), *self.hp_number("hp", 160 - cx, 88 - cy, 3), self.text("'/'", 160 - cx, 88 - cy),
+				*self.hp_number("max_hp", 192 - cx, 88 - cy, 3),
+				self.text("'TP:'", 112 - cx, 96 - cy), *self.hp_number("tp", 160 - cx, 96 - cy, 3), self.text("'/'", 160 - cx, 96 - cy),
+				*self.hp_number("max_tp", 192 - cx, 96 - cy, 3)]),
 			self.window("experience", xx, xy, xw, xh, visible=detail, elements=[
 				self.text("'EX:'", 8, 8), self.number("experience", 288 - xx, 8, 7),
 				self.text("'NX:'", 8, 24), self.number("experience_next", 288 - xx, 24, 7)]),
@@ -584,16 +601,22 @@ class Builder:
 			"enemy_size": str(64 * k),
 			"log_rows": 4, "log_wrap_margin": 16 * k,
 		}
+		# The chosen-command slot (loc_75D8): "?" until the member has a command, the fallen mark once down. The sample
+		# says which command only as text, so a chosen one (and every member once the battle ends) leaves the slot clear.
+		icon = lambda name, visible: {"type": "box", "frame": f"icon_{name}", "visible": visible, "x": self.n(icon_x), "y": self.n(name_y),  # noqa: E731
+			"w": self.n(16), "h": self.n(16)}
 		member = [
 			self.text("name", 0, name_y, max_width=32, ellipsis=False, color="alive ? 'text' : 'bad'"),
+			icon("none", "alive && next == '' && phase != 'ended'"),
+			icon("fallen", "!alive"),
 			{"type": "slot", "slot": "icons", "x": self.n(icon_x), "y": self.n(name_y)},
 			self.text("'HP:'", 0, hp_y, color="alive ? 'text' : 'bad'"),
-			self.number("hp", value_right, hp_y, 3, color="alive ? 'text' : 'bad'"),
+			*self.hp_number("hp", value_right, hp_y, 3, color="alive ? 'text' : 'bad'"),
 			self.text("'TP:'", 0, tp_y, color="alive ? 'text' : 'bad'"),
-			self.number("tp", value_right, tp_y, 3, color="alive ? 'text' : 'bad'"),
+			*self.hp_number("tp", value_right, tp_y, 3, color="alive ? 'text' : 'bad'"),
 			{"type": "slot", "slot": "anchor", "x": -self.n(4), "y": -self.n(56), "w": self.n(56), "h": self.n(56)},
 		]
-		empty = [self.text("'HP:'", 0, hp_y), self.text("'TP:'", 0, tp_y)]
+		empty = [icon("empty", "true"), self.text("'HP:'", 0, hp_y), self.text("'TP:'", 0, tp_y)]
 		dividers = [{"type": "box", "frame": "divider", "x": self.n(col * 8 - px - 8), "y": 0, "w": self.n(24), "h": self.n(ph)} for col in panel["dividers_cols"]]
 		strip = self.window("strip", px, py, pw, ph, frame="battle", elements=dividers + [
 			{"type": "repeater", "items": "members", "count": 5, "layout": "slots", "slots": slots, "template": member, "empty": empty}])
@@ -605,12 +628,30 @@ class Builder:
 		# The window is drawn over the acting member's entry of a repeater over the members, at its slot's place; the
 		# `command` window itself (whose width the code reads) holds it and the target pointer.
 		places = [[self.n(xs[i]), self.n(cy)] for i in range(5)]
+		# Choosing a command, the original's command window (Battle_OpenCharComd) by the chooser's party slot: its five
+		# icons three cells apart from cell (1, 1), the command cursor (Battle_ComdCursorInitPos, 24 px a step) over the
+		# chosen one's bottom edge. The sample's escape, macro and auto take COMD / MACR / RUN's window
+		# (Battle_OpenMainOptions). A vehicle's menu is its skills, so it keeps the list.
+		icons = "phase == 'command' && len(vehicle) == 0"
+		comd = next(w for w in b["windows"] if w["id"] == "battle.command")
+		comd_places = [[self.n(v["rect"]["x"] * 8), self.n(v["rect"]["y"] * 8)] for v in sorted(comd["variants"], key=lambda v: v["slot"])]
+		kw, kh = comd["rect"]["px"]["w"], comd["rect"]["px"]["h"]
+		ox, oy, ow, oh = (next(w for w in b["windows"] if w["id"] == "battle.main_options")["rect"]["px"][k] for k in ("x", "y", "w", "h"))
 		# Its width is 1 so the members barely step aside for it (the original's command window covers its member).
 		command = self.window("command", 0, 0, 1, ch, frame="none", visible="menu_shown", elements=[
 			{"type": "repeater", "items": "members", "count": "len(members)", "layout": "slots", "slots": places, "template": [
-				{"type": "box", "frame": "battle", "visible": "acting", "w": self.n(cw), "h": self.n(ch)},
-				{"type": "group", "visible": "acting", "elements": [
+				{"type": "box", "frame": "battle", "visible": f"acting && !({icons})", "w": self.n(cw), "h": self.n(ch)},
+				{"type": "group", "visible": f"acting && !({icons})", "elements": [
 					self.options("menu_items", "cursor", 8, 8, battle=True, enabled="usable", first="cursor / 4 * 4", most=4)]}]},
+			{"type": "repeater", "items": "members", "count": "len(members)", "layout": "slots", "slots": comd_places, "template": [
+				{"type": "group", "visible": f"acting && cursor < {len(COMMAND_ICONS)} && {icons}", "elements": [
+					{"type": "box", "frame": "battle", "w": self.n(kw), "h": self.n(kh)},
+					*({"type": "box", "frame": f"icon_{name}", "x": self.n(8 + 24 * j), "y": self.n(8), "w": self.n(16), "h": self.n(16)}
+						for j, name in enumerate(COMMAND_ICONS)),
+					{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}]}]},
+			{"type": "group", "visible": f"cursor >= {len(COMMAND_ICONS)} && {icons}", "x": self.n(ox), "y": self.n(oy), "elements": [
+				{"type": "box", "frame": "battle", "w": self.n(ow), "h": self.n(oh)},
+				self.options("menu_items", "cursor", 8, 8, battle=True, first=str(len(COMMAND_ICONS)), most=3)]},
 			{"type": "slot", "slot": "target_pointer"}])
 		mx, my, mw, mh = next(w["rect"]["px"] for w in b["windows"] if w["id"] == "battle.message").values()
 		message = lambda name, visible: self.window(name, mx, my, mw, mh, frame="battle", visible=visible, elements=[  # noqa: E731

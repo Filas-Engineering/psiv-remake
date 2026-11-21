@@ -260,7 +260,8 @@ def tile_anim_scripts(rom: bytes) -> list[tuple[int, list[int]]]:
 
 def ram_art(rom: bytes, map_id: int) -> dict[int, bytes]:
 	"""The map's art in RAM, by RAM address: the Nemesis entries ($FFFE) of its sprite upload list (loc_51A3E) and
-	its Kosinski list (loc_51A5C), which the tile animations copy their frames from."""
+	its Kosinski list (loc_51A5C), both as the packed 4-bit tiles RAM holds. The tile animations copy their frames from
+	it, and DMA-mode map objects (assets_people.map_object_sprites) their tiles."""
 	import assets_enemies as enemies
 	import map_parse
 	from lzvar import kosinski_psiv
@@ -275,7 +276,8 @@ def ram_art(rom: bytes, map_id: int) -> dict[int, bytes]:
 		w = word(pos)
 		if w == 0xFFFE:
 			dest = (word(pos + 2) << 5) & 0xFFFF
-			out[0xFFFF0000 | dest] = enemies.nem_decompress(rom[struct.unpack_from(">I", rom, pos + 4)[0] :])
+			px = enemies.nem_decompress(rom[struct.unpack_from(">I", rom, pos + 4)[0] :])
+			out[0xFFFF0000 | dest] = bytes(a << 4 | b for a, b in zip(px[::2], px[1::2]))
 			pos += 8
 		elif w >= 0x8000:
 			pos += 2
@@ -830,6 +832,45 @@ def window_palette(rom: bytes, battle: bool = False) -> list[tuple[int, int, int
 	return [cram(struct.unpack_from(">H", rom, FIELD_WINDOW_PAL + 2 * i)[0]) for i in range(16)]
 
 
+# The battle's command icons (loc_7382: Nemesis loc_27D860 at tile $15E, loc_27DA70 at $17C) and their plane words, four
+# per icon (top left, top right, bottom left, bottom right) in loc_771C's order, which is the command byte's: the
+# chosen-command slot of the party panel (0, the "?") and the command window's five, then the paralyzed, asleep and
+# fallen marks and the empty slot's box.
+BATTLE_ICON_ART, BATTLE_CURSOR_ART = 0x27D860, 0x27DA70
+BATTLE_ICON_TABLE = 0x771C
+BATTLE_ICONS = ("none", "attack", "technique", "skill", "item", "defend", "paralyzed", "asleep", "fallen", "empty")
+
+
+def battle_icons(rom: bytes) -> dict[str, Image]:
+	"""Each 16x16 icon of BATTLE_ICONS on the battle's palette line 3, and `cursor`: the command cursor's first frame
+	(Mappings_ComdCursor, one 2x2 piece from tile $17C, column by column)."""
+	import assets_enemies as enemies
+
+	pal = window_palette(rom, battle=True)
+	raw = enemies.nem_decompress(rom[BATTLE_ICON_ART:]) + enemies.nem_decompress(rom[BATTLE_CURSOR_ART:])
+	tiles = {0x15E + i: raw[i * 64 : i * 64 + 64] for i in range(len(raw) // 64)}
+
+	def draw(img: Image, x0: int, y0: int, word: int) -> None:
+		hf, vf = word >> 11 & 1, word >> 12 & 1
+		for i, c in enumerate(tiles[word & 0x7FF]):
+			y, x = divmod(i, 8)
+			if c:
+				o = ((y0 + (7 - y if vf else y)) * img.w + x0 + (7 - x if hf else x)) * 4
+				img.px[o : o + 4] = bytes(pal[c])
+
+	out = {}
+	for n, name in enumerate(BATTLE_ICONS):
+		img = Image(16, 16)
+		for k in range(4):
+			draw(img, 8 * (k & 1), 8 * (k >> 1), struct.unpack_from(">H", rom, BATTLE_ICON_TABLE + 8 * n + 2 * k)[0])
+		out[name] = img
+	cursor = Image(16, 16)
+	for k in range(4):
+		draw(cursor, 8 * (k >> 1), 8 * (k & 1), 0x17C + k)
+	out["cursor"] = cursor
+	return out
+
+
 def window_frame(tiles: list[bytes], rom: bytes, battle: bool = False) -> Image:
 	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680), palette line 2
 	(the field's shared line at $296300) or the battle's line 3, the bottom and right the same tiles flipped."""
@@ -1211,6 +1252,8 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 			divider.paste(tile.crop(0, 7 - y if vf else y, 8, 1), 8, row * 8 + y)
 	divider.save(out / "ui" / "divider_battle.png")
 	title_background(rom, disasm, labels).save(out / "ui" / "title.png")
+	for name, img in battle_icons(rom).items():
+		img.save(out / "ui" / f"battle_{name}.png")
 	manifest["ui"] = {"enabled": True, "frame": {"image": "ui/frame.png", "border": 8, "scale": 3},
 		"panel_frames": [{"image": "ui/frame.png", "border": 8, "scale": 3}],
 		"cursor": "ui/cursor.png", "bar_track": "ui/clear.png", "bar_fill": "ui/clear.png"}
@@ -1230,6 +1273,11 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	add_glyphs(glyphs, chars, EXTRA_MENU)
 	img, lines = font_sheet(glyphs, 8, 8, chars)
 	img.save(out / "fonts" / "menu.png")
+	# HP and TP numbers (the battle panel's, the status page's) take the font's second, bold digits (text bytes
+	# $25-$2E, DecimalVRAMOffset2); money and experience the charset's thin ones. The bold set is the battle numbers'
+	# font, which convert_ui.py's layouts switch to for HP and TP.
+	bold = dict(glyphs) | {0x1B + d: glyphs[0x25 + d] for d in range(10)}
+	font_sheet(bold, 8, 8, chars)[0].save(out / "fonts" / "menu_numbers.png")
 	# The original sets menu text on an 8-pixel grid, as convert_ui.py's layouts do.
 	(out / "fonts" / "menu.json").write_text(json.dumps({"size": 8, "line_height": 8, "baseline": 7, "space": 8, "advance": 8,
 		"cell": [8, 8], "rows": lines}, indent="\t") + "\n")
@@ -1251,7 +1299,7 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	manifest["bitmap_fonts"] = {"enabled": True, "fonts": [
 		{"language": language, "role": "dialogue", "image": "fonts/dialogue.png", "metrics": "fonts/dialogue.json", "scale": 2.4},
 		{"language": language, "role": "menu", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 1.2},
-		{"language": language, "role": "battle_numbers", "image": "fonts/menu.png", "metrics": "fonts/menu.json", "scale": 0.8},
+		{"language": language, "role": "battle_numbers", "image": "fonts/menu_numbers.png", "metrics": "fonts/menu.json", "scale": 0.8},
 	]}
 
 
