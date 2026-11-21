@@ -79,7 +79,7 @@ The change list for core and the game. Rules version 13 (`origin/main` 6f4feb7) 
 11. ~~An enemy `attack_element`~~: landed and used (see 33 for Defend).
 12. ~~Death properties for `instant_defeat`~~: landed (`rules.json` `elements`) and used: the fourteen properties are elements.
 13. Effectiveness labels: superseded by 31 (with the ROM's normal property written as 100 over 200, every ordinary hit reads resisted).
-14. ~~Per-ability attack stat~~: landed and used, now on every skill row (party, enemy and vehicle skills heal, roll and raise with their row's stat too); the 36 skills that read the enemies' strength byte (no core stat) keep per-enemy copies.
+14. ~~Per-ability attack stat~~: landed and used, now on every skill row (party, enemy and vehicle skills heal, roll and raise with their row's stat too); the skills that read the enemies' strength byte (no core stat) keep per-enemy copies for 37 enemies (40).
 
 ### Game
 
