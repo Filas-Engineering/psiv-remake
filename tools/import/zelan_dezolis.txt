@@ -455,24 +455,24 @@ walk 12 73
 walk 26 38
 status
 menu
-macro new kuran
-macro step kuran chaz attack
-macro step kuran rika attack
-macro step kuran rune ability rever
-macro step kuran wren attack
-macro step kuran raja ability rever
-macro new df
-macro step df wren ability barrier_2
-macro step df rika ability deban
-macro step df chaz ability githu e0
-macro step df rune ability gifoi e0
-macro step df raja ability rever
-macro new df2
-macro step df2 wren ability flare e0
-macro step df2 chaz ability githu e0
-macro step df2 rika ability sar
-macro step df2 raja ability sar
-macro step df2 rune ability rever
+macro create kuran
+macro step kuran 0 chaz attack
+macro step kuran 1 rika attack
+macro step kuran 2 rune ability rever
+macro step kuran 3 wren attack
+macro step kuran 4 raja ability rever
+macro create df
+macro step df 0 wren ability barrier_2
+macro step df 1 rika ability deban
+macro step df 2 chaz ability githu e0
+macro step df 3 rune ability gifoi e0
+macro step df 4 raja ability rever
+macro create df2
+macro step df2 0 wren ability flare e0
+macro step df2 1 chaz ability githu e0
+macro step df2 2 rika ability sar
+macro step df2 3 raja ability sar
+macro step df2 4 rune ability rever
 close
 set auto kuran
 walk 30 20

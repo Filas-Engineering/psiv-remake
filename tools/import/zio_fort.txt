@@ -1638,12 +1638,12 @@ item dimate alys
 item dimate hahn
 item dimate gryz
 item dimate rika
-macro new juza
-macro step juza chaz attack e0
-macro step juza alys ability gifoi e0
-macro step juza hahn ability gires
-macro step juza gryz attack e0
-macro step juza rika ability gires
+macro create juza
+macro step juza 0 chaz attack e0
+macro step juza 1 alys ability gifoi e0
+macro step juza 2 hahn ability gires
+macro step juza 3 gryz attack e0
+macro step juza 4 rika ability gires
 close
 autobattle random
 face north
