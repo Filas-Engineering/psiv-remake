@@ -1302,6 +1302,17 @@ class Areas:
 		return self.tree_of_map.get(int(extra["map_id"].lstrip("$"), 16)) if extra else None
 
 
+# FieldObj_Xanafalgue: object 0 of the academy basement wanders until the leader's y passes $100 (feet on row 18 or
+# below), then runs left at 4 px a frame to x $1A0 (cell 25), sets TempEveFlag_Xanafalgue and deletes itself;
+# MapDataMan_PiataBasement leaves it out while the flag holds, and MapDataMan_NearPiataBasement clears the flag
+# until EventFlag_Igglanova. `speed` 2 matches the run against the walk.
+FIELD_OBJECT_FLIGHTS = [
+	{"routine": "FieldObj_Xanafalgue", "area": "academy_basement", "object": 0, "trigger_row": 18, "to": (25, 19), "speed": 2,
+		"flag": "temp.xanafalgue", "event": "xanafalgue_flees", "manager": "MapDataMan_NearPiataBasement",
+		"clear_area": "piata_academy_near_basement", "clear_unless": "story.igglanova"},
+]
+
+
 # XYRangeJmpTbl (as convert_maps.py): the cells, from the trigger's corner, the leader may face to use it.
 RANGE_BOXES = {3: (1, 1), 1: (4, 4), 2: (2, 2), 9: (2, 1), 0xA: (1, 6), 0xB: (4, 2), 0xC: (1, 2), 0xD: (6, 1), 0xE: (4, 1)}
 
@@ -2071,6 +2082,32 @@ def main():
 			hook["block_flag"] = sets[-1]
 		run_hooks[start_area].insert(0, hook)
 		stats["game start hook"] += 1
+
+	# Field objects whose routine moves them and sets a flag (FieldObj_*): their step hooks and events.
+	path = args.out / "events" / "field_objects.ev"
+	text = []
+	for f in FIELD_OBJECT_FLIGHTS:
+		data = areas.data.get(f["area"])
+		if not data:
+			continue
+		actor = f"obj.{f['area']}.{f['object']}"
+		row = f["trigger_row"]
+		cells = sorted(x for x, y in reachable_floor(data, set()) if y == row)
+		run_hooks[f["area"]] += [{"id": f"run_{f['event']}_{x}_{row}", "trigger": "step", "at": [x, row], "event": f"obj.{f['event']}",
+			"block_flag": f["flag"]} for x in cells]
+		text.append(f"# {f['routine']}: once the leader's feet pass row {row}, the object runs off and its flag is set\n"
+			f"event obj.{f['event']} unskippable\n\tmove {actor} to {f['to'][0]} 0 {f['to'][1]} speed {f['speed']}\n"
+			f"\thide {actor}\n\tset {f['flag']}\nend\n")
+		run_hooks[f["clear_area"]].append({"id": f"clear_{f['event']}", "trigger": "load", "event": f"obj.{f['event']}_back",
+			"block_flag": f["clear_unless"]})
+		text.append(f"# {f['manager']}: entering clears the flag until {f['clear_unless']} is set\n"
+			f"event obj.{f['event']}_back unskippable\n\tclear {f['flag']}\nend\n")
+		names.flags.add(f["flag"])
+		stats["field object flights"] += 1
+	if text:
+		header = "# Converted from Phantasy Star IV (USA) by tools/import/convert_events.py. Do not edit; rerun the converter.\n\n"
+		path.write_text(header + "\n".join(text), encoding="utf-8")
+		paths.append("events/import/field_objects.ev")
 
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
 	actors = sorted(names.actors)
