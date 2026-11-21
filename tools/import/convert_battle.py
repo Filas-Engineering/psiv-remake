@@ -80,7 +80,7 @@ PHYSICAL = 1
 # Instant death rolls against the target's property for the ability's element; 0 is immunity.
 DEATH_PROPERTIES = (8, 9, 10, 12, 14)
 # Stats an enemy skill's row names (loc_26DA) that core has: the attack word is core's strength. The strength
-# byte (1) is not a core stat; those skills get a per-enemy copy whose power makes up the difference.
+# byte (1) is not a core stat; those skills get a per-enemy copy at the byte's percent of the attack word.
 ATTACK_STATS = {2: "mental", 3: "agility", 4: "dexterity", 5: "strength", 6: "defense", 7: "magic_defense"}
 PROFESSION_ANDROID = 5
 
@@ -100,17 +100,13 @@ CURES = {0x0E: "sleep", 0x13: "poison", 0x14: "paralysis"}
 AI_CONDITIONS = {0x01: "free_slot_beside", 0x02: "self_hp_half", 0x07: "hit_by_attack", 0x08: "hit_by_ability",
 	0x09: "last_standing", 0x0A: "hit_by_technique", 0x0B: "ambushed", 0x0C: "techniques_blocked",
 	0x0F: "any_ally_hp_half", 0x11: "self_hp_quarter_once", 0x12: "hit_by_group"}
-# Conditions on particular enemies of the formation, read as another living enemy of that kind: C-Ray
-# Tube between two Sat.Minions, exactly two Zol Slugs, Wiredine in the middle with the other Arthropod
-# gone (EnemyAI_WiredineExists), and no other Blade Right with exactly one Haken Left, or the reverse
-# (EnemyAI_HakenLeftExists, EnemyAI_BladeRightExists).
-AI_PARTNERS = {0x05: {40: 42, 42: 40}, 0x06: {34: 34}, 0x03: {23: 25}, 0x0D: {84: 86}, 0x0E: {86: 84}}
-# EnemyAI_WiredineExists also needs the other Arthropod gone. An Arthropod's slots are all its basic
-# attack, so a group_intact override that attacks, checked first, holds the fusion back exactly that long.
-AI_PARTNER_GONE = {0x03}
-# EnemyAI_ArthroPodExists (the Wiredine's): exactly one Arthropod on the flanks. Core has no count condition,
-# and ally_present would fuse while both Arthropods stand, so the Arthropod alone starts the fusion.
-AI_LEFT_OUT = {0x04}
+# Conditions on particular enemies of the formation, as counts of the other living enemies of a kind: C-Ray
+# Tube between two Sat.Minions, exactly two Zol Slugs, the Wiredine with the other Arthropod gone
+# (EnemyAI_WiredineExists), exactly one Arthropod beside the Wiredine (EnemyAI_ArthroPodExists), and no other
+# Blade Right with exactly one Haken Left, or the reverse (EnemyAI_HakenLeftExists, EnemyAI_BladeRightExists).
+AI_PARTNERS = {0x05: {40: 42, 42: 40}, 0x06: {34: 34}, 0x03: {23: 25}, 0x04: {25: 23}, 0x0D: {84: 86}, 0x0E: {86: 84}}
+# Per condition: the exact count of the partner, and of the user's own kind besides the user, when the ROM tests one.
+AI_PARTNER_COUNTS = {0x06: (1, None), 0x03: (None, 0), 0x04: (1, None), 0x0D: (1, 0), 0x0E: (1, 0)}
 # Conditions that never hold: a flag nothing sets, and the table's trailing no-op, which leaves the
 # result register as it was.
 AI_NEVER = {0x10, 0x13}
@@ -150,6 +146,9 @@ SPLIT_CODE = 0x25
 # EnemyAttack_FloatMine: Explosion (loc_18478) and Cyanicbomb (loc_1836A) clear the user's fighter slot when
 # they end, outside Enemy_Dead, so the user leaves without experience or meseta.
 SELF_DESTRUCT_SKILLS = {24, 26}
+# Commnd Ball's Detonation (loc_17B5E) clears the fighter slots beside the user after the damage, outside
+# Enemy_Dead, so they leave without experience or meseta; the user stays.
+REMOVE_BESIDE_SKILLS = {"DETONATION"}
 # Reinforce (effect $2B, AbilityEffect_IncreaseStats) adds 20 to every battle stat.
 REINFORCE_CODE = 0x2B
 REINFORCE_POWER = 20
@@ -434,10 +433,12 @@ def convert_effect(row, source):
 		physical = row["element"] >= 0x10 or row["resist"] in (5, 6)
 		effect = {"type": "physical_damage"} if physical else {"type": "elemental_damage", "element": element(row["element"]) or "physical"}
 		# A physical row reads the target's property for its element byte (loc_659E); $10 and up is the user's
-		# weapon element (loc_26DA), which core's skills cannot read. An enemy's physical-element hit keeps its
-		# element, so a vehicle's physical property 1 halves it and Defend halves it.
+		# weapon element (loc_26DA). An enemy's physical-element hit keeps its element, so a vehicle's physical
+		# property 1 halves it and Defend halves it.
 		if physical and element(row["element"]):
 			effect["element"] = element(row["element"])
+		elif physical and row["element"] >= 0x10 and source in ("technique", "skill"):
+			effect["element"] = "weapon"
 		if not combo:
 			effect["power"] = power if physical else max(1, power)
 		return [effect]
@@ -738,9 +739,8 @@ class Converter:
 			# A physical armor element is left out: Battle_RestoreStatsAtTurnEnd copies the innate physical property
 			# back over the armor's 1 when the first round ends.
 			if entry["slot"] in ARMOR_SLOTS and element(item["attack_element"]) and item["attack_element"] != PHYSICAL:
-				percent = self.armor_percent(users, item["attack_element"])
-				if percent != 100:
-					entry["affinities"] = {element(item["attack_element"]): percent}
+				# UpdateCharElems writes property 1 for the armor's element whatever the wearer's own is.
+				entry["affinities"] = {element(item["attack_element"]): {"set": NEUTRAL_AFFINITY // 2}}
 			if entry["slot"] == "weapon":
 				if item["attack_element"]:
 					entry["element"] = element(item["attack_element"])
@@ -757,27 +757,17 @@ class Converter:
 				if use:
 					self.add_ability(use)
 					entry["use"] = use["id"]
-					# Any member uses a piece from the bag (Character_DoItem looks in the user's equipment, then the
-					# inventory). Only uses whose result does not read the user's stats keep the ROM's numbers at
-					# the bag's flat power: fixed raises and the Psyco-Wand's strip and transform.
-					if all(e["type"] in ("strip_modifiers", "transform") or e["type"] == "modify_stat" and "power" in e for e in use["effects"]):
-						entry["use_from_bag"] = True
+					# Any member uses a piece, worn or from the bag (Character_DoItem looks in the user's equipment,
+					# then the inventory), and Effect_DoItem attacks, heals and rolls with the piece's power byte as
+					# the user's stat and its value byte as the bonus.
+					entry["use_from_bag"] = True
+					if item["power"]:
+						entry["use_power"] = max(1, min(999, item["power"]))
 				else:
 					self.notes["equipment use effects with no remake effect"] += 1
 			equipment.append(entry)
 			self.equipment_ids[item["index"]] = item_id
 		return equipment
-
-	def armor_percent(self, users, prop):
-		"""The percent that takes the wearers' property for the element to 1 (UpdateCharElems writes 1 whatever the
-		character's own is). Core scales the wearer's affinity, so this is exact for the wearers' most common
-		property; a second piece of the same element halves it again where the ROM stays at 1."""
-		own = Counter(self.src["characters"][CHARACTERS.index(u)]["props"][prop - 1] for u in users if u in CHARACTERS)
-		common = own.most_common(1)[0][0] if own else 2
-		if len(own) > 1:
-			self.notes["armor whose wearers' properties differ (affinity exact for the most common)"] += 1
-		# A property of 0 (immunity) cannot be scaled up to 1.
-		return max(1, round(100 / common)) if common else 100
 
 	def level_tables(self, name, character):
 		"""The ROM's per-level rows (CharLevelTablePtrs: the total experience a level needs, then the stats at it),
@@ -892,6 +882,8 @@ class Converter:
 				ability = build_ability(ability_id, name, "skill", row, "enemy", uses=ENEMY_SKILL_USES)
 				if ability and skill in SELF_DESTRUCT_SKILLS:
 					ability["effects"].append({"type": "self_destruct", "rewards": False})
+				if ability and name in REMOVE_BESIDE_SKILLS:
+					ability["effects"].append({"type": "remove_beside", "rewards": False})
 			if ability is None:
 				# The turn is still spent, so the slot keeps its share of the enemy's turns.
 				ability = {"id": ability_id, "name": name, "kind": "skill", "uses": ENEMY_SKILL_USES, "target": "self",
@@ -902,31 +894,26 @@ class Converter:
 
 	def with_enemy_stat(self, ability_id, skill, index):
 		"""An enemy skill's damage uses the stat its row names (loc_26DA). The strength byte (1) is no core stat, so the
-		enemy gets its own copy of the skill that attacks with its core stat closest below that byte (attack_stat)
-		and adds the difference to the power: the bonus counts twice, as the stat does at the average spread, so the
-		copy deals the ROM's damage on average without a negative power."""
+		enemy gets its own copy of the skill that attacks with its strength (the attack word) at the percent that
+		makes it the byte (stat_percent)."""
 		row = self.src["enemy_skills"][skill - 1]
 		ability = self.ability(ability_id)
 		damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
 		if row["effect"] not in ENEMY_DAMAGE_CODES and row["effect"] != 0x01 or len(damage) != 1 or row["stat"] != 1:
 			return ability_id
 		enemy = self.src["enemies"][index]
-		rom = enemy["str"]
-		stats = {"strength": max(1, min(999, enemy["attack"])), "mental": max(1, enemy["men"]), "agility": max(1, enemy["agi"]),
-			"dexterity": max(1, enemy["dex"]), "defense": enemy["defense"], "magic_defense": enemy["magic_defense"]}
-		stat, value = max(((k, v) for k, v in stats.items() if v <= rom), key=lambda kv: kv[1], default=("defense", 0))
-		physical = damage[0]["type"] == "physical_damage"
-		power = min(9999, damage[0]["power"] + rom - value)
-		if stat == ("strength" if physical else "mental") and power == damage[0]["power"]:
+		strength = max(1, min(999, enemy["attack"]))
+		percent = max(0, min(1000, round(enemy["str"] * 100 / strength)))
+		if percent == 100 and ability.get("attack_stat") == "strength":
 			return ability_id
 		variant_id = f"{ability_id}_{self.enemy_ids[index]}"
 		if variant_id not in self.ability_ids:
 			variant = json.loads(json.dumps(ability))
 			variant["id"] = variant_id
-			variant["attack_stat"] = stat
-			next(e for e in variant["effects"] if e["type"] == damage[0]["type"])["power"] = power
+			variant["attack_stat"] = "strength"
+			next(e for e in variant["effects"] if e["type"] == damage[0]["type"])["stat_percent"] = percent
 			self.add_ability(variant)
-			self.notes["enemy skill copies with the power of the ROM's attack stat"] += 1
+			self.notes["enemy skill copies attacking with the ROM's strength byte"] += 1
 		return variant_id
 
 	def hidden_flanks(self, formation):
@@ -974,19 +961,19 @@ class Converter:
 				if condition in AI_NEVER:
 					self.notes["AI conditions that never hold in the original"] += 1
 					continue
-				if condition in AI_LEFT_OUT:
-					self.notes["AI conditions with no remake condition (the Wiredine's fusion)"] += 1
-					continue
 				row = src["enemy_skills"][skill - 1] if skill else None
 				if row and row["effect"] == MERGE_CODE:
 					fusion = {"partner": row["target"], "result": row["value"]}
 				override = {"when": AI_CONDITIONS.get(condition)}
 				if condition in AI_PARTNERS and index in AI_PARTNERS[condition]:
-					override = {"when": "ally_present", "enemy": self.enemy_ids[AI_PARTNERS[condition][index]]}
-					held = {"when": "group_intact", "ability": attack}
-					if condition in AI_PARTNER_GONE and set(slots) == {attack} and held not in overrides:
-						overrides.append(held)
-				if override["when"] is None:
+					partner = {"when": "ally_present", "enemy": self.enemy_ids[AI_PARTNERS[condition][index]]}
+					partner_count, own_count = AI_PARTNER_COUNTS.get(condition, (None, None))
+					if partner_count is not None:
+						partner.update(count=partner_count, compare="exactly")
+					override = partner
+					if own_count is not None:
+						override = {"all": [partner, {"when": "ally_present", "enemy": enemy_id, "count": own_count, "compare": "exactly"}]}
+				if "all" not in override and override["when"] is None:
 					self.notes["AI conditions with no remake condition"] += 1
 					continue
 				override["ability"] = slot(skill)
