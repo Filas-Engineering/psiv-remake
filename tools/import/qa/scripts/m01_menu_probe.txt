@@ -1,0 +1,33 @@
+expect screen Title
+press Down
+press Enter
+wait 60
+trace screen,area,leader,party,music
+wait 1
+trace off
+dump
+press M
+wait 20
+dump
+trace tab,page,selected,windows
+wait 1
+trace off
+press Down
+wait 5
+dump
+press Enter
+wait 20
+dump
+press Enter
+wait 20
+dump
+press Escape
+wait 10
+press Escape
+wait 10
+press Right
+wait 10
+dump
+press Right
+wait 10
+dump

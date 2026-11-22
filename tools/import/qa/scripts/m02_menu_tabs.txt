@@ -1,0 +1,173 @@
+# Every tab of the field menu from the save after the Bio-plant (five members): a shot per press.
+expect screen Title
+press Down
+press Enter
+wait 90
+shot shots/m02_field.png
+press X 6
+wait 6
+press M
+wait 12
+wait 6
+shot shots/m02_t0_0.png
+press Enter
+wait 10
+shot shots/m02_t0_1.png
+press Enter
+wait 10
+shot shots/m02_t0_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t0_3.png
+press Enter
+wait 10
+shot shots/m02_t0_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 1
+wait 6
+shot shots/m02_t1_0.png
+press Enter
+wait 10
+shot shots/m02_t1_1.png
+press Enter
+wait 10
+shot shots/m02_t1_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t1_3.png
+press Enter
+wait 10
+shot shots/m02_t1_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 2
+wait 6
+shot shots/m02_t2_0.png
+press Enter
+wait 10
+shot shots/m02_t2_1.png
+press Enter
+wait 10
+shot shots/m02_t2_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t2_3.png
+press Enter
+wait 10
+shot shots/m02_t2_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 3
+wait 6
+shot shots/m02_t3_0.png
+press Enter
+wait 10
+shot shots/m02_t3_1.png
+press Enter
+wait 10
+shot shots/m02_t3_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t3_3.png
+press Enter
+wait 10
+shot shots/m02_t3_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 4
+wait 6
+shot shots/m02_t4_0.png
+press Enter
+wait 10
+shot shots/m02_t4_1.png
+press Enter
+wait 10
+shot shots/m02_t4_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t4_3.png
+press Enter
+wait 10
+shot shots/m02_t4_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 5
+wait 6
+shot shots/m02_t5_0.png
+press Enter
+wait 10
+shot shots/m02_t5_1.png
+press Enter
+wait 10
+shot shots/m02_t5_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t5_3.png
+press Enter
+wait 10
+shot shots/m02_t5_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 6
+wait 6
+shot shots/m02_t6_0.png
+press Enter
+wait 10
+shot shots/m02_t6_1.png
+press Enter
+wait 10
+shot shots/m02_t6_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t6_3.png
+press Enter
+wait 10
+shot shots/m02_t6_4.png
+press X 6
+wait 6
+press M
+wait 12
+press Right 7
+wait 6
+shot shots/m02_t7_0.png
+press Enter
+wait 10
+shot shots/m02_t7_1.png
+press Enter
+wait 10
+shot shots/m02_t7_2.png
+press Down
+wait 4
+press Enter
+wait 10
+shot shots/m02_t7_3.png
+press Enter
+wait 10
+shot shots/m02_t7_4.png

@@ -1,0 +1,84 @@
+# Sound cues at a door, stairs, a chest, a shop and an inn; a vehicle battle; a boss intro; a lost battle.
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev warp piata 22 32
+wait 30
+audio mark
+hold Up 20
+wait 80
+trace area,leader
+wait 1
+trace off
+audio log
+dev warp academy_basement 16 17
+wait 30
+audio mark
+cmd walk 16 18
+wait 60
+hold Down 30
+wait 60
+audio log
+dev warp tonoe_basement 32 46
+wait 30
+pressuntil Enter Field 600
+audio mark
+hold Down 40
+wait 60
+audio log
+dev vehicle land_rover motavia spawn_99_84
+dev warp motavia 99 85
+wait 30
+cmd face north
+cmd board
+wait 40
+dev battle formation_080
+wait 160
+shot shots/g01_00_vehicle_battle.png
+trace battlemenu,strip,figures,battleoverlay,music
+wait 1
+trace off
+press Enter
+wait 10
+press Enter
+wait 60
+shot shots/g01_01_vehicle_attack.png
+wait 60
+shot shots/g01_02_vehicle_attack2.png
+dev win
+wait 300
+pressuntil Enter Field 900
+cmd disembark
+wait 20
+dev battle boss_00
+wait 40
+shot shots/g01_03_boss_intro.png
+wait 120
+shot shots/g01_04_boss.png
+trace battlemenu,enemygroups,music,backdrop
+wait 1
+trace off
+dev lose
+wait 60
+shot shots/g01_05_lose1.png
+wait 90
+shot shots/g01_06_lose2.png
+wait 120
+shot shots/g01_07_lose3.png
+trace screen,battlephase,victory,music
+wait 1
+trace off
+press Enter
+wait 60
+shot shots/g01_08_after_lose.png
+trace screen,area,music
+wait 1
+trace off
+press Enter
+wait 60
+shot shots/g01_09_after_lose2.png
+trace screen,area,music
+wait 1
+trace off

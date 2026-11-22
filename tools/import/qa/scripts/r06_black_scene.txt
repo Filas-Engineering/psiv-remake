@@ -1,0 +1,33 @@
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev warp birth_valley 17 51
+wait 30
+dev event cut.prof_holt
+wait 120
+shot shots/r06_00.png
+trace line,pagetext,shownportrait,dialogue
+wait 1
+trace off
+press Enter
+wait 14
+press Enter
+wait 70
+shot shots/r06_01.png
+press Enter
+wait 14
+press Enter
+wait 70
+shot shots/r06_02.png
+trace line,pagetext,shownportrait,dialogue
+wait 1
+trace off
+pressuntil Enter Field 1500
+dev event cut.piata_principal
+wait 150
+shot shots/r06_03_principal.png
+trace pagetext,shownportrait,dialogue
+wait 1
+trace off

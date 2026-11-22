@@ -1,0 +1,39 @@
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+audio mark
+dev warp zema 30 17
+wait 60
+audio log
+dev vehicle land_rover motavia spawn_99_84
+dev warp motavia 99 85
+wait 30
+cmd face north
+audio mark
+cmd board
+wait 60
+trace area,music,aboard,vehicles,leader
+wait 1
+trace off
+audio log
+hold Down 90
+trace aboard,leader,walkstep
+wait 1
+trace off
+audio mark
+dev battle formation_080
+wait 150
+trace music,battlephase,battlemenu,strip,figures
+wait 1
+trace off
+audio log
+shot shots/a02_vehicle_battle.png
+dev win
+wait 500
+pressuntil Enter Field 900
+audio log
+trace area,music,aboard
+wait 1
+trace off

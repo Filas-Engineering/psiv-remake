@@ -1,0 +1,10 @@
+expect screen Title
+press Enter
+wait 30
+trace screen,area,line
+wait 1
+trace off
+pressuntil Enter Field 6000
+trace area,leader,party,music
+wait 1
+trace off

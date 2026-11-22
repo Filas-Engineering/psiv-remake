@@ -1,0 +1,68 @@
+# A panel cutscene (Professor Holt petrified, cut.prof_holt), then skipping one with Skip (Tab), then the text log.
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev warp birth_valley 17 51
+wait 30
+dev event cut.prof_holt
+wait 20
+shot shots/d01_00.png
+wait 30
+shot shots/d01_01.png
+wait 40
+shot shots/d01_02.png
+trace panels,line,lineportrait,picture,dialogue,music
+wait 1
+trace off
+press Enter
+wait 14
+press Enter
+wait 50
+shot shots/d01_03.png
+trace panels,pagetext,shownportrait
+wait 1
+trace off
+press Enter
+wait 14
+press Enter
+wait 50
+shot shots/d01_04.png
+press Enter
+wait 14
+press Enter
+wait 50
+shot shots/d01_05.png
+press Enter
+wait 14
+press Enter
+wait 50
+shot shots/d01_06.png
+trace panels,pagetext,shownportrait,dialogue
+wait 1
+trace off
+press Tab
+wait 60
+shot shots/d01_07_after_skip.png
+trace screen,area,panels,music
+wait 1
+trace off
+pressuntil Enter Field 1200
+shot shots/d01_08_end.png
+trace area,leader,music
+wait 1
+trace off
+press L
+wait 20
+shot shots/d01_09_textlog.png
+press X
+pressuntil X Field 200
+dev event cut.alshline
+wait 200
+shot shots/d01_10_alshline.png
+trace panels,line,music
+wait 1
+trace off
+wait 200
+shot shots/d01_11_alshline.png
