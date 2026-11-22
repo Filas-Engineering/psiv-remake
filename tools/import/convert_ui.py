@@ -214,6 +214,7 @@ class Builder:
 			"frames": {
 				"panel": {"type": "nine_slice", "image": "ui/frame.png", "border": 8, "scale": k},
 				"battle": {"type": "nine_slice", "image": "ui/frame_battle.png", "border": 8, "scale": k},
+				"vehicle": {"type": "nine_slice", "image": "ui/frame_vehicle.png", "border": 8, "scale": k},
 				"divider": {"type": "nine_slice", "image": "ui/divider_battle.png", "border": 8, "scale": k},
 				**{f"icon_{name}": {"type": "nine_slice", "image": f"ui/battle_{name}.png", "border": 1, "scale": k} for name in BATTLE_ICONS},
 				"fill": {"type": "fill", "color": "panel"},
@@ -224,6 +225,7 @@ class Builder:
 				"red": {"type": "image", "image": "ui/cursor.png", "size": 8 * k, "blink_ms": blink_ms},
 				"slot": {"type": "image", "image": "ui/slot.png", "size": 8 * k},
 				"slot_battle": {"type": "image", "image": "ui/slot_battle.png", "size": 8 * k},
+				"slot_vehicle": {"type": "image", "image": "ui/slot_vehicle.png", "size": 8 * k},
 				"mark": {"type": "image", "image": "ui/mark.png", "size": 8 * k},
 				"command": {"type": "image", "image": "ui/battle_cursor.png", "size": 16 * k},
 			},
@@ -427,12 +429,14 @@ class Builder:
 			{"type": "image", "image": "keeper", "w": self.n(w), "h": self.n(h)}])
 
 	def inn(self) -> dict:
+		"""Win_ShopMessage's inn: the welcome alone, then on a button the price, YES / NO (Shop.$4) once it is shown (a
+		button later in the captures), then the rest's outcome; the keeper's lines in the message window (`voice_line`)."""
 		mx, my, mw, mh = self.rect("shop.main", "Shop.$0")
-		return {"version": 1, "windows": [
+		return {"version": 1, "flow": ["welcome", "price", "choice", "result"], "windows": [
 			self.window("money", mx, my, mw, mh, elements=[self.number("money", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			self.keeper(),
-			self.message_box("box", "", key="ui.inn.offer", args=["cost"]),
-			self.yes_no("choice", "options", "cursor", self.rect("inn.rest", "Shop.$4")),
+			self.message_box("box", "voice_line"),
+			self.yes_no("choice", "options", "cursor", self.rect("inn.rest", "Shop.$4"), visible="step == 'choice'"),
 		]}
 
 	def confirm(self) -> dict:
@@ -458,15 +462,51 @@ class Builder:
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
 		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
-		return {"version": 1, "start": True, "params": {"continue": "choose"}, "options": options, "windows": [
+		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": {"continue": "choose", "after_defeat": "intro"}, "options": options, "windows": [
 			self.title_art(),
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
 			{"name": "logo", "visible": "start && logo >= 0", "elements": [
 				{"type": "image", "image": "logo", "x": f"(W - {self.n(320)}) / 2 + {self.n(40)}", "y": self.n(logo[1] * 8), "w": "logo_w", "h": "logo_h"}]},
 			self.window("box", x, "{104} - {8} * len(options)", w, "{16} * len(options) + {8}", visible="!start",
 				elements=[self.options("options", "cursor", 8, 8)]),
+			self.intro_window(),
 			{"name": "toasts", "elements": [{"type": "slot", "slot": "toasts"}]},
 		]}
+
+	# TitleRoutine_FadingTextLoop: plane B scrolls $2280 a frame (16.16), and TextCounter counts each whole pixel, one
+	# every 7.42 frames, to $E0. Title_FadingTextData's four screens of two lines (TitleText): each line written at its
+	# count and faded in by $222 every 8 frames (56 frames) from the next, the first faded out at $30 past the screen's
+	# start and the second 8 later.
+	INTRO_SCREENS = [0x18, 0x48, 0x78, 0xA8]
+	INTRO_END = 0xE0
+
+	def intro_steps(self) -> list[dict]:
+		ms = lambda counts: round(counts * 0x10000 / 0x2280 * 1000 / 59.92)  # noqa: E731
+		marks = [0]
+		for start in self.INTRO_SCREENS:
+			marks += [start, start + 8, start + 0x18, start + 0x20]
+		marks.append(self.INTRO_END)
+		names = ["dark"] + [f"s{i}{part}" for i in range(len(self.INTRO_SCREENS)) for part in "abcd"]
+		return [{"name": name, "ms": ms(b) - ms(a)} for name, a, b in zip(names, marks, marks[1:])]
+
+	def intro_window(self) -> dict:
+		"""The intro's lines over black: the first from cell (9, 11), the second from cell (9, 15), in the dialogue font
+		(RunText2), fading in and out over 56 frames. The planet the original scrolls in a column under them is not
+		drawn."""
+		fade = round(56 * 1000 / 59.92)
+		tick = round(0x10000 / 0x2280 * 1000 / 59.92)
+		rise = lambda delay: f"clamp((intro_ms - {delay}) * 1.0 / {fade}, 0, 1)"  # noqa: E731
+		fall = f"clamp(1 - intro_ms * 1.0 / {fade}, 0, 1)"
+		elements = [{"type": "fill", "w": "W", "h": "H", "color": "black"}, {"type": "role", "role": "dialogue"}]
+		for i in range(len(self.INTRO_SCREENS)):
+			first = {f"s{i}a": rise(tick), f"s{i}b": "1", f"s{i}c": fall}
+			second = {f"s{i}b": rise(tick), f"s{i}c": "1", f"s{i}d": fall}
+			for line, steps, y in ((2 * i, first, 88), (2 * i + 1, second, 120)):
+				alpha = " : ".join(f"intro_step == '{step}' ? {value}" for step, value in steps.items()) + " : 0"
+				elements.append({"type": "text", "key": f"ui.title.intro.{line}", "x": self.n(72), "y": self.n(y), "size": self.size, "color": "white",
+					"visible": " || ".join(f"intro_step == '{step}'" for step in steps), "alpha": alpha})
+		elements.append({"type": "role", "role": "menu"})
+		return {"name": "intro", "visible": "intro", "elements": elements}
 
 	def sound_test(self) -> dict:
 		bx, by, bw, bh = self.rect("title", "Other.$9")
@@ -492,16 +532,15 @@ class Builder:
 	def menu(self) -> dict:
 		x, y, w, _ = self.rect("field_menu.main", "Menu.$0")
 		mx, my, mw, mh = self.rect("field_menu.main", "Menu.$1")
-		# Menu.$0's seven entries (ITEM, TECH, SKILL, EQUIP, STATE, TALK, MACRO), STATE's STATUS and ORDER under it
-		# (Menu.$C4, `menu_children`); the system menu opens with its own action (System.$0, Start in the original). The
-		# original opens an entry's windows on a confirm: each entry is its page's one child, which `menu_children` does
-		# not draw, so the entry stays a row of the list until Confirm opens the page and Back at its top returns to it.
-		entries = [{"page": p, "children": [{"page": p}]} for p in ("items", "techniques", "skills", "equip")]
-		entries += [{"page": "status", "label": "ui.menu.tab.state", "children": [{"page": "status"}, {"page": "order"}]},
-			{"page": "party_talk", "children": [{"page": "party_talk", "immediate": True}]}, {"page": "macros", "children": [{"page": "macros"}]}]
+		# Menu.$0's seven entries (ITEM, TECH, SKILL, EQUIP, STATE, TALK, MACRO) as a list (`navigation` "list": Up and
+		# Down choose, Confirm opens, Back returns), STATE's STATUS and ORDER under it on its confirm (Menu.$C4,
+		# `menu_children`), TALK talking as it opens; the system menu opens with its own action (System.$0, Start in the
+		# original).
+		entries = [{"page": "items"}, {"page": "techniques"}, {"page": "skills"}, {"page": "equip"},
+			{"page": "status", "label": "ui.menu.tab.state", "children": [{"page": "status"}, {"page": "order"}]}, {"page": "party_talk", "immediate": True}, {"page": "macros"}]
 		# The system menu (and a page the Extras menu opens) comes up alone, without the field menu's windows.
 		whole = "len(tabs) > 1"
-		return {"version": 1, "entries": entries, "windows": [
+		return {"version": 1, "params": {"navigation": "list"}, "entries": entries, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", x, y, w, 16 * len(entries) + 8, visible=whole, elements=[self.options("tabs", "tab", 8, 8)]),
 			self.window("money", mx, my, mw, mh, visible=whole, elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
@@ -552,13 +591,11 @@ class Builder:
 
 	def menu_items(self) -> dict:
 		x, y, w, h = self.rect("field_menu.items", "Menu.$7")
-		# The sample stacks an item's copies on one row ("CURE-PARAL x20"): Menu.$7 is four cells wider than the original's.
-		w += 32
-		# An item opens USE / LOOK / DSCD (Menu.$2F); LOOK's description, DSCD's question ("Do You want to discard?",
-		# the count first for the sample's stacks) and every outcome show in the message window (Menu.$35), as the
-		# original's.
+		# One row per copy with no count (`stack_rows` "single"), as the original holds one item a slot. An item opens
+		# USE / LOOK / DSCD (Menu.$2F); LOOK's description, DSCD's question ("Do You want to discard?") and every outcome
+		# show in the message window (Menu.$35), as the original's.
 		ax, ay, aw, _ = self.rect("field_menu.items", "Menu.$2F")
-		return {"version": 1, "params": {"actions": 1, "discard": 1}, "windows": [
+		return {"version": 1, "params": {"actions": 1, "discard": 1, "stack_rows": "single", "count_format_one": ""}, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
 				self.list_rows("items", "list", 8, 8, w - 16, 128, active="!picking && !acting"),
@@ -709,11 +746,10 @@ class Builder:
 		return self.window("state", x, y, w, h, elements=rows)
 
 	def menu_children(self) -> dict:
-		"""STATE's STATUS / ORDER (Menu.$C4), the list under the tab before a page opens; an entry that is its page's one
-		child (menu) draws nothing."""
+		"""STATE's STATUS / ORDER (Menu.$C4), the list its confirm opens."""
 		x, y, w, h = self.rect("field_menu.status", "Menu.$C4")
 		params = {"list_w": self.n(w), "row_h": self.n(16), "rows": 2, "pad": self.n(8), "text_size": self.size}
-		return {"version": 1, "params": params, "windows": [self.window("list", x, y, "list_w", "rows_max * row_h + 2 * list_pad", visible="len(children) > 1", elements=[
+		return {"version": 1, "params": params, "windows": [self.window("list", x, y, "list_w", "rows_max * row_h + 2 * list_pad", elements=[
 			{**self.list_rows("children", "list", 8, 8, w - 16, h - 8), "row_height": "row_h"}])]}
 
 	def menu_order(self) -> dict:
@@ -938,32 +974,33 @@ class Builder:
 	# ------------------------------------------------------------------ shop, save prompt, overlays
 
 	def shop(self) -> dict:
-		"""The original's steps (`steps` 1): BUY / SELL (Shop.$3), the stock (Shop.$7: slot, name two cells in, the price
-		from cell 13, five digits) or the bag (Shop.$D, higher right), then the sample's quantity with its total in YES /
-		NO's place (Shop.$5; the original sells one at a time and asks YES or NO), then the outcome. The message window
-		(Shop.$2, the dialogue's box) has the keeper's line, the browsed item's description while the list is up, as the
-		original's, and the trade's outcome, where the shop's notices go."""
+		"""The original's conversation (`flow`): the keeper's welcome with the meseta box and portrait (Shop.$0, $1), then
+		BUY / SELL (Shop.$3), the stock (Shop.$7: slot, name two cells in, the price from cell 13, five digits) or the bag
+		(Shop.$D, higher right), YES / NO on the row (Shop.$5 and $6: one at a time), the outcome, and the farewell on
+		leaving. The message window (Shop.$2, the dialogue's box) has the keeper's line and the browsed item's description
+		while the list is up, as the original's."""
 		mx, my, mw, mh = self.rect("shop.main", "Shop.$0")
 		tx, ty, tw, th = self.rect("shop.main", "Shop.$3")
 		bx, by, bw, _ = self.rect("shop.buy", "Shop.$7")
 		sx, sy, sw, _ = self.rect("shop.sell", "Shop.$D")
-		qx, qy, _, qh = self.rect("shop.buy", "Shop.$5")
-		listed = "open && step != 'choose'"
-		message = self.message_box("message", "step == 'result' ? result_text : step == 'list' && len(rows) > 0 ? description : voice_line", visible="open")
-		message["elements"][1]["color"] = "step == 'result' && !result_ok ? 'bad' : 'text'"
-		return {"version": 1, "params": {"steps": 1}, "windows": [
+		listed = "open && (flow_step == 'list' || flow_step == 'confirm' || flow_step == 'result')"
+		message = self.message_box("message", "flow_step == 'list' && len(rows) > 0 ? description : voice_line", visible="open")
+		# The session's shop notices (the shop opening, a trade) go to `result_text` once the layout reads it: the original
+		# shows only the keeper's lines.
+		message["elements"].append({"type": "text", "value": "result_text", "visible": "false", "size": self.size})
+		return {"version": 1, "flow": ["welcome", "mode", "list", "confirm", "result", "farewell"], "params": {"count_format_one": ""}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.keeper(), "visible": "open && keeper >= 0"},
-			self.window("tabs", tx, ty, tw, th, visible="open", elements=[self.options("choices", "choice_cursor", 8, 8)]),
+			self.window("tabs", tx, ty, tw, th, visible="open && flow_step != 'welcome' && flow_step != 'farewell'",
+				elements=[self.options("choices", "choice_cursor", 8, 8)]),
 			self.window("box", f"tab == 0 ? {{{bx}}} : {{{sx}}}", f"tab == 0 ? {{{by}}} : {{{sy}}}", f"tab == 0 ? {{{bw}}} : {{{sw}}}",
 				"{16} * clamp(len(rows), 1, 8) + {16}", visible=listed, elements=[
 				{"type": "text", "visible": "len(rows) == 0 && tab == 0", "key": "ui.shop.nothing_for_sale", "x": self.n(8), "y": self.n(8), "size": self.size},
 				{"type": "text", "visible": "len(rows) == 0 && tab != 0", "key": "ui.shop.nothing_to_sell", "x": self.n(8), "y": self.n(8), "size": self.size},
-				self.list_rows("rows", "list", 8, 8, bw - 16, 128, right="price", right_x=f"tab == 0 ? {{{bw - 16}}} : {{{sw - 16}}}", probe=False,
-					active="step == 'list'")]),
-			self.window("quantity", qx, qy, 96, qh, visible="open && step == 'quantity'", elements=[
-				self.text("'x' + quantity", 8, 8), self.number("total", 88, 24, 7)]),
+				self.list_rows("rows", "list", 8, 8, bw - 16, 128, text="name", right="price", right_x=f"tab == 0 ? {{{bw - 16}}} : {{{sw - 16}}}", probe=False,
+					active="flow_step == 'list'")]),
+			self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("shop.buy", "Shop.$5"), visible="open && flow_step == 'confirm'"),
 			message,
 		]}
 
@@ -985,11 +1022,18 @@ class Builder:
 		]}
 
 	def travel(self) -> dict:
+		"""Win_TelepipePlaceList (Menu.$36): the towns' names two cells apart, TO? five cells in on the bottom frame row,
+		no Cancel row (`cancel_row` 0, Back cancels); an item or technique with one place goes at once (`one_destination`
+		"go", the Escapipe). Win_ItemTeleportMsg's message (`leave_key`) stays in the message window (Menu.$35) until a
+		button; the original says nothing on arriving."""
 		x, y, w, _ = self.rect("field_menu.items", "Menu.$36")
-		return {"version": 1, "windows": [
+		params = {"one_destination": "go", "cancel_row": 0, "leave_key": "ui.travel.leaving", "message_ms": 0}
+		return {"version": 1, "params": params, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
-			self.window("box", x - 32, y - 64, w + 64, "{16} * clamp(len(labels), 1, 8) + {16}", elements=[self.list_rows("labels", "list", 8, 8, w + 48, 128)]),
-			self.message_window("question", "question", "true"),
+			self.window("box", x, y, w, "{16} * clamp(len(destinations), 1, 5) + {16}", visible="phase == 'list'", elements=[
+				self.list_rows("destinations", "list", 8, 8, w - 16, 80, text="name"),
+				*self.caption("ui.menu.caption.to", 40, "clamp(len(destinations), 1, 5)")]),
+			self.message_window("message", "message", "phase != 'list' && message != ''"),
 			self.margin_toasts(*self.rect("system.save", "System.$6")),
 		]}
 
@@ -1138,7 +1182,9 @@ class Builder:
 				"max_width": f"({right}) - {self.n(40)}", "ellipsis": False},
 			{"type": "text", "value": "cost", "visible": f"{shown} && cost > 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 			# A skill's uses after the uses mark (tile $6FF, the font's U+E003), one digit (loc_5102).
-			{"type": "text", "value": f"'{USES_MARK}' + uses", "visible": f"{shown} && cost == 0 && uses >= 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
+			{"type": "text", "value": f"'{USES_MARK}' + uses", "visible": f"{shown} && list_kind == 'skill' && uses >= 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
+			# The original lists each item a row: a stack's count only where there are more than one (`count_format_one` "").
+			{"type": "text", "value": "count_text", "visible": f"{shown} && list_kind == 'item'", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 		]}
 		lists = "list_kind == 'technique' || list_kind == 'skill' || list_kind == 'item' || (list_kind == 'command' && len(vehicle) > 0)"
 		ability_list = {"type": "group", "visible": lists, "x": f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
@@ -1158,19 +1204,25 @@ class Builder:
 		message_w = self.e(f"min({{304}}, max({{{mw}}}, measure(banner, {self.size}) + {{16}})) / {{16}} * {{16}}")
 		message = self.window("banner", f"{{160}} - ({message_w}) / 2", my, message_w, mh, frame="battle", visible="banner != '' && !banner_plate", elements=[
 			{"type": "group", "alpha": "banner_alpha", "elements": [self.text("banner", 8, 8, max_width="cw - {16}", ellipsis=False, color="banner_cancel ? 'bad' : 'text'")]}])
-		# loc_4624's results window shows two lines a page (rows 17 and 19), waiting for a button (`result_page_lines`); the
-		# first page has the outcome over them, the window growing a row of two cells up. Two cells wider than the
-		# original's 18 letters for the sample's "Rika reached level 11!".
+		# loc_4624's results window (20x5 cells on row 16, lines from cells (11, 17) and (11, 19)), each page waiting for a
+		# button (end.victory_sequence): the outcome alone (`result_sequence` victory), the experience and money two lines
+		# a page (`result_page_lines`), then the level-ups. Two cells wider than the original's 18 letters for the
+		# sample's level-up lines.
 		rx, ry, rw, rh = win["battle.results"]["rect"]["px"].values()
+		arrow = {"type": "image", "visible": "result_more", "image": "page_arrow", "x": f"cw - {self.n(24)}", "y": f"ch - {self.n(8)}", "w": self.n(16), "h": self.n(8)}
+		victory = self.window("victory", rx, ry, rw, rh, frame="battle", visible="phase == 'ended' && result_phase == 'victory'",
+			elements=[self.text("outcome", 8, 8, max_width=rw - 16, ellipsis=False)])
 		rx, rw = rx - 16, rw + 32
-		first_page = "result_page <= 1"
-		result = self.window("result", rx, f"{first_page} ? {{{ry - 16}}} : {{{ry}}}", rw, f"{first_page} ? {{{rh + 16}}} : {{{rh}}}", frame="battle", visible="phase == 'ended'",
-			elements=[
-				self.text("outcome", 8, 8, visible=first_page, max_width=rw - 16, ellipsis=False),
-				{"type": "repeater", "items": "result_lines", "x": self.n(8), "y": f"{first_page} ? {self.n(24)} : {self.n(8)}", "dy": self.n(16), "template": [
-					self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]},
-				# The page arrow at the window's bottom edge while a page follows.
-				{"type": "image", "visible": "result_more", "image": "page_arrow", "x": f"cw - {self.n(24)}", "y": f"ch - {self.n(8)}", "w": self.n(16), "h": self.n(8)}])
+		result = self.window("result", rx, ry, rw, rh, frame="battle", visible="phase == 'ended' && result_phase == 'result'", elements=[
+			{"type": "repeater", "items": "result_lines", "x": self.n(8), "y": self.n(8), "dy": self.n(16), "template": [
+				self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]},
+			arrow])
+		# The level-ups at once (the original pages them two lines at a time), the window growing up from the result's
+		# bottom.
+		levels = self.window("levels", rx, f"{{{ry + rh}}} - {{16}} * min(len(level_lines), 8) - {{16}}", rw, "{16} * min(len(level_lines), 8) + {16}",
+			frame="battle", visible="phase == 'ended' && result_phase == 'level_ups'", elements=[
+			{"type": "repeater", "items": "level_lines", "count": "min(len(level_lines), 8)", "x": self.n(8), "y": self.n(8), "dy": self.n(16),
+				"template": [self.text("text", 0, 0, max_width=rw - 16, ellipsis=False)]}])
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
 		group_names = {"type": "repeater", "items": "enemy_groups", "count": "min(2, len(enemy_groups))", "layout": "slots",
@@ -1212,7 +1264,9 @@ class Builder:
 			self.window("description", mx - 32, my, mw + 64, mh, frame="battle", visible="list_kind == 'top' && description_shown && description != ''", elements=[
 				self.text("description", 8, 8, max_width=mw + 48, ellipsis=False)]),
 			self.window("keys", 0, 224, 320, 0, frame="none", visible="false"),
+			victory,
 			result,
+			levels,
 		]
 		statuses = {
 			"poison": {"color": "poisoned", "icon": "none", "priority": 1},
@@ -1229,11 +1283,34 @@ class Builder:
 			"party_figures": "result_step || transition_playing ? 0 : 1", "game_over_confirm": 0,
 			# The number windows show the damage computed, not what the target had left (loc_29B4 prints the damage
 			# list); the Item list puts the four worn pieces first (loc_204E).
-			"damage_numbers": "rolled", "item_order": "equipment_then_items"})
+			"damage_numbers": "rolled", "item_order": "equipment_then_items",
+			# The main options start opening 12 frames after the enemy groups' names (the captures).
+			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": ""})
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
-		return {"version": 1, "params": params, "command_rows": command_rows, "statuses": statuses, "windows": windows}
+		result_sequence = [{"phase": "victory", "ms": 0}, {"phase": "result", "ms": 0}, {"phase": "level_ups", "ms": 0}]
+		return {"version": 1, "params": params, "command_rows": command_rows, "statuses": statuses, "result_sequence": result_sequence, "windows": windows}
+
+
+def vehicle_battle(front: dict, k: int) -> dict:
+	"""A vehicle battle's layout: the battle's windows in the vehicles' green (loc_7634's line 3 for a vehicle), opening
+	on the vehicle's own menu (attack, its weapons, run) in the main options' place, with no COMD / MACR step."""
+	text = json.dumps(front)
+	text = text.replace('"frame": "battle"', '"frame": "vehicle"').replace('"cursor": "slot_battle"', '"cursor": "slot_vehicle"')
+	text = text.replace(" || (list_kind == 'command' && len(vehicle) > 0)", "")
+	data = json.loads(text)
+	top = next(w for w in data["windows"] if w["name"] == "top")
+	top["visible"] = "menu_shown && list_kind == 'command'"
+	# A weapon's row by its name: the original's window shows no uses.
+	for element in top["elements"]:
+		for part in element.get("template", []):
+			if part.get("value") == "text":
+				part["value"] = "name"
+	top["h"] = f"{16 * k} * len(menu_items) + {8 * k}"
+	data["params"]["command_top"] = 0
+	data["command_rows"] = {"vehicle": ["attack", "skills", "escape"]}
+	return data
 
 
 def sound_values(audio: Path) -> dict[str, dict[str, str]]:
@@ -1305,6 +1382,8 @@ def main() -> int:
 	front = b.battle()
 	files["battle_front"] = front
 	files["battle_side"] = json.loads(json.dumps(front))
+	files["battle_front_vehicle"] = vehicle_battle(front, args.scale)
+	files["battle_side_vehicle"] = vehicle_battle(front, args.scale)
 	# The original's windows open over the field as it is: no screen dims it, and none shows the sample's notices.
 	for data in files.values():
 		if any(e.get("slot") == "backdrop" for w in data.get("windows", []) for e in w.get("elements", [])):

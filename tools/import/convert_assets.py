@@ -947,9 +947,12 @@ FIELD_WINDOW_PAL = 0x296300
 BATTLE_WINDOW_PAL = 0x76A4
 
 
-def window_palette(rom: bytes, battle: bool = False) -> list[tuple[int, int, int, int]]:
-	if battle:
-		return [cram(0)] + [cram(struct.unpack_from(">H", rom, BATTLE_WINDOW_PAL + 2 * i)[0]) for i in range(15)]
+def window_palette(rom: bytes, battle: bool = False, vehicle: bool = False) -> list[tuple[int, int, int, int]]:
+	"""`vehicle`: loc_7634 takes a vehicle battle's line 3 15 words a vehicle further (all three vehicles share the
+	windows' green)."""
+	if battle or vehicle:
+		base = BATTLE_WINDOW_PAL + (30 if vehicle else 0)
+		return [cram(0)] + [cram(struct.unpack_from(">H", rom, base + 2 * i)[0]) for i in range(15)]
 	return [cram(struct.unpack_from(">H", rom, FIELD_WINDOW_PAL + 2 * i)[0]) for i in range(16)]
 
 
@@ -993,10 +996,10 @@ def battle_icons(rom: bytes) -> dict[str, Image]:
 	return out
 
 
-def window_frame(tiles: list[bytes], rom: bytes, battle: bool = False) -> Image:
+def window_frame(tiles: list[bytes], rom: bytes, battle: bool = False, vehicle: bool = False) -> Image:
 	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680), palette line 2
 	(the field's shared line at $296300) or the battle's line 3, the bottom and right the same tiles flipped."""
-	pal = window_palette(rom, battle)
+	pal = window_palette(rom, battle, vehicle)
 	layout = [[(0x69, 0, 0), (0x6A, 0, 0), (0x69, 1, 0)], [(0x73, 0, 0), (0x00, 0, 0), (0x73, 1, 0)], [(0x69, 0, 1), (0x6A, 0, 1), (0x69, 1, 1)]]
 	img = Image(24, 24)
 	for ty, row in enumerate(layout):
@@ -1010,9 +1013,9 @@ def window_frame(tiles: list[bytes], rom: bytes, battle: bool = False) -> Image:
 	return img
 
 
-def window_tile(tiles: list[bytes], rom: bytes, index: int, battle: bool = False, paper: bool = False) -> Image:
+def window_tile(tiles: list[bytes], rom: bytes, index: int, battle: bool = False, paper: bool = False, vehicle: bool = False) -> Image:
 	"""A window tile; with `paper` its fill pixels (color 14) are kept, as the option slot draws them."""
-	pal = window_palette(rom, battle)
+	pal = window_palette(rom, battle, vehicle)
 	img = Image(8, 8)
 	for i, c in enumerate(tiles[index]):
 		if c and (paper or c != 14):
@@ -1662,6 +1665,9 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	window_frame(tiles, rom, battle=True).save(out / "ui" / "frame_battle.png")
 	window_tile(tiles, rom, 0x67, paper=True).save(out / "ui" / "slot.png")
 	window_tile(tiles, rom, 0x67, battle=True, paper=True).save(out / "ui" / "slot_battle.png")
+	# A vehicle battle's windows and option slot in the vehicles' line 3.
+	window_frame(tiles, rom, vehicle=True).save(out / "ui" / "frame_vehicle.png")
+	window_tile(tiles, rom, 0x67, paper=True, vehicle=True).save(out / "ui" / "slot_vehicle.png")
 	mark = window_tile(tiles, rom, 0x66)
 	flipped = Image(8, 8)
 	for y in range(8):

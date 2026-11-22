@@ -726,6 +726,8 @@ UI_WORDS = {
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
+	# The title's intro lines (TitleText, Title_FadingTextData's eight).
+	**{f"ui.title.intro.{i}": ("TitleText", i, "{}") for i in range(8)},
 	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD).
 	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
 	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
@@ -965,9 +967,18 @@ def ui_words(disasm, rom=None, charset=None):
 	# The sample's keeper moments: the confirm and thanks of a purchase and of a sale, and too little money.
 	for voice in ("ui.shop", "ui.shop.alt", "ui.shop.special"):
 		for moment, word in (("confirm_buy", "confirm"), ("confirm_sell", "sell_offer"), ("thanks_buy", "bought"), ("thanks_sell", "sold"),
-				("cannot_afford", "no_money")):
+				("cannot_afford", "no_money"), ("farewell", "goodbye")):
 			if f"{voice}.{word}" in words:
 				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
+	# The inn's moments: the price question, too little money.
+	for voice in ("ui.inn", "ui.inn.alt"):
+		for moment, word in (("confirm", "offer"), ("cannot_afford", "no_money")):
+			if f"{voice}.{word}" in words:
+				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
+	# Win_ItemTeleportMsg's first message: a travel item or technique on its way (loc_5CB66).
+	leaving = [p.strip() for p in strings.get("loc_2AA896", [])]
+	if leaving:
+		words["ui.travel.leaving"] = "\n".join(leaving)
 	return words
 
 
