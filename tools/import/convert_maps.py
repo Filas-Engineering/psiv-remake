@@ -108,6 +108,7 @@ HOOK_ACTOR_AT = "actor_at"
 POINT_KEEPER = "keeper"
 POINT_VOICE = "voice"
 REST_PER_MEMBER = "per_member"
+DUNGEON_EXIT = "dungeon_exit"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
 # (TileColl_IceBlock), and standing on a whole one turns its chunk to floor (MapTransTile_IceBlock): a barrier.
@@ -245,6 +246,25 @@ def asm_table(asm: list[str], label: str, map_ids: dict[str, int]) -> list[tuple
 		if m and current is not None:
 			out.append((current, asm_number(m.group(1)), asm_number(m.group(2))))
 			current = None
+	return out
+
+
+def dungeon_teleports(asm: list[str], map_ids: dict[str, int]) -> list[tuple[int, int, int, int] | None]:
+	"""DungeonTeleportPlaces (ProcessDungeonTeleportData): per Dungeon_Teleport_Index, 8 bytes: the map, x and y in
+	8 px units, the facing word's byte and the alignment; entry 0 is no place."""
+	start = next(i for i, line in enumerate(asm) if line.startswith("DungeonTeleportPlaces:"))
+	words = []
+	for line in asm[start + 1 :]:
+		if re.match(r"^\w+:", line):
+			break
+		m = re.match(r"\s*dc\.[wb]\s+(.*)$", line)
+		if m:
+			words += [a.strip() for a in m.group(1).split(";")[0].split(",")]
+	out = []
+	for k in range(0, len(words) - 4, 5):
+		name, x, y, facing = words[k], words[k + 1], words[k + 2], words[k + 3]
+		place = name.removeprefix("MapID_")
+		out.append((map_ids[place], asm_number(x), asm_number(y), asm_number(facing)) if place in map_ids else None)
 	return out
 
 
@@ -500,6 +520,7 @@ class Area:
 		self.kind = "field" if map_id in FIELD_MAPS else "dungeon" if dungeon else "town"
 		self.region: str | None = None
 		self.arrival: str | None = None
+		self.dungeon_exit: dict | None = None
 		self.ship_landing: tuple[int, int] | None = None
 		self.warp_targets: set[tuple[int, int]] = set()
 		self.entries: set[tuple[int, int]] = set()
@@ -1286,6 +1307,20 @@ def main() -> int:
 
 	# The spaceship's ports, on the boarding row, landing on loc_64B5A's cell.
 	landings = {m: (x // 2, y // 2 + 1) for m, x, y in asm_table(asm, SHIP_LANDINGS, map_ids)}
+	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index).
+	teleports = dungeon_teleports(asm, map_ids)
+	for a in areas.values():
+		index = a.record["dungeon_teleport"] or 0
+		place = teleports[index] if a.kind == "dungeon" and 0 < index < len(teleports) else None
+		dest = areas.get(place[0]) if place else None
+		if dest and dest.kind != "dungeon":
+			# The place is the door the party leaves by; it lands on the floor beside it, as a warp there does.
+			door_cells = {c for e in dest.door_exits + dest.edge_exits for c in e["cells"]}
+			at, _ = dest.free_near((place[1] // 2, place[2] // 2 + 1), door_cells)
+			if at:
+				a.dungeon_exit = {"area": dest.id, "at": list(at), "facing": FACINGS.get(place[3], "south")}
+		if a.kind == "dungeon" and index and not a.dungeon_exit:
+			report["dropped"].append(f"{a.id}: Escapipe place {index} ({place}) is no place outside a dungeon")
 	for a in areas.values():
 		if a.name in SHIP_PORTS:
 			at, flag = SHIP_PORTS[a.name]
@@ -1817,6 +1852,8 @@ def area_json(a: Area) -> dict:
 		area["region"] = a.region
 	if a.arrival:
 		area["arrival"] = a.arrival
+	if a.dungeon_exit:
+		area[DUNGEON_EXIT] = a.dungeon_exit
 	area["map"] = ["".join(r) for r in a.rows]
 	area["markers"] = {k: list(v) for k, v in a.markers.items()}
 	for e in a.exits:
