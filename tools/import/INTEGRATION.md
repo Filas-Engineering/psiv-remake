@@ -19,7 +19,7 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 2. A base directory (`build/base/`): the battle import's `game.json` with no areas, scripts, actors, flags, journal entries, cameras, portraits, animations or music; the generic panel layouts and durations, and the `game.*` and `ui.*` text keys (without the placeholder's track titles) stay, taken from `game/data/text/en.json` and the battle import's table, so a battle import older than the game code still has every key the game and the sample read. An empty journal and an empty glossary.
 3. `convert_events.py --scratch build/game_ev --game-data build/base`: the converted areas, the text tables, the scripts, flags, actors, audio ids and vehicles.
 4. `convert_maps.py --game-data build/game_ev --scratch game_full`: the map variants' events and the maps import's talk points (the same hook ids as the scripts' `npc.*` and `spot.*` events).
-5. The events import's `run_hooks` (run-event triggers and the new game's opening) go into the areas, and the `game.json` fields only the whole game knows: `core_data` (`../core`), `clear_flag` and `outside_experience_until`, and a `ui.track.*` title per audio id for the sample's sound test.
+5. The events import's `run_hooks` (run-event triggers and the new game's opening) go into the areas, and the step time into every area, the `game.json` fields only the whole game knows: `core_data` (`../core`), `clear_flag`, `outside_experience_until` and `tick_ms`, and a `ui.track.*` title per audio id for the sample's sound test.
 6. A test that no actor, flag, area or script of the placeholder is left.
 7. `convert_audio.py --game game_full` ([AUDIO.md](AUDIO.md)), whose manifest covers the audio ids `game_full` uses, so it runs after it.
 8. `convert_assets.py --data game_full -o assets` ([ASSETS.md](ASSETS.md)), then `convert_ui.py --builtin DIR -o assets` ([UI.md](UI.md)), which writes the sample's layout files into the same folder.
@@ -34,7 +34,9 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 | `start` | `piata_academy`, `spawn_31_19`, north; lineup Chaz at level 1; 500 meseta; no items | The maps import's start; `loc_44414` (the new game: 500 meseta, empty inventory). Chaz starts alone so that `Event_GameStart` adds Alys at her join level (7) |
 | `outside_experience_until` | `story.reunion` | `Battle_VictoryMessage`: members outside the party share experience until `EventFlag_Reunion` |
 | `clear_flag` | `story.profound_darkness` | `Cutscene_Ending` runs once it is set |
-| `vehicles` | Every vehicle crosses floor and soft ground, the Hydrofoil also water; the Ice Digger breaks barriers until the party leaves the area; each is called by its key item; speed 200; the battles aboard draw from the vehicle's formation group | The events import (`TileColl*Ptrs`); the maps import writes `encounters` (formation groups 8, $A and $D, [MAPS.md](MAPS.md)) |
+| `tick_ms` | 11 | The session takes a step only on a tick: 11 divides the walk's 132 ms and the vehicles' 66 and 33 |
+| areas' `step_ms` | 132 | `FieldObj_Move` walks 2 pixels a frame (`loc_47AA8`), a cell in 8 frames (133.5 ms), in every kind of area; party members' scripted walks take the same time |
+| `vehicles` | Every vehicle crosses floor and soft ground, the Hydrofoil also water; the Ice Digger breaks barriers until the party leaves the area; each is called by its key item; speed 200, the Hydrofoil 400 (4 and 8 pixels a frame against the walk's 2, `loc_47C28`); the battles aboard draw from the vehicle's formation group | The events import (`TileColl*Ptrs`); the maps import writes `encounters` (formation groups 8, $A and $D, [MAPS.md](MAPS.md)) |
 | `glossary` | empty | The text import's `glossary_shipped.csv` is a `tools/text` list, and the converted text has typed names, not name tokens |
 | `presentation.music` | none | No converter writes title, victory, defeat or area music ids |
 

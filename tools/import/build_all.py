@@ -40,6 +40,11 @@ START = {"lineup": ["chaz"], "level": 1, "money": 500, "items": {}}
 OUTSIDE_EXPERIENCE_UNTIL = "story.reunion"
 # Cutscene_Ending runs once EventFlag_ProfoundDarkness is set.
 CLEAR_FLAG = "story.profound_darkness"
+# FieldObj_Move walks 2 pixels a frame (loc_47AA8 at speed 1, $FFFFECE0), a 16-pixel cell in 8 frames: 133.5 ms at
+# 59.92 Hz, in towns, dungeons and the world maps alike. The session takes a step only on a tick, so the step time
+# and the vehicles' (half and a quarter of it) are whole ticks: 132 ms in ticks of 11.
+STEP_MS = 132
+TICK_MS = 11
 
 
 def fail(message):
@@ -148,7 +153,7 @@ def merge_assets():
 
 
 def finish(full, events_out):
-	"""Run-event and new-game hooks into the areas; the game.json fields only the whole game knows."""
+	"""Run-event and new-game hooks and the step time into the areas; the game.json fields only the whole game knows."""
 	config = load(full / "game.json")
 	hooks = load(events_out / "hooks.json").get("run_hooks", {})
 	added = 0
@@ -165,6 +170,11 @@ def finish(full, events_out):
 		data["hooks"] = data.get("hooks", []) + extra
 		added += len(extra)
 		dump(path, data)
+	for path in (full / "areas").glob("*.json"):
+		data = load(path)
+		data["step_ms"] = STEP_MS
+		dump(path, data)
+	config["tick_ms"] = TICK_MS
 	flags = set(config["flags"])
 	for flag in (OUTSIDE_EXPERIENCE_UNTIL, CLEAR_FLAG):
 		if flag not in flags:
