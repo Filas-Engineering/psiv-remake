@@ -817,7 +817,8 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 		if not any(re.search(r"\ba0\b", t) for t in body):
 			# Some routines clear through a4 (lea (Field_Obj_Secondary).w, a4 / clr.w (a4)) and never use a0.
 			body = [re.sub(r"\ba4\b", "a0", t) for t in body]
-		cleared, tested, d0, z, a0, pc, steps = set(), [], None, None, None, 0, 0
+		cleared, tested, z, a0, pc, steps = set(), [], None, None, 0, 0
+		regs: dict[str, object] = {}  # data registers: a count (moveq) or ("flag", name)
 
 		def target(label: str) -> int | None:
 			if label.startswith("+"):
@@ -834,10 +835,11 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 				return None
 			text = body[pc]
 			nxt = pc + 1
+			d0 = regs.get("d0")
 			if m := re.match(r"\s+move\.w\s+#((?:EventFlag|TempEveFlag)_\w+),\s*d0$", text):
-				d0 = ("flag", m.group(1))
-			elif m := re.match(r"\s+moveq\s+#(\d+),\s*d0$", text):
-				d0 = int(m.group(1))
+				regs["d0"] = ("flag", m.group(1))
+			elif m := re.match(r"\s+moveq\s+#(\d+),\s*(d[0-7])$", text):
+				regs[m.group(2)] = int(m.group(1))
 			elif re.search(r"\b(?:EventFlags_Test|TempEveFlags_Test)\b", text):
 				if not (isinstance(d0, tuple) and d0[1] in flags):
 					return None
@@ -850,12 +852,13 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 					nxt = target(m.group(2))
 					if nxt is None:
 						return None
-			elif m := re.match(r"\s+dbf\s+d0,\s*(\S+)$", text):
-				if not isinstance(d0, int):
+			elif m := re.match(r"\s+dbf\s+(d[0-7]),\s*(\S+)$", text):
+				# The loop's counter may be any data register (MapDataMan_AirCastleXeAThoul counts six objects in d7).
+				if not isinstance(regs.get(m.group(1)), int):
 					return None
-				d0 -= 1
-				if d0 != -1:
-					nxt = target(m.group(1))
+				regs[m.group(1)] -= 1
+				if regs[m.group(1)] != -1:
+					nxt = target(m.group(2))
 			elif m := re.match(r"\s+lea\s+\$([0-9A-Fa-f]+)\(a0\),\s*a0$", text):
 				if a0 is None:
 					return None
