@@ -62,5 +62,6 @@ The manifest covers every id that the sample accepts for `--game`, with the same
 
 ## Gaps
 
-* No id asks for 7 songs (Abyss, Cybernetic Carnival, Dungeon Arrange 2, Laughter, Ooze, Pao Pao, The King of Terrors) or for most battle effects. Battle sounds play from code (technique, weapon and enemy-attack tables), and the converted data does not name them yet. They are rendered and listed in `catalog.json`.
+* An area that no map of the original has (the events import's blank area, when its black scenes use one) gets `audio/cue/silence.wav` as its track.
+* No id asks for Ooze (played from battle code, `loc_2EC80`) or for most battle effects. Cybernetic Carnival (vehicle battles) and Dungeon Arrange 2 (Ladea Tower, the Air Castle) come from the events import's music rules. Battle sounds play from code (technique, weapon and enemy-attack tables), and the converted data does not name them yet. They are rendered and listed in `catalog.json`.
 * An area whose song changes with the story (`Saved_Sound_Index`) gets its song from `extras.json` only.

@@ -98,6 +98,33 @@ PRESENTATION = {
 	"loc_58666": "palette", "loc_5B168": "palette", "loc_5B1B8": "palette", "loc_5B222": "palette",
 	"loc_5B26E": "palette", "loc_5B2BE": "palette", "loc_5B30E": "palette",
 }
+# Script commands the engine has announced but not shipped. Each is None until it lands; then the value is the
+# command's template and the converter emits it in place of the NOTE it writes today.
+ENGINE_NEXT = {
+	"face_direction": None,  # Event_UpdateObjFacing: "face {actor} {direction}"
+	"place": None,  # writes of curr_x_pos/curr_y_pos (an object put on a cell at once): "place {actor} {x} 0 {y}"
+	"picture_show": None,  # Panel_Create: "picture show {name}"
+	"picture_hide": None,  # Panel_Destroy, Panel_DestroyAll: "picture clear"
+	"camera_to": None,  # Event_MoveCamera: "camera to {x} 0 {y}"
+}
+# Whether the front end draws the dialogue box above a script fade (the sample does from b1a43fb): a scene the
+# original shows over cleared planes is then `fade out 0` held over its lines. False is for a front end that
+# draws the box under the fade: such a scene is a warp to BLANK_AREA when the handler warps before it returns,
+# and otherwise shows over the scene the party is in.
+DIALOGUE_OVER_FADE = True
+BLANK_AREA = {"id": "blank", "marker": "center", "map": ["###", "#.#", "###"]}
+# Object slots: the five characters from Character_1, the map's objects from Field_Obj_Secondary, in the map's
+# object order (as convert_maps.py reads them).
+CHARACTER_SLOTS = 0xFFFFC000
+FIELD_OBJECTS = 0xFFFFC300
+OBJECT_SIZE = 0x40
+INVISIBLE_OBJECTS = {"$74"}
+# The lineup when Event_GameStart runs (loc_44414: Chaz, then Alys).
+NEW_GAME_LINEUP = ["chaz", "alys"]
+FACINGS = {0: "south", 4: "north", 8: "east", 0xC: "west"}
+# A routine that brings in text drawn on a plane (the opening's prologue, revealed by turning one colour white).
+# The original holds the text with a wait after it; a line here waits for the player, so that wait is dropped.
+TEXT_REVEAL = {"GameStart_FadeToWhite"}
 SHOW_FIRST = {"Event_GetAndRunDialogue", "Event_GetAndRunDialogue2", "Event_GetAndRunDialogue3",
 	"Event_GetAndRunDialogue4", "Event_GetAndRunDialogue5"}
 SHOW_NEXT = {"Event_RunDialogue", "Event_RunDialogue2", "Event_RunDialogue3", "Event_RunDialogue4",
@@ -175,6 +202,10 @@ class Constants:
 				continue
 			except ValueError:
 				pass
+			ram = re.fullmatch(r"ramaddr\((\$[0-9A-Fa-f]+)\)", expr)
+			if ram:
+				self.value[name] = number(ram.group(1))
+				continue
 			c = re.match(r"^(\$[0-9A-Fa-f]+|\d+)\b", comment.strip())
 			if c:
 				self.value[name] = number(c.group(1))
@@ -725,7 +756,9 @@ class Translator:
 			if ln.label and ln.label[0] not in "+-/":
 				local[ln.label] = i
 		st = {"regs": {}, "cc": None, "cc_text": "", "tree": tree, "cursor": None, "battle": None, "a0": None,
-			"warp": {}, "added": set()}
+			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {},
+			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
+			"area": self.start_areas.get(name)}
 
 		def anon(i, ref):
 			step = 1 if ref[0] == "+" else -1
@@ -762,6 +795,14 @@ class Translator:
 			if ln.op is None or ln.op in ("dc", "even", "align", "cnop", "if", "else", "endif"):
 				continue
 			self.step(sc, st, ln, i, lines, target_of, label_name)
+		blank = f"warp {BLANK_AREA['id']} {BLANK_AREA['marker']}"
+		for k in reversed(range(len(sc.items))):
+			# A black scene whose later warp was not written (no marker there) would leave the party in the blank area.
+			if sc.items[k] == ("cmd", blank) and not any(it[0] == "cmd" and it[1].startswith("warp ") and it[1] != blank
+					for it in sc.items[k + 1:]):
+				del sc.items[k]
+				self.stats["black scenes in the blank area"] -= 1
+				self.stats["black scenes over the current area"] += 1
 		if st["battle"] is not None:
 			self.note(sc, "battle", f"Event_Battle_Index {st['battle']} is set but the battle flag is not")
 		slots = st.get("slots", {})
@@ -781,6 +822,127 @@ class Translator:
 		sc.items[start:end + 1] = [("block", [f"if {' or '.join(f'party {c}' for c in others)}", "\treturn", "end"])]
 		self.stats["party tests"] += 1
 
+	def object_slot(self, st, arg):
+		"""The object slot `lea X, a4` points at: ("char", n) for Character_n, ("obj", n) for the map's object n."""
+		m = re.fullmatch(r"\(?([\w$]+)\)?(?:\.[wl])?", arg)
+		if m:
+			sym = m.group(1)
+			addr = number(sym) if sym.startswith("$") else self.names.const.num(sym)
+			if addr is not None:
+				addr |= 0xFFFF0000
+				if CHARACTER_SLOTS <= addr < CHARACTER_SLOTS + 5 * OBJECT_SIZE:
+					return ("char", (addr - CHARACTER_SLOTS) // OBJECT_SIZE + 1)
+				if addr >= FIELD_OBJECTS and (addr - FIELD_OBJECTS) % OBJECT_SIZE == 0:
+					return ("obj", (addr - FIELD_OBJECTS) // OBJECT_SIZE)
+		step = re.fullmatch(r"(\$40|next_obj)\(a4\)", arg)
+		if step and st["a4"]:
+			return (st["a4"][0], st["a4"][1] + 1)
+		return None
+
+	def subject(self, st):
+		"""The actor a4 names: a character of a lineup the event knows, or a map object that is an actor."""
+		slot = st["a4"]
+		if not slot:
+			return None
+		if slot[0] == "char":
+			lineup = st["lineup"]
+			return lineup[slot[1] - 1] if lineup and slot[1] <= len(lineup) else None
+		if st["area"] and (st["area"], slot[1]) in self.object_actors:
+			return f"obj.{st['area']}.{slot[1]}"
+		return None
+
+	def position(self, st, actor):
+		if actor in st["pos"]:
+			return st["pos"][actor]
+		m = re.fullmatch(r"obj\.(\w+)\.(\d+)", actor)
+		if m:
+			return tuple(self.names.areas.extras[m.group(1)]["npcs"][int(m.group(2))]["at"])
+		return None
+
+	def lineup_change(self, st, remove=(), add=()):
+		if st["lineup"] is None:
+			return
+		st["lineup"] = [c for c in st["lineup"] if c not in remove]
+		st["lineup"] += [c for c in add if c not in st["lineup"]]
+
+	def present(self, sc, st, ref, regs):
+		"""Moves and turns of an actor the event can name, with today's commands; the rest stays a NOTE."""
+		kind = PRESENTATION[ref]
+		num = self.names.const.num
+		d0 = num(regs["d0"]) if regs.get("d0") is not None else None
+		d1 = num(regs["d1"]) if regs.get("d1") is not None else None
+		actor = self.subject(st)
+		if ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") and actor and d0 is not None and d1 is not None:
+			to = (d0 // 16, d1 // 16 + 1)
+			here = self.position(st, actor)
+			# Char_Move_Flags bit 1: the walk goes along y first; a move here goes along x first.
+			if st["move_flags"] & 2 and here and here[0] != to[0] and here[1] != to[1]:
+				sc.add("cmd", f"move {actor} to {here[0]} 0 {to[1]}")
+			sc.add("cmd", f"move {actor} to {to[0]} 0 {to[1]}")
+			st["pos"][actor] = to
+			self.stats["moves"] += 1
+			return
+		if ref == "Event_UpdateObjFacing" and actor and d0 is not None:
+			direction = FACINGS[d0 & 0xC]
+			if ENGINE_NEXT["face_direction"]:
+				sc.add("cmd", ENGINE_NEXT["face_direction"].format(actor=actor, direction=direction))
+				self.stats["turns"] += 1
+				return
+			target = self.face_target(st, actor, direction)
+			if target:
+				sc.add("cmd", f"face {actor} {target}")
+				self.stats["turns"] += 1
+				return
+			self.note(sc, kind, f"{ref}: {actor} turns {direction}; nothing to face that way (needs a face by direction)")
+			return
+		if ref == "Panel_Create":
+			name = f"panel_{d0}" if d0 is not None else None
+			if name:
+				self.panels_used.add(d0)
+			if name and ENGINE_NEXT["picture_show"]:
+				sc.add("cmd", ENGINE_NEXT["picture_show"].format(name=name))
+				return
+			self.note(sc, kind, f"{ref} panel {regs.get('d0')}" + (f": picture {name} (needs a picture command)" if name else ""))
+			return
+		if ref in ("Panel_Destroy", "Panel_DestroyAll") and ENGINE_NEXT["picture_hide"]:
+			sc.add("cmd", ENGINE_NEXT["picture_hide"])
+			return
+		if ref == "Event_MoveCamera" and d0 is not None and d1 is not None:
+			cell = (d0 // 16, d1 // 16 + 1)
+			if ENGINE_NEXT["camera_to"]:
+				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=cell[0], y=cell[1]))
+				return
+			self.note(sc, kind, f"{ref} to cell {cell[0]} {cell[1]} (needs a camera move to a cell)")
+			return
+		what = {"move": "move", "face": "turn"}.get(kind)
+		why = ""
+		if what and not actor:
+			why = ": " + ("no object in a4" if not st["a4"] else "a character of a lineup known only at run time" if st["a4"][0] == "char"
+				else "an object of an area known only at run time" if not st["area"] else f"object {st['a4'][1]} of {st['area']}, which is no actor")
+		elif what:
+			why = ": a target computed at run time"
+		self.note(sc, kind, f"{ref}{why}")
+
+	def face_target(self, st, actor, direction):
+		"""A marker, an actor or (for a character) a party member the actor faces in that direction, by the game's
+		rule: along the longer axis, a tie north or south."""
+		here = self.position(st, actor)
+		area = st["area"]
+		if not here or not area:
+			return None
+		cands = [(c, m) for c, m in self.names.areas.markers.get(area, {}).items()]
+		for other, cell in st["pos"].items():
+			if other != actor and (other.startswith("obj.") or actor in CHARACTERS):
+				cands.append((cell, other))
+		best = None
+		for (x, y), name in cands:
+			dx, dy = x - here[0], y - here[1]
+			ok = {"north": dy < 0 and -dy >= abs(dx), "south": dy > 0 and dy >= abs(dx),
+				"east": dx > 0 and dx > abs(dy), "west": dx < 0 and -dx > abs(dy)}[direction]
+			if ok and (best is None or abs(dx) + abs(dy) < best[0]):
+				best = (abs(dx) + abs(dy), name)
+		return best[1] if best else None
+
 	def step(self, sc, st, ln, i, lines, target_of, label_name):
 		op, args, regs = ln.op, ln.args, st["regs"]
 		dest = args[-1] if args else ""
@@ -789,6 +951,13 @@ class Translator:
 		if op in ("moveq", "move", "movea") and args and args[0].startswith("#") and re.fullmatch(r"d[0-7]", dest):
 			regs[dest] = self.names.const.resolve(args[0])
 			st["cc"] = None
+			return
+		if dest == "a4" and op in ("lea", "move", "movea"):
+			st["a4"] = self.object_slot(st, args[0]) if op == "lea" else None
+			return
+		if op in ("bset", "bclr") and len(args) == 2 and "Char_Move_Flags" in args[1] and args[0].startswith("#"):
+			bit = 1 << self.names.const.num(self.names.const.resolve(args[0]))
+			st["move_flags"] = st["move_flags"] | bit if op == "bset" else st["move_flags"] & ~bit
 			return
 		if op == "move" and len(args) == 2 and args[0].startswith("#"):
 			self.store(sc, st, args[0], args[1], ln)
@@ -866,6 +1035,31 @@ class Translator:
 
 	def store(self, sc, st, src, dst, ln):
 		value = self.names.const.resolve(src)
+		pos = re.fullmatch(r"(curr|dest)_([xy])_pos\(a4\)", dst)
+		if pos:
+			# An object put on a cell (curr_) or sent walking there on its own while the event goes on (dest_).
+			key = pos.group(1)
+			got = st["dest"].setdefault(key, {})
+			got[pos.group(2)] = self.names.const.num(value)
+			if "x" in got and "y" in got:
+				st["dest"].pop(key)
+				actor = self.subject(st)
+				if actor and None not in got.values():
+					cell = (got["x"] // 16, got["y"] // 16 + 1)
+					if key == "dest" and st["pos"].get(actor) == cell:
+						return  # a destination set to where it stands, so it stays
+					if key == "dest":
+						sc.add("cmd", f"move {actor} to {cell[0]} 0 {cell[1]} nowait")
+					elif ENGINE_NEXT["place"]:
+						sc.add("cmd", ENGINE_NEXT["place"].format(actor=actor, x=cell[0], y=cell[1]))
+					else:
+						# Put there at once: a fast walk stands in for a placement.
+						sc.add("cmd", f"move {actor} to {cell[0]} 0 {cell[1]} speed 16")
+					st["pos"][actor] = cell
+					self.stats["moves"] += 1
+				else:
+					self.note(sc, "move", f"{dst.split('(')[0]} written: {'no object in a4' if not st['a4'] else 'an object the event cannot name'}")
+			return
 		if "Sound_Index" in dst:
 			kind, audio = self.names.music(value)
 			if kind == "music":
@@ -950,6 +1144,7 @@ class Translator:
 		if char in st["added"]:
 			return
 		st["added"].add(char)
+		self.lineup_change(st, add=[char])
 		sc.add("cmd", f"party add {char}")
 		self.stats["party add"] += 1
 
@@ -978,6 +1173,15 @@ class Translator:
 					sc.add("cmd", f"party remove {char}")
 					sc.add("cmd", f"party add {char}")
 					self.stats["party reorder"] += 1
+		if first == 1 and st["lineup"] is not None:
+			# Slots are filled from the first: a written lineup ends at its first empty slot, else keeps the rest.
+			written = []
+			for k in range(width):
+				if slots[1 + k] is None:
+					break
+				written.append(slots[1 + k])
+			rest = [] if len(written) < width else [c for c in st["lineup"] if c not in written]
+			st["lineup"] = written + rest
 		if all(n in slots for n in range(1, 6)):
 			# The whole lineup is known: everyone else leaves.
 			here = set(slots.values())
@@ -1042,6 +1246,17 @@ class Translator:
 		sc.add("cmd", f"fade in {FADE_SECONDS}")
 		st["dark"] = st["blank_dark"] = False
 
+	def warps_before_return(self, i):
+		"""Whether the next map the handler loads is a warp this converter writes; not a reload of the map the party
+		is on (RefreshMap with no new map), and not a return to the caller, which reloads it."""
+		for ln in self.current_lines[i + 1:]:
+			if ln.op == "rts" or (ln.op in ("jsr", "jmp") and ln.args and "RefreshMap" in ln.args[0]):
+				return False
+			if ln.op == "move" and len(ln.args) == 2 and re.search(r"\(Field_Map_Index\)", ln.args[1]):
+				# Only a warp this converter writes (a map with an area; not a flight backdrop such as ZelanSpace).
+				return self.names.const.num(self.names.const.resolve(ln.args[0])) in self.names.areas.by_map
+		return False
+
 	def warp(self, sc, st):
 		w = st["warp"]
 		st["warp"] = {}
@@ -1052,6 +1267,8 @@ class Translator:
 			return
 		cell = (w["x"] // 2, w["y"] // 2 + 1)
 		marker = self.names.areas.marker_near(area, cell)
+		st["area"] = area
+		st["pos"] = {c: self.names.areas.markers_by_name[area][marker] for c in st["lineup"] or []} if marker else {}
 		if marker:
 			sc.add("cmd", f"warp {area} {marker}")
 			st["last_warp"] = (area, marker)
@@ -1148,9 +1365,11 @@ class Translator:
 				old, new = self.names.character(d0), regs.get("d1")
 				if old and new is not None and self.names.const.num(new) is not None and self.names.const.num(new) < 0:
 					sc.add("cmd", f"party remove {old}")
+					self.lineup_change(st, remove=[old])
 					self.stats["party remove"] += 1
 				elif old and self.names.character(new):
 					sc.add("cmd", f"party remove {old}")
+					self.lineup_change(st, remove=[old])
 					self.party_add(sc, st, self.names.character(new))
 					self.stats["party remove"] += 1
 				else:
@@ -1167,7 +1386,23 @@ class Translator:
 				# Planes cleared and no map loaded since: the original fades in a black scene (Event_GameStart's
 				# first line, the narration after Aiedo), so the scene stays faded out under the text.
 				st["palette"] = True
-				if st.get("blank"):
+				if st.get("blank") and not DIALOGUE_OVER_FADE:
+					# The box would be under the fade: a black area when the handler warps on, else the scene as it is.
+					if st["area"] == BLANK_AREA["id"]:
+						if st.get("dark"):
+							sc.add("cmd", f"fade in {FADE_SECONDS}")
+					elif self.warps_before_return(i):
+						sc.add("cmd", f"warp {BLANK_AREA['id']} {BLANK_AREA['marker']}")
+						if st.get("dark"):
+							sc.add("cmd", f"fade in {FADE_SECONDS}")
+						st["area"], st["pos"] = BLANK_AREA["id"], {}
+						self.stats["black scenes in the blank area"] += 1
+					else:
+						if st.get("dark"):
+							sc.add("cmd", f"fade in {FADE_SECONDS}")
+						self.stats["black scenes over the current area"] += 1
+					st["dark"] = st["blank_dark"] = st["blank"] = False
+				elif st.get("blank"):
 					if not st.get("dark"):
 						sc.add("cmd", "fade out 0")
 					st["dark"] = st["blank_dark"] = True
@@ -1188,12 +1423,20 @@ class Translator:
 				done = True
 			elif ref in WAITS:
 				n = self.names.const.num(d0) if d0 is not None else None
-				if n is not None and n >= 0:
+				if st.get("text_hold"):
+					# The hold of text drawn on a plane: the lines here wait for the player instead.
+					st["text_hold"] = False
+					self.stats["text holds dropped"] += 1
+				elif n is not None and n >= 0:
 					sc.add("cmd", f"wait {round((n + 1) / 60, 2)}")
 				done = True
+			elif ref in TEXT_REVEAL:
+				st["text_hold"] = True
+				done = True
+			elif ref == "GameStart_PlaneAFadeOut":
+				done = True  # the prologue's text fades out; its lines are already gone
 			elif ref in PRESENTATION:
-				extra = f" panel {d0}" if ref == "Panel_Create" else ""
-				self.note(sc, PRESENTATION[ref], f"{ref}{extra}")
+				self.present(sc, st, ref, regs)
 				done = True
 			elif ref in ENGINE or ref.startswith(("FieldObj_", "Field_")):
 				self.stats["engine calls dropped"] += 1
@@ -1301,6 +1544,7 @@ class Translator:
 class Areas:
 	def __init__(self, folder, handoff):
 		self.by_map, self.markers, self.region, self.extras, self.data = {}, {}, {}, {}, {}
+		self.markers_by_name = {}
 		self.chest_flags = set()
 		self.needed = defaultdict(set)
 		self.tree_of_map = {}
@@ -1314,6 +1558,7 @@ class Areas:
 				data = load_json(folder / f"{area}.json")
 				self.data[area] = data
 				self.markers[area] = {tuple(c): m for m, c in data.get("markers", {}).items()}
+				self.markers_by_name[area] = {m: tuple(c) for m, c in data.get("markers", {}).items()}
 				self.region[area] = data.get("region")
 				self.chest_flags |= {c["flag"] for c in data.get("chests", []) if "flag" in c}
 		trees = {e["rom"].lower(): int(e["label"].removeprefix("DialogueTree")) for e in load_json(handoff / "dialogue" / "catalogue.json")}
@@ -1816,6 +2061,95 @@ def map_update_flags(asm, const, names):
 # ---------------------------------------------------------------------------
 
 
+# AdjustMusicIDs (ps4.asm, run when a map loads with another track than the one playing): the track a map plays
+# by the story. Each is (map ids, flag required, flag that ends it, track). Here each is a load hook with
+# `music area` in the maps' areas; the Ladea Tower and the Air Castle play Dungeon Arrange 2 whatever the flags.
+MUSIC_BY_FLAG = [
+	(["MapID_Dezolis"], "EventFlag_DarkForce2", None, "MusicID_DezorisField2"),
+	(["MapID_Zema", "MapID_ZemaHouse2", "MapID_ZemaHouse1", "MapID_ZemaHouse2_B1"], "EventFlag_IgglanovaZema", None, "MusicID_MotabiaTown"),
+	(["MapID_KrupInn_F1"], "EventFlag_Zio", "EventFlag_AfterAlysDeath2", "MusicID_Pain"),
+	(["MapID_LadeaTower"], None, None, "MusicID_DungeonArrange2"),
+	(["MapID_AirCastle"], None, None, "MusicID_DungeonArrange2"),
+]
+# Rules that wait for the engine's music by vehicle: AdjustMusicIDs's Land Master while a vehicle is out
+# (Vehicle_Index), which comes before the map's own track and after the Dezolis rule.
+MUSIC_WAITING = ["music.land_master while the party rides a vehicle in a field area (AdjustMusicIDs: Vehicle_Index set)"]
+# FieldRoutine_Battle: a battle that starts aboard a vehicle plays Cybernetic Carnival, on foot Meet Them Head-On.
+VEHICLE_BATTLE_MUSIC = "MusicID_CyberneticCarnival"
+
+
+def music_rules(areas, names, const):
+	"""Load hooks and events for MUSIC_BY_FLAG, by the areas whose map is one of the rule's."""
+	hooks, text = defaultdict(list), []
+	for maps, need, until, track in MUSIC_BY_FLAG:
+		audio = f"music.{snake(track.removeprefix('MusicID_'))}"
+		need_flag = names.flag("EventFlag_", const.num(need)) if need else None
+		until_flag = names.flag("EventFlag_", const.num(until)) if until else None
+		event = f"mus.{snake(maps[0].removeprefix('MapID_'))}" + (f"_after_{snake(need.removeprefix('EventFlag_'))}" if need else "")
+		users = sorted(a for a, e in areas.extras.items() if e.get("map_label") in maps
+			and (need or f"music.{snake(e.get('music') or '')}" != audio))
+		if not users:
+			continue
+		names.audio.add(audio)
+		text.append(f"# AdjustMusicIDs: {', '.join(maps)}" + (f" once {need} is set" if need else "") + (f", until {until}" if until else "")
+			+ f": {track}\nevent {event} unskippable\n\tmusic area {audio}\nend\n")
+		for area in users:
+			hook = {"id": event.replace(".", "_"), "trigger": "load", "event": event}
+			if need_flag:
+				hook["require_flag"] = need_flag
+			if until_flag:
+				hook["block_flag"] = until_flag
+			hooks[area].append(hook)
+	return hooks, text
+
+
+def stairs_exits(dump, rom_path, areas, asm, const):
+	"""MapTrans_CheckStairs: leaving by an exit whose chunk under the leader is in MapTransStairsTileTable's list
+	for the map's Map_General_Var plays SFXID_Stairs. Other exits make no sound (doors sound only in events)."""
+	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	from convert_maps import WORLD_MAPS, Rom  # noqa: PLC0415
+
+	table = asm.labels["MapTransStairsTileTable"]
+	offsets = []
+	for ln in asm.lines[table + 1:]:
+		if ln.op != "dc":
+			break
+		offsets.append(ln.args[0].split("-")[0])
+	lists = {}
+	for lab in set(offsets):
+		chunks = []
+		for ln in asm.lines[asm.labels[lab] + 1:]:
+			if ln.op != "dc":
+				break
+			chunks += [number(a) for a in ln.args]
+		lists[lab] = set(chunks[:chunks.index(0)] if 0 in chunks else chunks)
+	rom = Rom(dump, rom_path)
+	out = {}
+	for area, extra in sorted(areas.extras.items()):
+		data = areas.data.get(area, {})
+		var = extra.get("general_var")
+		if not data.get("exits") or var is None or var >= len(offsets):
+			continue
+		map_id = int(extra["map_id"].lstrip("$"), 16)
+		stairs = lists[offsets[var]]
+		if map_id in WORLD_MAPS:
+			layout, stride = rom.world_layout(map_id), 128
+		else:
+			pm = rom.parse_map(rom.data, map_id)
+			bg = bool(pm.camera_flags.get("bg_walk_layer", 0))
+			layout = rom.kosinski(pm.layout_bg_rom if bg else pm.layout_fg_rom)
+			stride = (pm.row_fg if bg else pm.row_bg) + 1
+		found = []
+		for e in data["exits"]:
+			x, y = e["at"]
+			i = (y >> 1) * stride + (x >> 1)
+			if i < len(layout) and layout[i] in stairs:
+				found.append({"at": e["at"], "to": e["to"], "sound": "sfx_stairs"})
+		if found:
+			out[area] = found
+	return out
+
+
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
 	ap.add_argument("--dump", required=True, type=Path, help="psiv-dump checkout (out/handoff, and map_parse with --rom)")
@@ -1889,10 +2223,26 @@ def main():
 		for op in m.get("ops", []):
 			if op["op"] == "event" and handler_event(op["event"]):
 				start_trees[handler_event(op["event"])][m["tree"]] += 1
+	start_areas = defaultdict(set)
 	for area, extra in areas.extras.items():
+		# Handlers a talked-to object's message starts ($F6), through the messages its branches and answers reach.
+		tree = areas.tree(area)
+		todo = [messages.ref(tree, npc["dialogue"]) for npc in extra.get("npcs", [])] if tree else []
+		seen = set()
+		while todo:
+			ref = todo.pop()
+			if ref in seen or ref not in keymap["messages"]:
+				continue
+			seen.add(ref)
+			for op in keymap["messages"][ref].get("ops", []):
+				if op["op"] == "event" and handler_event(op["event"]):
+					start_areas[handler_event(op["event"])].add(area)
+				todo += [op[k] for k in ("goto", "yes", "no") if isinstance(op.get(k), str) and op[k].startswith("t")]
 		for it in extra.get("interactions", []):
 			if it["type"] == "event" and it["index"] < len(interaction_events):
 				ev = handler_event(const.num(interaction_events[it["index"]]))
+				if ev:
+					start_areas[ev].add(area)
 				if ev and areas.tree(area):
 					start_trees[ev][areas.tree(area)] += 1
 	polls, map_updates = run_event_maps(args.dump, args.rom, areas, flight_maps(asm, const))
@@ -1906,6 +2256,8 @@ def main():
 				ev = handler_event(const.num(const.resolve(ln.args[0])))
 				if ev:
 					run_targets[events_by_label[lab]].add(ev)
+					start_areas[ev] |= set(polls.get(rid, []))
+					start_areas[events_by_label[lab]] |= set(polls.get(rid, []))
 					for area in polls.get(rid, []):
 						if areas.tree(area):
 							start_trees[ev][areas.tree(area)] += 1
@@ -1913,6 +2265,19 @@ def main():
 
 	tr = Translator(asm, names, messages, events_by_index, notes, stats)
 	tr.events_by_label = events_by_label
+	# The area a handler runs in, when only one area starts it; the map objects there that are actors (an
+	# object with a message and its talk point on its own cell, as convert_maps.py makes them).
+	tr.start_areas = {ev: next(iter(s)) for ev, s in start_areas.items() if len(s) == 1}
+	tr.start_areas["evt.game_start"] = None
+	tr.object_actors = set()
+	for area, extra in areas.extras.items():
+		tree = areas.tree(area)
+		placed = {(h["id"], tuple(h.get("at", ()))) for h in areas.meta_hooks.get(area, [])}
+		for n, npc in enumerate(extra.get("npcs", [])):
+			ref = messages.ref(tree, npc["dialogue"]) if tree else None
+			if ref and messages.exists(ref) and npc["object"] not in INVISIBLE_OBJECTS and (f"npc_{n}", tuple(npc["at"])) in placed:
+				tr.object_actors.add((area, n))
+	tr.panels_used = set()
 	tr.ends = set(events_by_label)
 	lo = min(asm.labels[x] for x in run_ptrs)
 	hi = asm.labels["EventFlags_Test"]
@@ -2213,6 +2578,22 @@ def main():
 		path.write_text(header + "\n".join(text), encoding="utf-8")
 		paths.append("events/import/field_objects.ev")
 
+	music_hooks, text = music_rules(areas, names, const)
+	for area, hs in music_hooks.items():
+		run_hooks[area] += hs
+	stats["music rule hooks"] = sum(len(v) for v in music_hooks.values())
+	if text:
+		header = "# Converted from Phantasy Star IV (USA) by tools/import/convert_events.py. Do not edit; rerun the converter.\n\n"
+		(args.out / "events" / "music_rules.ev").write_text(header + "\n".join(text), encoding="utf-8")
+		paths.append("events/import/music_rules.ev")
+	exit_sounds = stairs_exits(args.dump, args.rom, areas, asm, const) if args.rom and areas.extras else {}
+	stats["exits with the stairs sound"] = sum(len(v) for v in exit_sounds.values())
+	if exit_sounds:
+		names.audio.add("sfx_stairs")
+	# The blank area the black scenes warp to (DIALOGUE_OVER_FADE).
+	uses_blank = any(re.search(rf"^\twarp {BLANK_AREA['id']} ", (args.out / "events" / f).read_text(encoding="utf-8"), re.M)
+		for f in ("handlers.ev", "cutscenes.ev") if (args.out / "events" / f).exists())
+
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
 	actors = sorted(names.actors)
 	# Win_ShopMain's keeper portraits (ShopPortrGroup_Innkeepers, ShopPortrGroup_Shopkeepers), by the asset import's
@@ -2231,13 +2612,26 @@ def main():
 			break
 		if f"boss_{i:02d}" in encounters:
 			battle_music[f"boss_{i:02d}"] = f"music.{snake(ln.args[0].removeprefix('MusicID_'))}"
+	vehicle_battles = load_json(args.areas / "meta" / "game_areas.json").get("vehicle_encounters", {}) \
+		if (args.areas / "meta" / "game_areas.json").exists() else {}
+	for table in vehicle_battles.values():
+		for e in table:
+			battle_music.setdefault(e["encounter"], f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}")
 	names.audio |= set(battle_music.values())
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
-		"music": {"encounters": battle_music},
+		"music": {"encounters": battle_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
+	text_panels = set()
+	for line in (args.text / "en.strings").read_text(encoding="utf-8").splitlines():
+		text_panels |= {int(n) for n in re.findall(r"\{panel:(\d+)\}", line)}
+	pictures_needed = [f"panel_{n}" for n in sorted(tr.panels_used - text_panels)]
+	if music_hooks:
+		with (args.out / "entries.txt").open("a", encoding="utf-8") as f:
+			f.write("".join(f"{h['event']}\n" for h in sorted({h["event"]: h for hs in music_hooks.values() for h in hs}.values(), key=lambda h: h["event"])))
 	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "run_hooks": dict(sorted(run_hooks.items())), "not_placed": unplaced,
+		"exit_sounds": exit_sounds, "pictures_needed": pictures_needed, "music_waiting": MUSIC_WAITING,
 		"markers_needed": {a: sorted(f"{m} {c[0]} {c[1]}" for m, c in ms) for a, ms in sorted(areas.needed.items())},
 		"run_events": {name: {"starts": sorted(run_targets.get(name, [])), "polled_by": sorted({a for rid, lab in enumerate(run_ptrs)
 			if events_by_label[lab] == name for a in polls.get(rid, [])})} for name in sorted(set(run_by_index.values())) if name in kept_names}}
@@ -2271,7 +2665,12 @@ def main():
 		f"run-event polls known: {'yes' if polls else 'no (pass --rom)'}",
 		"",
 		"run-event triggers left without a hook:",
-	] + run_report
+	] + run_report + [
+		"",
+		f"panels drawn from code with no picture yet (the text's {{panel:N}} tags name the others): {', '.join(pictures_needed) or 'none'}",
+		f"exits with the stairs sound (hooks.json exit_sounds, for an exit sound field): {stats['exits with the stairs sound']}",
+		"music rules waiting for the engine:",
+	] + [f"  {m}" for m in MUSIC_WAITING]
 	(args.out / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
 	print("\n".join(report[:14]))
 	if args.scratch:
@@ -2305,6 +2704,14 @@ def build_scratch(args, fragment, hooks, run_hooks):
 			fail(f"{dest} exists in {args.game_data}; an area id collides")
 		dest.write_text(json.dumps(area, indent="\t") + "\n", encoding="utf-8")
 	config["areas"] += game_areas["areas"]
+	blank = fragment.get("blank_area")
+	if blank:
+		rel = f"areas/{blank['id']}.json"
+		if (args.scratch / rel).exists():
+			fail(f"{args.scratch / rel} exists; the blank area's id collides")
+		(args.scratch / rel).write_text(json.dumps({"id": blank["id"], "kind": "town", "map": blank["map"],
+			"markers": {blank["marker"]: [1, 1]}}, indent="\t") + "\n", encoding="utf-8")
+		config["areas"].append(rel)
 	config["start"].update(game_areas["start"])
 	config["core_data"] = __import__("os").path.relpath(args.core.resolve(), args.scratch.resolve())
 	config["languages"] = [lang for lang in config["languages"] if lang["code"] == "en"]
@@ -2314,6 +2721,8 @@ def build_scratch(args, fragment, hooks, run_hooks):
 		table["text"].setdefault(key, value)
 	for key, value in (load_json(meta / "area_names.json") if (meta / "area_names.json").exists() else {}).items():
 		table["text"].setdefault(key, value)
+	if blank:
+		table["text"].setdefault(f"area.{blank['id']}", " ")
 	(args.scratch / lang["text"]).write_text(json.dumps(table, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 	# The battle import's characters are actors already, so their speaker.<id> strings are never shown.
 	imported = "\n".join(ln for ln in (args.text / "en.strings").read_text(encoding="utf-8").splitlines()

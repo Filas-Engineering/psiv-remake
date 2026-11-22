@@ -23,9 +23,9 @@ python3 -I tools/import/convert_events.py \
 
 | Output | What |
 |---|---|
-| `events/*.ev` | The scripts: `msg_tNN.ev` and `talk_tNN.ev` (one per dialogue tree), `handlers.ev`, `cutscenes.ev`, `run_events.ev`, `fragments.ev`, `npcs.ev`, `spots.ev`, `party_talk.ev` |
-| `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`), `portraits` (for `presentation.portraits`: the shop window's keepers, `ShopPortrGroup_Innkeepers` and `ShopPortrGroup_Shopkeepers`, which no line names), `music` (for `presentation.music`: each event battle's track from `EventBattleMusicData`, by `boss_NN`), `vehicles` (field rules for the vehicles the scripts give) |
-| `hooks.json` | `run_hooks`: per area, the hooks that start the run-event triggers and, in the start area, the new game's opening (see [Run-event triggers](#run-event-triggers)). `hooks`: interact hooks per area that start the NPC and interaction events, a proposal the maps import replaces with its own (same ids). `not_placed`: the ones with no valid cell. `markers_needed`: markers the warps need. `run_events`: for each run-event trigger, the events it starts and the areas that poll it |
+| `events/*.ev` | The scripts: `msg_tNN.ev` and `talk_tNN.ev` (one per dialogue tree), `handlers.ev`, `cutscenes.ev`, `run_events.ev`, `fragments.ev`, `npcs.ev`, `spots.ev`, `party_talk.ev`, `music_rules.ev` (see [Music rules](#music-rules)) |
+| `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`), `portraits` (for `presentation.portraits`: the shop window's keepers, `ShopPortrGroup_Innkeepers` and `ShopPortrGroup_Shopkeepers`, which no line names), `music` (for `presentation.music`: each event battle's track from `EventBattleMusicData`, by `boss_NN`, and Cybernetic Carnival for every vehicle encounter), `vehicles` (field rules for the vehicles the scripts give), `blank_area` (the black scenes' area, see [Black scenes](#black-scenes)) |
+| `hooks.json` | `run_hooks`: per area, the hooks that start the run-event triggers, the music rules and, in the start area, the new game's opening (see [Run-event triggers](#run-event-triggers)). `hooks`: interact hooks per area that start the NPC and interaction events, a proposal the maps import replaces with its own (same ids). `not_placed`: the ones with no valid cell. `markers_needed`: markers the warps need. `run_events`: for each run-event trigger, the events it starts and the areas that poll it. `exit_sounds`: per area, the exits that play the stairs sound (see [Exit sounds](#exit-sounds)). `pictures_needed`: the panels the handlers draw from code that no text tag names, so the asset import has no picture for them. `music_waiting`: the music rules that wait for the engine |
 | `entries.txt` | Events that no event calls, for `event_cli lint --entries` |
 | `report.txt` | Counts, every `NOTE` kind with its count, and the run-event triggers left without a hook |
 
@@ -59,7 +59,7 @@ game/build/game_cli --check $SP/game_noareas
 
 Results, on `build_all.py`'s `game_full` (the four imports merged, no placeholder content):
 
-* `event_cli check`: ok, 50 files, 3,524 events.
+* `event_cli check`: ok, 53 files, 3,535 events.
 * Strict check, with the registry and the string IDs `game_cli` builds from `game_full`, and its string table, over these scripts and the maps import's `maps.ev`: ok, 51 files, 3,527 events.
 * `strings check`: 0 findings.
 * `lint`: 49 warnings, all flag questions: flags read and never set by a script (the game, a chest or code that was not converted sets them) or set and never read.
@@ -87,7 +87,7 @@ Results, on `build_all.py`'s `game_full` (the four imports merged, no placeholde
 | Boss battle *n* (`Event_Battle_Index`) | `boss_NN` |
 | Speaker portrait | The text import's speaker ID. Characters are not listed as actors |
 
-Message and Talk events and cutscenes are `skippable`; the others are `unskippable`.
+Message and Talk events and cutscenes are `skippable`; the others are `unskippable`. The opening (`evt.game_start`) stays unskippable: the original gives the player no way past it (its waits run `VInt_PrepareLoop`, which clears the pad and reads no button; only its dialogue windows wait for a press).
 
 Two flags are the converter's own. `ui.answered_yes` records every yes/no answer (`ask … into`), because handlers test the answer after the dialogue (`Yes_No_Option`). `import.unknown_condition` is never set. It stands in for a condition that scripts cannot test (see below).
 
@@ -139,8 +139,13 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `GetItem` + `clr.b (a0)` | `take x` |
 | `move.w #MapID_X, (Field_Map_Index)` + `Map_Start_X_Pos` / `Map_Start_Y_Pos` | `warp <area> <marker>`. The cell is (x / 2, y / 2 + 1), as `convert_maps.py` computes cells. The marker is the area's marker on that cell or a cell next to it |
 | `RecoverStats` | `rest` (a free heal) |
-| `Pal_FadeIn` / `PalFadeOut_ClrSpriteTbl` | `fade in 0.25` / `fade out 0.25` (one colour level a frame, 15 frames). After `InitVRAMAndCRAM` or `ClearPlanes_A_B_Buf` and before the next map load, the original fades in a black scene: the opening's first line, the narration after Aiedo and the comic cutscenes. There `Pal_FadeIn` is `fade out 0` (nothing when the scene is already out), the fade-outs over it are dropped, and the scene fades in at the next `RefreshMap` (unless a `Pal_FadeIn` follows it before any line), or before the `return` to the caller that reloads the map. The sample still draws its dialogue box under a fade, so until it draws the box over one these lines show on a black screen with no box |
-| `DoMainUpdatesLoop`, `DoMapUpdateLoop`, `VInt_PrepareLoop` and the other frame loops with `d0` = *n* | `wait` (*n* + 1) / 60 s |
+| `Pal_FadeIn` / `PalFadeOut_ClrSpriteTbl` | `fade in 0.25` / `fade out 0.25` (one colour level a frame, 15 frames). After `InitVRAMAndCRAM` or `ClearPlanes_A_B_Buf` and before the next map load, the original fades in a black scene: the opening's first line, the narration after Aiedo and the comic cutscenes. See [Black scenes](#black-scenes) |
+| `DoMainUpdatesLoop`, `DoMapUpdateLoop`, `VInt_PrepareLoop` and the other frame loops with `d0` = *n* | `wait` (*n* + 1) / 60 s. The wait after `GameStart_FadeToWhite` (the opening's prologue text, revealed by turning its colour white, then held 15 s) is dropped: the text is lines here, which wait for the player |
+| `lea (Character_n).w, a4` (also `$40(a4)` steps), `lea (Field_Obj_Secondary)` or an address from `$FFFFC300` | The object the next move or turn acts on: a party member when the event knows the lineup (the opening, from the new game's Chaz and Alys, `loc_44414`, and after a slot write), else a map object `obj.<area>.<n>` (objects load into `$40`-byte slots in the map's order) when the event knows its area (its last warp, or the one area whose interaction areas, run-event polls or objects' messages start it) and that object is an actor there (a message, its talk point on its own cell) |
+| `Event_MoveCharacter`, `Event_MoveObject`, `Event_MoveObjectStatic` with `d0`, `d1` = x, y | `move <actor> to <x / 16> 0 <y / 16 + 1>`; with `Char_Move_Flags` bit 1 (y first) and the start known, two moves, y then x |
+| `move.w #x, dest_x_pos(a4)` and `dest_y_pos` | `move <actor> to … nowait`: the object walks there on its own while the event goes on |
+| `move.w #x, curr_x_pos(a4)` and `curr_y_pos` | `move <actor> to … speed 16`: a fast walk stands in for a placement until the engine's `place` |
+| `Event_UpdateObjFacing` with `d0` = 0, 4, 8, `$C` (south, north, east, west) | `face <actor> <target>`: the nearest marker, actor, or (for a party member) member that lies that way by the game's rule (the longer axis; a tie north or south). None that way: a NOTE until the engine faces by direction |
 | `rts` | `return` |
 | `jsr`, `bsr` to a `loc_` label in the event code | `call frag.loc_…`; the fragment is converted too |
 | `jmp`, `bra` to a forward local label | `goto` |
@@ -148,7 +153,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | Branch back (`bra -`, `dbf`) | Dropped with `NOTE(loop)`. These loops wait for an animation or count frames |
 | Conditional branch on anything else (positions, RNG, money, objects, party) | `NOTE(branch)` naming the test, then `if import.unknown_condition` / `goto`. The flag is never set, so the branch is not taken, but the code it leads to stays in the script |
 | Drawing, VRAM, decompression, sprite, camera-scroll and object-update routines (`VInt_Prepare`, `NemDecomp`, `Field_*`, `FieldObj_*`, …) | Nothing (counted as `engine calls dropped`) |
-| `Event_UpdateObjFacing`, `Event_MoveCharacter`, `Event_MoveObject`, `Event_MoveCamera`, `Panel_Create`, `Panel_Destroy*`, `RefreshMap`, palette effects, object removal | `NOTE(face|move|camera|panel|map|palette|hide)`. The original's objects are RAM slots with no actor ids, and no cameras or panel layouts exist for them |
+| A move or turn of an object the event cannot name, `Event_MoveCamera`, `Panel_Create`, `Panel_Destroy*`, `RefreshMap`, palette effects, object removal | `NOTE(face|move|camera|panel|map|palette|hide)`, with the reason (a lineup or area known only at run time, an object that is no actor, a target computed at run time), the camera's target cell and the panel's picture (`panel_<n>`, the asset import's name for the text's `{panel:n}`) |
 | `addi/subi #n, (Current_Money)` | `money give n` / `money take n`; an amount known only at run time (the guild's fees, `loc_719E8`) stays a `NOTE(money)` |
 | `cmpi.l #n, (Current_Money)`, or money moved to a register less `#n`, then a branch | `if money >= n` (or `<`, `>`, `<=`, `==`, `!=` by the branch) |
 | `move.w #n, (Event_Index)` in `Title_StartOption` | The new game's opening (`evt.game_start`): a load hook in the start area, blocked by the last flag the event sets |
@@ -159,6 +164,34 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 
 Which tree a handler reads its messages from: the trees of the messages whose `$F6` starts it, of the maps whose interaction areas start it, and of the maps that poll the run-event that starts it. The most common one wins. `report.txt` lists the 15 handlers that more than one tree starts.
 
+## Black scenes
+
+The original shows some lines over cleared planes: a black screen with the dialogue window and the comic panels (57 scenes: the opening's first line and its prologue, the comic cutscenes). The sample draws script fades above the field and panels and below the dialogue box, so such a scene is `fade out 0` (nothing when the scene is already out), the fade-outs over it are dropped, and the scene fades in at the next `RefreshMap` (unless a `Pal_FadeIn` follows it before any line), or before the `return` to the caller that reloads the map.
+
+`DIALOGUE_OVER_FADE = False` is for a front end that draws the box under a fade. A black scene is then `warp blank center` when the handler warps before its next map reload or its return: an area of its own (`BLANK_AREA`, one floor cell walled in, a town), which the scratch adds to the data with an empty name and the audio manifest gives silence. Otherwise the lines show over the area the party is in. A warp to a map with no area (a flight backdrop) or to a cell with no marker does not count, so no scene leaves the party in the blank area.
+
+## Music rules
+
+`AdjustMusicIDs` picks a map's track by the story when the map loads. Each rule is a load hook (`run_hooks`) in the areas of its maps that runs a `mus.*` event with `music area`:
+
+| Maps | Flags | Track |
+|---|---|---|
+| Dezolis | `story.dark_force2` | Dezoris Field 2 |
+| Zema and its houses (`ZemaHouse1`, `ZemaHouse2`, `ZemaHouse2_B1`) | `story.igglanova_zema` (the cure) | Motabia Town |
+| Krup's inn | `story.zio`, until `story.after_alys_death2` | Pain |
+| Ladea Tower, the Air Castle | always | Dungeon Arrange 2 |
+
+A battle that starts aboard a vehicle plays Cybernetic Carnival (`FieldRoutine_Battle`): `presentation.music.encounters` names it for every vehicle encounter (`vehicle_encounters` of the maps import). Waiting for the engine's music by vehicle: Land Master while the party rides a vehicle (`Vehicle_Index`). When the engine's music by flag and by vehicle land, `MUSIC_BY_FLAG` and `MUSIC_WAITING` become those entries.
+
+## Exit sounds
+
+`MapTrans_CheckStairs` plays `SFXID_Stairs` when the party leaves by an exit whose 32-pixel chunk under the leader is in `MapTransStairsTileTable`'s list for the map's `Map_General_Var`. No other exit makes a sound: the door sound (`SFXID_DoorOpened`) plays only in six events, which the scripts already play. `hooks.json` `exit_sounds` lists the 463 exits (91 areas) with the stairs sound, for an exit's sound field once the area format has one.
+
+Music at an exit cuts (`MapTrans_ChangeMusic`: the new map's track starts at once when it differs from the old map's), and a script's music change cuts too (a write of `Sound_Index`). The scripts write no `music fade`; the sample's cross-fade is its own.
+
+## Waiting for the engine
+
+`ENGINE_NEXT` holds one template per command the engine has announced; each is `None` until it ships, and setting it makes the converter write the command in place of today's stand-in or NOTE: a turn by direction (`face_direction`), a placement (`place`, for `curr_x_pos` writes), a still picture (`picture_show`, `picture_hide`, for `Panel_Create` and `Panel_Destroy`) and a camera move to a cell (`camera_to`).
 ## NPCs and interaction areas
 
 `convert_maps.py` keeps the original's map objects and interaction areas in `areas/meta/extras.json`, and its areas have no hooks. This script writes one event per object whose dialogue byte (`dialogue_id`, the object record's fourth byte) names a non-empty message in the area's tree, and one per interaction area:
@@ -221,11 +254,13 @@ Results: 47 flag hooks (one blocked by its event's first flag), 6 map update hoo
 | Flags | 194, plus 10 chest flags the areas declare | |
 | Actors | 22 speakers that are not characters | |
 
-NOTE counts from `report.txt`: branch 508, panel 239, face 200, move 137, loop 96, call 86, palette 62, map 54, camera 52, presentation 36, hide 35, dialogue 30, audio 8, flag 6, party 2, item 1, money 1, warp 1. Item tests: 7.
+| Presentation | 26 moves and 30 turns (the opening's Alys and Chaz at Chaz's door, the walk through Aiedo and onto Motavia; objects in Krup, Zema, the Raja temple and others) | 114 moves, 170 turns, 52 camera moves and 239 panels as NOTEs |
+
+NOTE counts from `report.txt`: branch 508, panel 239, face 170, move 114, loop 96, call 82, palette 62, map 54, camera 52, presentation 36, hide 35, dialogue 30, audio 8, flag 6, party 2, item 1, money 1, warp 1. Item tests: 7. The turns left: 42 with nothing to face that way (a turn by direction), 36 of objects that are no actors, 36 to a direction computed at run time, 28 of a party member of a lineup known only at run time, 25 with no object named. The moves left: 43 of a party member of a lineup known only at run time, 30 of objects that are no actors, 19 with no object named (among them the party gathering on the leader, `Event_OverlapCharacters`), 14 to a target computed at run time, 8 of an object of an area known only at run time.
 
 ## What is lost
 
-* **Presentation.** Moves, turns, camera moves, panels and palette effects are NOTE comments. The original's actors are RAM object slots, and its panels are art indices. Neither has an id the registry can list.
+* **Presentation.** Moves and turns of party members of a lineup known only at run time, of objects that are no actors, and turns with nothing to face that way are NOTE comments; so are camera moves (no camera has a target cell), panels drawn from code (the dialogue's picture window takes pictures only from a line's tags) and palette effects. `pictures_needed` lists the 147 panels the code draws that no text tag names.
 * **Conditions on anything but flags, items held and the yes/no answer** inside a script: money, the leader (Gryz in the first slot), a free fifth party slot, map ids, music and object state. Each is a `NOTE(branch)` behind `import.unknown_condition`, so it reads as not taken. The one party check, `evt.getting_land_rover` ending unless every member has a seat in its table (Chaz, Gryz, Rika, Demi; `loc_6E0D2`), is an `if party ... or party ...` return (`PARTY_SCANS`). The 7 item tests (Short Cake twice, Perolymate, Alis Sword, Pengu-Feed, Pennant, Wood Carving) are `item` tests. The run-event triggers' own position and roll tests are hooks instead (above).
 * **Money.** The guild's fees, computed at run time from a table, stay a NOTE; the other six changes and both money tests are converted.
 * **Vehicles.** The original's vehicles are items used anywhere on their world: each vehicle has its key item as `call_item`. Field rules (`TileColl*Ptrs`): every vehicle crosses floor and soft ground (sand, collision $A), the Hydrofoil water, and the Ice Digger breaks barriers (ice blocks, $B; `breaks_for_good` false, since `TileColl_IceBlock` changes only the loaded layout). The converted maps have no soft ground or barriers until the maps import writes them ([INTEGRATION.md](INTEGRATION.md)); vehicles also cross collision 2 to 7, which the original's vehicles cannot. Their battle tables are not converted (`encounters` empty).
