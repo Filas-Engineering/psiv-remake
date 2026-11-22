@@ -201,6 +201,9 @@ class Builder:
 				"title": {"size": "size_title"},
 				# The boxless text (the prologue's, the ending's): palette line 2's colour 15 at $EEE.
 				"narration": {"size": "size_body", "color": "white"},
+				# The party talk's lines and names, in the talk box (the dialogue box's 8x16 text).
+				"talk": {"size": "size_body"},
+				"talk_name": {"size": "size_body"},
 			},
 			"frames": {
 				"panel": {"type": "nine_slice", "image": "ui/frame.png", "border": 8, "scale": k},
@@ -392,8 +395,8 @@ class Builder:
 		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
 		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
 			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
-		# The original says nothing on arriving in an area, and puts the followers in line behind the leader at once.
-		return {"version": 1, "params": {"arrive_toast": 0, "followers_arrive": "behind"}, "windows": [placename, prompt, toasts]}
+		# The original says nothing on arriving in an area.
+		return {"version": 1, "params": {"arrive_toast": 0}, "windows": [placename, prompt, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
 		"""The shop's and travel screen's `toasts` slot, whose `x` is the margin from the screen's right edge and `y` the
@@ -481,7 +484,7 @@ class Builder:
 		# (Menu.$C4, `menu_children`); the system menu opens with its own action (System.$0, Start in the original). The
 		# window is two cells wider for the sample's labels.
 		entries = [{"page": "items"}, {"page": "techniques"}, {"page": "skills"}, {"page": "equip"},
-			{"page": "status", "label": "ui.menu.tab.state", "children": [{"page": "status"}, {"page": "order"}]}, {"page": "party_talk"}, {"page": "macros"}]
+			{"page": "status", "label": "ui.menu.tab.state", "children": [{"page": "status"}, {"page": "order"}]}, {"page": "party_talk", "immediate": True}, {"page": "macros"}]
 		return {"version": 1, "entries": entries, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", x, y, w + 16, 16 * len(entries) + 8, elements=[self.options("tabs", "tab", 8, 8)]),
@@ -679,7 +682,9 @@ class Builder:
 	def menu_children(self) -> dict:
 		"""STATE's STATUS / ORDER (Menu.$C4), the list under the tab before a page opens."""
 		x, y, w, h = self.rect("field_menu.status", "Menu.$C4")
-		return {"version": 1, "windows": [self.window("list", x, y, w, h, elements=[self.list_rows("children", "list", 8, 8, w - 16, h - 8)])]}
+		params = {"list_w": self.n(w), "row_h": self.n(16), "rows": 2, "pad": self.n(8), "text_size": self.size}
+		return {"version": 1, "params": params, "windows": [self.window("list", x, y, "list_w", "rows_max * row_h + 2 * list_pad", elements=[
+			{**self.list_rows("children", "list", 8, 8, w - 16, h - 8), "row_height": "row_h"}])]}
 
 	def menu_order(self) -> dict:
 		# Menu.$D2 lists the members not yet placed and Menu.$D6 beside it those placed, both as tall as the party; the
@@ -872,10 +877,14 @@ class Builder:
 		# box's place), grown two rows up for a speaker's name over each line.
 		x, y, _, _ = self.rect("system.menu", "System.$0")
 		tx, ty, tw, th = self.rect("field_menu.talk", "Menu.$DC")
-		return {"version": 1, "params": {"party_talk": "page"}, "windows": [
-			self.window("page", x + 96, y + 24, 184, 24, elements=[self.options("options", "0", 8, 8)]),
+		# TALK talks as it opens (`immediate` on the entry), as the original's does, so the row shows only before the talk.
+		params = {"party_talk": "page", "talk_size": self.size, "talk_name_size": self.size, "talk_row_h": self.n(16), "talk_pad": 0, "talk_rows": 4}
+		return {"version": 1, "params": params, "windows": [
+			self.window("page", x + 96, y + 24, 184, 24, visible="!talking", elements=[self.options("options", "0", 8, 8)]),
 			self.window("talk", tx, ty - 32, tw, th + 32, visible="talking", elements=[
-				{"type": "slot", "slot": "talk_box", "x": self.n(8), "y": self.n(8), "w": self.n(tw - 16), "h": self.n(th + 16)}])]}
+				{"type": "role", "role": "dialogue"},
+				{"type": "slot", "slot": "talk_box", "x": self.n(8), "y": self.n(8), "w": self.n(tw - 16), "h": self.n(th + 16)},
+				{"type": "role", "role": "menu"}])]}
 
 	# ------------------------------------------------------------------ shop, save prompt, overlays
 
