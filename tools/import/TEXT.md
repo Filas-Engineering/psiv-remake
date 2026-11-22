@@ -59,6 +59,8 @@ To load the text in the game (`make -C game`), the check needs a whole game fold
 | `ps4disasm/ps4.asm` `TalkOption_DialogueIDs` | Which flag picks which Talk message |
 | `ps4disasm/script/dialogue N.asm` + `work/dialogue_full.json` | The Japanese reference |
 | `names-usa.tsv` | Shipped names for the glossary |
+| `ps4disasm/ps4.asm` `Win_TalkDialogue`, `HuntersGuildData` | The Talk command's own map and default; the guild's requests |
+| The US ROM (`--rom`) | The keepers' lines, the guild's job titles and the battle words of `ROM_WORDS` |
 
 The dump's `dialogue_decoded/` and `dialogue_plain/` are not used. They stop at the first `$FF` of each bank, so most trees hold only their first message. Its `constants.json` is not used either, because its ID tables overwrite each other.
 
@@ -82,6 +84,7 @@ Trees 31 and 32 are the Talk command, which is party talk in the remake (FLD-072
 |---|---|
 | `dlg.tNN.MMM.S` | Dialogue: tree NN, message MMM (decimal), segment S (from 1) |
 | `talk.tNN.MMM.L` | Party talk: tree 31 or 32, Talk message MMM, line L |
+| `job.<id>` | A Hunters' Guild request's title (`build_all.py` makes the jobs) |
 | `speaker.<portrait id>` | Speaker name |
 | `choice.yes`, `choice.no` | The yes/no answers the game needs |
 
@@ -122,6 +125,11 @@ Glyphs `$38`, `$3D` and `$3E` (a middle dot and the two curly double quotes in `
 {
 	"portraits": {"1": "chaz", ...},
 	"talk_gates": [{"flag": 223, "flag_name": "EventFlag_KyraPicked", "talk_id": 49, "message": "t32:049"}, ...],
+	"talk_default": "t31:000",
+	"talk_area": {"map": "AngerTower_F2", "until": "EventFlag_AngerTowerEnd", "talk_id": 50, "message": "t32:050"},
+	"guild_jobs": [{"id": "ranch_owner", "title": "job.ranch_owner", "available": "EventFlag_AlysFound",
+		"accepted": "EventFlag_TheRanchOwner", "done": "EventFlag_MileSandWorm", "completed": "EventFlag_RanchOwnerFee",
+		"missed": "EventFlag_Elsydeon"}, ...],
 	"messages": {
 		"t07:024": {"tree": 7, "index": 24, "hex_index": "$18",
 			"keys": ["dlg.t07.024.1", "dlg.t07.024.2"],
@@ -132,7 +140,7 @@ Glyphs `$38`, `$3D` and `$3E` (a middle dot and the two curly double quotes in `
 }
 ```
 
-Every message slot of every tree is listed, including empty ones (`"empty": true`) and messages with only logic (`keys` empty). `ops` lists what the message does, in order: `say`, `if_flag_goto` (`goto` is a message ref, or `self` when the offset is 0), `ask`, `close_window`, `event`, `keep_facing`, `set_flag`, and `tags` for codes left after the last text. Message refs are `tNN:MMM`. `hex_index` is the number the disassembly and the event code use. `talk_id` marks Talk messages. In `talk_gates`, the first listed flag that is set picks the Talk message.
+Every message slot of every tree is listed, including empty ones (`"empty": true`) and messages with only logic (`keys` empty). `ops` lists what the message does, in order: `say`, `if_flag_goto` (`goto` is a message ref, or `self` when the offset is 0), `ask`, `close_window`, `event`, `keep_facing`, `set_flag`, and `tags` for codes left after the last text. Message refs are `tNN:MMM`. `hex_index` is the number the disassembly and the event code use. `talk_id` marks Talk messages. In `talk_gates`, the first listed flag that is set picks the Talk message; `talk_default` plays when none is (`Win_TalkDialogue`), and on the `talk_area` map, until its flag is set, its message beats the table. `guild_jobs` is `HuntersGuildData` per request: the flag that lists it, the accepted, done and fee flags, and the flag that closes it unaccepted (none for `EventFlag_GuildPlaceholder`, which is never set); the titles are read from the cartridge (`GUILD_TITLES`, the offset table after it).
 
 `candidate_refs` lists map objects (`sub_id`) and interaction areas (`interaction_index`) whose number falls inside the tree that the map loads. **This list is not verified.** About half of these refs point at empty messages, so these fields are not always message indices. The list is only a lead for the map and event converters, and the delivery's `map` and `trigger` stay `null`.
 
@@ -144,7 +152,7 @@ A segment's speaker is the portrait shown when its text starts. A portrait carri
 
 ## en.json
 
-The original has no text of the kinds this table holds that the game can key yet. Area names come from `convert_maps.py` (its `area_names.json`), and the `game.*` notices are the remake's own engine messages. `en.json` keeps the 152 `game.*` keys of `--base-text` unchanged, so the file is a complete source-language table once area names are merged in. It holds no `desc.*` keys. Item descriptions are not in the dialogue banks, and a `desc.<kind>.<id>` key needs the battle import's ids. The battle import is the place to bring in descriptions.
+`en.json` keeps the `game.*` keys of `--base-text`, the remake's own engine messages, and gives the cartridge's words to those it has (`GAME_WORDS`, `GAME_KEEPER_WORDS`): a chest's money (`{0} meseta procured!`, the chest window's line), the inn's price question and its refusal. `build_all.py` lays them over the placeholder's table. Area names come from `convert_maps.py` (its `area_names.json`). The item and equipment descriptions are `desc.*` keys of the battle import (`convert_battle.py`, `InventoryDescriptions`), since they need its ids.
 
 ## Japanese reference
 
@@ -173,7 +181,7 @@ The dialogue already spells some names in full where the name tables cut them (f
 | Speakers | 33 used of 36 portrait IDs |
 | Codes in the text | `page` 4,268, `br` 3,792, `portrait` 2,002, `portrait_off` 58, `panel` 165, `panel_hide` 35, `panel_clear` 7, `sound` 35, `sound_alt` 14, `wait` 73, `palette` 4, `fx` 3, `music_pause` 1, `music_resume` 1 |
 | Logic in the key map | `if_flag_goto` 522, `close_window` 130, `event` 69, `keep_facing` 33, `ask` 27, `set_flag` 1 |
-| Longest display line | 33 characters |
+| Longest display line | 32 characters (33 in the data, `REFLOW`) |
 
 TXT-006 estimates about 2,170 dialogue messages. The retranslation's `dialogue_full.json` also has 2,170 entries, but 498 of them are uncompressed strings outside the banks, such as copies of the name tables. The US banks hold 1,638 non-empty messages.
 
@@ -189,12 +197,25 @@ TXT-006 estimates about 2,170 dialogue messages. The retranslation's `dialogue_f
 
 * **Japanese**: 160 strings have none, and the Japanese pagination does not match the English.
 * **Map and event links**: `candidate_refs` is unverified. Event numbers (`$F6`) are numbers only. They reach 147 while `run_events.json` lists 128 handlers, so they index another table, and no name is given.
-* **Talk gates**: they come from the retranslation's disassembly fork, not the US ROM. The table looks unchanged from the US disassembly, but nobody has checked it against the ROM.
+* **Talk gates**: they come from the retranslation's disassembly fork. Checked on the cartridge with the capture harness (flags poked in `Event_Flags`, then the Talk command): no flag set plays `t31:000`, the flags after the principal's meeting play `t31:002`, and `EventFlag_Reunion` with `EventFlag_DemiPicked` plays `t32:047` (the pick beats the reunion, as the table's order says). The cartridge shows every line of a message whoever is in the party; the remake leaves out the lines of members not in it.
 * **Speaker names** for portrait-less lines: unknown. The display names are proposals.
 * **Branch past the end**: `t27:053` tests `EventFlag_Elsydeon` and jumps to message 59 of a 59-message tree. The original would read past the bank there.
-* **Not imported**: menus, battle messages, location names, item and technique names (the battle and maps converters own those), the shop and inn lines in code, the title and ending text, and the credits. These live outside the dialogue banks.
-* **Line layout**: line breaks are as in the data. Whether the original also wraps lines on its own was not measured.
+* **Not imported**: menus, battle messages, location names, item and technique names (the battle and maps converters own those), the title and ending text, and the credits. These live outside the dialogue banks.
+* **Line layout**: line breaks are as in the data, except `REFLOW`: `dlg.t15.038.1` is the one line wider than the 32-cell box (33 characters), and "sense" moves to the next box.
 
 ## Menu words
 
-`ui.json` (with `--disasm`) gives the sample's `ui.*` keys the words the cartridge's windows print: the field menu's ITEM, EQUIP, STATUS, ORDER and MACRO, YES and NO (also the inn's rest and leave), the title's CONTINUE and START, money as `{0} MST`, `EX {0}`, the status screen's STRNGTH, MENTAL, AGILITY, DEXTRTY and DFS POW, and the battle's ATTACK, TECH, SKILL and ITEM (`UI_WORDS`: label, string, template, read from the labels' `dc.b` text with the `vwf_menu*` options off). With `--rom` it also reads the battle words the retranslation's disassembly rewrote outside any option straight from the cartridge at the address their `loc_` label names (`ROM_WORDS`, `ROM_PAIRS`): MACR and RUN, DEFENSE, `Each got {0} EXP` and `{0} meseta!`. The shop's lowercase buy and sell come from the window's tile map, not a string (`TILE_WORDS`). `build_all.py` lays them over the placeholder's table. The terminal's log lines (`ui.battle.log.*`, such as a member's defeat, " defeated...!" on the cartridge) are left alone, since `game_cli` prints them and the playthroughs read them. The cartridge has no item descriptions (the retranslation's `InventoryDescriptions` are its own), so `ui.common.no_description` stays.
+`ui.json` (with `--disasm`) gives the sample's `ui.*` keys the words the cartridge's windows print: the field menu's ITEM, EQUIP, STATUS, ORDER and MACRO, YES and NO (also the inn's rest and leave), the title's CONTINUE and START, money as `{0} MST`, `EX {0}`, the status screen's STRNGTH, MENTAL, AGILITY, DEXTRTY and DFS POW, and the battle's ATTACK, TECH, SKILL and ITEM (`UI_WORDS`: label, string, template, read from the labels' `dc.b` text with the `vwf_menu*` options off). With `--rom` it also reads the battle words the retranslation's disassembly rewrote outside any option straight from the cartridge at the address their `loc_` label names (`ROM_WORDS`, `ROM_PAIRS`): MACR and RUN, DEFENSE, `Each got {0} EXP` and `{0} meseta!`. The shop's lowercase buy and sell come from the window's tile map, not a string (`TILE_WORDS`). `build_all.py` lays them over the placeholder's table. The terminal's log lines (`ui.battle.log.*`, such as a member's defeat, " defeated...!" on the cartridge) are left alone, since `game_cli` prints them and the playthroughs read them. The sample keys the original has a word for get it in its uppercase (`UPPER_WORDS`: SAVE for the save tab and prompt, CONTINUE for the load list, DEFENSE for the defend command, which is an icon in the original); the ones it has none for are written in that style (`STYLE_WORDS`: COMBOS, AUTO, LOAD).
+
+## Shop and inn keepers
+
+With `--rom`, `ui.json` also holds the keepers' lines `Win_ShopMessage` prints, read from the cartridge in the dialogue charset (`KEEPER_FIRST`; `$FC` and `$FD` become new lines). The code prints a value between two strings in some lines; the key holds both parts around a parameter. Keys, for the sample's shop and inn screens:
+
+| Prefix | Who |
+|---|---|
+| `ui.inn.*`, `ui.inn.alt.*` | The two inn voices (`loc_68112`'s first byte per inn): `welcome`, `offer` (`{0}` the price), `no_money`, `rested`, `thanks`, `declined`. `ui.inn.cost` is `offer` too |
+| `ui.shop.*`, `ui.shop.alt.*` | The two shop voices (`loc_68136`'s first byte per shop): `welcome` (`{0}` the store word), `confirm` (`{0}` the item), `bought`, `buy_declined`, `anything_else`, `bag_full`, `no_money`, `buy_more`, `sell_what`, `sell_offer` (`{0}` the item, `{1}` the price), `sold`, `sell_declined`, `nothing_to_sell`, `cannot_sell`, `goodbye` |
+| `ui.shop.special.*` | The Naura cake shop and the Bayamare gift store: the same lines but `welcome`, and their own `welcome_cake` and `welcome_gift` |
+| `ui.shop.store.weapon`, `.armor`, `.tool` | The store words the welcome names (`loc_68198`) |
+
+Which voice and store word each shop and inn uses is in the maps import's `meta/extras.json` (`keepers`: the rest point or shop id, `lines` the key prefix, `store` or `welcome`); the area format has no field for it. The cartridge's item descriptions (the shop's box under the stock list) are the battle import's `desc.*` keys.

@@ -9,10 +9,11 @@ Usage:
 Reads the decompressed US dialogue trees of the dump and writes, to --out
 (default source-material/import/text, which git ignores):
 
-	en.strings      dialogue, party talk, speaker names and the yes/no answers
+	en.strings      dialogue, party talk, Hunters' Guild job titles, speaker names and the yes/no answers
 	en.json         the source-language text table
-	ui.json         the sample's ui.* menu words the cartridge's windows name (with --disasm)
-	keymap.json     original tree and message index -> string keys and logic
+	ui.json         the sample's ui.* menu words the cartridge's windows name, and the shop and inn keepers'
+	                lines (with --disasm; the keepers and job titles also need --rom)
+	keymap.json     original tree and message index -> string keys and logic; the Talk table and guild jobs
 	delivery/       the same text as a tools/text delivery, one file per tree
 	delivery_ja/    the Japanese reference for it (with --retranslation)
 	codes.json      the control code registry for tools/text import --codes
@@ -459,6 +460,25 @@ def load_talk_gates(disasm, flag_names):
 	return gates
 
 
+def load_talk_area(disasm):
+	"""Win_TalkDialogue's one map of its own: there, until a flag is set, a fixed message beats the table."""
+	if not disasm:
+		return None
+	src = (disasm / "ps4.asm").read_text(encoding="latin-1")
+	m = re.search(r"^Win_TalkDialogue:\n(.*?)^loc_\w+:\n\s*move\.l\s+d0, -\(sp\)", src, re.M | re.S)
+	if not m:
+		return None
+	body = m.group(1)
+	place = re.search(r"cmpi\.w\s+#MapID_(\w+), \(Field_Map_Index\)", body)
+	flag = re.search(r"move\.b\s+#(EventFlag_\w+), d0", body)
+	talk = re.search(r"move\.b\s+#\$([0-9A-Fa-f]+), d0", body)
+	if not (place and flag and talk):
+		return None
+	talk_id = int(talk.group(1), 16)
+	return {"map": place.group(1), "until": flag.group(1), "talk_id": talk_id,
+		"message": msg_ref(31 if talk_id < 0x1A else 32, talk_id)}
+
+
 def map_refs(dump, trees):
 	"""Map objects and interaction areas that name a message of their tree."""
 	by_rom = {}
@@ -704,6 +724,8 @@ ROM_WORDS = {
 	"ui.battle.command.macro": (0x27E6E8, 1, "{}"),
 	"ui.battle.command.escape": (0x27E6E8, 2, "{}"),
 	"ui.battle.defending": (0x27E70E, 0, "{}"),
+	# The defend command is an icon in the original; its word is the one the battle prints while a member defends.
+	"ui.battle.command.defend": (0x27E70E, 0, "{}"),
 	"ui.battle.result.money": (0x27E5C8, 0, "{{0}}{}"),
 }
 # Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
@@ -761,9 +783,102 @@ def label_strings(disasm):
 	return out
 
 
-def ui_words(disasm, rom=None):
+# Sample keys the original has a word for, from a label's strings. Keys it has no word for (the combo log,
+# auto-battle, a separate load entry) are written in its uppercase style.
+UPPER_WORDS = {
+	"ui.menu.tab.save": ("SystemTileData", 0),
+	"ui.save_prompt.title": ("SystemTileData", 0),
+	"ui.saves.load_title": ("WinTiles_ContStartEraseString", 0),
+}
+STYLE_WORDS = {"ui.menu.tab.combos": "COMBOS", "ui.battle.command.auto": "AUTO", "ui.title.load": "LOAD"}
+
+# Shop and inn keepers (Win_ShopMessage), in the dialogue charset: $FC a new line, $FD a new box, $FF the end.
+# Each inn's first byte at loc_68112 and each shop's at loc_68136 picks the first voice or the alt one; the Naura
+# cake shop and the Bayamare gift store share a third. A key's parts are joined around the values the code
+# prints between them: the price, the store's kind word, the item name.
+KEEPER_FIRST = {"ui.inn": 0x2AC0DE, "ui.inn.alt": 0x2AC1B2, "ui.shop": 0x2AC26E, "ui.shop.alt": 0x2AC49C,
+	"ui.shop.special": 0x2AC72C}
+INN_LINES = [("welcome", "{}"), ("offer", "{{0}}{}"), ("no_money", "{}"), ("rested", "{}"), ("thanks", "{}"),
+	("declined", "{}")]
+SHOP_LINES = [("welcome", "{}{{0}}"), ("welcome", "{}"), ("confirm", "{{0}}{}"), ("bought", "{}"),
+	("buy_declined", "{}"), ("anything_else", "{}"), ("bag_full", "{}"), ("no_money", "{}"), ("buy_more", "{}"),
+	("sell_what", "{}"), ("sell_offer", "{{0}}{}{{1}}"), ("sell_offer", "{}"), ("sold", "{}"),
+	("sell_declined", "{}"), ("nothing_to_sell", "{}"), ("cannot_sell", "{}"), ("goodbye", "{}")]
+SPECIAL_LINES = [("confirm", "{{0}}{}"), ("bought", "{}"), ("buy_declined", "{}"), ("anything_else", "{}"),
+	("bag_full", "{}"), ("no_money", "{}"), ("buy_more", "{}"), ("sell_what", "{}"),
+	("sell_offer", "{{0}}?\n{{1}}{}"), ("sold", "{}"), ("sell_declined", "{}"), ("nothing_to_sell", "{}"),
+	("cannot_sell", "{}"), ("goodbye", "{}")]
+# The kind words the shop's welcome prints (loc_68198), then the two special shops' own welcomes.
+KEEPER_WORDS = [("ui.shop.store.weapon", 0x2AC6A0), ("ui.shop.store.armor", 0x2AC6A8), ("ui.shop.store.tool", 0x2AC6AE),
+	("ui.shop.special.welcome_cake", 0x2AC6B4), ("ui.shop.special.welcome_gift", 0x2AC6DA)]
+
+
+def keeper_strings(rom, address, count, charset):
+	"""count $FF-ended dialogue-charset strings from address, each at an even address."""
+	out, pos = [], address
+	while len(out) < count:
+		cur = []
+		while rom[pos] != 0xFF:
+			b = rom[pos]
+			cur.append("\n" if b in (0xFC, 0xFD) else charset.get(b, ""))
+			pos += 1
+		pos += 1 + (pos + 1) % 2
+		out.append("".join(cur))
+	return out
+
+
+def keeper_words(rom, charset):
+	words = {}
+	for prefix, address in KEEPER_FIRST.items():
+		lines = INN_LINES if prefix.startswith("ui.inn") else SPECIAL_LINES if prefix.endswith("special") else SHOP_LINES
+		for (name, template), text in zip(lines, keeper_strings(rom, address, len(lines), charset)):
+			key = f"{prefix}.{name}"
+			words[key] = words.get(key, "") + template.format(text)
+	for key, address in KEEPER_WORDS:
+		words[key] = keeper_strings(rom, address, 1, charset)[0]
+	return words
+
+
+# HuntersGuildData: per request its accepted, done and fee flags, three message ids, then the flags that list
+# it and close it. The titles' offset table (HuntersGuildTextOffset) follows it in the cartridge, its titles
+# in the window codes.
+GUILD_TITLES = 0x71DBC
+GUILD_NEVER = "EventFlag_GuildPlaceholder"
+
+
+def guild_jobs(disasm, rom):
+	src = (disasm / "ps4.asm").read_text(encoding="latin-1")
+	block = re.search(r"^HuntersGuildData:\n(.*?)^; ====", src, re.M | re.S)
+	labels = re.search(r"^HuntersGuildTextOffset:\n((?:\s*dc\.w.*\n)+)", src, re.M)
+	if not block or not labels:
+		fail("no HuntersGuildData or HuntersGuildTextOffset in the disassembly")
+	flags = re.findall(r"EventFlag_\w+", block.group(1))
+	ids = [snake(m) for m in re.findall(r"GuildText_(\w+)-", labels.group(1))]
+	if len(flags) != 5 * len(ids):
+		fail(f"HuntersGuildData has {len(flags)} flags for {len(ids)} titles")
+	jobs = []
+	for n, job_id in enumerate(ids):
+		accepted, done, fee, listed, closed = flags[5 * n:5 * n + 5]
+		pos = GUILD_TITLES + int.from_bytes(rom[GUILD_TITLES + 2 * n:GUILD_TITLES + 2 * n + 2], "big")
+		title = "".join(WINDOW_CODES.get(b, "") for b in rom[pos:rom.index(0xFE, pos)])
+		job = {"id": job_id, "title": f"job.{job_id}", "text": title, "available": listed, "accepted": accepted,
+			"done": done, "completed": fee}
+		if closed != GUILD_NEVER:
+			job["missed"] = closed
+		jobs.append(job)
+	return jobs
+
+
+def ui_words(disasm, rom=None, charset=None):
 	strings = label_strings(disasm)
 	words = dict(TILE_WORDS)
+	words.update(STYLE_WORDS)
+	if rom is not None and charset is not None:
+		words.update(keeper_words(rom, charset))
+	for key, (label, index) in UPPER_WORDS.items():
+		found = strings.get(label, [])
+		if index < len(found):
+			words[key] = found[index].strip()
 	if rom is not None:
 		for key, (address, index, template) in ROM_WORDS.items():
 			text = rom_strings(rom, address, index + 1)[index]
@@ -774,7 +889,18 @@ def ui_words(disasm, rom=None):
 		found = strings.get(label, [])
 		if index < len(found) and found[index].strip(" :"):
 			words[key] = template.format(found[index].strip(" :"))
+	if "ui.inn.offer" in words:
+		words["ui.inn.cost"] = words["ui.inn.offer"]
 	return words
+
+
+# The game's own notices where the cartridge has the words: a chest's money (the chest window prints the amount
+# before loc_2AAACA's "00 meseta procured!", Found_Item being hundreds) and the inn's price and refusal.
+GAME_WORDS = {"game.found_money": "{0} meseta procured!"}
+GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui.inn.no_money"}
+
+# Lines the cartridge writes wider than its 32-cell box takes, moved at a space onto the next box.
+REFLOW = {"dlg.t15.038.1": ("Dezolisian sense{page}of humor", "Dezolisian{page}sense of humor")}
 
 
 def main():
@@ -855,6 +981,12 @@ def main():
 				text = tidy(seg.text, stats, notes, key)
 				if not visible(text):
 					continue
+				if key in REFLOW:
+					old, new = REFLOW[key]
+					if old not in text:
+						problems.append(f"{key}: the reflow's text {old!r} is not in the line")
+					text = text.replace(old, new)
+					notes.append(f"{key}: reflowed {old!r} to {new!r} (the line is wider than the box)")
 				key_of[k] = key
 				if seg.speaker:
 					speakers_used.add(seg.speaker)
@@ -934,6 +1066,13 @@ def main():
 				if value not in rec["branches"]:
 					rec["branches"].append(value)
 
+	rom = args.rom.read_bytes() if args.rom and args.rom.exists() else None
+	words = ui_words(args.disasm, rom, charset) if args.disasm else {}
+	jobs = guild_jobs(args.disasm, rom) if args.disasm and rom is not None else []
+	for job in jobs:
+		strings.append((job["title"], job.pop("text")))
+	stats["Hunters' Guild job titles"] = len(jobs)
+
 	# en.strings
 	lines = [
 		"# Phantasy Star IV (USA) dialogue, converted by tools/import/convert_text.py.",
@@ -958,15 +1097,15 @@ def main():
 			problems.append(f"{key}: {err}")
 	(args.out / "en.strings").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-	# en.json: the original has no text of this table's kinds that the game
-	# can key yet (area names wait for the area ids); keep the engine notices.
+	# en.json: the engine notices, in the cartridge's words where it has them (area names come from the maps import).
 	base = load_json(args.base_text)["text"]
 	table = {k: v for k, v in base.items() if k.startswith("game.")}
+	table.update(GAME_WORDS)
+	table.update({k: words[w] for k, w in GAME_KEEPER_WORDS.items() if w in words})
 	(args.out / "en.json").write_text(json.dumps({"text": table}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
-	# ui.json: the sample's menu words that the cartridge's windows name.
+	# ui.json: the sample's menu words that the cartridge's windows name, and the keepers' lines.
 	if args.disasm:
-		rom = args.rom.read_bytes() if args.rom and args.rom.exists() else None
-		(args.out / "ui.json").write_text(json.dumps({"text": ui_words(args.disasm, rom)}, indent="\t") + "\n", encoding="utf-8")
+		(args.out / "ui.json").write_text(json.dumps({"text": words}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 
 	# tools/text delivery
 	for folder, recs_by_tree in (("delivery", deliveries), ("delivery_ja", deliveries_ja)):
@@ -992,6 +1131,9 @@ def main():
 		"format": "see tools/import/TEXT.md",
 		"portraits": {str(k): v for k, v in sorted(portraits.items())},
 		"talk_gates": talk_gates,
+		"talk_default": msg_ref(31, 0),
+		"talk_area": load_talk_area(args.disasm),
+		"guild_jobs": jobs,
 		"messages": keymap,
 	}
 	(args.out / "keymap.json").write_text(json.dumps(keymap_doc, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")

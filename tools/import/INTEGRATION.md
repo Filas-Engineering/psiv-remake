@@ -16,15 +16,16 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 ## Steps
 
 1. `convert_text.py`, `convert_battle.py` and `convert_maps.py`, into their default folders (`text/`, `core/` and `game/`, `areas/`).
-2. A base directory (`build/base/`): the battle import's `game.json` with no areas, scripts, actors, flags, journal entries, cameras, portraits, animations or music; the generic panel layouts and durations, and the `game.*` and `ui.*` text keys (without the placeholder's track titles) stay, taken from `game/data/text/en.json` and the battle import's table, so a battle import older than the game code still has every key the game and the sample read. An empty journal and an empty glossary.
+2. A base directory (`build/base/`): the battle import's `game.json` with no areas, scripts, actors, flags, journal entries, cameras, portraits, animations or music; the generic panel layouts and durations, and the `game.*` and `ui.*` text keys (without the placeholder's track titles) stay, taken from `game/data/text/en.json` and the battle import's table, so a battle import older than the game code still has every key the game and the sample read, with the text import's cartridge words over them (`ui.json`, and the `game.*` keys of its `en.json`); the battle import's `desc.*` keys. An empty journal and an empty glossary.
 3. `convert_events.py --scratch build/game_ev --game-data build/base`: the converted areas, the text tables, the scripts, flags, actors, audio ids and vehicles.
 4. `convert_maps.py --game-data build/game_ev --scratch game_full`: the map variants' events and the maps import's talk points (the same hook ids as the scripts' `npc.*` and `spot.*` events).
 5. The events import's `run_hooks` (run-event triggers and the new game's opening) go into the areas, and the step time into every area, the `game.json` fields only the whole game knows: `core_data` (`../core`), `clear_flag`, `outside_experience_until` and `tick_ms`, and a `ui.track.*` title per audio id for the sample's sound test.
-6. A test that no actor, flag, area or script of the placeholder is left.
-7. `convert_audio.py --game game_full` ([AUDIO.md](AUDIO.md)), whose manifest covers the audio ids `game_full` uses, so it runs after it.
-8. `convert_assets.py --data game_full -o assets` ([ASSETS.md](ASSETS.md)), then `convert_ui.py --builtin DIR -o assets` ([UI.md](UI.md)), which writes the sample's layout files into the same folder.
-9. `assets_full/`: the art import's `source-material/import/assets/` (when there is one) and the audio import's `audio/`, files hard-linked, manifests merged (lists joined, a later entry of the same kind and id replacing an earlier one, objects merged).
-10. `game/build/game_cli --check game_full`.
+6. `journal.json` from the text import's key map: one party talk set per Talk message (`talk_gates`: each set holds from its flag with one bound, so among those that hold the first listed wins, as `TalkOption_DialogueIDs`' order does; message 0 with no bound when no flag is set; the Anger Tower's top floor an area set until `story.anger_tower_end`), and one job per Hunters' Guild request (`guild_jobs`). The original has no quest log, objectives or encyclopedia, so those lists stay empty. Flags only the journal names are declared (`story.student_fee` and `story.man_with_twist_fee`: the guild's own event, `evt.hunters_guild`, is code the events import leaves as NOTEs, so nothing sets the jobs' flags yet).
+7. A test that no actor, flag, area or script of the placeholder is left.
+8. `convert_audio.py --game game_full` ([AUDIO.md](AUDIO.md)), whose manifest covers the audio ids `game_full` uses, so it runs after it.
+9. `convert_assets.py --data game_full -o assets` ([ASSETS.md](ASSETS.md)), then `convert_ui.py --builtin DIR -o assets` ([UI.md](UI.md)), which writes the sample's layout files into the same folder.
+10. `assets_full/`: the art import's `source-material/import/assets/` (when there is one) and the audio import's `audio/`, files hard-linked, manifests merged (lists joined, a later entry of the same kind and id replacing an earlier one, objects merged).
+11. `game/build/game_cli --check game_full`.
 
 `game.json` choices:
 
@@ -48,12 +49,18 @@ cd bindings && dotnet run --project monogame/Psiv.Sample -- --data ../source-mat
 |---|---|
 | Core | 5 statuses, 282 abilities (37 of them enemy skill copies, [README.md](README.md)), 26 items, 130 equipment pieces, 11 characters, 3 vehicles, 153 enemies, 531 encounters, 62 combos |
 | Game | 356 areas, 883 markers, 3,182 exit cells, 1,649 hooks (1,318 talk points, 667 of them nameless actors', 331 step, flag and load hooks: run events, recovery spots, map variants and redirects, the opening, the Xanafalgue and the Rykros landing), 50 shops, 18 rest points, 144 chests, 848 encounter zones, 53 script files, 3,536 events, 344 flags (200 plus 144 chest flags), 689 actors (22 speakers, 667 nameless), 141 prices |
-| Text (en) | 1,191 game text keys (the cartridge's menu words among them, [TEXT.md](TEXT.md)), 1,867 dialogue strings |
+| Text (en) | 1,258 game text keys (the cartridge's menu words and keeper lines among them, [TEXT.md](TEXT.md)), 156 item and equipment descriptions, 1,875 dialogue strings |
+| Journal | 50 party talk sets, 8 jobs; no objectives or encyclopedia entries (the original has none) |
 | Assets | 447 sounds (394 music, 53 cues) in `assets_full`; the sample's `--check-assets` on it: `OK: no problems.` |
 
 The strict script check against the registry `game_cli` builds, the string check and `event_cli run` on every non-message event are in [EVENTS.md](EVENTS.md).
 
 Two problems the merge showed were fixed in `convert_maps.py` (separate commits; [MAPS.md](MAPS.md)): talk points are placed with the original's order (interaction areas before objects, so the academy basement's Igglanova battle has its cell) and never cut a way in off from the rest of an area (Hahn's blocks walled off the basement for good); and the ten chests a new game already marks as opened are left out.
+
+## Checked against the cartridge
+
+* Party members stand on the leader's cell after a door and trail out as the leader walks (the capture harness, out of Piata's inn: one figure in the doorway, two in a line after two steps down). Followers on the leader after a warp or a load are the original's; the data places only the party.
+* The Talk command's messages follow `TalkOption_DialogueIDs`, checked at three points (TEXT.md, "Gaps").
 
 ## Playthrough
 
@@ -142,6 +149,12 @@ The rules options of ae44b48 are used ([README.md](README.md), "Measured rules")
 57. (Events, game) **Setting the party order.** `Event_AlysFound` and `Event_GameStart` write `(CharID_Alys<<8)|CharID_Chaz` to `Current_Party_Slots`, so Alys leads; `party add` appends, so the import puts Alys first by removing and adding Chaz again, and the game shows "Chaz leaves the party." and "Chaz joins the party." in both scenes. A command that sets the order without a notice (`party order alys chaz`, or the field menu's `Session::swapLineup` as an event command) would replace the pair. The same command would serve the later lineup writes that only reorder.
 58. (Game) **The Escapipe's destination from the area.** The original takes it from the map header (`dungeon_teleport`, an index into the Escapipe table: 29 for the Anger Tower's floors, the door on Rykros); the game takes the area the party last entered the dungeon from. The Anger Tower's top floor has no battles and no Escapipe in its header, so it is a town, and the stairs down to F1 make it the way out: an Escapipe on F1 after the fight with Alys's spirit leads back up to the top floor. An area field for the way out (or the dungeon an area belongs to) would follow the header; `edge_ending.txt` walks out instead.
 59. (Events, game) **The ending and the staff roll.** `Cutscene_Ending` ends with `music play music.staff_roll` and the staff roll (`CreditsStage1` to `CreditsStage3`: `CreditTextHeaders` and `CreditTextNames` drawn over the star field and the two planets, `ArtKos_SmallPlanet` and `ArtKos_LargePlanet`, timed by `TextCounter`), after which the original stays on its last screen. The events format has no command that rolls credits or ends the game, so the import's ending returns the party to The Edge's last room with control. A `credits` command (and the credit lines as text keys, which the text import can write from the two tables) and an end of game that goes back to the title after the clear-data record would convert it.
+
+60. (Game) **An inn price per member.** `Win_ShopMessage` multiplies the inn's price (`loc_68112`) by `Win_Char_Num`, the party's size (the capture: 10 meseta for Chaz and Alys at Piata, whose price is 5). A rest point's `cost` is one amount, so the maps import writes the price for one member. A rest point field that multiplies the cost by the active party's size (or a `cost_per_member`) would match.
+61. (Game, sample) **The keeper's voice per shop and inn.** The cartridge has two voices for inns, two for shops and a third for the Naura cake shop and the Bayamare gift store, each shop's welcome naming its store word (TEXT.md, "Shop and inn keepers"; which shop uses which is `extras.json` `keepers`). The area format has no field for it, so a front end can use the first voice's keys (`ui.inn.*`, `ui.shop.*`) everywhere; a shop or rest point field naming its lines' key prefix and store word would select the rest.
+62. (Game, sample) **Party talk only from the Talk command.** Ambient party talk (FLD-073, the profile's `ambientTalk`, on by default) plays a set by itself on entering an area; the original plays the Talk messages only from its TALK command. A `game.json` default for ambient talk (off for this game) would match; the player can turn it off in the profile meanwhile.
+63. (Sample) **Cues the dialogue names.** The sample's `--check-assets` reports `sfx_another_gate`, `sfx_spaceship_radar` and `sfx_surprise` as unknown cues ("not an id the game or the sample plays as cue"): the dialogue's sound tags play them (the tag table in TEXT.md, `{sound:n}`), so they are cues. The check should count cues the dialogue tag table names as played.
+64. (Game) **No cap on the encounter counter.** `RunRandomBattles` has no step at which a battle is forced; the zones roll `step_chance` but keep `max_steps` 72 from the earlier counter model, so the remake forces a battle after 72 steps without one (MAPS.md, "The encounter rate"). The engine's coming `random` zone fields replace the counter; the import adopts them once the engine publishes their names.
 
 #### Evidence for 31 and 33
 

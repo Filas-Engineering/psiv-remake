@@ -40,6 +40,8 @@ LEVEL_TABLE_POINTERS = 0x4074
 BOSS_FORMATION_DATA = 0x284F7C
 ENEMY_NAMES = 0x280D42
 ITEM_NAMES = 0x2AAFB4
+# InventoryDescriptions: the text the shop prints for the item under its cursor, one per inventory id from 1.
+ITEM_DESCRIPTIONS = 0x2AC944
 COMBO_NAMES = 0x28554B
 TECH_COUNT = 40
 ITEM_COUNT = 160
@@ -281,6 +283,15 @@ class Rom:
 	def long(self, offset):
 		return self.word(offset) << 16 | self.word(offset + 2)
 
+	def descriptions(self, offset, count, charset):
+		"""Texts ended by $FF in the dialogue charset, $FC a new line."""
+		texts = []
+		for _ in range(count):
+			end = self.data.index(0xFF, offset)
+			texts.append("".join("\n" if b == 0xFC else charset.get(b, "") for b in self.data[offset:end]))
+			offset = end + 1
+		return texts
+
 	def names(self, offset, count):
 		"""Names ended by $FE or $FF, decoded with the window font."""
 		names = []
@@ -373,7 +384,9 @@ def load_source(dump_dir, rom_path):
 	regular = [parse_formation(slot["raw"]) for bank in ("bank1", "bank2", "bank3", "bank4")
 		for slot in formations["slots_by_bank"][bank]]
 	techs = json.loads((dump / "techniques.json").read_text())
+	charset = {int(code.lstrip("$"), 16): ch for code, ch in json.loads((dump / "charset.json").read_text())["by_code"].items()}
 	return {
+		"item_descriptions": rom.descriptions(ITEM_DESCRIPTIONS, ITEM_COUNT, charset),
 		"enemies": [parse_enemy(r) for r in rom.rows(ENEMY_DATA, ENEMY_COUNT, 48)],
 		"enemy_names": [BOSS_NAMES.get(i, name) for i, name in enumerate(enemy_names[:ENEMY_COUNT])],
 		"enemy_skills": [parse_ability_row(r) for r in rom.rows(ENEMY_SKILL_DATA, ENEMY_SKILL_COUNT, 8)],
@@ -1200,8 +1213,9 @@ def replace_ids_in_script(text):
 	return "\n".join(lines)
 
 
-def write_game(core, out, placeholder, join_levels, prices):
-	"""The placeholder game data with its core references pointed at the imported data."""
+def write_game(core, out, placeholder, join_levels, prices, descriptions):
+	"""The placeholder game data with its core references pointed at the imported data, and the cartridge's
+	item and equipment descriptions in the English table."""
 	if out.exists():
 		shutil.rmtree(out)
 	shutil.copytree(placeholder, out)
@@ -1215,6 +1229,8 @@ def write_game(core, out, placeholder, join_levels, prices):
 		table = json.loads(path.read_text(encoding="utf-8"))
 		table["text"] = {k: v for k, v in table["text"].items() if not k.startswith(("desc.", "name."))}
 		table["text"].update({f"name.element.{k}": v for k, v in {**BUILT_IN_ELEMENTS, **PROPERTY_NAMES}.items()})
+		if path.stem == "en":
+			table["text"].update(descriptions)
 		write_json(path, table)
 	game = json.loads((out / "game.json").read_text(encoding="utf-8"))
 	game["core_data"] = "../core"
@@ -1245,7 +1261,12 @@ def main():
 	priced = {i["id"] for i in core["items.json"]["items"]} | {e["id"] for e in core["equipment.json"]["equipment"]}
 	prices = {item_id: item["price"] for item, item_id in zip(src["items"], unique_ids(src["item_names"]))
 		if item_id in priced and item["price"]}
-	write_game(core, out / "game", Path(args.placeholder_game), join_levels, prices)
+	kinds = {i["id"]: "item" for i in core["items.json"]["items"]}
+	kinds.update({e["id"]: "equipment" for e in core["equipment.json"]["equipment"]})
+	descriptions = {f"desc.{kinds[item_id]}.{item_id}": text
+		for text, item_id in zip(src["item_descriptions"], unique_ids(src["item_names"])) if item_id in kinds and text.strip()}
+	write_game(core, out / "game", Path(args.placeholder_game), join_levels, prices, descriptions)
+	print(f"descriptions: {len(descriptions)} items and equipment")
 	print(f"wrote {out / 'core'} and {out / 'game'}")
 	print(f"no remake effect, left out: {', '.join(converter.dropped)}")
 	for note, count in sorted(converter.notes.items()):
