@@ -382,6 +382,9 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 
 	# pass 1: every run of presses long enough, to learn which of them press. A walk into a random battle is not
 	# harmless past its end, so each one is cut to its length and the pass played again, one at a time.
+	if not reparse:
+		for old in (out / "shots").rglob("*.remake.png"):       # a headless run must not read an earlier window run's shots
+			old.unlink()
 	enc, events, markers, shots = {}, [], {"end": 0}, {}
 	for _ in range(0 if reparse else 6):
 		first = Build(sc, orig, None, areas, enc)
@@ -454,10 +457,10 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 		order.append(mark)
 	total = markers.get("end", max((e["f"] for e in events), default=0))
 	head = (out / "remake.log").read_text(errors="replace")[:4000]
-	crash = re.search(r"Unhandled exception\. (.{0,220})", head)
+	crash = re.search(r"Unhandled exception\. (.{0,220})|(Could not execute[^\n]{0,120})", head)
 	result = {"side": "remake", "scenario": sc.name, "fps": 1000 / FRAME_MS, "frames": total, "events": events, "marks": marks,
 		"marks_order": order, "markers": markers, "reached_end": "end" in markers,
-		"crash": crash.group(1).split("\n")[0] if crash else None}
+		"crash": (crash.group(1) or crash.group(2)).split("\n")[0] if crash else None}
 	(out / "remake.json").write_text(json.dumps(result))
 	print(f"{sc.name}: {total} frames, {len(events)} events, {len(marks)} marks, end reached: {'end' in markers} -> {out / 'remake.json'}")
 	return result

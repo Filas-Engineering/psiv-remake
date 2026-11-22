@@ -553,21 +553,26 @@ class Compare:
 				self.add("walk.followers", where, "Followers trail at another distance", f"{gap_a} px behind", f"{[round(g) for g in gap_b]} px behind")
 
 	def people(self, where, a0, a1, b0, b1):
+		"""Who walks about while the party stands. The original only moves the people on screen, so the remake's are
+		split by whether they are in view of the leader; how many move in a given half minute is chance on both sides."""
 		def stats(tracks):
 			out = {}
 			for k, v in tracks.items():
-				cells = {(x, y) for _, x, y in v}
-				if len(cells) > 1:
+				if len({(x, y) for _, x, y in v}) > 1:
 					xs, ys = [x for _, x, _ in v], [y for _, _, y in v]
 					out[k] = f"x {min(xs):.0f}..{max(xs):.0f}, y {min(ys):.0f}..{max(ys):.0f}"
 			return out
 		ta = {k: v for k, v in self.o.actor_tracks(a0, a1).items() if k >= 5}
 		tb = {k: v for k, v in self.r.actor_tracks(b0, b1).items() if not str(k).isalpha()}
-		ma, mb = stats(ta), stats(tb)
-		if len(ma) != len(mb):
-			seconds = (a1 - a0) * self.o.ms / 1000
-			self.add("npc.moving", where, "People walk about in the original and stand still in the remake" if ma and not mb else "Another number of people walk about",
-				f"{len(ma)} move in {seconds:.0f} s (pixels): {ma}", f"{len(mb)} move: {mb}")
+		lead = next(((x, y) for f, x, y in reversed(self.r.leader_track(0, b1))), None)
+		in_view = {k: v for k, v in tb.items() if lead is None or (abs(v[0][1] - lead[0]) <= 176 and abs(v[0][2] - lead[1]) <= 128)}
+		ma, mb, far = stats(ta), stats(in_view), stats({k: v for k, v in tb.items() if k not in in_view})
+		seconds = (a1 - a0) * self.o.ms / 1000
+		if bool(ma) != bool(mb):
+			self.add("npc.moving", where, "People walk about in the original and stand still in the remake" if ma else "People walk about in the remake and stand still in the original",
+				f"{len(ma)} move in {seconds:.0f} s (pixels): {ma}", f"{len(mb)} in view move: {mb}")
+		if far:
+			self.add("npc.offscreen", where, "People out of view walk in the remake; the original only moves those on screen", "none move out of view", f"{len(far)} move out of view: {far}")
 
 	def scene_followers(self):
 		"""In each area both runs pass through: do the party members behind the leader move when the leader does?"""
@@ -686,7 +691,7 @@ class Compare:
 		for name in dict.fromkeys(e["v"][0] for e in self.o.of("watch")):
 			a0, a1 = self.o.watch(name)
 			moved = len({(x, y) for _, x, y in self.o.leader_track(a0, a1)}) > 2
-			ids += [self.ident(k, name) for k in (("walk.speed", "walk.followers", "timing.input") if moved else ("npc.moving",))]
+			ids += [self.ident(k, name) for k in (("walk.speed", "walk.followers", "timing.input") if moved else ("npc.moving", "npc.offscreen"))]
 		ids += [self.ident(k, "all") for k in ("order.areas", "order.music", "order.party", "notices")]
 		ids += [self.ident("sfx", "counts"), self.ident("timing", "scenes")]
 		if self.o.pages():

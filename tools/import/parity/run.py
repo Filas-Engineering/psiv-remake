@@ -42,7 +42,7 @@ def main():
 	ap.add_argument("--snap", help="the snapshot directory to play (default: OUT/snap)")
 	ap.add_argument("--no-report", action="store_true")
 	args = ap.parse_args()
-	out = Path(args.out)
+	out = Path(args.out).resolve()
 	snap = Path(args.snap) if args.snap else out / "snap"
 	if args.snapshot or not snap.exists():
 		snapshot(snap)

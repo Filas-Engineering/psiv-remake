@@ -18,7 +18,7 @@ Written under OUT (default source-material/import/parity):
     baseline.json   {"labels": {LABEL or LABEL+window: {"passing": [ids], "failing": {id: {...}}}}}; written only with --accept
 
 Exit status: 1 when a check that passes in the baseline no longer does (it fails, or was not made), 2 when a scenario
-could not be played, else 0. With no baseline for the label nothing is compared; `--accept` writes one.
+could not be played, else 0. With no baseline for the label nothing is compared; `--accept` writes one, and only from a run in which every scenario played to its end.
 A check's id is SCENARIO/CHECK/KEY, the key a checkpoint's or a stretch's name: the same difference has the same id
 on every run. Owners and severities come from the rules of causes.py.
 """
@@ -60,8 +60,9 @@ def snapshot(build: Path, data: Path, assets: Path, snap: Path) -> dict:
 		"data": str(data), "data_written": time.strftime("%Y-%m-%d %H:%M", time.localtime((data / "game.json").stat().st_mtime))}
 
 
-def play(name: str, base: Path, window: bool) -> tuple[str, int, str]:
-	cmd = [sys.executable, "-I", str(HERE / "run.py"), name, "--out", str(base), "--snap", str(base / "snap"), "--no-report"] + (["--window"] if window else [])
+def play(name: str, base: Path, window: bool, compare_only: bool = False) -> tuple[str, int, str]:
+	cmd = [sys.executable, "-I", str(HERE / "run.py"), name, "--out", str(base), "--snap", str(base / "snap"), "--no-report"]
+	cmd += ["--compare-only"] if compare_only else ["--window"] if window else []
 	done = subprocess.run(cmd, capture_output=True, text=True)
 	(base / "runs").mkdir(parents=True, exist_ok=True)
 	(base / "runs" / f"{name}.gate.log").write_text(done.stdout + done.stderr)
@@ -81,8 +82,9 @@ def main():
 	ap.add_argument("--jobs", type=int, default=4)
 	ap.add_argument("--accept", action="store_true", help="write this run as the label's baseline")
 	ap.add_argument("--keep-snapshot", action="store_true", help="play the label's snapshot as it is")
+	ap.add_argument("--compare-only", action="store_true", help="play nothing: compare the label's last runs again (after a change to the checks)")
 	args = ap.parse_args()
-	out, build = Path(args.out), Path(args.build).resolve()
+	out, build = Path(args.out).resolve(), Path(args.build).resolve()
 	label = args.label or (build.name if build != ROOT else "import")
 	line = label + ("+window" if args.window else "")       # checkpoints read pixels with screenshots and probes without: two baselines
 	base = out / "builds" / label
@@ -94,7 +96,7 @@ def main():
 	names = args.scenarios or sorted(p.stem for p in (HERE / "scenarios").glob("*.txt"))
 	started = time.time()
 	with ThreadPoolExecutor(max_workers=2 if args.window else args.jobs) as pool:
-		played = list(pool.map(lambda n: play(n, base, args.window), names))
+		played = list(pool.map(lambda n: play(n, base, args.window, args.compare_only), names))
 	scenarios, checks = {}, {}
 	for name, rc, _ in played:
 		path = base / "runs" / name / "checks.json"
@@ -129,7 +131,12 @@ def main():
 		fixed = sorted(i for i in old["failing"] if i in passing)
 		new = sorted(i for i in failing if i not in old["failing"] and i not in old["passing"])
 	errors = sorted(n for n, s in scenarios.items() if s["status"] == "error")
-	if args.accept and not errors and not partial:
+	# a baseline is only taken from a run in which every scenario played to its end
+	broken = errors + sorted(n for n, s in scenarios.items() if s["status"] == "played" and (s.get("crash") or not s.get("reached_end")))
+	accepted = args.accept and not broken and not partial
+	if args.accept and not accepted:
+		print(f"gate: not accepted as a baseline: {'a partial run' if partial else 'did not play to the end: ' + ', '.join(broken)}", file=sys.stderr)
+	if accepted:
 		store["labels"][line] = {"accepted": results["generated"], "build": info, "passing": passing, "failing": failing}
 		path.write_text(json.dumps(store, indent="\t"))
 
@@ -163,8 +170,8 @@ def main():
 	(out / ("SUMMARY.md" if not partial else "SUMMARY.partial.md")).write_text("\n".join(L) + "\n")
 	print("\n".join(L[:14]))
 	print(f"gate: {len(passing)} pass, {len(failing)} fail, {len(lost)} no longer passing, {len(fixed)} fixed, {len(new)} new" +
-		("; baseline written" if args.accept and not errors and not partial else ""))
-	if lost and not args.accept:
+		("; baseline written" if accepted else ""))
+	if lost and not accepted:
 		sys.exit(1)
 	if errors:
 		sys.exit(2)
