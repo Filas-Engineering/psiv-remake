@@ -108,6 +108,7 @@ HOOK_ACTOR_AT = "actor_at"
 POINT_KEEPER = "keeper"
 POINT_VOICE = "voice"
 SHOP_KIND = "kind"
+POINT_NAME = "name"
 REST_PER_MEMBER = "per_member"
 # A keeper behind its counter could be its talk point's actor on its own cell (actor_at), but any solid actor in the
 # data makes every walk's path search ask for the actors at each cell (Session::canEnter), which slows game_cli's
@@ -115,7 +116,9 @@ REST_PER_MEMBER = "per_member"
 KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
 EXIT_CLOSED_TILE = "closed_tile"
-FIELD_STATUS = "field_status"
+EXIT_FIRES = "fires"
+FIELD_POISON, FIELD_PARALYSIS = "field_poison", "field_paralysis"
+ARRIVAL_FROM = "arrival_from"
 # Arrivals land on the door cell they came through, as in the original (the engine's arrival does not fire the exit it
 # lands on, and the data check walks out from such a way in, R150). PSIV_IMPORT_SPAWN_OFF_DOOR=1 moves them to the
 # floor beside, as before.
@@ -320,6 +323,29 @@ def place_name_escapipes(asm: list[str], map_ids: dict[str, int]) -> dict[int, i
 		name, byte = values[k].removeprefix("MapID_"), asm_number(values[k + 3])
 		if name in map_ids and byte >= 0x80 and byte != 0xFE:
 			out.setdefault(map_ids[name], byte & 0x7F)
+	return out
+
+
+def place_name_pairs(asm: list[str], map_ids: dict[str, int]) -> dict[int, list[tuple[int, int]]]:
+	"""FieldRoutine_PlaceName's table by map: (the map the party comes from, byte 5: a town index under $80, else the
+	Escapipe index with bit 7 or $FE)."""
+	start = next(i for i, line in enumerate(asm) if line.startswith("FieldRoutine_PlaceName:"))
+	label = next(m.group(1) for line in asm[start:start + 12] if (m := re.search(r"lea\s+\((\w+)\)\.l,\s*a0", line)))
+	table = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+	values = []
+	for line in asm[table + 1:]:
+		if re.match(r"^\w+:", line):
+			break
+		m = re.match(r"\s*dc\.[wb]\s+(\S+)", line)
+		if m:
+			values.append(m.group(1))
+	out: dict[int, list[tuple[int, int]]] = {}
+	for k in range(0, len(values) - 3, 4):
+		if values[k] == "$FFFF":
+			break
+		name, prev = values[k].removeprefix("MapID_"), values[k + 1].removeprefix("MapID_")
+		if name in map_ids and prev in map_ids:
+			out.setdefault(map_ids[name], []).append((map_ids[prev], asm_number(values[k + 3])))
 	return out
 
 
@@ -603,7 +629,11 @@ class Area:
 		self.exit_fields: dict[tuple[int, int], dict] = {}
 		self.conveyors: list[dict] = []
 		self.platforms: list[dict] = []
-		self.reset_flags: list[str] = []  # flags that clear whenever the party enters an area (game.json reset "area")
+		self.reset_flags: list[str] = []
+		self.name_from: set[int] = set()  # map ids FieldRoutine_PlaceName names this map on arrival from
+		self.registers_from: set[int] = set()  # map ids an arrival from registers this town (TownFlags_Set)
+		self.notice_from: list[str] | None = None  # area ids, filled once every area is known
+		self.register_from: list[str] | None = None  # flags that clear whenever the party enters an area (game.json reset "area")
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
 		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
@@ -1394,8 +1424,11 @@ def main() -> int:
 	# FieldRoutine_PlaceName shows the name window on arrival at these maps (from the map its table pairs with each);
 	# elsewhere the original names nothing.
 	named = place_name_maps(asm, map_ids)
+	pairs = place_name_pairs(asm, map_ids)
 	for a in areas.values():
 		a.named = a.map_id in named
+		a.name_from = {prev for prev, _ in pairs.get(a.map_id, [])}
+		a.registers_from = {prev for prev, byte in pairs.get(a.map_id, []) if byte < 0x80}
 	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index). A dungeon whose header names
 	# none keeps the index FieldRoutine_PlaceName set at its way in (the Valley Maze, the Passageway): the entrance's
 	# own entry, else the one of the headerless dungeon maps it is reached through.
@@ -1706,9 +1739,6 @@ def main() -> int:
 					e["cells"] = [c for c in e["all_cells"] if c in reached]
 
 	prune_exits()
-	walk_out_of_doors(areas, steps, report)
-	# The exit cells the moved arrivals no longer reach (a stairs block's far row) are dropped.
-	prune_exits()
 	ins = entrances()
 	redirects: list = []
 	for a in areas.values():
@@ -1723,6 +1753,10 @@ def main() -> int:
 					continue
 				used.add(c)
 				a.exits.append({"at": list(c), "to": e["to"].id, "marker": marker_name(e["target"])})
+				if e in a.edge_exits:
+					# Map_Transition_Data_1 (MapTransTile_Normal) fires on any step; a door (MapTransTile_MapChange) only
+					# on a step from a cell that is no door, the game.json default (R161).
+					a.exits[-1][EXIT_FIRES] = "always"
 		for e in a.edge_exits:
 			if not e["cells"] and e["all_cells"]:
 				report["dropped"].append(f"{a.id} edge exit to {e['to'].id}: none of its {len(e['all_cells'])} cells can be walked to")
@@ -1919,6 +1953,21 @@ def main() -> int:
 			if e["to"] not in listed:
 				report["dropped"].append(f"{a.id} exit at {e['at']} to {e['to']}: that map is unlisted")
 		a.exits = kept
+	# The place name table's previous maps as areas: a spaceship flight backdrop (unlisted) is the flight from any port.
+	port_areas = sorted(a.id for a in ordered if a.ports)
+	for a in ordered:
+		def as_areas(maps):
+			out = set()
+			for m in maps:
+				prev = areas.get(m)
+				if prev is None:
+					continue
+				out |= set(port_areas) if prev.name in UNLISTED else {prev.id}
+			return sorted(out & listed)
+		if a.named:
+			a.notice_from = as_areas(a.name_from)
+		if a.arrival:
+			a.register_from = as_areas(a.registers_from)
 	names = {}
 	extras = {}
 	hooks = {}
@@ -2193,56 +2242,6 @@ def conveyor_belts(asm: list[str], rom: "Rom", areas: dict, flags: dict, map_ids
 			report["conveyors"].append(f"{a.id}: {len(cells)} cells {direction}" + (f", reversed by {flag}" if flag else ""))
 
 
-def walk_out_of_doors(areas: dict, steps: dict, report: dict) -> None:
-	"""An arrival on a door's cell must lead somewhere without stepping on another exit cell: the original's exit check
-	fires on entering a door's chunk, so the party walks from the cell it lands on across the rest of a 2x2 stairs
-	block; here a step onto another exit cell leaves. When the cell it lands on reaches no other way out of the area
-	(Tonoe basement B2's stairs, landing on their south row over a dead end), it lands on the cell of the same door
-	that does, else on the floor beside the door as before."""
-	report["spawn_walk_out"] = []
-	for a in areas.values():
-		for e in a.door_exits + a.edge_exits:
-			dest, target = e["to"], e.get("target")
-			if target is None:
-				continue
-			final = {c: d["to"].id for d in dest.door_exits + dest.edge_exits for c in d["cells"]}
-			if target not in final:
-				continue
-			blocked = set(final) | dest.solids()
-			size = dest.regions(blocked)
-			largest = max(size.values(), default=0)
-
-			def onward(start):
-				"""Whether the party, from start, reaches the area's largest stretch of floor or another way out without
-				stepping on an exit cell; and start's door (its exit cells with the same destination)."""
-				seen, queue = {start}, deque([start])
-				while queue:
-					c = queue.popleft()
-					for n in neighbours(c):
-						if n not in seen and dest.floor(n) and n not in blocked:
-							seen.add(n)
-							queue.append(n)
-				door, queue = {start}, deque([start])
-				while queue:
-					c = queue.popleft()
-					for n in neighbours(c):
-						if n in final and final[n] == final[start] and n not in door:
-							door.add(n)
-							queue.append(n)
-				leads = any(size.get(c, 0) == largest for c in seen if c != start) or any(
-					n in final and n not in door for c in seen for n in neighbours(c))
-				return leads, door
-			ok, door = onward(target)
-			if ok:
-				continue
-			better = next((c for c in sorted(door, key=lambda c: abs(c[0] - target[0]) + abs(c[1] - target[1])) if c != target and onward(c)[0]), None)
-			if better is None:
-				better = dest.landing_beside(target, set(final), steps.get(e["facing"], (0, 1)))
-			if better is not None:
-				report["spawn_walk_out"].append(f"{e['where']}: lands on {list(better)} in {dest.id}; from {list(target)} neither the area's floor nor another way out is reached without stepping on an exit")
-				e["target"] = better
-
-
 def area_json(a: Area) -> dict:
 	area: dict = {"id": a.id, "kind": a.kind, "encounter_mode": "random"}
 	if a.region:
@@ -2253,10 +2252,18 @@ def area_json(a: Area) -> dict:
 		area[DUNGEON_EXIT] = a.dungeon_exit
 	if not a.named:
 		area[AREA_ARRIVE_NOTICE] = False
+	elif a.notice_from is not None:
+		# FieldRoutine_PlaceName names the map only on arrival from the maps its table pairs it with (R162).
+		area[AREA_ARRIVE_NOTICE] = [{"from": a.notice_from, "notice": True}, {"notice": False}] if a.notice_from else False
+	if a.arrival and a.register_from is not None:
+		# TownFlags_Set: the town joins the Telepipe and Ryuka list only on those arrivals (R162).
+		if a.register_from:
+			area[ARRIVAL_FROM] = a.register_from
 	if a.record.get("field_poison"):
-		# The header's Field_Poison_Flag: poison costs HP as the party walks (loc_578FE); R141 also wears paralysis off
-		# here, which the original does on every map.
-		area[FIELD_STATUS] = True
+		# The header's Field_Poison_Flag: poison costs HP as the party walks (loc_578FE, R163).
+		area[FIELD_POISON] = True
+	# Paralysis wears off by steps on every map (loc_57944 tests no flag).
+	area[FIELD_PARALYSIS] = True
 	area["map"] = ["".join(r) for r in a.rows]
 	area["markers"] = {k: list(v) for k, v in a.markers.items()}
 	for e in a.exits:
@@ -2264,6 +2271,11 @@ def area_json(a: Area) -> dict:
 		if gate:
 			e[gate[0]] = gate[1]
 		e.update(a.exit_fields.get(tuple(e["at"]), {}))
+	for point in a.shops:
+		# A display name the host shows (R165): the shop kind's words; the inn's title.
+		point.setdefault(POINT_NAME, f"ui.shop_kind.{point.get(SHOP_KIND, 'general')}")
+	for point in a.rests:
+		point.setdefault(POINT_NAME, "ui.inn.title")
 	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes), (CONVEYORS, a.conveyors), (PLATFORMS, a.platforms)):
 		if items:
 			area[key] = items

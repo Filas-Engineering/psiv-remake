@@ -52,8 +52,9 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `AREA_ARRIVE_NOTICE` | `arrive_notice` (false) | areas `FieldRoutine_PlaceName`'s table does not name |
 | `EXIT_CLOSED_TILE` | `closed_tile` (`normal`) | shut doors and the world maps' doors while their flags do not hold |
 | `OPEN_DOORS`, `STORY_DOORS`, `SLIDING_DOOR_EVENTS`, `DOOR_FLAG` | `PSIV_IMPORT_OPEN_DOORS=1`; table; `$13`, 3, 4; `import.door.{area}.{k}` | the doors the static layout keeps shut: exits closed on the door's cells with the talk point on them (R145); with `AREA_RESET_FLAGS` (off until the sample reads flag objects) the sliding doors' flags in `game_areas.json` `reset_flags`, which `build_all.py` writes as `flags` entries with `FLAG_RESET` (`reset` `area`, R146); off, a load hook `doors_shut` per area clears them |
-| `SPAWN_ON_DOOR` | on (`PSIV_IMPORT_SPAWN_OFF_DOOR=1` turns it off) | arrivals on the door cell they came through (R150) |
-| `FIELD_STATUS` | `field_status` | the maps whose header sets `Field_Poison_Flag` (R141) |
+| `SPAWN_ON_DOOR` | on (`PSIV_IMPORT_SPAWN_OFF_DOOR=1` turns it off) | arrivals on the door cell they came through (R150), walked off across the door's other cells (`exit_fires` `from_floor`) |
+| `FIELD_POISON`, `FIELD_PARALYSIS` | `field_poison`, `field_paralysis` | poison on the maps whose header sets `Field_Poison_Flag`, paralysis wearing off on every map (R163) |
+| `EXIT_FIRES`, `ARRIVAL_FROM`, `POINT_NAME` | `fires` `always` on edge exits; `arrival_from`; shop and rest point `name` | the original's two exit checks (R161), the town register by previous map (R162), display names (`ui.shop_kind.*`, `ui.inn.title`, R165) |
 | `PLATFORMS`, `PLATFORM_STEP_MS`, `PLATFORM_PAUSE_MS` | `platforms`, 133, 1000 | the six moving platforms, `triggered` (R129) |
 | `WANDER_STAND`, `WANDER_AXIS`, `ACTOR_PATROL`, `--motion` | `stand_percent`, `axis`, `patrol`; `source-material/import/motion/motion.json` | walkers and courses from the field motion decode (R126, R127) |
 | `GATE_GUARDS` | Piata: object `$4C`, `EventFlag_PrincipalConfession` | talk points on the gate cells between the two guards |
@@ -66,7 +67,7 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `STEP_MS` | 133.5 | every area's `step_ms` |
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
-| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; `item_cap` 40 (the original's bag is 40 slots of one item each; a cap on the total needs the engine), `manual_slots` 3 (the original's 3 files); template values kept: `autosave_slots` 3 (the engine needs 1 to 9; the original has no autosave), `machine_step_heal` 1 (not traced), `round_ms` 4000 (headless play time only) |
+| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; `bag_slots` 40 and `bag_stacking` `single` (the original's 40 slots of one item each; `item_cap` 40), `manual_slots` 3 and `autosave` false (3 files, no autosave), `exit_fires` `from_floor`, `followers_arrive` `behind`, `arrive_notice` `always` (the areas decide), `machine_step_heal` 1 and `machine_step_heal_fallen` `off` (`loc_5797E`: Demi and Wren regain 1 HP a step); kept from the template: `round_ms` 4000 (headless play time only), `autosave_slots` 3 (unused with autosave off), `money_cap` 999999 |
 | engine keys | every `game.*` and `ui.*` key of `game/data/text/en.json` | the merged table; the build fails when one is missing |
 | `STAFF_ROLL_MUSIC` | `music.staff_roll` | `game.json` `credits.staff_roll.music` |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |

@@ -51,9 +51,9 @@ GAME_RULES = {
 	# Interaction_ChkObjects takes the object ahead of the leader; counters are marked in the areas (convert_maps.py).
 	"interact": "faced",
 	"interact_across": False,
-	# FieldRoutine_PlaceName names a map the party walks into from the map its table pairs it with; the maps import
-	# turns the notice off in the areas the table does not name.
-	"arrive_notice": "walked",
+	# FieldRoutine_PlaceName names a map on arrival from the maps its table pairs it with, however the party came
+	# (a script's warp too): each area's `arrive_notice` list decides (convert_maps.py, R162).
+	"arrive_notice": "always",
 	"step_timing": "exact",
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,
@@ -67,6 +67,18 @@ GAME_RULES = {
 	# a cap on the bag's total waits for the engine. The original saves to 3 files (no autosave, which the engine keeps).
 	"item_cap": 40,
 	"manual_slots": 3,
+	# Inventory: 40 slots of one item each (R166); no autosave in the original.
+	"bag_slots": 40,
+	"bag_stacking": "single",
+	"autosave": False,
+	# MapTransTile_MapChange: a door takes the leader only on a step from a cell that is no door (R161); the maps
+	# import marks the edge exits `always`.
+	"exit_fires": "from_floor",
+	# Map_Start_Char_Align: the members stand a cell behind the leader after a door (R164).
+	"followers_arrive": "behind",
+	# loc_5797E: Demi and Wren regain 1 HP a step; a fallen one keeps its death bit.
+	"machine_step_heal": 1,
+	"machine_step_heal_fallen": "off",
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
 VICTORY_MUSIC = "music.winners"
