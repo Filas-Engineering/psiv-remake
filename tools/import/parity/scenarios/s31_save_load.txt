@@ -83,18 +83,32 @@ setup:
 	cmd face north
 	wait 4
 	press Enter
-	wait 30
+	wait 94
 	press Enter
-	wait 20
+	wait 63
+	press Enter
+	wait 63
+	press Enter
+	wait 63
+	press Enter
+	wait 63
+	press Enter
+	wait 125
+	press X
+	wait 94
+	press X
+	wait 125
+	press X
+	wait 125
+	press Enter
+	wait 63
 	pressuntil X Field 600
 	wait 10
 end
 mark before_save
 o: tap S
-r: press M
+r: press S
 wait 40
-r: press Right 3
-r: wait 10
 tap C
 wait 60
 mark save_slots
@@ -102,10 +116,8 @@ tap C
 wait 90
 mark saved
 o: clear 2000 60
-r: press X
-r: wait 30
-r: press X
-r: wait 30
+r: pressuntil X Field 300
+r: wait 20
 mark after_save
 reset_title
 mark title_menu

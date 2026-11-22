@@ -54,6 +54,7 @@ mark e06_dorm
 goto 45 32
 settle
 mark e07_dorm_to_piata
+goto 22 25
 goto 42 27
 settle
 mark e08_house1
@@ -122,6 +123,8 @@ mark e26_inn_three
 goto 41 38
 settle
 mark e27_inn_to_piata_three
+goto 26 41
+goto 44 41
 goto 46 37
 settle
 mark e28_house2_three

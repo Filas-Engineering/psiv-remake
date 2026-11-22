@@ -150,9 +150,7 @@ wait 60
 mark defeated
 wait 400
 mark after_defeat
-r: press Enter
 wait 300
 mark later
-r: press Enter
 wait 300
 mark much_later

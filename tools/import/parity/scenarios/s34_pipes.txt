@@ -37,44 +37,39 @@ give_item 85 escapipe
 give_item 84 telepipe
 wait 20
 mark given
-o: tap A
-r: press M
+tap A
 wait 40
-o: tap C
-r: press Right
-r: wait 20
-r: press Enter
+o: tap C                   # into ITEM: the remake's menu opens inside its item list, the original's on its seven entries
 wait 40
 mark item_list
 tap C
 wait 40
-o: tap C                   # USE (the remake uses an item at once)
-o: wait 60
+tap C                      # USE
+wait 60
 mark escapipe_refused
-o: tap C
-o: wait 40
+tap C
+wait 40
 tap B 3
 wait 40
+r: pressuntil X Field 200
+r: wait 10
 mark menu_closed
-o: tap A
-r: press M
+tap A
 wait 40
-o: tap C
-r: press Right
-r: wait 20
-r: press Enter
+o: tap C                   # into ITEM: the remake's menu opens inside its item list, the original's on its seven entries
 wait 40
 tap D
 wait 20
 tap C
 wait 60
-o: tap C
-o: wait 60
+tap C                      # USE
+wait 60
 mark telepipe_places
 tap C
 wait 60
 mark telepipe_chosen
-o: until r16 EF00 == 0008 max 900 keys C every 30     # the message read through, then the map loads
+clear 900 60               # the message read through, then the map loads
+r: pressuntil X Field 300  # (a menu still up if the trip did not start)
 settle
 wait 60
 mark telepipe_arrival
@@ -83,21 +78,18 @@ mark after_arrival
 warp_to academy_basement 48 11
 settle
 mark basement
-o: tap A
-r: press M
+tap A
 wait 40
-o: tap C
-r: press Right
-r: wait 20
-r: press Enter
+o: tap C                   # into ITEM: the remake's menu opens inside its item list, the original's on its seven entries
 wait 40
 mark item_list_basement
 tap C
 wait 40
-o: tap C
-o: wait 60
+tap C
+wait 60
 mark escapipe_used
-o: until r16 EF00 == 0008 max 900 keys C every 30
+clear 900 60               # the original leaves at once; the remake asks `Leave the dungeon?` first, which the same confirms answer
+r: pressuntil X Field 300
 settle
 wait 60
 mark escapipe_arrival

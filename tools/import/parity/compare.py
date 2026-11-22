@@ -226,8 +226,13 @@ class Compare:
 			# the sample's arrival banner is the area's name
 			place = norm((b.get("area") or "").replace("_", " "))
 			only_b = [y + " [area banner]" if place and len(norm(y)) > 3 and place.startswith(norm(y)) else y for y in only_b]
-			self.notices += [y for y in only_b if NOTICE.search(y)]
-			only_b = [y for y in only_b if not NOTICE.search(y)]
+			# the sample's notices wrap and are cut with dots in their box: a line that is a piece of one the session sent is a notice
+			said = self.said()
+			def notice(y):
+				piece = norm(y.rstrip(".… "))
+				return bool(NOTICE.search(y)) or (len(piece) >= 4 and piece in said)
+			self.notices += [y for y in only_b if notice(y)]
+			only_b = [y for y in only_b if not notice(y)]
 			if only_a or only_b:
 				self.add("mark.text", where, "Different text on screen", only_a or "(all of the original's is there)", only_b or "(nothing more)")
 			if "windows" in b:
@@ -269,6 +274,11 @@ class Compare:
 				self.npcs(where, a, b)
 			if b.get("shot") and a.get("shot"):
 				self.shot(where, self.out / a["shot"], self.out / b["shot"], a)
+
+	def said(self) -> str:
+		if not hasattr(self, "_said"):
+			self._said = " | ".join(norm(e["v"]) for e in self.r.of("notice"))
+		return self._said
 
 	def followers(self, where, a, b):
 		lead = a["leader"]["px"]
@@ -361,7 +371,7 @@ class Compare:
 			self.add("order.music", "", "Different music, or music at other moments", " > ".join(ua) or "none", " > ".join(ub) or "none")
 		sa, sb = self.o.sfx(), self.r.sfx(set(ua))
 		off = [cue for cue in sorted(set(sa) | set(sb)) if sa.get(cue, 0) != sb.get(cue, 0)
-			and (not sa.get(cue) or not sb.get(cue) or abs(sa[cue] - sb[cue]) > max(2, 0.3 * sa[cue]))]
+			and abs(sa.get(cue, 0) - sb.get(cue, 0)) > max(1, 0.3 * sa.get(cue, 0)) or (not sa.get(cue) or not sb.get(cue)) and max(sa.get(cue, 0), sb.get(cue, 0)) >= 2]
 		if off:
 			self.add("sfx", ", ".join(off), "Sound effects are heard another number of times", {c: sa.get(c, 0) for c in off}, {c: sb.get(c, 0) for c in off}, key="counts")
 		pa, pb = [e["v"] for e in self.o.of("party") if e["v"] and len(set(e["v"])) == len(e["v"])], [e["v"] for e in self.r.of("party") if e["v"]]
@@ -644,7 +654,9 @@ class Compare:
 		def rng(v):
 			return f"{sorted(v)}" if v else "no hit"
 		rows = [(who, by_a.get(who, []), by_b.get(who, [])) for who in dict.fromkeys(list(by_a) + list(by_b))]
-		bad = [r for r in rows if r[1] and r[2] and abs(statistics.median(r[1]) - statistics.median(r[2])) > max(2, 0.35 * statistics.median(r[1]))]
+		# an enemy's hit depends on whom it picked: only compared over four hits or more on each side
+		bad = [r for r in rows if r[1] and r[2] and (r[0] != "enemy" or min(len(r[1]), len(r[2])) >= 4)
+			and abs(statistics.median(r[1]) - statistics.median(r[2])) > max(2, 0.35 * statistics.median(r[1]))]
 		if bad:
 			self.add("battle.damage", ", ".join(r[0] for r in bad), "A fighter's hits land in another range",
 				"; ".join(f"{who}: {rng(a)}" for who, a, _ in rows), "; ".join(f"{who}: {rng(b)}" for who, _, b in rows), key="battle")
