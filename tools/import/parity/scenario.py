@@ -46,6 +46,21 @@ def snake(name: str) -> str:
 	return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
 
+def extensions() -> tuple[dict, dict]:
+	"""Steps that modules beside this one add: every ext_*.py may define ORIG = {step: f(runner, args)}, played on the
+	original (runner.emu is the observed Emu: r8, r16, w8, run, tap, emit; a RAM write must go through `runner.setup`,
+	which logs it), and REMAKE = {step: f(build, step)}, which appends sample script lines to build.lines."""
+	import importlib
+	import sys
+	orig, remake = {}, {}
+	sys.path.insert(0, str(HERE))
+	for path in sorted(HERE.glob("ext_*.py")):
+		module = importlib.import_module(path.stem)
+		orig.update(getattr(module, "ORIG", {}))
+		remake.update(getattr(module, "REMAKE", {}))
+	return orig, remake
+
+
 @dataclass
 class Step:
 	index: int

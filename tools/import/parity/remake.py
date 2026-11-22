@@ -31,6 +31,7 @@ sys.path.insert(0, str(HERE))
 import scenario  # noqa: E402
 import screen  # noqa: E402
 
+_, EXT = scenario.extensions()
 FRAME_MS = 16
 SCALE = (1000 / 59.9228) / FRAME_MS      # original frames to sample frames
 KEYS = {"U": "Up", "D": "Down", "L": "Left", "R": "Right", "A": "M", "B": "X", "C": "Enter", "S": "Enter"}
@@ -186,8 +187,10 @@ class Build:
 				out.append(f"hold {key} 4" if key else "wait 4")
 				self.actors(area)
 			self.marker(f"watch:{a[0]}:end")
-		elif op == "note":
+		elif op in ("note", "setup"):
 			pass
+		elif op in EXT:
+			EXT[op](self, step)
 		else:
 			raise SystemExit(f"{self.sc.name}:{step.line}: no remake translation for '{step.text}'")
 

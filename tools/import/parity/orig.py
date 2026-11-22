@@ -30,6 +30,7 @@ import psivram  # noqa: E402
 import scenario  # noqa: E402
 import screen  # noqa: E402
 
+EXT, _ = scenario.extensions()
 FPS = 59.9228
 MODES = {0x00: "sega", 0x04: "title", 0x08: "load_map", 0x0C: "field", 0x10: "load_battle", 0x14: "battle"}
 FACING = {0: "south", 4: "north", 8: "east", 0xC: "west"}
@@ -253,8 +254,20 @@ class Runner(capture.Runner):
 					t += 1
 		elif op == "note":
 			e.emit("note", " ".join(a))
+		elif op == "setup":
+			# setup ADDR VALUE [VALUE ...] [# why]: bytes written to 68K RAM to stand in for play that was not captured
+			self.setup(int(a[0], 16), [int(v, 16) for v in a[1:]], "scenario")
+		elif op in EXT:
+			EXT[op](self, a)
 		else:
 			super().do(words)
+
+	def setup(self, addr: int, values: list[int], why: str):
+		"""A logged RAM write (the style of tools/import/verify/battlelog.py): the only way a scenario changes the original."""
+		for i, v in enumerate(values):
+			self.emu.w8(addr + i, v)
+		self.emu.emit("setup", {"addr": f"{addr:04X}", "bytes": [f"{v:02X}" for v in values], "why": why})
+		print(f"  setup ${addr:04X} <- {' '.join(f'{v:02X}' for v in values)} ({why})")
 
 
 def play(name: str, out: Path, rom: Path, disasm: Path, areas: Path):
