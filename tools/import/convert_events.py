@@ -101,12 +101,17 @@ PRESENTATION = {
 # Script commands the engine has announced but not shipped. Each is None until it lands; then the value is the
 # command's template and the converter emits it in place of the NOTE it writes today.
 ENGINE_NEXT = {
-	"face_direction": None,  # Event_UpdateObjFacing: "face {actor} {direction}"
-	"place": None,  # writes of curr_x_pos/curr_y_pos (an object put on a cell at once): "place {actor} {x} 0 {y}"
+	"face_direction": "face {actor} {direction}",  # Event_UpdateObjFacing
+	"place": "place {actor} {x} 0 {y}",  # writes of curr_x_pos/curr_y_pos (an object put on a cell at once)
 	"picture_show": None,  # Panel_Create: "picture show {name}"
 	"picture_hide": None,  # Panel_Destroy, Panel_DestroyAll: "picture clear"
 	"camera_to": None,  # Event_MoveCamera: "camera to {x} 0 {y}"
 }
+# Party commands of the engine (events/FORMAT.md, "Game state"); each is the template the converter writes.
+PARTY_SAVE = "party save"
+PARTY_RESTORE = "party restore"
+PARTY_ORDER = "party order {members}"
+PARTY_REMOVE_SILENT = "party remove {member} silent"
 # Whether the front end draws the dialogue box above a script fade (the sample does from b1a43fb): a scene the
 # original shows over cleared planes is then `fade out 0` held over its lines. False is for a front end that
 # draws the box under the fade: such a scene is a warp to BLANK_AREA when the handler warps before it returns,
@@ -959,6 +964,27 @@ class Translator:
 			bit = 1 << self.names.const.num(self.names.const.resolve(args[0]))
 			st["move_flags"] = st["move_flags"] | bit if op == "bset" else st["move_flags"] & ~bit
 			return
+		if op == "move" and len(args) == 2:
+			# Cutscene_BeforeElsydeonCave and Event_AngerTowerTop copy the lineup to Saved_Char_ID_Mem (a long and the
+			# fifth byte); Cutscene_Elsydeon and Event_AngerTowerExitTop copy it back.
+			if "Saved_Char_ID_Mem_1" in args[1] and re.search(r"Current_Party_Slot(s\b|_1\b)", args[0]):
+				sc.add("cmd", PARTY_SAVE)
+				self.stats["party save"] += 1
+				st["cc"] = None
+				return
+			if "Saved_Char_ID_Mem_5" in args[1]:
+				st["cc"] = None
+				return
+			if "Saved_Char_ID_Mem_1" in args[0] and "Current_Party_Slot" in args[1]:
+				sc.add("cmd", PARTY_RESTORE)
+				st["lineup"] = None
+				st["removed"] = set()
+				self.stats["party restore"] += 1
+				st["cc"] = None
+				return
+			if "Saved_Char_ID_Mem_5" in args[0]:
+				st["cc"] = None
+				return
 		if op == "move" and len(args) == 2 and args[0].startswith("#"):
 			self.store(sc, st, args[0], args[1], ln)
 			st["cc"] = None
@@ -1164,15 +1190,13 @@ class Translator:
 		for k in range(width):
 			if slots[first + k]:
 				self.party_add(sc, st, slots[first + k])
-		# A write that names the leader and the slots after it orders them (Event_AlysFound puts Alys before Chaz):
-		# each later member leaves and joins again, so it follows the leader in the written order.
+		# A write that names the leader and the slots after it orders them (Event_AlysFound puts Alys before Chaz),
+		# without a notice.
 		if first == 1 and width > 1 and slots[1]:
-			for k in range(1, width):
-				char = slots[1 + k]
-				if char and char != slots[1]:
-					sc.add("cmd", f"party remove {char}")
-					sc.add("cmd", f"party add {char}")
-					self.stats["party reorder"] += 1
+			order = [slots[1 + k] for k in range(width) if slots[1 + k]]
+			if len(order) > 1:
+				sc.add("cmd", PARTY_ORDER.format(members=" ".join(order)))
+				self.stats["party reorder"] += 1
 		if first == 1 and st["lineup"] is not None:
 			# Slots are filled from the first: a written lineup ends at its first empty slot, else keeps the rest.
 			written = []
@@ -1188,7 +1212,7 @@ class Translator:
 			for char in CHARACTERS:
 				if char not in here and char not in st.setdefault("removed", set()):
 					st["removed"].add(char)
-					sc.add("cmd", f"party remove {char}")
+					sc.add("cmd", PARTY_REMOVE_SILENT.format(member=char))
 					self.stats["party remove"] += 1
 
 	def take_give(self, sc, verb, value, st=None):

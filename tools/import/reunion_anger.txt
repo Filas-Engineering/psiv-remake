@@ -1,21 +1,14 @@
 # Continues tools/import/df3_elsydeon.txt after the Elsydeon: the party Cutscene_BeforeElsydeonCave sent away
-# comes back (a scaffold until the events format can save and restore the party), the Telepipe to the Dezolis
+# comes back (`party restore` in Cutscene_Elsydeon), the Telepipe to the Dezolis
 # spaceport plays the reunion (Raja and Kyra there, the flight to the Mota spaceport, Hahn, Gryz and Demi), Hahn
 # is picked as the fifth member, and the Landale takes the party to Rykros for the Anger Tower: Chaz alone at the
 # top against the illusion of Alys, Re-Faze's offer refused (Chaz learns Megid), and the party back at the stairs
-# (the same scaffold).
-#
-# Needs the scaffold runner (tools/import/PLAYTHROUGH.md, "Scaffolds"): lines marked `# SCAFFOLD: request NN`
-# stand in for engine commands that have not landed and are to be replaced by them.
+# (`party restore` in Event_AngerTowerExitTop).
 #
 #   cat tools/import/opening.txt ... tools/import/df3_elsydeon.txt tools/import/reunion_anger.txt \
 #       tools/import/edge_ending.txt > RUN.txt
-#   ~/Code/psiv-scaffold-runner/game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
+#   game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
 #       --script RUN.txt --saves EMPTY_DIR
-# Cutscene_Elsydeon puts back the party Cutscene_BeforeElsydeonCave saved (Saved_Char_ID_Mem), in its order.
-dev party add rika  # SCAFFOLD: request 53
-dev party add rune  # SCAFFOLD: request 53
-dev party add wren  # SCAFFOLD: request 53
 # The five rings of the Courage and Strength towers' chests.
 menu
 equip chaz algo_ring
@@ -53,9 +46,5 @@ talk
 choose 1
 # Down the stairs, where Event_AngerTowerExitTop puts back the party Event_AngerTowerTop saved.
 walk 27 39
-dev party add rika  # SCAFFOLD: request 53
-dev party add rune  # SCAFFOLD: request 53
-dev party add wren  # SCAFFOLD: request 53
-dev party add hahn  # SCAFFOLD: request 53
 status
 quests
