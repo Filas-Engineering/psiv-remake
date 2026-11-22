@@ -1015,15 +1015,23 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 	solid = a.solids()
 	taken = exits | markers | solid
 
+	always = {tuple(e["at"]) for e in a.exits if e.get(EXIT_FIRES) == "always"}
+
 	def reach(blocked: set, seeds=None) -> set:
-		seen, todo = set(), [c for c in (starts if seeds is None else seeds) if a.floor(c) and c not in blocked]
+		# A step onto an exit cell leaves the area unless it comes from another exit cell of a door (R161), so a party
+		# that arrives on a door walks across it and off it.
+		seen, done = set(), set()
+		todo = [(c, True) for c in (starts if seeds is None else seeds) if a.floor(c) and c not in blocked]
 		while todo:
-			c = todo.pop()
-			if c in seen:
+			c, stays = todo.pop()
+			if (c, stays) in done:
 				continue
+			done.add((c, stays))
 			seen.add(c)
-			if c not in exits or c in markers:
-				todo += [n for n in neighbours(c) if a.floor(n) and n not in blocked and n not in seen]
+			if not stays:
+				continue
+			todo += [(n, n not in exits or (c in exits and n not in always)) for n in neighbours(c)
+				if a.floor(n) and n not in blocked]
 		return seen
 
 	def served(seen: set, blocked: set) -> set:
