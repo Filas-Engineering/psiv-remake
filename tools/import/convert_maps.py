@@ -96,6 +96,8 @@ FIRST_CONSUMABLE = 0x7D  # ItemID_Monomate; ids below are weapons and armor
 CODE_MAP_CHANGE = 1
 CODE_WATER = 9
 SOLID_CODES = {8, 9, 0xA, 0xB, 0xC}  # TileCollNormalPtrs entries that return "blocked" on foot
+# TileColl_Shop: a counter. Interaction_ChkObjsSpecial talks across it to the object on the cell behind.
+CODE_COUNTER = 0xC
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
 # (TileColl_IceBlock), and standing on a whole one turns its chunk to floor (MapTransTile_IceBlock): a barrier.
@@ -473,6 +475,9 @@ class Area:
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
 		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
+		self.npc_px: list[tuple[int, int]] = []
+		# Objects reached only across their own shop's counter, so they get no hook (place_hooks).
+		self.counter_keepers: list[int] = []
 		self._regions: dict = {}
 
 	def tile(self, code: int) -> str:
@@ -558,6 +563,23 @@ class Area:
 
 def neighbours(c: tuple[int, int]) -> tuple[tuple[int, int], ...]:
 	return ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
+
+
+def object_reach(a: Area, px: int, py: int) -> list[tuple[tuple[int, int], tuple[int, int], bool]]:
+	"""Where the original talks to an object at (px, py), its position in pixels, from a leader standing on the
+	16 px grid: as (the cell the leader faces, the leader's cell, across a counter). Interaction_ChkObjects takes
+	an object within 8 px of the point 16 px ahead of the leader, so one between two cells is talked to at
+	either; Interaction_ChkObjsSpecial looks 32 px ahead when the cell ahead is a counter (collision $C)."""
+	xs = [px // 16] + ([px // 16 + 1] if px % 16 else [])
+	ys = [py // 16 + 1] + ([py // 16 + 2] if py % 16 else [])
+	out = []
+	for t in [(x, y) for y in ys for x in xs]:
+		for n in neighbours(t):
+			out.append((t, n, False))
+			far = (2 * n[0] - t[0], 2 * n[1] - t[1])
+			if a.inside(n) and a.codes[n[1]][n[0]] == CODE_COUNTER:
+				out.append((n, far, True))
+	return out
 
 
 GRACE_STEPS = 9
@@ -805,13 +827,18 @@ def manager_list(rom: "Rom", record: dict) -> list[int]:
 	return out
 
 
-def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropped: list[str], doorway: list[str]) -> None:
+def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]], dropped: list[str], doorway: list[str], talk: dict) -> None:
 	"""Put each interact hook on the first of its cells the data check accepts: inside the map, free, with
 	floor beside it the party reaches from the area's ways in (the markers exits, ports and the start lead
 	to, else every marker). A floor cell is taken only if everything reached before (exits, markers, and the
 	floor beside every solid thing) is still reached with it solid, from each way in on its own: a talk point
 	stays solid for good, so one that cuts a way in off from the rest of the area is left out. One that comes and
-	goes with a flag stands aside for the data check, so it takes its first free cell."""
+	goes with a flag stands aside for the data check, so it takes its first free cell.
+
+	Each hook also comes with the original's ways to it (object_reach: faced cell, leader's cell, across a
+	counter). The session talks only to the faced cell, so once every hook has its cell, a copy of the hook
+	goes on each other faced cell the party can stand in front of: the counter in front of an object behind
+	it, the other cell an object stands between, the other wall cells of an interaction area's box."""
 	markers = set(a.markers.values())
 	starts = a.entries or markers
 	exits = {tuple(e["at"]) for e in a.exits}
@@ -846,12 +873,21 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 	seen = reach(solid)
 	before = served(seen, solid)
 	before_from = served_from(solid)
-	for hook, cells in wanted:
+	counters = {tuple(s["at"]): s["id"] for s in a.shops + a.rests}
+	placed = []
+	for hook, cells, ways in wanted:
 		choice = None
 		# A talk point that comes and goes with a flag stands aside for the data check, so it may block a corridor
 		# (Hahn and his blocks before the academy basement) and walls nothing off for good.
 		comes_and_goes = hook.get("solid") == "while_active" and ("require_flag" in hook or "block_flag" in hook)
 		if hook["id"].startswith("npc_"):
+			faced = {f for f, p, _ in ways if stand(p)}
+			if faced and faced <= counters.keys():
+				# A keeper reached only across its own counter: there the original opens the shop (loc_65D12 finds
+				# the object's position in the shop table), so its own message is never shown.
+				talk["keepers"].append(f"{a.id}: {hook['id']} ({hook['event']}) is reached only across {', '.join(sorted({counters[f] for f in faced}))}, which opens instead")
+				a.counter_keepers.append(int(hook["id"].removeprefix("npc_")))
+				continue
 			# An object whose own cell has no reached floor beside it (a door in a doorway) is talked to at a wall
 			# next to it, the cells beside it before the corner ones.
 			x, y = cells[0]
@@ -893,6 +929,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 			continue
 		hook["at"] = list(choice)
 		a.hooks.append(hook)
+		placed.append((hook, ways, comes_and_goes))
 		if took_exit:
 			doorway.append(f"{a.id}: {hook['id']} ({hook['event']}) stands on the exit cell {list(took_exit)}, which it takes; the rest of the door stays")
 			a.exit_takers.append((hook["event"], door_of[took_exit]))
@@ -914,6 +951,85 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]]]], dropp
 			seen = reach(solid)
 			before_from = served_from(solid)
 		before = served(seen, solid)
+
+	def holder(c) -> str:
+		if c in counters:
+			return counters[c]
+		if c in exits:
+			return "an exit"
+		if c in markers:
+			return "a marker"
+		return next((o["id"] for o in a.chests + a.ports + a.hooks if tuple(o.get("at", ())) == c), "a solid thing")
+
+	# The original's other ways to each hook: a copy on each other faced cell, in the order the hooks took cells.
+	copies: dict[str, list[tuple[int, int]]] = {}
+	missed: dict[str, list[str]] = {}
+	for hook, ways, comes_and_goes in placed:
+		npc = hook["id"].startswith("npc_")
+		for f in dict.fromkeys(f for f, p, _ in ways if stand(p)):
+			if f == tuple(hook["at"]):
+				continue
+			why = None
+			if not a.inside(f):
+				why = "off the map"
+			elif f in taken:
+				why = f"held by {holder(f)}"
+			elif a.floor(f) and not npc:
+				# An interaction area's floor stays walkable, as in the original.
+				why = "floor of the box"
+			elif a.floor(f) and not comes_and_goes:
+				now = served(reach(solid | {f}), solid | {f}) | {f}
+				now_from = served_from(solid | {f})
+				if before - now or any(was - {f} - now_from.get(st, set()) for st, was in before_from.items()):
+					why = "floor that would cut a way off"
+			if why:
+				missed.setdefault(hook["id"], []).append(f"{list(f)} {why}")
+				continue
+			copy = dict(hook, id=f"{hook['id']}_{len(copies.get(hook['id'], [])) + 1}", at=list(f))
+			a.hooks.append(copy)
+			copies.setdefault(hook["id"], []).append(f)
+			taken.add(f)
+			if comes_and_goes:
+				continue
+			solid.add(f)
+			if a.floor(f):
+				seen = reach(solid)
+				before_from = served_from(solid)
+			before = served(seen, solid)
+
+	# What the original reaches against what the hooks reach, the leader standing on reached floor facing the hook.
+	counts = talk["counts"]
+	for hook, ways, _ in placed:
+		kind = "objects" if hook["id"].startswith("npc_") else "spots"
+		pairs = {(f, p, across) for f, p, across in ways if stand(p)}
+		mine = {tuple(hook["at"])} | set(copies.get(hook["id"], []))
+		counts[kind] += 1
+		where = f"{a.id}: {hook['id']} ({hook['event']})"
+		if not ways:
+			counts[f"{kind}_half_plane"] += 1
+			continue
+		if not pairs:
+			counts[f"{kind}_unreached_in_original"] += 1
+			talk["unreached_in_original"].append(f"{where} at {hook['at']}: the original reaches it from no floor the party reaches here")
+			continue
+		counts[f"{kind}_ways"] += len(pairs)
+		counts[f"{kind}_ways_across_counter"] += sum(1 for _, _, across in pairs if across)
+		counts[f"{kind}_ways_by_first_cell"] += sum(1 for f, _, _ in pairs if f == tuple(hook["at"]))
+		counts[f"{kind}_ways_by_copies"] += sum(1 for f, _, _ in pairs if f in mine and f != tuple(hook["at"]))
+		left = sorted({f for f, _, _ in pairs if f not in mine})
+		if tuple(hook["at"]) not in {f for f, _, _ in pairs}:
+			counts[f"{kind}_first_cell_off_reach"] += 1
+			talk["off_reach"].append(f"{where} at {hook['at']}: the original talks at {sorted(list(f) for f in {f for f, _, _ in pairs})}")
+		if left:
+			counts[f"{kind}_partly_reached"] += 1
+			talk["missed"].append(f"{where}: {'; '.join(missed.get(hook['id'], [str(list(f)) for f in left]))}")
+		else:
+			counts[f"{kind}_fully_reached"] += 1
+		for f in copies.get(hook["id"], []):
+			across = any(across for g, _, across in pairs if g == f)
+			kind_copy = "counter" if across else "other_cell" if hook["id"].startswith("npc_") else "box"
+			counts[f"copies_{kind_copy}"] += 1
+			talk["copies"].append(f"{where}: {kind_copy} {list(f)}")
 
 
 def chests_opened_at_start(asm: list[str]) -> set[int]:
@@ -1447,6 +1563,7 @@ def main() -> int:
 			{"at": list(feet(o["x_tile"] // 2, o["y_tile"] // 2)), "object": f"${o['type_id']:X}", "routine": f"${o['sub_id']:X}", "dialogue": o["tile_props"], "facing": FACINGS.get(o["facing"], o["facing"])}
 			for o in r["objects"]
 		]
+		a.npc_px = [(o["x_tile"] * 8, o["y_tile"] * 8) for o in r["objects"]]
 		a.interactions = [
 			{"at": list(feet(i["x_tile"] // 2, i["y_tile"] // 2)), "range": i["range_index"], "flag_type": ["story", "chest", "temp"][i["event_type"]] if i["event_type"] < 3 else i["event_type"], "flag": i["event_flag"], "type": ["dialogue", "item", "event", "dialogue2", "money", "shop", "battle"][i["interaction_type"]] if i["interaction_type"] < 7 else i["interaction_type"], "index": i["interaction_index"]}
 			for i in r["interactions"]
@@ -1456,6 +1573,7 @@ def main() -> int:
 	# Hooks: a talk point per object (event npc.<area>.<n>) and per interaction area (spot.<area>.<n>), the
 	# names convert_events.py gives their events; the map variants' load hooks (map.variant.<area>).
 	report["hooks_not_placed"] = []
+	report["talk_reach"] = {"counts": Counter(), "keepers": [], "copies": [], "missed": [], "off_reach": [], "unreached_in_original": []}
 	report["hooks_without_talk"] = 0
 	messages = json.loads((args.text / "keymap.json").read_text())["messages"] if (args.text / "keymap.json").is_file() else None
 	trees = {e["rom"].lower(): int(e["label"].removeprefix("DialogueTree")) for e in json.loads((handoff / "dialogue" / "catalogue.json").read_text())}
@@ -1489,17 +1607,19 @@ def main() -> int:
 				report["hooks_without_talk"] += 1
 				continue
 			at = tuple(npc["at"])
-			# Talking across a counter (collision $B, $C) reaches the keeper behind it.
-			counters = [c for c in neighbours(at) if a.inside(c) and a.codes[c[1]][c[0]] in (0xB, 0xC)]
+			ways = object_reach(a, *a.npc_px[n])
+			# The object's own cell, the other cell it stands between, then a counter in front of it.
+			cells = [at] + list(dict.fromkeys(f for f, _, across in ways if f != at and not across))
+			cells += list(dict.fromkeys(f for f, _, across in ways if across))
 			hook = {"id": f"npc_{n}", "trigger": "interact", "event": f"npc.{a.id}.{n}"}
 			if n in gates:
 				hook.update(gates[n])
 				hook["solid"] = "while_active"
 				report["objects_shown_by_flag"] += 1
-			wanted.append((hook, [at] + counters))
+			wanted.append((hook, cells, ways))
 		# Interaction_DoChecks tries the interaction areas before the objects, so an area takes a cell first,
 		# an object's cell last.
-		npc_cells = {cells[0] for _, cells in wanted}
+		npc_cells = {cells[0] for _, cells, _ in wanted}
 		spots = []
 		for n, it in enumerate(a.interactions):
 			hook = {"id": f"spot_{n}", "trigger": "interact", "event": f"spot.{a.id}.{n}"}
@@ -1514,8 +1634,10 @@ def main() -> int:
 				continue
 			w, h = RANGE_BOXES.get(it["range"], (1, 1))
 			box = [(it["at"][0] + dx, it["at"][1] + dy) for dy in range(h) for dx in range(w)]
-			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c)))))
-		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"])
+			# Interaction_ChkMapAreas: the point 16 px ahead of the leader inside the box.
+			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
+			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
+		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"])
 	events = []
 	for base, target, cell, flag in redirects:
 		event = f"map.redirect.{base.id}"
@@ -1578,6 +1700,11 @@ def main() -> int:
 					coded.setdefault(f"{code:X}", []).append([x, y])
 		if coded:
 			extras[a.id]["collision_cells"] = coded
+		# Counters (collision $C): the original talks across them to the object on the cell behind (MAPS.md,
+		# "Talking"); the area format has no mark for them yet.
+		counters = [[x, y] for y, row in enumerate(a.codes) for x, code in enumerate(row) if code == CODE_COUNTER]
+		if counters:
+			extras[a.id]["counter_cells"] = counters
 		if a.opened_doors:
 			# Doors the static layout keeps shut, opened here; the interaction areas on them (by index) are
 			# what the original shows or runs there while they are shut.
@@ -1610,6 +1737,8 @@ def main() -> int:
 		"zones": sum(len(a.zones) for a in ordered),
 		"hooks": sum(len(h) for h in hooks.values()),
 		"hooks_not_placed": len(report["hooks_not_placed"]),
+		"hook_copies": len(report["talk_reach"]["copies"]),
+		"keepers_behind_their_counter": len(report["talk_reach"]["keepers"]),
 		"hooks_without_talk": report["hooks_without_talk"],
 		"unlisted_maps": len(report["unlisted"]),
 		"skipped_maps": len(skipped),
@@ -1617,6 +1746,7 @@ def main() -> int:
 		"approximated": len(report["approximated"]),
 		"spawn_moved_off_exit": len(report["spawn_moved_off_exit"]),
 	}
+	report["talk_reach"]["counts"] = dict(sorted(report["talk_reach"]["counts"].items()))
 	report = {"counts": counts, **report}
 	(meta / "report.json").write_text(json.dumps(report, indent="\t") + "\n")
 	print(json.dumps(counts))
@@ -1703,7 +1833,8 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			# actor's id), so a front end draws it and hides it with its flags. A talk point placed beside the object
 			# (a keeper's counter, a wall next to a door) and invisible blocks stay plain talk points, so nothing is
 			# drawn off the object's cell.
-			n = int(h["id"].removeprefix("npc_")) if h["id"].startswith("npc_") else None
+			# A copy on another faced cell (npc_<n>_<k>, place_hooks) stays a plain talk point.
+			n = int(h["id"].removeprefix("npc_")) if re.fullmatch(r"npc_\d+", h["id"]) else None
 			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
 				actors.append(h["id"])
@@ -1714,6 +1845,15 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 				keepers.append({"area": a.id, "object": n, "object_at": npc["at"], "hook": h["id"], "hook_at": h["at"],
 					"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"],
 					"counter": next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)})
+		for n in a.counter_keepers:
+			# A keeper with no hook of its own: talking across its counter opens the shop.
+			npc = a.npcs[n]
+			if npc["object"] in INVISIBLE_OBJECTS:
+				continue
+			counters = {tuple(x["at"]) for x in area.get("shops", []) + area.get("rests", [])}
+			keepers.append({"area": a.id, "object": n, "object_at": npc["at"], "hook": None, "hook_at": None,
+				"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"],
+				"counter": next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)})
 		kept += len(mine)
 		dropped += len(hooks.get(a.id, [])) - len(mine)
 		if mine:
