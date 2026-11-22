@@ -734,6 +734,14 @@ UI_WORDS = {
 	"ui.menu.tab.skills": ("WinTiles_MainOptions", 2, "{}"),
 	"ui.menu.tab.state": ("WinTiles_MainOptions", 4, "{}"),
 	"ui.menu.tab.party_talk": ("WinTiles_MainOptions", 5, "{}"),
+	# The captions lists print on their bottom frame row: a member list's WHO? and WHOSE?, a target's TO?.
+	"ui.menu.caption.who": ("loc_2AA83A", 0, "{}"),
+	"ui.menu.caption.whose": ("loc_2AA42E", 0, "{}"),
+	"ui.menu.caption.to": ("loc_2AA846", 0, "{}"),
+	# The system menu's MESSAGE and BTL SPD rows (its SAVE is ui.menu.tab.save) and the SYS caption under them.
+	"ui.system.row.text_speed": ("SystemTileData", 1, "{}"),
+	"ui.system.row.battle_speed": ("SystemTileData", 2, "{}"),
+	"ui.menu.caption.system": ("SYSTileData", 0, "{}"),
 	"ui.common.money": ("WinTiles_Meseta", 0, "{{0}} {}"),
 	"ui.status.exp": ("loc_2AA422", 0, "{} {{0}}"),
 	"ui.stat.strength": ("loc_2AA3E6", 0, "{}"),
@@ -944,6 +952,12 @@ def ui_words(disasm, rom=None, charset=None):
 		parts = [p.strip() for p in strings.get(label, [])]
 		if parts:
 			words[key] = name + (" " + parts[0] + "\n" + parts[1] if len(parts) > 1 else "\n" + parts[0])
+	# Win_ItemTeleportMsg's refusal (loc_5CB66's second message): a travel item or technique used where it cannot take
+	# the party anywhere.
+	refused = [p.strip() for p in strings.get("loc_2AA8BC", [])]
+	if refused:
+		for key in ("game.refuse.not_dungeon", "game.refuse.no_way_out", "game.refuse.no_town"):
+			words[key] = refused[0]
 	# The sample's shop kind word is the welcome's `{0}`: the store words the cartridge's welcome prints.
 	for kind in ("weapon", "armor", "tool"):
 		if f"ui.shop.store.{kind}" in words:

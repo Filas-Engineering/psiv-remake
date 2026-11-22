@@ -1028,24 +1028,32 @@ def title_art(rom: bytes, disasm: Path, labels: dict[str, str], out: Path) -> di
 	"""The title's own pictures: the background (title_background), and as the logo plane A once the title has faded
 	in (loc_427DA): MapEni_TitlePSTitle at cell (11, 3), 17x13, tiles from $10 (ArtNem_TitlePSTitle), and
 	MapEni_TitleTheEndOfTheMillennium at cell (5, 17), 29x3, tiles from $92 (ArtNem_TitleTheEndOfTheMillennium),
-	palette Pal_TitleScreen, cut to the cells they cover: (40, 24) 232x136 on the screen. The original's title shows
-	no traveler or creature: both are clear."""
+	palette Pal_TitleScreen, cut to the cells they cover: (40, 24) 232x184 on the screen. The start screen's PRESS
+	START BUTTON (MapEni_PressStartButton at cell (11, 22), 18x1, tiles from $D8 on line 2) and copyright line
+	(MapEni_TitleCopyrightText at cell (12, 25), 17x1, tiles from $CA on line 1, loc_4295C) are art too, in the same
+	picture: the title layout shows it on the start screen only. The original's title shows no traveler or creature:
+	both are clear."""
 	import assets_enemies as enemies
 
-	# In the pristine disassembly the PS title's binclude sits under an `if revision` block (asm_tables reads one-line
-	# labels): the USA files. The retranslation's has it on one line.
+	# In the pristine disassembly these binclude lines sit under `if revision` blocks (asm_tables reads one-line
+	# labels): the USA files. The retranslation's has the title's on one line.
 	labels = {"ArtNem_TitlePSTitle": "graphics/title/Phantasy Star Title Nemesis.bin",
-		"MapEni_TitlePSTitle": "plane mappings/title/Phantasy Star Title Enigma.bin", **labels}
+		"MapEni_TitlePSTitle": "plane mappings/title/Phantasy Star Title Enigma.bin",
+		"ArtNem_PressStartButton": "graphics/title/Intro Press Start Button text Nemesis.bin",
+		"MapEni_PressStartButton": "plane mappings/title/Press Start Button Enigma.bin",
+		"ArtNem_TitleCopyrightText": "graphics/title/Copyright Text Nemesis.bin",
+		"MapEni_TitleCopyrightText": "plane mappings/title/Copyright Text Enigma.bin", **labels}
 	pal_data, _ = label_bytes(rom, disasm, labels, "Pal_TitleScreen")
 	lines = [[cram(struct.unpack_from(">H", pal_data, 2 * (16 * k + i))[0]) for i in range(16)] for k in range(4)]
-	logo = Image(232, 136)
-	for name, base, cx, cy, w, h in (("TitlePSTitle", 0x10, 11, 3, 17, 13), ("TitleTheEndOfTheMillennium", 0x92, 5, 17, 29, 3)):
+	logo = Image(232, 184)
+	for name, base, cx, cy, w, h in (("TitlePSTitle", 0x10, 11, 3, 17, 13), ("TitleTheEndOfTheMillennium", 0x92, 5, 17, 29, 3),
+			("PressStartButton", 0x40D8, 11, 22, 18, 1), ("TitleCopyrightText", 0x20CA, 12, 25, 17, 1)):
 		art, _ = label_bytes(rom, disasm, labels, f"ArtNem_{name}")
 		raw = enemies.nem_decompress(art)
 		tiles = [raw[i : i + 64] for i in range(0, len(raw) - 63, 64)]
 		words = enemies.eni_decompress((disasm / labels[f"MapEni_{name}"]).read_bytes(), 0, base)
 		for i, wd in enumerate(words[: w * h]):
-			t = (wd & 0x7FF) - base
+			t = (wd & 0x7FF) - (base & 0x7FF)
 			if not 0 <= t < len(tiles):
 				continue
 			pal = lines[(wd >> 13) & 3]
@@ -1670,6 +1678,11 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	# Text bytes $00-$7F are window tiles $680 + byte: the slash ($77) is a window tile past the font's art.
 	glyphs[0x77] = list(tiles[0x77])
 	chars = parse(menu["charset"]) | {0x77: "/"}
+	# The windows' HP and TP (text bytes $78-$7A, window tiles $6F8-$6FA) are letters a row shorter than the font's:
+	# private-use characters U+E000-U+E002 (H, P, T) that convert_ui.py's labels write.
+	for i, t in enumerate((0x78, 0x79, 0x7A)):
+		glyphs[t] = list(tiles[t])
+		chars[t] = chr(0xE000 + i)
 	add_glyphs(glyphs, chars, EXTRA_MENU)
 	img, lines = font_sheet(glyphs, 8, 8, chars)
 	img.save(out / "fonts" / "menu.png")

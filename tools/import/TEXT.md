@@ -156,7 +156,7 @@ A segment's speaker is the portrait shown when its text starts. A portrait carri
 
 ## en.json
 
-`en.json` keeps the `game.*` keys of `--base-text`, the remake's own engine messages, and gives the cartridge's words to those it has (`GAME_WORDS`, `GAME_KEEPER_WORDS`): a chest's money (`{0} meseta procured!`, the chest window's line), the inn's price question and its refusal. `build_all.py` lays them over the placeholder's table. Area names come from `convert_maps.py` (its `area_names.json`). The item and equipment descriptions are `desc.*` keys of the battle import (`convert_battle.py`, `InventoryDescriptions`), since they need its ids.
+`en.json` keeps the `game.*` keys of `--base-text`, the remake's own engine messages, and gives the cartridge's words to those it has (`GAME_WORDS`, `GAME_KEEPER_WORDS`): a chest's money (`{0} meseta procured!`, the chest window's line), the inn's price question and its refusal. `ui.json` also gives the travel refusals (`game.refuse.not_dungeon`, `no_way_out`, `no_town`) Win_ItemTeleportMsg's refusal (`loc_2AA8BC`), as the original refuses a travel item or technique. `build_all.py` lays them over the placeholder's table. Area names come from `convert_maps.py` (its `area_names.json`). The item and equipment descriptions are `desc.*` keys of the battle import (`convert_battle.py`, `InventoryDescriptions`), since they need its ids.
 
 ## Japanese reference
 
