@@ -961,10 +961,11 @@ GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui
 # Messages RunText2 writes straight into plane A, one line each, shown together: each group becomes its first message's
 # one string of their lines, in the dialogue's boxless narration window, the others left empty in the key map.
 # Event_GameStart's prologue: two screens of four over the landscape (rows 8, 11, 14 and 17) that convert_assets.py
-# draws as the picture prologue_bg, each held without a button. Cutscene_Ending's last four, on the cleared planes
-# (rows 8, 11, 14 and 17 from column 3) before the staff roll, taking down the story panels still up.
-JOINED = [("prologue", "{narration}{picture:prologue_bg}", 17, [0x3A, 0x3B, 0x3C, 0x3D]),
-	("prologue", "{narration}{picture:prologue_bg}", 17, [0x3E, 0x3F, 0x40, 0x41]),
+# draws as the picture prologue_bg, each held without a button and going on into the events' waits after it
+# (`{narration:nowait}`). Cutscene_Ending's last four, on the cleared planes (rows 8, 11, 14 and 17 from column 3)
+# before the staff roll, taking down the story panels still up.
+JOINED = [("prologue", "{narration:nowait}{picture:prologue_bg}", 17, [0x3A, 0x3B, 0x3C, 0x3D]),
+	("prologue", "{narration:nowait}{picture:prologue_bg}", 17, [0x3E, 0x3F, 0x40, 0x41]),
 	("ending", "{narration:nowait}{panels_clear}", 42, [0x12, 0x13, 0x14, 0x15])]
 # The landscape goes when the opening loads Piata Academy, where Event_PiataChazAlone's line is the next one shown.
 # The opening's script has no command to take a picture down, so that line starts by clearing it.
