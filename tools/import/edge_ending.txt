@@ -1137,6 +1137,9 @@ macro step edge 1 rika attack
 macro step edge 2 rune attack
 macro step edge 3 wren attack
 macro step edge 4 hahn attack
+macro option edge on_trouble recover
+macro option edge recover_who all
+macro option edge unnamed attack
 macro create pdopen
 macro step pdopen 0 wren ability barrier_2
 macro step pdopen 1 rika ability deban
@@ -1173,7 +1176,7 @@ macro step pdend 1 rika item moon_dew
 macro step pdend 2 chaz attack
 macro step pdend 3 rune ability rever
 macro step pdend 4 hahn ability nawat e0
-autobattle on edge
+autobattle on edge recover
 close
 # The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Monomates and Wren's Recover between them.
 walk 30 13
@@ -1273,7 +1276,7 @@ dev level rika 72  # SCAFFOLD: balance
 dev level rune 66  # SCAFFOLD: balance
 dev level wren 66  # SCAFFOLD: balance
 dev level hahn 70  # SCAFFOLD: balance
-autobattle random edge
+autobattle random edge recover
 walk 30 23
 # The opening round is his (opening enemy_first), so the buffs go again in the next.
 macro pdopen
@@ -1335,6 +1338,6 @@ round
 macro pdlast
 round
 fight pdend
-autobattle on edge
+autobattle on edge recover
 status
 quests

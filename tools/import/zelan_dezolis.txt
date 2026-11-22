@@ -547,6 +547,9 @@ macro step kuran 1 rika attack
 macro step kuran 2 rune ability rever
 macro step kuran 3 wren attack
 macro step kuran 4 raja ability rever
+macro option kuran on_trouble recover
+macro option kuran recover_who all
+macro option kuran unnamed attack
 macro create df
 macro step df 0 wren ability barrier_2
 macro step df 1 rika ability deban
@@ -563,7 +566,7 @@ macro step df2 3 rune ability gifoi e0
 macro step df2 3 rune ability nawat e0
 macro step df2 4 chaz ability githu e0
 close
-autobattle on kuran
+autobattle on kuran recover
 walk 30 20
 face north
 talk
@@ -630,12 +633,12 @@ dev level rika 29  # SCAFFOLD: balance
 dev level rune 27  # SCAFFOLD: balance
 dev level wren 26  # SCAFFOLD: balance
 dev level raja 28  # SCAFFOLD: balance
-autobattle random kuran
+autobattle random kuran recover
 walk 25 14
 macro df
 round
 fight df2
-autobattle on kuran
+autobattle on kuran recover
 autobattle on
 menu
 macro delete kuran

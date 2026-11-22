@@ -100,6 +100,9 @@ macro create air
 macro step air 0 chaz ability githu
 macro step air 1 rune ability gigra
 macro step air 2 kyra ability gra
+macro option air on_trouble recover
+macro option air recover_who all
+macro option air unnamed attack
 close
 autobattle on
 status
@@ -1709,6 +1712,7 @@ walk 27 30
 walk 36 30
 walk 31 29
 status
+autobattle on air recover
 walk 31 22
 walk 63 77
 walk 20 20
@@ -1831,6 +1835,9 @@ macro step inner 1 rika attack
 macro step inner 2 rune ability gigra
 macro step inner 3 wren attack
 macro step inner 4 kyra attack
+macro option inner on_trouble recover
+macro option inner recover_who all
+macro option inner unnamed attack
 close
 menu
 travel dungeon_exit escapipe
@@ -1843,7 +1850,7 @@ walk 63 37
 walk 31 28
 walk 48 39
 walk 31 29
-autobattle on
+autobattle on inner recover
 walk 31 22
 menu
 tech rune rever chaz
@@ -2214,6 +2221,9 @@ macro step tower 1 rika attack
 macro step tower 2 rune attack
 macro step tower 3 wren attack
 macro step tower 4 kyra attack
+macro option tower on_trouble recover
+macro option tower recover_who all
+macro option tower unnamed attack
 close
 walk 31 40
 # Reflect mail for Chaz and Rika and a reflect shield for Chaz from Meese's armor counter.
@@ -2326,7 +2336,7 @@ walk 31 40
 walk 28 50
 walk 184 14
 walk 186 7
-autobattle on
+autobattle on tower recover
 status
 walk 34 20
 face north

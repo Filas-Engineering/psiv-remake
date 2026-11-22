@@ -272,8 +272,11 @@ macro step ladea 1 rika attack
 macro step ladea 2 gryz attack
 macro step ladea 3 demi attack
 macro step ladea 4 rune ability gra
+macro option ladea on_trouble recover
+macro option ladea recover_who all
+macro option ladea unnamed attack
 close
-autobattle on ladea
+autobattle on ladea recover
 walk 46 48
 walk 56 62
 walk 60 61
@@ -1077,8 +1080,11 @@ macro step nurvus 1 rika attack
 macro step nurvus 2 rune attack
 macro step nurvus 3 gryz attack
 macro step nurvus 4 demi attack
+macro option nurvus on_trouble recover
+macro option nurvus recover_who all
+macro option nurvus unnamed attack
 close
-autobattle on nurvus
+autobattle on nurvus recover
 walk 31 27
 walk 44 19
 menu
@@ -1413,11 +1419,6 @@ item dimate chaz
 item dimate gryz
 item dimate rika
 close
-dev level chaz 21  # SCAFFOLD: balance
-dev level gryz 22  # SCAFFOLD: balance
-dev level rika 22  # SCAFFOLD: balance
-dev level demi 18  # SCAFFOLD: balance
-dev level rune 22  # SCAFFOLD: balance
 autobattle random
 walk 30 31
 macro zio1

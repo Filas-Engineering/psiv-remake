@@ -1023,6 +1023,17 @@ macro step sl2 3 rika ability gisar
 close
 walk 31 47
 walk 47 82
+menu
+macro create climb
+macro step climb 0 chaz attack
+macro step climb 1 rika attack
+macro step climb 2 rune attack
+macro step climb 3 wren attack
+macro option climb on_trouble recover
+macro option climb recover_who all
+macro option climb unnamed attack
+close
+autobattle on climb recover
 walk 96 97
 walk 16 24
 menu
@@ -1058,10 +1069,6 @@ tech wren recover_2 wren
 close
 status
 walk 31 31
-dev level chaz 50  # SCAFFOLD: balance
-dev level rika 54  # SCAFFOLD: balance
-dev level rune 46  # SCAFFOLD: balance
-dev level wren 46  # SCAFFOLD: balance
 autobattle random
 face north
 talk
@@ -1125,6 +1132,7 @@ macro step dv2 3 rika ability gisar
 close
 walk 31 47
 walk 47 82
+autobattle on climb recover
 walk 32 33
 walk 30 24
 menu

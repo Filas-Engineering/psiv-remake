@@ -15,18 +15,18 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 ## Chapters
 
-| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros | scaffolds | scaffolds, rules 15 |
-|---|---|---|---|---|---|---|---|---|
-| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 | 15 | 15 |
-| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
-| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 | 14 | 11 |
-| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 | 14 | 10 |
-| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 | 14 | 10 |
-| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 | 12 | 9 |
-| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 | 11 | 8 |
-| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 | 10 | 6 |
-| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 | 10 | 6 |
-| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 | 4 | 2 |
+| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros | scaffolds | scaffolds, rules 15 | trouble modes |
+|---|---|---|---|---|---|---|---|---|---|
+| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
+| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
+| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 | 14 | 11 | 14 |
+| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 | 14 | 10 | 14 |
+| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 | 14 | 10 | 13 |
+| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 | 12 | 9 | 10 |
+| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 | 11 | 8 | 8 |
+| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 | 10 | 6 | 0 (7 stuck in the cave) |
+| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 | 10 | 6 | 0 |
+| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 | 4 | 2 | 0 |
 
 Scaffolds, rules 15: the same scripts after `origin/main` 92d233f (rules version 15: enemy attack stat, skill uses by level, revive options) and the rules 15 battle data (6e68c4a), the still-townspeople build of that tree. More seeds stop early: the Nurvus Zio (2), Nurvus's Balduel and Blauzen (2), Kuran's Dark Force (1); then the Air Castle (1), the third Dark Force (1), Le-Faw-Gans in the Courage Tower (2) and The Profound Darkness (4); seeds 5 and 11 reach the staff roll. The scaffold levels below were set on the rules 14 data and are not yet retuned.
 
@@ -47,30 +47,20 @@ Before ae16e8b the same pass took 29 s still and did not finish with wanderers (
 
 ## Balance scaffolds
 
-The scripts cover the converted content to the credits; battle fidelity is verified apart against the real game. Where a static script cannot play a climb as a player would (heal when hurt, keep technique points for the boss), a marked scaffold stands in: `dev level MEMBER N  # SCAFFOLD: balance`, which sets the level and rests the member (hit and technique points, skill uses, statuses, revives). The climbs before these bosses use core's choice (plain `autobattle on`), and the boss fights keep their macros; no data is changed. The levels are the best levels the scripts' own grinding reaches at that point on seeds 1 to 16 (Lashiec, the Xe-A-Thouls, the second Dark Force), two to three above it (the third Dark Force, Sa-Lews), and 70 at The Profound Darkness (60 and 65 win on 0 and 1 of the seeds that reach him, 70 on 4). They are not yet checked against a real player's levels from the emulator harness (no recorded playthrough there).
+The scripts cover the converted content to the credits; battle fidelity is verified apart against the real game. Where a static script cannot play a climb as a player would, the climbs use named macros with the engine's trouble mode (`macro option NAME on_trouble recover`, `recover_who all`, `unnamed attack`, `autobattle on|random NAME recover`): the party attacks to keep its technique points and skill uses, and a round where a member falls or a step cannot be paid goes to core's automatic choice, then the macro resumes (the Ladea and Nurvus climbs, Kuran, the Air Castle's route and inner castle, Garuberk Tower, the island cave, the Courage and Strength towers, The Edge). Where that is not enough, a marked scaffold stands in before the boss: `dev level MEMBER N  # SCAFFOLD: balance` sets the level and rests the member. The boss fights keep their macros; no data is changed. The levels are the best levels the scripts' own grinding reaches on seeds 1 to 16 at that point (two to three above for the third Dark Force, 70 for The Profound Darkness); they are not checked against a real player's levels (the emulator harness has no recorded playthrough).
 
-| Script | Before | Lines | Levels | Without it |
+| Script | Before | Lines | Levels | Without it (with the trouble modes) |
 |---|---|---|---|---|
-| `kyra_df2.txt` | the Xe-A-Thouls | 5 | Chaz 35, Rika 38, Rune 33, Wren 33, Kyra 34 | with Lashiec's: 0 through `kyra_df2.txt` |
-| `kyra_df2.txt` | Lashiec | 5 | Chaz 37, Rika 40, Rune 35, Wren 35, Kyra 36 | (with the Xe-A-Thouls') |
-| `kyra_df2.txt` | the second Dark Force | 5 | Chaz 38, Rika 41, Rune 36, Wren 36, Kyra 36 | 3 through `kyra_df2.txt` |
-| `df2_df3.txt` | the third Dark Force | 4 | Chaz 50, Rika 52, Rune 47, Wren 47 | 1 through `df2_df3.txt` |
-| `df3_elsydeon.txt` | Sa-Lews | 4 | Chaz 50, Rika 54, Rune 46, Wren 46 | 1 through `df3_elsydeon.txt` |
-| `edge_ending.txt` | The Profound Darkness | 5 | Chaz 70, Rika 72, Rune 66, Wren 66, Hahn 70 | 0 staff rolls (65: 1) |
+| `zelan_dezolis.txt` | Kuran's Dark Force | 5 | Chaz 28, Rika 29, Rune 27, Wren 26, Raja 28 | 7 through `zelan_dezolis.txt` (14 with it) |
+| `kyra_df2.txt` | the Xe-A-Thouls | 5 | Chaz 35, Rika 38, Rune 33, Wren 33, Kyra 34 | 7 through `kyra_df2.txt` (9) |
+| `kyra_df2.txt` | Lashiec | 5 | Chaz 37, Rika 40, Rune 35, Wren 35, Kyra 36 | 0 through `kyra_df2.txt` |
+| `kyra_df2.txt` | the second Dark Force | 5 | Chaz 38, Rika 41, Rune 36, Wren 36, Kyra 36 | 0 through `kyra_df2.txt` |
+| `df2_df3.txt` | the third Dark Force | 4 | Chaz 50, Rika 52, Rune 47, Wren 47 | 1 through `df2_df3.txt` (7) |
+| `edge_ending.txt` | The Profound Darkness | 5 | Chaz 70, Rika 72, Rune 66, Wren 66, Hahn 70 | not reached on this build |
 
-28 lines. Removed: De-Vars's (no seed lost without it). `auto_policy` `expected` (a copy of the data with `rules.json` `auto_policy: "expected"`, no `auto` hints) as the non-scaffold alternative for the climbs: 16, 16, 13, 13, 12, 10, 9, 9, 9 and 3 with every scaffold, and 3 through `kyra_df2.txt` without the Xe-A-Thouls' and Lashiec's (0 with `power`); it saves technique points on the climbs but loses more seeds earlier, so the data keeps `power`. Where seeds stop with the scaffolds: The Profound Darkness (6), the Air Castle's halls (1), Le-Faw-Gans in the Courage Tower (1), the second Dark Force (1), a Biter Fly on Dezolis (1), Nurvus (1) and the Bio-plant (1); seeds 5, 7, 11 and 16 reach the staff roll.
+29 lines. Removed with the trouble modes: the Nurvus Zio's (14 through `ladea_nurvus.txt` without it, as with it), Sa-Lews's (7 of 7 win without it) and De-Vars's.
 
-Before: the branch's converters before the rules push, on the scaffold runner (`dev vehicle_wins`, `dev party add`), seeds 1 to 16 (the older table, on an earlier build, had 16, 16, 16, 16, 16, 14, 10, 8, 8 and 5). Rules push: the converters on the rules push and `origin/main`'s `game_cli`, with the scripts tuned to the easier numbers. Retuned: the same data with the scripts played like the original asks for now (no scaffold): the battle drops sold for ceramic mail at Aiedo, rounds of battles in Ladea's first hall (Rune reaches Rever), the Dezolis spaceport's snowfield, Garuberk Tower's first hall and the island cave; towers climbed with attacks (an auto macro) so techniques and skills are left for the boss; Moon Dews, Dimates and status cures carried and used between walks; boss macros on each boss's weakness (Githu and Giwat on Gy-Laguiah, Githu and Gifoi on Zio, St. Fire and Githu on Dark Force, Nathu, Nafoi and Efess on Lashiec, Telele, Nathu and Nawat on the second Dark Force, Nathu and Nawat on the third). Where seeds stop now: Kuran's Dark Force (3, close fights), Garuberk Tower and the second Dark Force (5), Lashiec (3), the third Dark Force (2), Sa-Lews in the Courage Tower (2), the Bio-plant (1) and the Nurvus Zio (1).
-
-Shut doors: the integrated converters with the doors shut as the original keeps them (`build_all.py` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1`, `origin/main` a0656b0's `game_cli`). The scripts talk to each sliding door (the elevators of the Bio-plant, the Climate Center, Kuran, Nurvus, Garuberk Tower) and walk one cell on to its exit; they walk the extra cell into Zema's four doors, which open with `story.igglanova_zema`, and skip Zema's inn on the way to Molcum, locked until then. Meese's shop with Moon Dews stays closed until the second Dark Force, so `kyra_df2.txt` buys none. Every seed that beats the second Dark Force stops at the Gumbious crater: after `story.dark_force2` all eight of its door cells close on Dezolis and the middle of the door is plain floor, so the crater cannot be entered (converter request below). Where the others stop: Garuberk Tower's climb (5) and its second Dark Force (3), the Air Castle's halls (2) and Lashiec (2), Kuran's Dark Force (1), the Bio-plant (1).
-
-Named macros: `origin/main` 7d5abd3 (an auto macro named on `autobattle on|random NAME` is kept every round, each step falling back to core's choice, a fallen member's included; saves with vehicle steps load) and the Gumbious entrance fixed (c63c8f4). Every `set auto NAME` became `autobattle on NAME` and every unnamed `autobattle on|random` while a macro is active names it, so the climbs keep their macro for the whole battle. Before, the save's own auto macro stopped when a member fell and core's choice (techniques, heals) finished that battle; that rescue is gone, and the attack-only climb macros (the Air Castle's inner castle, Garuberk Tower, Nurvus) now lose whole battles: seeds stop at the inner castle's Spectors and Frostsabers (5), Garuberk Tower's climb (4), Lashiec (3), the third Dark Force (1), the second Dark Force (1), Nurvus (1) and the Bio-plant (1). Tried and dropped: core's choice on the climbs (every seed then reaches the bosses with too few technique points: 8 of 8 lose to the second Dark Force), Kyra's Medice and Rika's Gires in the climb macros (the bosses then lack them), a macro naming only some members (the others attack).
-
-Levels after the retune: 16 to 17 at Gy-Laguiah (Rune 20 to 21 after Ladea's first hall), 19 to 22 at the Nurvus Zio, 25 to 30 at Kuran's Dark Force, 33 to 38 at Lashiec, 37 to 41 at the second Dark Force, 43 to 47 at the third, 44 to 52 at Sa-Lews.
-
-**Furthest point, before the rules push:** the staff roll after The Profound Darkness, on 9 of seeds 1 to 48 (7, 9, 10, 14, 16, 30, 35, 44 and 45), on an earlier build with the scaffolds; after it, no seed of 1 to 16 passes Kuran's Dark Force but seed 8 (stopped in `kyra_df2.txt`). The final boss's converted fight was checked apart from the chain: its third form opens with MEGID on every seed (a copy of the data with the first two forms at 900 HP, `battle_cli --encounter boss_26 --opening enemy_first`, 8 of 8), as the original's 78 of 78.
-
-Levels reached before the rules push: 17 to 18 at Gy-Laguiah, 20 to 21 at the Nurvus Zio, 27 to 28 at Kuran's Dark Force, 32 to 39 at Lashiec, 36 to 40 at the second Dark Force, 42 to 44 at the third, 47 to 50 at the Rykros towers, 58 to 63 at The Profound Darkness.
+Where seeds stop (trouble modes, seeds 1 to 16): the Elsydeon cave (7, below), Kuran's Dark Force (2), the Nurvus Zio (1), the Air Castle's and Garuberk Tower's halls (4), an Ice Digger battle (1) and the Bio-plant (1). Two converter findings stop the late chapters on this build: in the Elsydeon cave's B1 the party arrives on (32,45), whose only neighbours are the door's own exit cells (32,44) and (33,45), so `walk` cannot leave it without going back through the door and the Elsydeon is never taken (the arrival fix of 313eb35 does not cover a door whose cells surround the arrival); and at the Meese clinic Raja's fever plays and Kyra joins only through the clinic doctor, who is a walker in the normal build (the still build, which the chapter runs use, has him on his cell).
 
 ## Boss tactics
 
