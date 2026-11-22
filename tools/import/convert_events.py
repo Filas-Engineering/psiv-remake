@@ -50,11 +50,12 @@ VEHICLE_HOMES = {"motavia": "mota_spaceport", "dezolis": "dezo_spaceport"}
 # Field rules per vehicle (TileCollLandRoverPtrs, TileCollIceDiggerPtrs, TileCollHydrofoilPtrs): every vehicle
 # crosses collision 0 and sand ($A, soft ground), the Hydrofoil water (9), and the Ice Digger breaks ice blocks
 # ($B, a barrier) through TileColl_IceBlock, which changes only the loaded layout, so they are back on the next
-# entry. Each is called by its item, used from the menu outdoors.
+# entry. Each is called by its item, used from the menu outdoors. FieldObj_VehicleMove moves 4 pixels a frame, the
+# Hydrofoil 8 (loc_47C28), against the walk's 2 (loc_47AA8).
 VEHICLE_FIELD = {
-	"land_rover": {"crosses": ["floor", "soft"]},
-	"ice_digger": {"crosses": ["floor", "soft"], "breaks": ["barrier"], "breaks_for_good": False},
-	"hydrofoil": {"crosses": ["floor", "soft", "water"]},
+	"land_rover": {"crosses": ["floor", "soft"], "speed_percent": 200},
+	"ice_digger": {"crosses": ["floor", "soft"], "breaks": ["barrier"], "breaks_for_good": False, "speed_percent": 200},
+	"hydrofoil": {"crosses": ["floor", "soft", "water"], "speed_percent": 400},
 }
 # Zio's first battle (event battle 4) ends on Zio's third turn (EnemyAttack_Zio3: Mag.Barrir, a scripted move,
 # then the end of the battle), not by either side falling: rounds the party survives before the scripted end.
@@ -81,6 +82,9 @@ ENGINE = {
 	"Win_UpdateCursorUpDown", "CalcPartyNumber", "ClearPlanes_A_B_Buf", "GetPlaneAOffset", "GetMapLayoutChunkBG",
 	"QueueDMACommands", "VDP_EnableDisplay", "InitWindowCursor", "loc_5B0D2", "loc_63B3A",
 }
+# Pal_FadeIn and PalFadeOut_ClrSpriteTbl move every colour channel one level a frame until it is there: 14 levels
+# and the frame that finds nothing left, 15 frames at 59.92 Hz.
+FADE_SECONDS = 0.25
 # Routines that wait d0 + 1 frames.
 WAITS = {"DoMainUpdatesLoop", "DoMapUpdateLoop", "DoMapUpdate_DMAPlane_A_Loop", "DoMapUpdate_DMAPlanes_Loop",
 	"DoDMAPlanesLoop", "VInt_PrepareLoop", "DoMapUpdate_JoypadLoop"}
@@ -839,7 +843,7 @@ class Translator:
 		if op == "rts":
 			# A cutscene over cleared planes returns to a caller that reloads the map and fades it in.
 			if st.get("blank_dark"):
-				sc.add("cmd", "fade in")
+				sc.add("cmd", f"fade in {FADE_SECONDS}")
 			sc.add("return")
 			return
 		if op in ("pushdlg", "popdlg"):
@@ -1035,7 +1039,7 @@ class Translator:
 				if ln.args and re.sub(r"[()]|\.[lw]$", "", ln.args[0]) == "Pal_FadeIn":
 					return
 				break
-		sc.add("cmd", "fade in")
+		sc.add("cmd", f"fade in {FADE_SECONDS}")
 		st["dark"] = st["blank_dark"] = False
 
 	def warp(self, sc, st):
@@ -1169,12 +1173,12 @@ class Translator:
 					st["dark"] = st["blank_dark"] = True
 					self.stats["fade in over cleared planes"] += 1
 				else:
-					sc.add("cmd", "fade in")
+					sc.add("cmd", f"fade in {FADE_SECONDS}")
 					st["dark"] = st["blank_dark"] = False
 				done = True
 			elif ref in ("PalFadeOut_ClrSpriteTbl", "Pal_FadeOut"):
 				if not st.get("blank_dark"):
-					sc.add("cmd", "fade out")
+					sc.add("cmd", f"fade out {FADE_SECONDS}")
 				st["dark"] = True
 				st["palette"] = False
 				done = True
@@ -1221,7 +1225,7 @@ class Translator:
 			regs.pop(r, None)
 		if tail:
 			if st.get("blank_dark"):
-				sc.add("cmd", "fade in")
+				sc.add("cmd", f"fade in {FADE_SECONDS}")
 			sc.add("return")
 
 	def in_sections(self, label):
@@ -2230,7 +2234,7 @@ def main():
 	names.audio |= set(battle_music.values())
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"music": {"encounters": battle_music},
-		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "speed_percent": 200, "encounters": [],
+		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
 	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "run_hooks": dict(sorted(run_hooks.items())), "not_placed": unplaced,
