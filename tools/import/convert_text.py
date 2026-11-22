@@ -86,7 +86,9 @@ CODES = {
 	"palette": {"arg": "none", "shows": "", "reflow": False},
 	"panel": {"arg": "int", "shows": "", "reflow": False},
 	"panel_clear": {"arg": "none", "shows": "", "reflow": False},
-	"panel_hide": {"arg": "none", "shows": "", "reflow": False},
+	"panel_hide": {"arg": "int", "shows": "", "reflow": False},
+	"picture": {"arg": "id", "shows": "", "reflow": False},
+	"pictures_clear": {"arg": "none", "shows": "", "reflow": False},
 	"portrait": {"arg": "id", "shows": "", "reflow": False},
 	"portrait_off": {"arg": "none", "shows": "", "reflow": False},
 	"sound": {"arg": "int", "shows": "", "reflow": False},
@@ -297,6 +299,13 @@ class Segment:
 		self.parts.append(part)
 
 
+# The panels a cutscene has drawn (Panel_Create) when a part of its message starts, by (tree, message, part): the
+# message's `{panel_hide}`s past its own panels take these away, the last first. Cutscene_PsycoWand (86, 87 before
+# t06:046's second part), Cutscene_MeetingRika (51, 52 before t34:001's second part), Cutscene_DarkForce1Defeated
+# (146, 147 before t35:008).
+CODE_PANELS_UP = {(6, 46, 2): [86, 87], (34, 1, 2): [51, 52], (35, 8, 1): [146, 147]}
+
+
 def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 	"""Split one message into displayable segments and the logic around them.
 
@@ -308,6 +317,9 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 	speaker = None
 	pending = []
 	cur = Segment(speaker)
+	# The panels up: `{panel_hide}` takes the last one away (Panel_Destroy), so it names it.
+	part = 1
+	panels = list(CODE_PANELS_UP.get((n, index, part), []))
 
 	def target(rel):
 		if rel == 0:
@@ -342,6 +354,14 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 				ops.append({"op": "set_flag", "flag": arg, "flag_name": flag_names.get(arg)})
 			else:
 				tag = TAG_ACTIONS[name]
+				if tag == "panel":
+					panels.append(arg)
+				elif tag == "panel_clear":
+					panels = []
+				elif tag == "panel_hide" and panels:
+					arg = panels.pop()
+				elif tag == "panel_hide":
+					stats["panel_hide with no panel of the message up"] += 1
 				if tag == "fx":
 					cur.add(f"{{fx:{name}}}")
 				elif arg is None:
@@ -399,6 +419,8 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 			ops.append({"op": "close_window"})
 			speaker = None
 			cur.speaker = None
+			part += 1
+			panels = list(CODE_PANELS_UP.get((n, index, part), panels))
 	close("end")
 	if pending:
 		ops.append({"op": "tags", "tags": "".join(pending)})
@@ -727,11 +749,16 @@ ROM_WORDS = {
 	# The defend command is an icon in the original; its word is the one the battle prints while a member defends.
 	"ui.battle.command.defend": (0x27E70E, 0, "{}"),
 	"ui.battle.result.money": (0x27E5C8, 0, "{{0}}{}"),
+	# The main options each round opens on (Battle_OpenMainOptions): COMD, MACR, RUN.
+	"ui.battle.top.fight": (0x27E6E8, 0, "{}"),
+	"ui.battle.top.macro": (0x27E6E8, 1, "{}"),
+	"ui.battle.top.run": (0x27E6E8, 2, "{}"),
 }
 # Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
 ROM_PAIRS = {"ui.battle.result.experience": (0x27E5BA, 0x27E5C3)}
-# The shop's BUY/SELL window draws "buy" and "sell" from its tile map, not from a string.
-TILE_WORDS = {"ui.shop.buy": "buy", "ui.shop.sell": "sell"}
+# The shop's BUY/SELL window draws "buy" and "sell" from its tile map, not from a string; the title's start screen
+# draws PRESS START BUTTON from its art (loc_4295C, tiles from $D8).
+TILE_WORDS = {"ui.shop.buy": "buy", "ui.shop.sell": "sell", "ui.title.press_start": "PRESS START BUTTON"}
 WINDOW_CODES = {0x00: " ", 0x31: "-", 0x32: "!", 0x33: "?", 0x34: ":", 0x53: ".", 0x54: "'", 0x55: ","}
 WINDOW_CODES.update({0x01 + i: chr(ord("A") + i) for i in range(26)})
 WINDOW_CODES.update({0x39 + i: chr(ord("a") + i) for i in range(26)})
@@ -899,6 +926,43 @@ def ui_words(disasm, rom=None, charset=None):
 GAME_WORDS = {"game.found_money": "{0} meseta procured!"}
 GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui.inn.no_money"}
 
+# Event_GameStart's prologue: four messages a screen, each one line that RunText2 writes straight into plane A over
+# the landscape (rows 8, 11, 14 and 17), shown together. Each screen is its first message's one four-line string, over
+# the landscape convert_assets.py draws as the picture prologue_bg; the other three messages are left empty.
+PROLOGUE = [(17, [0x3A, 0x3B, 0x3C, 0x3D]), (17, [0x3E, 0x3F, 0x40, 0x41])]
+# The landscape goes when the opening loads Piata Academy, where Event_PiataChazAlone's line is the next one shown.
+# The opening's script has no command to take a picture down, so that line starts by clearing it.
+AFTER_PROLOGUE = "dlg.t01.109.1"
+
+
+def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
+	for n, indexes in PROLOGUE:
+		refs = [msg_ref(n, i) for i in indexes]
+		keys = [keymap[r]["keys"] for r in refs]
+		if any(len(k) != 1 for k in keys):
+			problems.append(f"prologue {', '.join(refs)}: not one line a message; left as they are")
+			continue
+		keys = [k[0] for k in keys]
+		text = dict(strings)
+		joined = "{picture:prologue_bg}" + "{br}".join(text[k] for k in keys)
+		strings[:] = [(k, joined if k == keys[0] else t) for k, t in strings if k not in keys[1:]]
+		for ref in refs[1:]:
+			keymap[ref].update({"keys": [], "ops": [], "empty": True, "joined_into": refs[0]})
+		for table in (deliveries, deliveries_ja):
+			recs = [r for r in table.get(n, []) if f"{r['tree']}.{r['index']}" in keys]
+			if len(recs) != len(keys):
+				continue
+			recs[0]["text"] = "{picture:prologue_bg}" + "{br}".join(r["text"] for r in recs)
+			recs[0]["codes"] = codes_in(recs[0]["text"])
+			table[n] = [r for r in table[n] if r not in recs[1:]]
+	strings[:] = [(k, "{pictures_clear}" + t if k == AFTER_PROLOGUE else t) for k, t in strings]
+	for table in (deliveries, deliveries_ja):
+		for r in table.get(1, []):
+			if f"{r['tree']}.{r['index']}" == AFTER_PROLOGUE:
+				r["text"] = "{pictures_clear}" + r["text"]
+				r["codes"] = codes_in(r["text"])
+
+
 # Lines the cartridge writes wider than its 32-cell box takes, moved at a space onto the next box.
 REFLOW = {"dlg.t15.038.1": ("Dezolisian sense{page}of humor", "Dezolisian{page}sense of humor")}
 
@@ -1033,6 +1097,7 @@ def main():
 				entry["talk_id"] = index
 			keymap[ref] = entry
 
+	join_prologue(strings, keymap, deliveries, deliveries_ja, problems)
 	for ref, entry in keymap.items():
 		for op in entry["ops"]:
 			for t in (op.get("goto"), op.get("yes"), op.get("no")):
