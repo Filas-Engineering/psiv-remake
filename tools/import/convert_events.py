@@ -877,11 +877,14 @@ class Translator:
 		first = calls[0]
 		while first > 0 and sc.items[first - 1][0] == "cmd" and sc.items[first - 1][1].startswith("wait "):
 			first -= 1
-		end = next((k for k in range(calls[-1], len(sc.items)) if sc.items[k][0] == "cmd" and sc.items[k][1].startswith("warp ")), None)
-		# The landscape fades in (Pal_FadeIn) and the prologue fades out at its end (PalFadeOut_ClrSpriteTbl), which the
-		# black scene the opening is in at that point otherwise leaves out.
+		# After the last screen: its text fades out (20 frames), a 120-frame wait, then PalFadeOut_ClrSpriteTbl takes the
+		# landscape down before the music stops, a 40-frame wait and the warp, so the Academy fades in from black. The
+		# black scene the opening is in at that point leaves the fade out otherwise; the picture stack is cleared, since
+		# the screens' own {picture:...} tags may have put the landscape up too.
+		end = next((k for k in range(calls[-1] + 1, len(sc.items)) if sc.items[k][0] == "cmd"
+			and sc.items[k][1].startswith("wait ") and sc.items[k][1] != f"wait {round(PROLOGUE_TEXT_FADE_FRAMES / 60, 2)}"), None)
 		if end is not None:
-			sc.items[end:end] = [("cmd", f"fade out {FADE_SECONDS}"), ("cmd", ENGINE_NEXT["picture_hide"])]
+			sc.items[end + 1:end + 1] = [("cmd", f"fade out {FADE_SECONDS}"), ("cmd", ENGINE_NEXT["picture_clear"])]
 		sc.items[first:first] = [("cmd", ENGINE_NEXT["picture_show"].format(name=PROLOGUE_PICTURE)), ("cmd", f"fade in {FADE_SECONDS}")]
 		self.stats["prologue picture"] += 1
 
@@ -1657,9 +1660,8 @@ class Translator:
 				st["text_hold"] = True
 				done = True
 			elif ref == "GameStart_PlaneAFadeOut":
-				# The prologue's text fades out over 20 frames (the dbf loop around it); its lines are already gone.
-				if PROLOGUE_HOLDS:
-					sc.add("cmd", f"wait {round(PROLOGUE_TEXT_FADE_FRAMES / 60, 2)}")
+				# The prologue's text fades out over 20 frames (the dbf loop around it), after the narration window's hold.
+				sc.add("cmd", f"wait {round(PROLOGUE_TEXT_FADE_FRAMES / 60, 2)}")
 				done = True
 			elif ref in PRESENTATION:
 				self.present(sc, st, ref, regs)
