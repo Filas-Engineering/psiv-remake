@@ -100,7 +100,7 @@ The delivery's message ID is the key with its last dot replaced by a colon, for 
 | `$F4 p pos` (trees 31, 32) | Portrait p at a position | Dropped: it starts a new line | `speaker`, `position` (left, center, right) |
 | `$F9 n` | Pause n frames | `{wait:n}`, in frames at 60 Hz | |
 | `$F2 0 w` | Show panel w | `{panel:w}` | |
-| `$F2 1` / `$F2 2` | Hide the last panel / all panels | `{panel_hide}` / `{panel_clear}` | |
+| `$F2 1` / `$F2 2` | Hide the last panel / all panels | `{panel_hide:w}`, w the last panel up / `{panel_clear}` | |
 | `$F2 3 n` / `$F2 4 n` | Sound n (two loaders) | `{sound:n}` / `{sound_alt:n}` | |
 | `$F2 6` | Update palettes | `{palette}` | |
 | `$F2 7`, `$F2 A`, `$F2 C` | Zio's eyes, the sabotage alarm, Elsydeon breaking | `{fx:zio_eyes_red}`, `{fx:sabotage_alarm}`, `{fx:elsydeon_breaks}` | |
@@ -112,6 +112,10 @@ The delivery's message ID is the key with its last dot replaced by a colon, for 
 | `$F5 y n` | Yes/no; 0 stays in this message | Dropped; cuts the segment | `ask` with `yes`/`no` as a message or `continue` (the next segment) |
 | `$F7`, `$FE` | Close the window | Dropped; cuts the segment | `close_window` |
 | `$FF` | End of message | | |
+
+`{panel_hide:w}` names the panel it takes away: the last `{panel:w}` of the message still up, or past those the last panel the cutscene showing the message drew before it (`CODE_PANELS_UP`: Cutscene_PsycoWand's 86 and 87 before `t06:046`'s second part, Cutscene_MeetingRika's 51 and 52 before `t34:001`'s second part, Cutscene_DarkForce1Defeated's 146 and 147 before `t35:008`). A hide the converter cannot name stays `{panel_hide}` and is counted in `report.txt`; there is none.
+
+The opening's prologue (`Event_GameStart`) is two screens of four messages, `$3A` to `$3D` and `$3E` to `$41` of tree 17, each one line that `RunText2` writes straight into plane A over a landscape, all four up together. Each screen is its first message's one four-line string (`dlg.t17.058.1`, `dlg.t17.062.1`, `PROLOGUE`), starting with `{picture:prologue_bg}`, the landscape `convert_assets.py` draws as a picture; the other six messages are empty in the key map (`empty`, `joined_into` the first). The opening's script has no command to take the landscape down, so the next line shown, `dlg.t01.109.1` at Piata Academy (Event_PiataChazAlone), starts with `{pictures_clear}` (`AFTER_PROLOGUE`).
 
 Staging codes stay inline as control tags at their place, because when they happen depends on the page they are on. The event format passes unknown tags to the host as written. The event-script converter can lift `{panel:…}` and the sound tags into script commands by splitting a line at the tag. `codes.json` registers every tag for `tools/text import --codes`.
 
@@ -175,11 +179,11 @@ The dialogue already spells some names in full where the name tables cut them (f
 | Trees | 43 |
 | Message slots | 2,736 (1,098 empty) |
 | Messages with text | 1,565, plus 73 with logic only |
-| Dialogue strings | 1,670 |
+| Dialogue strings | 1,664: 1,670 lines, the prologue's eight joined into two |
 | Party talk lines | 173 (trees 31 and 32) |
-| Strings in all | 1,843: 9,902 display lines, 40,824 words, 214,819 characters |
+| Strings in all | 1,837 (1,843 before the prologue's join): 9,902 display lines, 40,824 words, 214,819 characters |
 | Speakers | 33 used of 36 portrait IDs |
-| Codes in the text | `page` 4,268, `br` 3,792, `portrait` 2,002, `portrait_off` 58, `panel` 165, `panel_hide` 35, `panel_clear` 7, `sound` 35, `sound_alt` 14, `wait` 73, `palette` 4, `fx` 3, `music_pause` 1, `music_resume` 1 |
+| Codes in the text | `page` 4,268, `br` 3,798, `portrait` 2,002, `portrait_off` 58, `panel` 165, `panel_hide` 35, `panel_clear` 7, `picture` 2, `pictures_clear` 1, `sound` 35, `sound_alt` 14, `wait` 73, `palette` 4, `fx` 3, `music_pause` 1, `music_resume` 1 |
 | Logic in the key map | `if_flag_goto` 522, `close_window` 130, `event` 69, `keep_facing` 33, `ask` 27, `set_flag` 1 |
 | Longest display line | 32 characters (33 in the data, `REFLOW`) |
 
@@ -205,7 +209,7 @@ TXT-006 estimates about 2,170 dialogue messages. The retranslation's `dialogue_f
 
 ## Menu words
 
-`ui.json` (with `--disasm`) gives the sample's `ui.*` keys the words the cartridge's windows print: the field menu's ITEM, EQUIP, STATUS, ORDER and MACRO, YES and NO (also the inn's rest and leave), the title's CONTINUE and START, money as `{0} MST`, `EX {0}`, the status screen's STRNGTH, MENTAL, AGILITY, DEXTRTY and DFS POW, and the battle's ATTACK, TECH, SKILL and ITEM (`UI_WORDS`: label, string, template, read from the labels' `dc.b` text with the `vwf_menu*` options off). With `--rom` it also reads the battle words the retranslation's disassembly rewrote outside any option straight from the cartridge at the address their `loc_` label names (`ROM_WORDS`, `ROM_PAIRS`): MACR and RUN, DEFENSE, `Each got {0} EXP` and `{0} meseta!`. The shop's lowercase buy and sell come from the window's tile map, not a string (`TILE_WORDS`). `build_all.py` lays them over the placeholder's table. The terminal's log lines (`ui.battle.log.*`, such as a member's defeat, " defeated...!" on the cartridge) are left alone, since `game_cli` prints them and the playthroughs read them. The sample keys the original has a word for get it in its uppercase (`UPPER_WORDS`: SAVE for the save tab and prompt, CONTINUE for the load list, DEFENSE for the defend command, which is an icon in the original); the ones it has none for are written in that style (`STYLE_WORDS`: COMBOS, AUTO, LOAD).
+`ui.json` (with `--disasm`) gives the sample's `ui.*` keys the words the cartridge's windows print: the field menu's ITEM, EQUIP, STATUS, ORDER and MACRO, YES and NO (also the inn's rest and leave), the title's CONTINUE and START, money as `{0} MST`, `EX {0}`, the status screen's STRNGTH, MENTAL, AGILITY, DEXTRTY and DFS POW, and the battle's ATTACK, TECH, SKILL and ITEM (`UI_WORDS`: label, string, template, read from the labels' `dc.b` text with the `vwf_menu*` options off). With `--rom` it also reads the battle words the retranslation's disassembly rewrote outside any option straight from the cartridge at the address their `loc_` label names (`ROM_WORDS`, `ROM_PAIRS`): the main options COMD, MACR and RUN each round opens on (`ui.battle.top.fight`, `.macro`, `.run`; MACR and RUN are also the macro and escape commands), DEFENSE, `Each got {0} EXP` and `{0} meseta!`. The shop's lowercase buy and sell come from the window's tile map and the title's PRESS START BUTTON (`ui.title.press_start`) from its art, not a string (`TILE_WORDS`). `build_all.py` lays them over the placeholder's table. The terminal's log lines (`ui.battle.log.*`, such as a member's defeat, " defeated...!" on the cartridge) are left alone, since `game_cli` prints them and the playthroughs read them. The sample keys the original has a word for get it in its uppercase (`UPPER_WORDS`: SAVE for the save tab and prompt, CONTINUE for the load list, DEFENSE for the defend command, which is an icon in the original); the ones it has none for are written in that style (`STYLE_WORDS`: COMBOS, AUTO, LOAD).
 
 ## Shop and inn keepers
 
