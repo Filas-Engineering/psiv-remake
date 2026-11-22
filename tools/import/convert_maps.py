@@ -117,6 +117,10 @@ KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
 EXIT_CLOSED_TILE = "closed_tile"
 EXIT_FIRES = "fires"
+EXIT_FOLLOWERS = "followers"
+# Map_Start_Char_Align (byte 9 of a transition record): 0 on the leader, 4 below, 8 above, $C left, $10 right. Other
+# values are the dump's reads of the pointer table's empty slots and stay the default (stacked).
+FOLLOWERS_BY_ALIGN = {0: None, 4: "down", 8: "up", 0xC: "left", 0x10: "right"}
 FIELD_POISON, FIELD_PARALYSIS = "field_poison", "field_paralysis"
 ARRIVAL_FROM = "arrival_from"
 # Arrivals land on the door cell they came through, as in the original (the engine's arrival does not fire the exit it
@@ -630,6 +634,7 @@ class Area:
 		self.conveyors: list[dict] = []
 		self.platforms: list[dict] = []
 		self.reset_flags: list[str] = []
+		self.keeps_facing: set[int] = set()  # objects whose message holds $F3: the dialogue does not turn them
 		self.name_from: set[int] = set()  # map ids FieldRoutine_PlaceName names this map on arrival from
 		self.registers_from: set[int] = set()  # map ids an arrival from registers this town (TownFlags_Set)
 		self.notice_from: list[str] | None = None  # area ids, filled once every area is known
@@ -1425,7 +1430,8 @@ def main() -> int:
 				if not cells:
 					report["dropped"].append(f"{where}: no usable cell in range {t['align']}")
 					continue
-				data.append({"cells": cells, "to": dest, "spawn": feet(t["spawn_x"], t["spawn_y"]), "facing": t["spawn_facing"], "where": where})
+				data.append({"cells": cells, "to": dest, "spawn": feet(t["spawn_x"], t["spawn_y"]), "facing": t["spawn_facing"], "where": where,
+					"align": t.get("spawn_align", 0)})
 
 	# The spaceship's ports, on the boarding row, landing on loc_64B5A's cell.
 	landings = {m: (x // 2, y // 2 + 1) for m, x, y in asm_table(asm, SHIP_LANDINGS, map_ids)}
@@ -1765,6 +1771,9 @@ def main() -> int:
 					# Map_Transition_Data_1 (MapTransTile_Normal) fires on any step; a door (MapTransTile_MapChange) only
 					# on a step from a cell that is no door, the game.json default (R161).
 					a.exits[-1][EXIT_FIRES] = "always"
+				if FOLLOWERS_BY_ALIGN.get(e["align"]):
+					# The record's Map_Start_Char_Align: where the members stand from the leader on arrival (R185).
+					a.exits[-1][EXIT_FOLLOWERS] = FOLLOWERS_BY_ALIGN[e["align"]]
 		for e in a.edge_exits:
 			if not e["cells"] and e["all_cells"]:
 				report["dropped"].append(f"{a.id} edge exit to {e['to'].id}: none of its {len(e['all_cells'])} cells can be walked to")
@@ -1801,6 +1810,22 @@ def main() -> int:
 			if n not in region_of:
 				region_of[n] = region_of[m]
 				queue.append(n)
+	# Areas reached only by ship (Rykros, Zelan, Kuran, the Air Castle): each group of linked areas is a region of its
+	# own, named by its field map or by its port's area, so a town's interior offers the towns of its group (R188).
+	for m in sorted(areas):
+		if m in region_of or areas[m].name in UNLISTED:
+			continue
+		group, todo = {m}, deque([m])
+		while todo:
+			x = todo.popleft()
+			for n in links[x]:
+				if n not in group and n not in region_of:
+					group.add(n)
+					todo.append(n)
+		name = next((areas[g].id for g in sorted(group) if g in FIELD_MAPS), None) or next(
+			(areas[g].id for g in sorted(group) if areas[g].name in SHIP_PORTS), areas[m].id)
+		for g in group:
+			region_of[g] = name
 	for a in areas.values():
 		a.region = region_of.get(a.map_id)
 	for w in WORLD_MAPS:
@@ -1876,6 +1901,9 @@ def main() -> int:
 				report["hooks_without_talk"] += 1
 				continue
 			at = tuple(npc["at"])
+			m = messages.get(f"t{tree:02d}:{npc['dialogue']:03d}") if messages is not None and tree else None
+			if m and any(op.get("op") == "keep_facing" for op in m.get("ops", [])):
+				a.keeps_facing.add(n)
 			ways = object_reach(a, *a.npc_px[n])
 			# The object's own cell, the other cell it stands between, then a counter in front of it.
 			cells = [at] + list(dict.fromkeys(f for f, _, across in ways if f != at and not across))
@@ -2301,11 +2329,12 @@ WALK_SPEED_PERCENT = 25
 # its way, so the chapter scripts are measured with this off).
 WANDERING_TOWNSPEOPLE = os.environ.get("PSIV_IMPORT_STILL_TOWNSPEOPLE") != "1"
 ACTOR_WANDER = "wander"
+# A moving object's talk point answers on the actor where it stands (R186) and turns it to the leader.
+HOOK_TALK_AT, HOOK_TURNS = "talk_at", "turns"
 WANDER_STAND, WANDER_AXIS = "stand_percent", "axis"
 ACTOR_PATROL = "patrol"
 LEADER_STEP_FRAMES = 8  # FieldObj_Move: a cell in 8 frames
 FRAME_HZ = 59.92
-TOUCH_TRIGGER = "touch"
 
 
 def object_walkers(asm: list[str]) -> dict[str, dict]:
@@ -2463,12 +2492,17 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 					if "course" in walk else {ACTOR_WANDER: wander(a, h["at"], walk)})
 				homed.append({"id": actor_id, "area": a.id, "at": list(h["at"]), "facing": a.npcs[n]["facing"]
 					if a.npcs[n]["facing"] in FACINGS.values() else "south", **motion})
-				for key in ("at", HOOK_CELLS, "solid"):
+				for key in (HOOK_CELLS, "solid"):
 					h.pop(key, None)
-				h.update(id=f"talk_{n}", trigger=TOUCH_TRIGGER, actor=actor_id)
+				h.update(id=actor_id, at=list(a.npcs[n]["at"]), **{HOOK_TALK_AT: "actor"})
+				if n not in a.keeps_facing:
+					h[HOOK_TURNS] = True
 				walk_counts[walk["move"]] += 1
 			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
+				if n not in a.keeps_facing:
+					# The dialogue turns the object toward the leader unless its message holds $F3 (keep_facing).
+					h[HOOK_TURNS] = True
 				actors.append(h["id"])
 				if walk:
 					walk_counts["kept still (flags or trigger)"] += 1

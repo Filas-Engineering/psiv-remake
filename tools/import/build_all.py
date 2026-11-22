@@ -77,6 +77,8 @@ GAME_RULES = {
 	# Map_Start_Char_Align (byte 9 of each transition record) puts the members on the leader's cell after most exits
 	# and behind it after north-facing doors; one rule for all is `stacked`, the rule of most (INTEGRATION.md, 71).
 	"followers_arrive": "stacked",
+	# After a battle, a load, a return to a town or the new game the members stand on the leader's cell (R185).
+	"followers_arrive_other": "stacked",
 	# loc_5797E: Demi and Wren regain 1 HP a step; a fallen one keeps its death bit.
 	"machine_step_heal": 1,
 	"machine_step_heal_fallen": "off",
