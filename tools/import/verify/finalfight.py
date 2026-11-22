@@ -193,7 +193,8 @@ class Fight:
 					continue
 				# the basic attack: the attack word against defense, the target's physical property; no critical here
 				ram = {"attack": e["attack"], "defense": blk["defense"], "factor": blk["props"][0], "bonus": 0}
-				conv_attack = conv_enemy["stats"]["strength"] + e["attack"] - e["atk"]
+				stats = conv_enemy["stats"]
+				conv_attack = stats.get("attack", stats["strength"]) + e["attack"] - e["atk"]
 				stat_name, element = "defense", conv_enemy.get("attack_element")
 				elem_index = PROPERTIES.index(element) if element in PROPERTIES else 0
 				ram["factor"] = blk["props"][elem_index]
@@ -210,9 +211,10 @@ class Fight:
 					continue
 				eff = next(x for x in conv["effects"] if x["type"] in ("elemental_damage", "physical_damage"))
 				stat = conv.get("attack_stat", "strength")
-				# an enemy's attack stat is its strength (no weapons)
-				stat = "strength" if stat == "attack" else stat
-				conv_attack = conv_enemy["stats"].get(stat, 0) * eff.get("stat_permille", 1000) // 1000
+				stats = conv_enemy["stats"]
+				# an enemy's attack stat is its record's attack word, else its strength
+				base = stats.get("attack", stats["strength"]) if stat == "attack" else stats.get(stat, 0)
+				conv_attack = base * eff.get("stat_permille", 1000) // 1000
 				# the enemy's own raise (Lashiec's Reinforce, +20 on both sides): the battle copy over the unmodified one
 				conv_attack += attack - unmodified(e, row["stat"]) if row["stat"] else 0
 				stat_name = RESIST_STAT.get(row["resist"], "defense")

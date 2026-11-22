@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
 			Combatant c = memberCombatant(db, m);
 			out << "{";
 			statsJson(out, c.stats);
-			// Core's attack stat: strength plus both hands' weapon attack bonuses.
+			// Core's attack stat: strength plus every worn piece's attack bonus.
 			out << ",\"attack\":" << c.stats.strength + c.attackBonus;
 			out << ",\"basic_attack\":\"" << c.basicAttack << "\",\"attack_element\":\"" << toString(c.attackElement)
 				<< "\",\"missing\":\"" << missing << "\",";
@@ -113,6 +113,8 @@ int main(int argc, char** argv) {
 			const EnemyDef& e = it->second;
 			out << "{";
 			statsJson(out, e.stats);
+			// Core's attack stat: the record's attack word, else strength.
+			out << ",\"attack\":" << (e.stats.attack >= 0 ? e.stats.attack : e.stats.strength);
 			out << ",\"basic_attack\":\"" << e.basicAttack << "\",\"attack_element\":\"" << toString(e.attackElement)
 				<< "\",\"experience\":" << e.experience << ",\"currency\":" << e.currency << ",";
 			affinitiesJson(out, db, e.affinities, rules.affinityDivisor);
@@ -127,6 +129,7 @@ int main(int argc, char** argv) {
 			}
 			out << "{";
 			statsJson(out, v->stats);
+			out << ",\"attack\":" << (v->stats.attack >= 0 ? v->stats.attack : v->stats.strength);
 			out << ",\"basic_attack\":\"" << v->basicAttack << "\",";
 			affinitiesJson(out, db, v->affinities, rules.affinityDivisor);
 			out << ",\"abilities\":[";

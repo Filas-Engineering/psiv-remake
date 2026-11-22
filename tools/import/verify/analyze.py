@@ -370,7 +370,7 @@ class Analysis:
 				self.add("enemy_record", False, enemy=eid, term="missing in enemies.json")
 				continue
 			s = c["stats"]
-			want = {"hp": max(1, e["hp"]), "strength": min(999, e["attack"]), "mental": e["mental"],
+			want = {"hp": max(1, e["hp"]), "strength": e["strength_byte"], "attack": min(999, e["attack"]), "mental": e["mental"],
 				"agility": e["agility"], "dexterity": e["dexterity"], "defense": e["defense"],
 				"magic_defense": e["magic_defense"]}
 			got = {k: s.get(k, 0) for k in want}
@@ -381,8 +381,10 @@ class Analysis:
 			ae = PROPERTIES[e["attack_element"] - 1] if 1 <= e["attack_element"] <= 14 else None
 			if ae != c.get("attack_element"):
 				diff["attack_element"] = (ae, c.get("attack_element"))
-			if (e["exp"], e["meseta"]) != (c.get("experience"), c.get("currency")):
-				diff["rewards"] = ((e["exp"], e["meseta"]), (c.get("experience"), c.get("currency")))
+			# the last Profound Darkness form's death object goes to the ending, which pays nothing (loc_2D954 $8B8)
+			paid = (0, 0) if index == 135 else (e["exp"], e["meseta"])
+			if paid != (c.get("experience"), c.get("currency")):
+				diff["rewards"] = (paid, (c.get("experience"), c.get("currency")))
 			self.add("enemy_record", not diff, enemy=eid, diff=diff, term=", ".join(diff) if diff else "")
 		for tid, row in rom.techs.items():
 			aid = rom.tech_ids[tid]
@@ -1255,7 +1257,8 @@ class Analysis:
 			if always != (not row["resist"]):
 				terms.append(f"always lands: original {not row['resist']}, remake {always}")
 			if not always and r_user != d1:
-				terms.append(f"user stat: original {user_name} {d1}, remake {stat} {r_user}")
+				stale = self.stat_term(A, user_name, r_user, "roll stat") if A["fresh"] is not None and user_name in self.UNMOD else None
+				terms.append(stale if stale and "pre-level-up" in stale else f"user stat: original {user_name} {d1}, remake {stat} {r_user}")
 			if not always and r_target != d2:
 				terms.append(f"target stat: original {romdata.STAT_NAMES.get(row['resist'])} {d2}, remake {t_name} {r_target}")
 			if not always and r_factor != factor:

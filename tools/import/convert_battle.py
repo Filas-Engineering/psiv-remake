@@ -81,10 +81,10 @@ DEFEND_AFFINITY = 50
 PHYSICAL = 1
 # Instant death rolls against the target's property for the ability's element; 0 is immunity.
 DEATH_PROPERTIES = (8, 9, 10, 12, 14)
-# AbilityStatsOffs: the stat a row names as the user's (byte 2) and the target's resistance (byte 5). A character's
-# strength is the strength byte with the pieces' strength bonuses (strength_mod) and core's attack stat adds the
-# weapons' attack bonuses to it (atk_pow, ModStatsUpdate_Attack). An enemy or a vehicle has one strength, its attack
-# word: their skills on the strength byte get their own copy at the byte's thousandths of it.
+# AbilityStatsOffs: the stat a row names as the user's (byte 2) and the target's resistance (byte 5). Strength is the
+# strength byte (a character's with the pieces' strength bonuses, strength_mod) and core's attack stat is the attack
+# word: a character's strength plus every piece's attack bonus (atk_pow, ModStatsUpdate_Attack), an enemy's or a
+# vehicle's record word.
 ATTACK_STATS = {1: "strength", 2: "mental", 3: "agility", 4: "dexterity", 5: "attack", 6: "defense", 7: "magic_defense"}
 # Engine names (core/README.md): the effect roll keys, the derived attack stat and its weapon bonus, the label
 # baseline, and the form keys. Each is a one-line switch.
@@ -94,6 +94,9 @@ ROLL_USER_POWER = "user_power"
 ROLL_ELEMENT = "element"
 ROLL_ALWAYS = "always_lands"
 WEAPON_ATTACK_BONUS = "attack"
+ENEMY_ATTACK = "attack"
+SKILL_USES = "skill_uses"
+COMBO_ORDERS = "orders"
 EFFECTIVENESS_BASELINE = ("effectiveness_baseline", 100)
 FIRST_TURN = "first_turn"
 KEEPS_AMBUSH = "keeps_ambush"
@@ -132,7 +135,7 @@ ENEMY_ATTACK_THRESHOLD = 0x70
 # and _SealTech pass: $48 efess, $44 psychic).
 ENEMY_ATTACK_PROPERTY = {"poison": "efess", "paralysis": "efess", "sleep": "psychic", "seal": "psychic"}
 ENEMY_SKILL_USES = 99
-FIELD_EFFECTS = {"heal", "cure_status", "revive", "travel"}
+FIELD_EFFECTS = {"heal", "cure_status", "revive", "travel", "set_hp_percent"}
 # Effects whose roll or amount reads the user's stat (a modify_stat with a power does not).
 STAT_SCALED = {"apply_status", "modify_stat", "instant_defeat"}
 # A no-op: a sleeping combatant never acts, so curing its own sleep changes nothing.
@@ -181,6 +184,9 @@ KEEP_AMBUSH = {133, 134}
 # EnemyAttack_DarkForce1, _DarkForce2 and _ProfoundDarkness1 spend the turn the Enemy first round gives them ($EE87) on
 # an animation with no ability and no target (measured: no member changes on Dark Force's first turn).
 OPENING_WAITS = {130, 131, 133}
+# Enemy_Dead gives the last Profound Darkness form death object $8B8 (loc_2D954), which goes to the ending without the
+# experience and meseta loc_2D960 adds for the others (logged: nothing paid).
+UNPAID = {135}
 # BattleObj_PsycoWand (loc_3CF60) turns the fortress Zio ($8B) into Zio 2 ($8C) when he is the first enemy, and
 # loc_7F22 refills him from Zio 2's record: the wand's use transforms him.
 PSYCO_WAND = "psyco_wand"
@@ -454,12 +460,6 @@ def affinities(props):
 	return {name: props[i] * 50 for i, name in enumerate(PROPERTIES)}
 
 
-def byte_permille(attack, byte):
-	"""The thousandths of attack that core's truncation (attack * permille / 1000) turns into the strength byte: exact
-	when one exists, else the closest, the higher on a tie."""
-	return min(range(0, 10001), key=lambda p: (abs(attack * p // 1000 - byte), -p))
-
-
 def convert_effect(row, source):
 	"""The remake effects for one ROM effect code, or [] when the remake has none.
 	source is technique, skill, enemy, vehicle, item, equipment or combo."""
@@ -503,8 +503,18 @@ def convert_effect(row, source):
 			return [{"type": "heal", "power": row["item_power"], "stat_value": value}]
 		return [{"type": "heal", "power": value}]
 	if code in (0x15, 0x16):
-		# BattleObj_Rever and BattleObj_MoonDew: revive with a quarter of the hit points, full revive with all.
-		return [{"type": "revive", "power": 25 if code == 0x15 else 100}]
+		# The battle objects act on any member the menu picks, fallen or not. BattleObj_Rever (Rever, Regen) clears
+		# poison, paralysis and sleep and sets HP to a quarter of the maximum (Rever) or all of it (Regen), lowering
+		# it too; BattleObj_MoonDew stands the fallen up at a quarter (Moon-Dew) or all (Sol-Dew), and Sol-Dew sets a
+		# living member's HP to the maximum; BattleObj_RepairKit (code $16, android target) sets HP to the maximum.
+		percent = 25 if code == 0x15 else 100
+		revive = {"type": "revive", "power": percent}
+		if source == "technique":
+			return [dict(revive, living_target=True), {"type": "set_hp_percent", "power": percent}] + [
+				{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")]
+		if code == 0x16:
+			return [dict(revive, living_target=True), {"type": "set_hp_percent", "power": percent}]
+		return [revive]
 	if code == 0x19:
 		return [{"type": "travel", "to": "town"}]
 	if code == 0x1A:
@@ -516,20 +526,21 @@ def convert_effect(row, source):
 		return [effect]
 	if code == 0x17:
 		# Medic PW (BattleObj_MedicPw): every human ally, fallen or not, loses every status but seal and the fallen stand
-		# up, then the heal of power 0 (measured: a fallen Chaz from 0 to 81, a poisoned Rika +79 and cured). The revive
-		# comes first: core applies nothing after an effect that does not reach a fallen target.
-		return [{"type": "revive", "power": 1}] + [{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")] + [
-			{"type": "heal", "power": 0}]
+		# up from 0 HP, then the heal of power 0 (measured: a fallen Chaz from 0 to 81, a poisoned Rika +79 and cured).
+		return [{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")] + [
+			{"type": "revive", "hp": 1}, {"type": "heal", "power": 0}]
 	if code == 0x0F and source == "skill":
 		# Ataraxia: wakes every party member, then a heal of power 0.
 		return [{"type": "cure_status", "status": "sleep"}, {"type": "heal", "power": 0}]
 	if code == FEEVE_CODE and source == "technique":
-		# AbilityEffect_ElementResistanceUp writes 1 at $2E + the value byte (11): the low byte of the water property,
-		# the innate one the battle never reads, so the cast spends its points and changes nothing in this battle. An
-		# effect for spirits only reaches no party member.
-		return [dict(NO_EFFECT, kinds=["spirit"])]
+		# AbilityEffect_ElementResistanceUp writes 1 at $2E + the value byte (11, $39): the low byte of the water
+		# property word ($38), the member's own one, which it keeps for good (battles use Character_Stats) under its
+		# armor's elements.
+		return [{"type": "grant_affinity", "element": element((value - 2) // 2 + 1), "affinity": NEUTRAL_AFFINITY // 2,
+			"permanent": True}]
 	if code == STRIP_CODE:
-		return [{"type": "strip_modifiers"}]
+		# AbilityEffect_RestoreStats copies every property's own byte over its battle byte: the armor's elements go too.
+		return [{"type": "strip_modifiers", "equipment_affinities": True}]
 	if source == "enemy" and code in BLACK_WAVE_CODES:
 		return [{"type": "instant_defeat", ROLL_ALWAYS: True}]
 	return []
@@ -632,6 +643,10 @@ ROM_ARITHMETIC = {
 	"target_weights": {"1": [256], "2": [172, 84], "3": [128, 84, 44], "4": [103, 76, 51, 26], "5": [84, 70, 51, 33, 18]},
 	"stat_wraparound": ["agility", "dexterity"],
 }
+# DoCharStatsUpdate, per step since the map loaded ($ECE2, $ECE3): on a map whose header sets Field_Poison_Flag a
+# poisoned member loses 1 HP every fourth step; a paralyzed one shakes it off on RNG & 7 == 0 from the sixth step and
+# surely from the 25th.
+FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance": 8, "by": 25}}
 
 
 class Converter:
@@ -685,7 +700,7 @@ class Converter:
 				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
 				"defend_elements": ["physical"], "magic_defense": True, "elements": PROPERTIES,
 				# The ROM's normal property is 2 (100 over 200): an elemental hit reads weak or resisted against it.
-				EFFECTIVENESS_BASELINE[0]: EFFECTIVENESS_BASELINE[1], **ROM_ARITHMETIC},
+				EFFECTIVENESS_BASELINE[0]: EFFECTIVENESS_BASELINE[1], **ROM_ARITHMETIC, **FIELD_STEPS},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
@@ -711,10 +726,10 @@ class Converter:
 			"effects": [dict(plain[0], element="energy")]})
 		self.add_ability({"id": "enemy_attack", "name": "ATTACK", "kind": "attack", "target": "one_enemy", "effects": plain})
 
-	def attack_ability(self, prefix, target, post_effect=0, threshold=0, element_byte=0, roll=None, strength=None):
+	def attack_ability(self, prefix, target, post_effect=0, threshold=0, element_byte=0, roll=None, enemy=False):
 		"""A basic attack with the weapon's or enemy's effect after the hit: a status, or death on a weapon. A weapon's
-		roll is its own (roll: the piece's resistance, element and power bytes); an enemy's (strength: its strength
-		byte) is loc_6640's: strength against strength, times the target's property AbilityEffect_* names in d3."""
+		roll is its own (roll: the piece's resistance, element and power bytes); an enemy's is loc_6640's: strength
+		byte against strength byte, times the target's property AbilityEffect_* names in d3."""
 		ability_id = prefix + ("_all" if target == "all_enemies" else "")
 		effects = [{"type": "physical_damage", "power": 0}]
 		status = STATUS_EFFECTS.get(post_effect)
@@ -728,9 +743,8 @@ class Converter:
 		if roll is not None and len(effects) > 1:
 			roll_keys(effects, dict(roll, effect=post_effect, stat=0), "item")
 			ability_id += "_" + "_".join(str(roll[k]) for k in ("resist", "element", "item_power"))
-		elif strength is not None and len(effects) > 1:
-			effects[1].update({ROLL_USER_POWER: strength, ROLL_TARGET_STAT: "strength", ROLL_ELEMENT: ENEMY_ATTACK_PROPERTY[status]})
-			ability_id += f"_{strength}"
+		elif enemy and len(effects) > 1:
+			effects[1].update({ROLL_USER_STAT: "strength", ROLL_TARGET_STAT: "strength", ROLL_ELEMENT: ENEMY_ATTACK_PROPERTY[status]})
 		if ability_id not in self.ability_ids:
 			self.add_ability({"id": ability_id, "name": "ATTACK", "kind": "attack", "target": target, "effects": effects})
 		return ability_id
@@ -806,12 +820,10 @@ class Converter:
 				entry["hands"] = 2
 			# ModStatsUpdate_*: attack is strength plus the strength and attack bonuses, defense agility plus the
 			# agility and defense bonuses, magic defense mental plus the mental and magic-defense bonuses.
-			# Core's attack stat is strength plus the weapons' attack bonuses; another piece's attack bonus (the Algo
-			# Ring's 2) has no place of its own, so it joins its strength bonus.
-			weapon = item["equip_type"] in (1, 2, 3, 4)
+			# Core's attack stat is strength plus every worn piece's attack bonus (the Algo Ring's 2 too).
 			bonus = {
-				"strength": signed(item["str_bonus"]) + (0 if weapon else signed(item["attack_bonus"])),
-				WEAPON_ATTACK_BONUS: signed(item["attack_bonus"]) if weapon else 0,
+				"strength": signed(item["str_bonus"]),
+				WEAPON_ATTACK_BONUS: signed(item["attack_bonus"]),
 				"mental": signed(item["men_bonus"]),
 				"agility": signed(item["agi_bonus"]),
 				"dexterity": signed(item["dex_bonus"]),
@@ -855,6 +867,29 @@ class Converter:
 			equipment.append(entry)
 			self.equipment_ids[item["index"]] = item_id
 		return equipment
+
+	def skill_use_tables(self, name, character):
+		"""Each skill slot's maximum uses by level (the eight bytes after a level row's skill byte, which the level-up
+		writes into max_skill_uses), keyed by the skill in the slot: the starting skills, then the ones the rows teach,
+		then the ones events write into the next slots (Event_Hijammer skills+4, Event_Burstroc +5, Event_PosiBolt +6,
+		Event_Phonon +5). A row's 0 for a held skill (Seth's misaligned level 99 row) keeps the uses before it."""
+		slots = list(character["skills"])
+		slots += [r["skill"] for _, r in sorted(self.src["levels"][name].items()) if r["skill"]]
+		slots += [index for kind, index in TAUGHT.get(name, []) if kind == "skill"]
+		rows = [(character["level"], character["skill_uses"])]
+		rows += [(level, r["skill_uses"]) for level, r in sorted(self.src["levels"][name].items())]
+		tables = {}
+		for slot, skill in enumerate(slots[:8]):
+			ability = self.party_abilities.get(("skill", skill))
+			if not ability:
+				continue
+			table = []
+			for level, uses in rows:
+				if uses[slot] and (not table or table[-1][1] != uses[slot]):
+					table.append([level, min(99, uses[slot])])
+			if table:
+				tables[ability] = table
+		return tables
 
 	def level_tables(self, name, character):
 		"""The ROM's per-level rows (CharLevelTablePtrs: the total experience a level needs, then the stats at it),
@@ -902,6 +937,9 @@ class Converter:
 					learns.append({"level": level, "ability": ability})
 			entry = {"id": name, "name": name.capitalize(), "level_stats": level_stats, "experience_table": experience,
 				"basic_attack": "attack", "abilities": known}
+			skill_uses = self.skill_use_tables(name, character)
+			if skill_uses:
+				entry[SKILL_USES] = skill_uses
 			if learns:
 				entry["learns"] = learns
 			taught = [self.party_abilities[k] for k in TAUGHT.get(name, []) if k in self.party_abilities]
@@ -946,23 +984,10 @@ class Converter:
 				if ability is None:
 					self.dropped.append(skill_name)
 					continue
-				damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
-				if row["stat"] == 1 and (damage or any(e["type"] == "instant_defeat" for e in ability["effects"])):
-					# Every vehicle skill row names the strength byte (loc_26DA), and each vehicle has its own skills:
-					# damage attacks with the thousandths of the attack that core's truncation turns into the byte, and
-					# N-Spher's death roll reads the byte itself.
-					attack = max(1, vehicle["attack"])
-					ability["attack_stat"] = "strength"
-					for effect in damage:
-						effect["stat_permille"] = byte_permille(attack, vehicle["str"])
-					for effect in ability["effects"]:
-						if rolled(effect) and ROLL_USER_STAT in effect:
-							del effect[ROLL_USER_STAT]
-							effect[ROLL_USER_POWER] = vehicle["str"]
 				self.add_ability(ability)
 				abilities.append(ability["id"])
 			entry = {"id": unique_ids(self.src["item_names"])[item - 1], "name": self.src["item_names"][item - 1], "stats": {
-				"hp": vehicle["hp"], "tp": 0, "strength": vehicle["attack"], "mental": vehicle["men"],
+				"hp": vehicle["hp"], "tp": 0, "strength": vehicle["str"], ENEMY_ATTACK: vehicle["attack"], "mental": vehicle["men"],
 				"agility": vehicle["agi"], "dexterity": vehicle["dex"], "defense": vehicle["defense"],
 				"magic_defense": vehicle["magic_defense"]}, "basic_attack": "vehicle_attack", "abilities": abilities}
 			if affinities(vehicle["props"]):
@@ -1015,58 +1040,7 @@ class Converter:
 					"effects": [dict(NO_EFFECT)]}
 				self.notes["enemy skills that do nothing (Waiting, Mag.Barrir, Casting)"] += 1
 			self.add_ability(ability)
-		return self.with_enemy_stat(ability_id, skill, index)
-
-	def with_enemy_stat(self, ability_id, skill, index):
-		"""An enemy skill's damage uses the stat its row names (loc_26DA). The strength byte (1) is no core stat, so the
-		enemy gets its own copy of the skill that attacks with its strength (the attack word) at the percent that
-		makes it the byte (stat_permille)."""
-		row = self.src["enemy_skills"][skill - 1]
-		ability = self.ability(ability_id)
-		raises = [e for e in ability["effects"] if e["type"] == "modify_stat" and e.get("direction") == "up" and "power" not in e]
-		if row["stat"] == 1 and raises:
-			# A raise adds the user's stat (AbilityEffect_*Up); an enemy's strength byte is constant, so its copy
-			# raises by the byte (Siren's Barrier).
-			variant_id = f"{ability_id}_{self.enemy_ids[index]}"
-			if variant_id not in self.ability_ids:
-				variant = json.loads(json.dumps(ability))
-				variant["id"] = variant_id
-				variant.pop("attack_stat", None)
-				for effect in variant["effects"]:
-					if effect["type"] == "modify_stat" and effect.get("direction") == "up":
-						effect["power"] = max(1, min(999, self.src["enemies"][index]["str"]))
-				self.add_ability(variant)
-				self.notes["enemy skill copies raising by the ROM's strength byte"] += 1
-			return variant_id
-		damage = [e for e in ability["effects"] if e["type"] in ("physical_damage", "elemental_damage")]
-		rolls = [e for e in ability["effects"] if rolled(e) and e.get(ROLL_USER_STAT) == "strength"]
-		if row["stat"] != 1:
-			return ability_id
-		damage_copy = (row["effect"] in ENEMY_DAMAGE_CODES or row["effect"] == 0x01) and len(damage) == 1
-		if not damage_copy and not rolls:
-			return ability_id
-		enemy = self.src["enemies"][index]
-		strength = max(1, min(999, enemy["attack"]))
-		permille = byte_permille(strength, enemy["str"])
-		if (not damage_copy or permille == 1000 and ability.get("attack_stat") == "strength") and not rolls:
-			return ability_id
-		variant_id = f"{ability_id}_{self.enemy_ids[index]}"
-		if variant_id not in self.ability_ids:
-			variant = json.loads(json.dumps(ability))
-			variant["id"] = variant_id
-			variant["attack_stat"] = "strength"
-			if damage_copy:
-				next(e for e in variant["effects"] if e["type"] == damage[0]["type"])["stat_permille"] = permille
-				self.notes["enemy skill copies attacking with the ROM's strength byte"] += 1
-			for effect in variant["effects"]:
-				if rolled(effect) and effect.get(ROLL_USER_STAT) == "strength":
-					# The strength byte is constant for an enemy: its roll adds the byte as a flat power.
-					del effect[ROLL_USER_STAT]
-					effect[ROLL_USER_POWER] = enemy["str"]
-			if rolls:
-				self.notes["enemy skill copies rolling with the ROM's strength byte"] += 1
-			self.add_ability(variant)
-		return variant_id
+		return ability_id
 
 	def hidden_flanks(self, formation):
 		"""The side enemies EnemyInit_Igglanova and EnemyInit_Tower hide at the start, or None."""
@@ -1094,7 +1068,7 @@ class Converter:
 			attack = "enemy_attack"
 			if enemy["attack_status"] in STATUS_EFFECTS:
 				attack = self.attack_ability("enemy_attack", "one_enemy", enemy["attack_status"], ENEMY_ATTACK_THRESHOLD,
-					strength=enemy["str"])
+					enemy=True)
 
 			def slot(skill):
 				return attack if skill == 0 else self.enemy_skill(skill, index)
@@ -1139,7 +1113,7 @@ class Converter:
 				overrides.insert(0, {"when": FIRST_TURN, "ability": slot(WAITING)})
 			abilities = list(dict.fromkeys(a for a in slots + [o["ability"] for o in overrides] if a != attack))
 			entry = {"id": enemy_id, "name": name, "stats": {
-				"hp": max(1, enemy["hp"]), "tp": 0, "strength": min(999, enemy["attack"]), "mental": enemy["men"],
+				"hp": max(1, enemy["hp"]), "tp": 0, "strength": enemy["str"], ENEMY_ATTACK: min(999, enemy["attack"]), "mental": enemy["men"],
 				"agility": enemy["agi"], "dexterity": enemy["dex"], "defense": enemy["defense"]},
 				"basic_attack": attack}
 			if enemy["magic_defense"]:
@@ -1154,8 +1128,8 @@ class Converter:
 			entry["slots"] = slots
 			if overrides:
 				entry["overrides"] = overrides
-			entry["experience"] = enemy["exp"]
-			entry["currency"] = enemy["meseta"]
+			entry["experience"] = 0 if index in UNPAID else enemy["exp"]
+			entry["currency"] = 0 if index in UNPAID else enemy["meseta"]
 			kind = creature_kind(enemy["props"])
 			if kind != "living":
 				entry["kind"] = kind
@@ -1233,6 +1207,13 @@ class Converter:
 			for sequence in setup["sequences"]:
 				components = [self.party_abilities.get(("skill", c - 128) if c >= 128 else ("tech", c)) for c in sequence]
 				key = tuple(sorted(str(c) for c in components))
+				# A further order of a recipe already written (Destruct: Deban first, the other three in any order).
+				same = next((r for r in recipes if tuple(sorted(r["abilities"])) == key), None)
+				if same and setup["ordered"] and components != same["abilities"]:
+					order = [same["abilities"].index(c) for c in components]
+					if order not in same.setdefault(COMBO_ORDERS, []):
+						same[COMBO_ORDERS].append(order)
+					continue
 				if None in components or key in sets:
 					continue
 				if not castable(components):
