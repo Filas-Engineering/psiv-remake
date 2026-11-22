@@ -529,7 +529,7 @@ def convert_effect(row, source):
 		# Medic PW (BattleObj_MedicPw): every human ally, fallen or not, loses every status but seal and the fallen stand
 		# up from 0 HP, then the heal of power 0 (measured: a fallen Chaz from 0 to 81, a poisoned Rika +79 and cured).
 		return [{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")] + [
-			{"type": "revive", "hp": 1}, {"type": "heal", "power": 0}]
+			{"type": "revive", "hp": 0}, {"type": "heal", "power": 0}]
 	if code == 0x0F and source == "skill":
 		# Ataraxia: wakes every party member, then a heal of power 0.
 		return [{"type": "cure_status", "status": "sleep"}, {"type": "heal", "power": 0}]
@@ -646,8 +646,11 @@ ROM_ARITHMETIC = {
 }
 # DoCharStatsUpdate, per step since the map loaded ($ECE2, $ECE3): on a map whose header sets Field_Poison_Flag a
 # poisoned member loses 1 HP every fourth step; a paralyzed one shakes it off on RNG & 7 == 0 from the sixth step and
-# surely from the 25th.
-FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance": 8, "by": 25}}
+# surely from the 25th, on every map (loc_57944 tests no flag).
+FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance": 8, "by": 25, "everywhere": True}}
+# Win_ItemUseCharListMain clears the item's inventory slot before Win_ItemUsedMsg works out its effect, and
+# Character_DoItem clears a disposable item's slot as the turn starts: an item that changes nothing is spent.
+ITEM_USE = {"consume_when_no_effect": True}
 
 
 class Converter:
@@ -701,7 +704,7 @@ class Converter:
 				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
 				"defend_elements": ["physical"], "magic_defense": True, "elements": PROPERTIES,
 				# The ROM's normal property is 2 (100 over 200): an elemental hit reads weak or resisted against it.
-				EFFECTIVENESS_BASELINE[0]: EFFECTIVENESS_BASELINE[1], **ROM_ARITHMETIC, **FIELD_STEPS},
+				EFFECTIVENESS_BASELINE[0]: EFFECTIVENESS_BASELINE[1], **ROM_ARITHMETIC, **FIELD_STEPS, **ITEM_USE},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
