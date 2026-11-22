@@ -1,0 +1,112 @@
+title: Saving from the field in Piata's tool shop
+resume: after_shop
+# the remake's setup buys with the shop's own flow, which takes no confirmation (s05_shop): it ends with four Monomates, the capture with one
+ignore: mark.items mark.money
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 18 39
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 33 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 30
+	press Enter
+	wait 20
+	press Enter
+	wait 20
+	press Enter
+	wait 20
+	press Enter
+	wait 20
+	pressuntil X Field 600
+	wait 10
+end
+mark field
+o: tap S
+r: press M
+wait 40
+mark system_menu
+tap C
+wait 60
+mark save_slots
+tap C
+wait 90
+mark saved
+clear 2000 60
+mark after_save

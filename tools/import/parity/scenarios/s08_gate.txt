@@ -1,0 +1,47 @@
+title: Piata's south gate before the basement job is done: the guards keep the party in
+resume: principal
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+o: autofight off
+goto 15 20
+settle
+step D 1
+settle
+goto 16 19
+settle
+goto 31 20
+settle
+goto 31 48
+settle
+clear 2000 60
+wait 40
+mark at_gate
+watch idle 300

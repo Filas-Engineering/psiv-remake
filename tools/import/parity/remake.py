@@ -1,0 +1,472 @@
+"""Plays a parity scenario on the remake (the MonoGame sample on the imported data) and writes what could be observed.
+
+    ~/tools/venv/bin/python -I tools/import/parity/remake.py SCENARIO [--window] [--snap DIR] [--out DIR]
+
+The sample plays a script file it reads once, so nothing here can react while it runs. The scenario's steps are
+turned into sample script lines; steps that depend on the game ("read every line until the field has control") are
+written as a run of conditional presses (`pressuntil Enter Field 2` presses once unless the field has control), long
+enough for the original's count, and a first headless pass shows how many of them pressed. The second pass plays
+exactly those presses, with every probe traced on every frame; `--window` plays that script again in a window, which
+is the only way the sample writes screenshots.
+
+Positions of the people drawn come from `expect actor ID hidden`, which fails with the place the person is drawn at;
+script positions come from `expect statehas language @@NAME`, which fails with the line's frame. Both failures are
+read as data, so the sample's failure count means nothing for these runs.
+
+Written to OUT/SCENARIO/remake.json, the same shape as orig.json (tools/import/parity/orig.py).
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE))
+import scenario  # noqa: E402
+import screen  # noqa: E402
+
+FRAME_MS = 16
+SCALE = (1000 / 59.9228) / FRAME_MS      # original frames to sample frames
+KEYS = {"U": "Up", "D": "Down", "L": "Left", "R": "Right", "A": "M", "B": "X", "C": "Enter", "S": "Enter"}
+DIRS = {"U": "Up", "D": "Down", "L": "Left", "R": "Right"}
+TRACE = ["leader", "leaderpos", "pagetext", "dialoguepage", "reveal", "speaker", "lineportrait", "windows", "music", "party",
+	"panels", "pictures", "dialogue", "camera", "walk", "battlephase", "battlemenu", "shown", "battlelog", "selected", "tab"]
+SCREENS = {"Title": "title", "Battle": "battle", "Field": "field"}
+PARTY_IDS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "raja", "kyra", "seth"]
+
+
+def frames(n) -> int:
+	return max(1, round(int(n) * SCALE))
+
+
+class Build:
+	"""The sample script for one pass, and what each marker stands for."""
+
+	def __init__(self, sc: scenario.Scenario, orig: dict | None, learned: dict | None, areas: Path, enc: dict | None = None):
+		self.sc, self.orig, self.learned, self.areas, self.enc = sc, orig, learned, areas, enc or {}
+		self.enc_loops = {}
+		self.lines = list(sc.setup)
+		self.loops = {}         # loop id -> iterations written
+		self.shots = []
+		self.n = 0
+		self.lines.append("trace " + ",".join(TRACE))
+		self.lines += ["audio mark", "wait 2"]
+		for step in sc.steps:
+			if step.side in ("both", "remake"):
+				self.marker(f"step:{step.index}")
+				self.step(step)
+		self.marker("end")
+		self.lines += ["trace off", "wait 2"]
+
+	def marker(self, name):
+		self.lines.append(f"expect statehas language @@{name}")
+
+	def taps_in(self, step_index) -> int:
+		"""How many times the original pressed C during the step, to size the remake's run of presses."""
+		if not self.orig:
+			return 40
+		# the original's own steps that follow (`o:` lines) belong to the same stretch of the remake
+		last = step_index
+		for step in self.sc.steps[step_index + 1:]:
+			if step.side != "orig":
+				break
+			last = step.index
+		inside, taps = False, 0
+		for ev in self.orig["events"]:
+			if ev["k"] == "step":
+				inside = step_index <= ev["v"] <= last
+			elif inside and ev["k"] == "input" and "C" in ev["v"]:
+				taps += 1
+		return taps
+
+	def loop(self, step, iterations):
+		"""Confirm every 20 frames while an event or a battle runs; nothing once the field has control."""
+		key = str(step.index)
+		if self.learned is not None:
+			pattern = self.learned.get(key, [])
+		else:
+			pattern = [None] * iterations
+		self.loops[key] = len(pattern)
+		for j, pressed in enumerate(pattern):
+			self.marker(f"it:{key}:{j}")
+			if pressed is None:
+				self.lines.append("pressuntil Enter Field 2")
+			elif pressed:
+				self.lines.append("press Enter")
+			self.lines += ["wait 9", "audio log", "audio mark"]
+			self.actors(None)
+			self.shot(f"pages/{key}_{j}")
+			self.lines.append("wait 8")
+		self.marker(f"loopend:{key}")
+
+	def shot(self, name):
+		self.marker(f"shot:{name}")
+		self.lines.append(f"shot shots/{name}.remake.png")
+		self.shots.append(name)
+
+	def actors(self, area: str | None):
+		ids = list(PARTY_IDS)
+		path = self.areas / f"{area}.json" if area else None
+		if path and path.exists():
+			ids += [h["id"] for h in json.loads(path.read_text()).get("hooks", []) if h.get("trigger") == "interact"]
+		for i in ids:
+			self.lines.append(f"expect actor {i} hidden")
+
+	def area_at(self, marker: str) -> str | None:
+		return (self.learned or {}).get("areas", {}).get(marker)
+
+	def step(self, step):
+		op, a, out = step.words[0], step.words[1:], self.lines
+		if step.side == "remake":
+			out.append(step.text)
+		elif op == "tap":
+			for _ in range(int(a[1]) if len(a) > 1 else 1):
+				out += [f"press {KEYS[a[0]]}", "wait 15"]
+		elif op == "hold":
+			out.append(f"hold {'+'.join(KEYS[k] for k in a[0])} {frames(a[1])}")
+		elif op == "wait":
+			out.append(f"wait {frames(a[0])}")
+		elif op == "goto":
+			# click-to-walk plays the session's own walk at the area's step time. It ends at a door or when a scene
+			# starts; the scenario reads the scene (`clear`) and walks on with another `goto`, which the original,
+			# already there, passes through.
+			out += [f"clickcell {a[0]} {a[1]}", "waitstate 4000 walk -", "wait 2"]
+		elif op == "face":
+			out += [f"press {DIRS[a[0]]}", "wait 10"]
+		elif op == "talk":
+			out += ["press Enter", "wait 15"]
+			self.loop(step, self.taps_in(step.index) * 2 + 20)
+		elif op in ("clear", "untilmap"):
+			self.loop(step, self.taps_in(step.index) * 2 + 20)
+		elif op == "fight":
+			self.loop(step, self.taps_in(step.index) * 2 + 60)
+		elif op == "step":
+			out.append(f"hold {DIRS[a[0]]} {frames(int(a[1]) * 9)}")
+		elif op == "encounter":
+			# back and forth until a battle starts: as many rounds as an earlier pass needed
+			key = str(step.index)
+			count = self.enc.get(key, 80)
+			self.enc_loops[key] = count
+			for j in range(count):
+				self.marker(f"it:{key}:{j}")
+				out += ["hold Left 24", "hold Right 24"]
+			self.marker(f"loopend:{key}")
+		elif op in ("autofight", "party", "battle", "log", "checkpoint", "ram", "sram"):
+			pass
+		elif op == "settle":
+			# an event that starts on arrival is read through, as the original's walk does on its side
+			out += ["wait 20", "pressuntil Enter Field 3000", "wait 20"]
+		elif op == "mark":
+			self.marker(f"mark:{a[0]}")
+			out.append("dump")
+			out += ["audio log", "audio mark"]
+			if self.learned is not None and self.learned.get("field_marks", {}).get(a[0]):
+				out.append("cmd status")
+			self.actors(self.area_at(f"mark:{a[0]}"))
+			self.shot(a[0])
+		elif op == "watch":
+			self.marker(f"watch:{a[0]}:start")
+			area = self.area_at(f"watch:{a[0]}:start")
+			total, key = frames(a[1]), "+".join(KEYS[k] for k in a[2]) if len(a) > 2 else None
+			for _ in range(total // 4):
+				out.append(f"hold {key} 4" if key else "wait 4")
+				self.actors(area)
+			self.marker(f"watch:{a[0]}:end")
+		elif op == "note":
+			pass
+		else:
+			raise SystemExit(f"{self.sc.name}:{step.line}: no remake translation for '{step.text}'")
+
+
+def run_sample(snap: Path, script: Path, log: Path, saves: Path, seed: int, max_frames: int, window: bool, cwd: Path):
+	shutil.rmtree(saves, ignore_errors=True)
+	saves.mkdir(parents=True)
+	env = dict(os.environ, PATH=f"{Path.home() / '.dotnet'}:{os.environ['PATH']}", DOTNET_ROOT=str(Path.home() / ".dotnet"))
+	cmd = ["dotnet", str(snap / "bin/Psiv.Sample.dll"), "--script", str(script), "--data", str(snap / "data/game_full"),
+		"--assets", str(snap / "assets"), "--saves", str(saves), "--seed", str(seed)]
+	cmd += ["--window", "--mute", "--window-size", "320x224"] if window else ["--frames", str(max_frames)]
+	with open(log, "w") as f:
+		if window:
+			subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, cwd=cwd, check=False)
+			return
+		# headless, the sample plays on to its frame count after the script's last line: stop it at the end marker
+		proc = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, cwd=cwd)
+		while proc.poll() is None:
+			time.sleep(0.4)
+			with open(log, "rb") as r:
+				r.seek(max(0, os.path.getsize(log) - 4000))
+				if b"@@end'" in r.read():
+					proc.terminate()
+					proc.wait()
+
+
+RECORD = re.compile(r"^\[(\d+)\] ", re.M)
+TRACE_RE = re.compile(r"^" + "  ".join(f"{k}=(?P<{k}>.*?)" for k in TRACE) + r"$", re.S)
+
+
+def records(text: str):
+	"""(frame, body) for every log record; a record runs to the next line that starts with a frame number."""
+	starts = [(m.start(), m.end(), int(m.group(1))) for m in RECORD.finditer(text)]
+	for i, (s, e, f) in enumerate(starts):
+		end = starts[i + 1][0] if i + 1 < len(starts) else len(text)
+		yield f, text[e:end].rstrip("\n")
+
+
+def strip_tags(text: str) -> list[str]:
+	return [line.strip() for line in re.sub(r"\{[^}]*\}", "", text).split("\n") if line.strip()]
+
+
+def parse_windows(value: str):
+	out = []
+	for part in value.split(", "):
+		m = re.match(r"(\S+) (-?\d+) (-?\d+) (\d+)x(\d+)$", part)
+		if m:
+			out.append([m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))])
+	return out
+
+
+def parse(log_text: str, tracks: dict[str, str]):
+	"""The log as events, marker frames, and the state at each marker."""
+	events, markers, last, state = [], {}, {}, {}
+	at_marker, statuses, dumps, audio, actors_at, shots = None, {}, {}, [], {}, {}
+
+	def emit(f, k, v):
+		events.append({"f": f, "k": k, "v": v})
+
+	def change(key, value):
+		if last.get(key) != value:
+			last[key] = value
+			return True
+		return False
+
+	for f, body in records(log_text):
+		if body.startswith("trace| "):
+			m = TRACE_RE.match(body[7:])
+			if not m:
+				continue
+			s = m.groupdict()
+			state = s
+			at_marker = None
+			if s["leader"] != "-":
+				area, x, y = s["leader"].split()
+				if change("map", area):
+					emit(f, "map", area)
+				if s["leaderpos"] != "-" and change("pos", s["leaderpos"]):
+					px, py = (float(v) for v in s["leaderpos"].split())
+					emit(f, "pos", [px, py, int(x), int(y)])
+			text = strip_tags(s["pagetext"]) if s["pagetext"] != "-" else []
+			if change("text", (tuple(text), s["speaker"], s["lineportrait"])):
+				emit(f, "text", {"lines": text, "speaker": s["speaker"], "portrait": s["lineportrait"], "page": s["dialoguepage"]})
+			# the reveal's pace: characters shown between the first and the last frame the count grew by itself
+			if s["reveal"] != "-":
+				shown, whole = (int(v) for v in s["reveal"].split("/"))
+				prev = last.get("reveal")
+				if prev is not None and prev[2] == s["pagetext"] and 0 <= shown - prev[0] <= 2 and prev[0] < whole:
+					rate = last.setdefault("rate", [0, 0])
+					rate[0] += shown - prev[0]
+					rate[1] += f - prev[1]
+				last["reveal"] = (shown, f, s["pagetext"])
+			if change("win", s["windows"]):
+				emit(f, "win", parse_windows(s["windows"]))
+			if change("music", s["music"]):
+				emit(f, "snd", "music:" + tracks.get(s["music"], s["music"]) if s["music"] != "-" else "stop:music")
+				emit(f, "music_id", s["music"])
+			if change("party", s["party"]):
+				emit(f, "party", [p.strip().lower() for p in s["party"].split(",") if p.strip()])
+			for key in ("panels", "pictures", "dialogue", "camera", "battlephase", "battlemenu", "shown", "selected", "battlelog"):
+				if change(key, s[key]):
+					emit(f, key, s[key])
+		elif body.startswith("FAIL: "):
+			m = re.search(r"expected it to hold '@@([^']+)'", body)
+			if m:
+				at_marker = m.group(1)
+				markers[at_marker] = f
+				kind = at_marker.split(":")[0]
+				if kind == "mark":
+					shots[at_marker[5:]] = {"state": dict(state), "screen": last.get("screen"), "frame": f}
+				if kind in ("mark", "watch", "step"):
+					emit(f, kind, at_marker.split(":", 1)[1].split(":") if kind == "watch" else (int(at_marker[5:]) if kind == "step" else at_marker[5:]))
+				continue
+			# (the sample writes these two numbers in the machine's locale: a decimal comma on some)
+			m = re.search(r": (\S+) is drawn at (-?[\d.,]+) (-?[\d.,]+)", body)
+			if m:
+				x, y = float(m.group(2).replace(",", ".")), float(m.group(3).replace(",", "."))
+				if change(("actor", m.group(1)), (x, y)):
+					emit(f, "actor", [m.group(1), x, y])
+				if at_marker and at_marker.startswith("mark:"):
+					actors_at.setdefault(at_marker[5:], {})[m.group(1)] = [x, y]
+				continue
+			emit(f, "fail", body[6:])
+		elif body.startswith("screen: "):
+			emit(f, "screen", body[8:])
+			if change("mode", SCREENS.get(body[8:], "field")):
+				emit(f, "mode", SCREENS.get(body[8:], "field"))
+			last["screen"] = body[8:]
+		elif body.startswith("notice: "):
+			emit(f, "notice", body[8:])
+		elif body.startswith("action: "):
+			emit(f, "action", body[8:])
+		elif body.startswith("line: "):
+			emit(f, "line", body[6:])
+		elif body.startswith("audio| "):
+			words = body[7:].split()
+			if words[0] == "cue" and tracks.get(words[1], words[1]) != "silence":
+				emit(f, "snd", "sfx:" + tracks.get(words[1], words[1]))
+				emit(f, "cue_id", words[1])
+			elif words[0] != "cue":
+				emit(f, "audio", body[7:])
+		elif body.startswith("cmd| ") and at_marker and at_marker.startswith("mark:"):
+			statuses.setdefault(at_marker[5:], []).append(body[5:])
+		elif body.startswith("| ") and at_marker and at_marker.startswith("mark:"):
+			dumps.setdefault(at_marker[5:], []).append(body[2:])
+		elif body.startswith("screenshot: "):
+			pass
+	if last.get("rate", [0, 0])[1]:
+		emit(0, "reveal_rate", round(last["rate"][0] * 1000 / (last["rate"][1] * FRAME_MS), 1))
+	return events, markers, shots, statuses, dumps, actors_at
+
+
+def cost(lines: list[str]) -> int:
+	"""An upper bound of the frames a script takes."""
+	total = 0
+	for line in lines:
+		w = line.split()
+		if w[0] in ("wait", "hold", "padhold"):
+			total += int(w[-1])
+		elif w[0] in ("press", "pad"):
+			total += 2 * (int(w[2]) if len(w) > 2 else 1)
+		elif w[0] in ("pressuntil", "paduntil"):
+			total += int(w[3]) + 2
+		elif w[0] in ("waitstate", "waitstatehas"):
+			total += int(w[1]) + 1
+		elif w[0] in ("shot", "click", "clickcell"):
+			total += 2
+	return total
+
+
+def status(lines: list[str]):
+	"""`cmd status` output: the lineup's numbers, the money and the items."""
+	out = {"stats": {}, "money": None, "items": []}
+	for line in lines:
+		m = re.match(r"\s*(\S+) Lv(\d+) HP (\d+)/(\d+) TP (\d+)/(\d+) EXP (\d+)", line)
+		if m:
+			out["stats"][m.group(1).lower()] = {"level": int(m.group(2)), "exp": int(m.group(7)), "hp": int(m.group(3)), "max_hp": int(m.group(4)),
+				"tp": int(m.group(5)), "max_tp": int(m.group(6))}
+		m = re.match(r"\s*Money (\d+)\. Items: (.*)\.$", line)
+		if m:
+			out["money"] = int(m.group(1))
+			out["items"] = [] if m.group(2) == "none" else m.group(2).split(", ")
+		m = re.match(r"Mode (\w+), (.*) \((\d+),(\d+)\) facing (\w+)", line)
+		if m:
+			out["facing"] = m.group(5)
+	return out
+
+
+def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
+	sc = scenario.load(name)
+	out = out / sc.name
+	(out / "shots/pages").mkdir(parents=True, exist_ok=True)
+	orig = json.loads((out / "orig.json").read_text()) if (out / "orig.json").exists() else None
+	areas = snap / "data/game_full/areas"
+	manifest = json.loads((snap / "assets/assets.json").read_text())
+	tracks = {e["id"]: Path(e["file"]).stem for e in manifest.get("audio", []) if "file" in e}
+
+	# pass 1: every run of presses long enough, to learn which of them press. A walk into a random battle is not
+	# harmless past its end, so each one is cut to its length and the pass played again, one at a time.
+	enc, events, markers, shots = {}, [], {"end": 0}, {}
+	for _ in range(0 if reparse else 6):
+		first = Build(sc, orig, None, areas, enc)
+		(out / "pass1.txt").write_text("\n".join(first.lines) + "\n")
+		run_sample(snap, out / "pass1.txt", out / "pass1.log", out / "saves", sc.seed, cost(first.lines) + 50, False, out)
+		events, markers, shots, *_ = parse((out / "pass1.log").read_text(errors="replace"), tracks)
+		todo = [k for k in first.enc_loops if k not in enc]
+		if not todo:
+			break
+		key = todo[0]
+		start = markers.get(f"it:{key}:0", 0)
+		battle = next((e["f"] for e in events if e["k"] == "screen" and e["v"] == "Battle" and e["f"] >= start), None)
+		enc[key] = sum(1 for j in range(first.enc_loops[key]) if battle is None or markers.get(f"it:{key}:{j}", 1 << 30) < battle)
+		if battle is None:
+			print(f"  {sc.name}: no battle started in the remake's encounter walk (step {key})", file=sys.stderr)
+	if "end" not in markers:
+		print(f"  {sc.name}: pass 1 did not reach the end of the script", file=sys.stderr)
+	learned = {"areas": {}, "field_marks": {}}
+	for key, count in ({} if reparse else first.loops).items():
+		at = [markers.get(f"it:{key}:{j}") for j in range(count)] + [markers.get(f"loopend:{key}")]
+		pressed = [at[j] is not None and at[j + 1] is not None and at[j + 1] - at[j] == 20 for j in range(count)]
+		while pressed and not pressed[-1]:
+			pressed.pop()
+		learned[key] = pressed
+	area = None
+	if reparse:
+		markers, events, shots = {}, [], {}
+	by_frame = sorted(((f, m) for m, f in markers.items()), key=lambda p: p[0])
+	maps = [(e["f"], e["v"]) for e in events if e["k"] == "map"]
+	for f, m in by_frame:
+		area = next((a for mf, a in reversed(maps) if mf <= f), None)
+		learned["areas"][m] = area
+	for mark, s in shots.items():
+		learned["field_marks"][mark] = s["screen"] == "Field"
+
+	# pass 2: the presses that happened, and nothing else that waits on the game except walks
+	if not reparse:
+		final = Build(sc, orig, learned, areas, enc)
+		(out / "remake.txt").write_text("\n".join(final.lines) + "\n")
+		run_sample(snap, out / "remake.txt", out / "remake.log", out / "saves", sc.seed, cost(final.lines) + 50, False, out)
+	if window:
+		run_sample(snap, out / "remake.txt", out / "window.log", out / "saves_window", sc.seed, 0, True, out)
+	events, markers, shots, statuses, dumps, actors_at = parse((out / "remake.log").read_text(errors="replace"), tracks)
+	marks, order = {}, []
+	for mark, s in shots.items():
+		st, snapshot = s["state"], {"frame": s["frame"], "screen": s["screen"], "mode": SCREENS.get(s["screen"], "field")}
+		if st.get("leader", "-") != "-":
+			area, x, y = st["leader"].split()
+			px, py = (float(v) for v in st["leaderpos"].split()) if st["leaderpos"] != "-" else (None, None)
+			snapshot["area"] = area
+			snapshot["leader"] = {"px": [px, py], "cell": [int(x), int(y)]}
+		else:
+			snapshot["area"] = None
+		snapshot["party"] = [p.strip().lower() for p in st.get("party", "").split(",") if p.strip()]
+		snapshot["text_drawn"] = dumps.get(mark, [])
+		snapshot["page"] = strip_tags(st["pagetext"]) if st.get("pagetext", "-") != "-" else []
+		snapshot["windows_named"] = parse_windows(st.get("windows", ""))
+		snapshot["music_id"] = st.get("music")
+		snapshot["music"] = tracks.get(st.get("music"), st.get("music")) if st.get("music", "-") != "-" else None
+		snapshot["actors"] = actors_at.get(mark, {})
+		snapshot["panels"], snapshot["pictures"], snapshot["dialogue_at"] = st.get("panels"), st.get("pictures"), st.get("dialogue")
+		if mark in statuses:
+			snapshot.update(status(statuses[mark]))
+		shot = out / f"shots/{mark}.remake.png"
+		if shot.exists():
+			snapshot["shot"] = f"shots/{mark}.remake.png"
+			rgb = screen.load(shot, "remake")
+			snapshot["text"], snapshot["windows"] = screen.text_lines(rgb), screen.windows(rgb)
+		marks[mark] = snapshot
+		order.append(mark)
+	total = markers.get("end", max((e["f"] for e in events), default=0))
+	result = {"side": "remake", "scenario": sc.name, "fps": 1000 / FRAME_MS, "frames": total, "events": events, "marks": marks,
+		"marks_order": order, "markers": markers, "reached_end": "end" in markers}
+	(out / "remake.json").write_text(json.dumps(result))
+	print(f"{sc.name}: {total} frames, {len(events)} events, {len(marks)} marks, end reached: {'end' in markers} -> {out / 'remake.json'}")
+	return result
+
+
+def main():
+	ap = argparse.ArgumentParser()
+	ap.add_argument("scenario")
+	ap.add_argument("--out", default=str(ROOT / "source-material/import/parity/runs"))
+	ap.add_argument("--snap", default=str(ROOT / "source-material/import/parity/snap"))
+	ap.add_argument("--window", action="store_true", help="play the final script in a window as well, for the screenshots")
+	ap.add_argument("--reparse", action="store_true", help="read the last run's remake.log again (and with --window, only play the window pass)")
+	args = ap.parse_args()
+	play(args.scenario, Path(args.out), Path(args.snap), args.window, args.reparse)
+
+
+if __name__ == "__main__":
+	main()

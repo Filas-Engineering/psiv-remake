@@ -1,0 +1,95 @@
+"""Parity scenarios: one list of steps both games play.
+
+A scenario file (tools/import/parity/scenarios/NAME.txt):
+
+    # comment
+    title: The opening, from power-on to the Academy
+    resume: academy            the capture state the original starts from (source-material/import/capture/states);
+                               without it the original starts at power-on
+    ignore: CHECK ...          checks not reported for this scenario (say why in a comment: a start the two runs do not share)
+    setup:                     sample script lines that bring the remake to the same point, to `end` (not compared)
+        press Enter
+    end
+    STEP ...                   a step both games play
+    o: STEP ...                the original only (the capture harness's commands, tools/import/capture/capture.py)
+    r: LINE                    the remake only: a line of the sample's script language, as it is
+
+Steps (frames are the original's, 59.92 a second; the remake's 16 ms frames are scaled):
+
+    tap KEYS [COUNT]           press and release: U D L R, A (menu), B (back), C (confirm), S (start)
+    hold KEYS N                hold for N frames
+    wait N                     N frames with no input
+    goto X Y                   walk the leader to a cell of the import's grids
+    face DIR                   turn toward U D L R
+    talk [MAX [QUIET]]         confirm, then read every line through
+    clear [MAX [QUIET]]        read every line through until the field has control again
+    settle                     wait for the field after a door
+    untilmap [MAX]             read lines through until the area changes
+    fight                      confirm through a battle until the field returns
+    mark NAME                  a checkpoint: state snapshot and screenshot on both sides, compared
+    watch NAME N [KEYS]        N frames, everyone's position recorded (KEYS held meanwhile)
+    note TEXT                  kept in the event log
+"""
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def snake(name: str) -> str:
+	name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
+	return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
+@dataclass
+class Step:
+	index: int
+	side: str               # both, orig, remake
+	words: list[str]
+	text: str
+	line: int
+
+
+@dataclass
+class Scenario:
+	name: str
+	title: str = ""
+	resume: str | None = None
+	setup: list[str] = field(default_factory=list)
+	steps: list[Step] = field(default_factory=list)
+	seed: int = 7
+	ignore: list[str] = field(default_factory=list)
+
+
+def load(name: str) -> Scenario:
+	path = Path(name) if name.endswith(".txt") else HERE / "scenarios" / f"{name}.txt"
+	sc = Scenario(path.stem)
+	in_setup = False
+	for n, raw in enumerate(path.read_text().splitlines(), 1):
+		line = raw.split("#")[0].strip()
+		if not line:
+			continue
+		if in_setup:
+			if line == "end":
+				in_setup = False
+			else:
+				sc.setup.append(line)
+			continue
+		if line == "setup:":
+			in_setup = True
+		elif line.startswith("title:"):
+			sc.title = line[6:].strip()
+		elif line.startswith("resume:"):
+			sc.resume = line[7:].strip()
+		elif line.startswith("ignore:"):
+			sc.ignore += line[7:].split()
+		elif line.startswith("seed:"):
+			sc.seed = int(line[5:])
+		elif line.startswith("o:"):
+			sc.steps.append(Step(len(sc.steps), "orig", line[2:].split(), line[2:].strip(), n))
+		elif line.startswith("r:"):
+			sc.steps.append(Step(len(sc.steps), "remake", line[2:].split(), line[2:].strip(), n))
+		else:
+			sc.steps.append(Step(len(sc.steps), "both", line.split(), line, n))
+	return sc

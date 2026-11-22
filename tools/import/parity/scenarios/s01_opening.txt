@@ -1,0 +1,24 @@
+title: New game: title, Chaz's house, out of Aiedo, the walk to Piata, the narration, the Academy
+o: wait 300
+o: tap S                   # skips the SEGA logo and the intro crawl, which the remake does not have
+wait 150
+mark title
+tap S
+wait 60
+mark title_menu
+o: tap C
+r: press Down              # the remake's menu opens on CONTINUE with no save; START is one row down
+r: wait 4
+r: press Enter
+wait 400
+mark first_line
+clear 4000 60
+o: wait 360
+o: clear 8000 300
+o: wait 350
+o: clear 12000 400
+o: until r16 EC28 != 0000 max 12000 keys C every 30
+o: clear 6000 300
+wait 60
+mark academy
+watch academy_idle 600
