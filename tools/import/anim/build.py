@@ -391,8 +391,10 @@ def animation(meta, frames, lookup, sheets, rom, durations, generic):
 
 
 # --- mapping converted ids ---------------------------------------------
-def ability_map(anims):
-	core = lambda name: json.loads((CORE / f"{name}.json").read_text())
+def ability_map(anims, core_dir=CORE):
+	"""The converted ids (abilities, items, enemies' action slots, combinations, attacks) to their animations, from the
+	core data in `core_dir`; to_schema.py builds it again from the data it converts for."""
+	core = lambda name: json.loads((core_dir / f"{name}.json").read_text())
 	by_seq = {a["source"]["name"]: k for k, a in anims.items()}
 	have = lambda name: by_seq.get(name)
 	techs, skills, items = psiv.ids("TechID"), psiv.ids("SkillID"), psiv.ids("ItemID")

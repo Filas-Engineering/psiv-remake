@@ -8,8 +8,8 @@ key with `preview anim KEY enemy ID layout front`, and `anim seek F` + `shot` ta
 previewer's dummies stand at formation places 0, 1 and 2 of three; each recording gets a copy of the animation file whose
 `placements` put the dummies where its targets stood, so effects anchored to a target land where they did.
 
-The sample must draw no developer overlays over the stage (its previewer's frame ruler covers most of a 320x224 frame):
-pass a build that honours PSIV_CLEAN_SHOTS=1.
+The sample must draw no developer overlays over the stage (its previewer's frame ruler and track list cover most of a
+320x224 frame): the run swaps in a copy of the layouts' styles with `dev_draw` 0, the sample's switch for them.
 
 Writes to --out: SEQ.png (rows of recorded | sample | difference), scores.json and scores.md. The score of a frame
 compares the pixels that changed since the sequence's first frame in either picture (the backdrop and windows that
@@ -108,8 +108,18 @@ def run_sample(args, seqs, shots: Path):
 	vdir.mkdir()
 	original = json.loads((assets / "battle_animation.json").read_text())
 	shutil.copyfile(assets / "battle_animation.json", vdir / "original.json")
+	# `assets swap` copies over the file in place: the styles get their own file first, so a hard-linked copy of a
+	# directory stays untouched.
+	styles = assets / "ui" / "styles.json"
+	data = styles.read_bytes()
+	styles.unlink()
+	styles.write_bytes(data)
+	(vdir / "styles_original.json").write_bytes(data)
+	clean = json.loads(data)
+	clean["params"] = dict(clean.get("params", {}), dev_draw=0)
+	(vdir / "styles_clean.json").write_text(json.dumps(clean))
 	variants = {}
-	lines = ["wait 5"]
+	lines = ["assets swap ui/styles.json validate/styles_clean.json", "wait 5"]
 	for s in sorted(seqs, key=lambda s: json.dumps(s["places"])):
 		v = json.dumps(s["places"])
 		if v not in variants:
@@ -122,11 +132,11 @@ def run_sample(args, seqs, shots: Path):
 		(shots / s["id"]).mkdir(parents=True, exist_ok=True)
 		for f in range(0, s["total"], args.step):
 			lines += [f"dev anim seek {f}", f"shot {shots / s['id'] / f'{f:04d}.png'}"]
-	lines.append("assets swap battle_animation.json validate/original.json")
+	lines += ["assets swap battle_animation.json validate/original.json", "assets swap ui/styles.json validate/styles_original.json"]
 	script = shots / "validate.txt"
 	script.write_text("\n".join(lines) + "\n")
 	dotnet = Path.home() / ".dotnet"
-	env = dict(os.environ, PSIV_CLEAN_SHOTS="1", DOTNET_ROOT=str(dotnet), PATH=f"{dotnet}:{os.environ.get('PATH', '')}")
+	env = dict(os.environ, DOTNET_ROOT=str(dotnet), PATH=f"{dotnet}:{os.environ.get('PATH', '')}")
 	cmd = [shutil.which("dotnet", path=env["PATH"]) or "dotnet", str(args.sample), "--window", "--window-size", "320x224", "--mute", "--dev", "--assets", str(assets),
 		"--data", str(args.data), "--saves", str(shots / "saves"), "--script", str(script)]
 	log = shots / "sample.log"
@@ -242,7 +252,7 @@ def compare(seqs, shots: Path, out: Path, step: int):
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--assets", type=Path, required=True, help="an asset directory with the animations installed (validate/ is written into it)")
-	ap.add_argument("--sample", type=Path, required=True, help="Psiv.Sample.dll of a build honouring PSIV_CLEAN_SHOTS")
+	ap.add_argument("--sample", type=Path, required=True, help="Psiv.Sample.dll (an absolute path: it runs from bindings/)")
 	ap.add_argument("--data", type=Path, default=ROOT / "source-material/import/game_full")
 	ap.add_argument("--only", default="", help="comma list of recording id prefixes; default the common sequences")
 	ap.add_argument("--step", type=int, default=4)

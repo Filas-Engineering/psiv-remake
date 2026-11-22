@@ -1,8 +1,8 @@
 """Convert animations.json to the sample's battle animation scripts (docs/battle-animation.md, as built).
 
-    ~/tools/venv/bin/python -I tools/import/anim/to_schema.py [--assets DIR]
+    ~/tools/venv/bin/python -I tools/import/anim/to_schema.py [--assets DIR] [--data GAME_DATA]
 
-Reads source-material/import/anim/(animations.json, sheets.json, ability_map.json), the converted core data and the
+Reads source-material/import/anim/(animations.json, sheets.json), the converted core data (`--data`'s) and the
 art import's asset directory (its figures, which the recorded pictures are matched against), and writes beside the
 recordings:
 
@@ -10,6 +10,7 @@ recordings:
     battle_animation.assets.json  what install.py adds to the asset directory: one effect per recorded sheet, and per
                                   figure the recorded pictures to append and the poses the scripts play
     battle_animation.report.json  coverage, and what the schema could not take: per script and in total
+    ability_map.json              build.py's map again, from --data's core ids
 
 animations.json stays the source of truth; this file only re-expresses it, frame for frame, at the original's
 59.92 Hz. Phases follow the recording: `forward` until the name window opens, `banner` until the first effect,
@@ -24,6 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from build import ability_map  # noqa: E402
 from sheetlib import FigureSheet, SheetCache, hex_level  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -82,12 +84,15 @@ def frames_ms(seq):
 
 
 class Converter:
-	def __init__(self, assets: Path):
+	def __init__(self, assets: Path, data: Path = GAME):
 		self.anims = json.loads((OUT / "animations.json").read_text())["animations"]
 		self.sheets = json.loads((OUT / "sheets.json").read_text())["sheets"]
-		self.amap = json.loads((OUT / "ability_map.json").read_text())
-		game = json.loads((GAME / "game.json").read_text())
-		core = (GAME / game["core_data"]).resolve()
+		game = json.loads((data / "game.json").read_text())
+		core = (data / game["core_data"]).resolve()
+		# The ids move with each battle import (an enemy's action slots carry its chance, a shared skill its user), so
+		# the map is built from the core data the scripts are for, not read from build.py's run.
+		self.amap = ability_map(self.anims, core)
+		(OUT / "ability_map.json").write_text(json.dumps(self.amap, indent="\t"))
 		self.enemy_ids = [e["id"] for e in json.loads((core / "enemies.json").read_text())["enemies"]]
 		self.combos = json.loads((core / "combos.json").read_text())["combos"]
 		self.equipment = json.loads((core / "equipment.json").read_text())["equipment"]
@@ -1082,8 +1087,9 @@ class Converter:
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	ap.add_argument("--assets", type=Path, default=ROOT / "source-material/import/assets", help="the art import's asset directory")
+	ap.add_argument("--data", type=Path, default=GAME, help="the game data the scripts are for (its game.json's core_data)")
 	args = ap.parse_args()
-	Converter(args.assets).run()
+	Converter(args.assets, args.data).run()
 
 
 if __name__ == "__main__":

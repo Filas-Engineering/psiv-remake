@@ -18,16 +18,16 @@ $PY -I tools/import/anim/record.py --tag d --only enemy/4,enemy/5,enemy/6,enemy/
 wait
 $PY -I tools/import/anim/build.py       # sheets, animations.json, ability_map.json, the drafts, RECONCILE.md, COVERAGE.md
 $PY -I tools/import/anim/verify.py      # the timelines drawn again and compared with the frames
-$PY -I tools/import/anim/to_schema.py   # battle_animation.json and the asset plan for the sample's built schema
+$PY -I tools/import/anim/to_schema.py [--data GAME_DATA]   # battle_animation.json and the asset plan for the sample's built schema
 $PY -I tools/import/anim/install.py --dir source-material/import/assets --dir source-material/import/assets_full
 ```
 
 `install.py` builds a hard-linked copy of each directory with the scripts, the recorded sheets (`effects/anim/`) and the figures the poses need (`figures/anim/`), adds them to `assets.json` and swaps the copy in (the old directory stays as `DIR.prev-anim`). `convert_assets.py` merges the same into a new art import. Then `--check-assets` (`docs/battle-animation.md`).
 
-To compare the sample with the recordings frame by frame, `validate.py` previews each party action with `preview anim` and `anim seek`, takes a shot of every Nth script frame and writes contact sheets and scores to `source-material/import/previews/anim/`. It needs a build of the sample that draws no developer overlays over the stage when `PSIV_CLEAN_SHOTS=1` (the previewer's frame ruler covers most of a 320x224 frame):
+To compare the sample with the recordings frame by frame, `validate.py` previews each party action with `preview anim` and `anim seek`, takes a shot of every Nth script frame and writes contact sheets and scores to `source-material/import/previews/anim/`. The run swaps in a copy of the layouts' styles with `dev_draw` 0, so the previewer's frame ruler and track list (most of a 320x224 frame) stay off the shots; `--sample` is an absolute path and `--data` the game data the scripts are for:
 
 ```bash
-$PY -I tools/import/anim/validate.py --assets DIR --sample path/to/Psiv.Sample.dll [--only tech.,combo.] [--step 4]
+$PY -I tools/import/anim/validate.py --assets DIR --sample /abs/path/to/Psiv.Sample.dll [--data GAME_DATA] [--only tech.,combo.] [--step 4]
 ```
 
 `record.py --list` prints the party's sequences; `--only PREFIX,PREFIX` picks some; a sequence with a complete `meta.json` is kept unless `--force`. One recorder alone (no `--only`) takes about 12 minutes. The same commands give the same frames on this core.
@@ -60,7 +60,7 @@ Under `source-material/import/anim/`:
 * `frames/CATEGORY/NAME/`: `0000.png` ... (320 by 224, one per frame; a frame equal to the one before it is a hard link), `strip.png` (a contact sheet), `trace.json.gz` (per frame: battle objects, fighters, sprite table, palette changes, scroll, sounds, window rectangles, the pictures of members and enemies) and `meta.json` (start frame, frame count, the ROM ids, the setup writes).
 * `sheets/NAME.png` and `sheets.json`: a grid per battle object, member and enemy with every picture it showed, in the palette it had; the last cell is empty.
 * `animations.json`: the timelines.
-* `ability_map.json`: converted ability, item, enemy action, combination and attack ids to animation ids.
+* `ability_map.json`: converted ability, item, enemy action, combination and attack ids to animation ids; `to_schema.py` writes it again from the core data of `--data` (default `game_full`), so the scripts follow the battle import's current ids.
 * `battle_presentation.draft.json`, `assets_effects.draft.json`: the same in the sample's presentation table vocabulary.
 * `battle_animation.json`, `battle_animation.assets.json`, `battle_animation.report.json`: the same as the sample's battle animation scripts (`docs/battle-animation.md`) at 59.92 Hz, what `install.py` adds to an asset directory (effects, figure sheets and poses), and the coverage with what the schema could not take.
 * `RECONCILE.md`, `COVERAGE.md`.
