@@ -948,9 +948,9 @@ class Converter:
 					shown[x["close"] - x["shown"]] += 1
 		o = opening.most_common(1)[0][0] if opening else 2
 		s = shown.most_common(1)[0][0] if shown else 39
-		style = {"motion": "window", "row": 40, "open": o, "pad": 4, "life": o + s + 2}
-		self.gap("numbers", "a member's number window stands on its own cells (row 144), an enemy's on row 40: `row` is one value for every side")
-		self.gap("numbers", "the window is 8 pixels of frame each side and 16 high: `pad` is one value for both axes")
+		# loc_29B4's box: a battle window on row 5 over an enemy, row 18 over a member, 8 pixels of frame round the digits
+		# beside them and 4 above and below; it closes over the two frames after the number goes.
+		style = {"motion": "window", "row": {"party": 144, "enemy": 40}, "open": o, "pad": [8, 4], "frame": "battle", "close": 2, "life": o + s + 2}
 		out = {k: dict(style) for k in NUMBER_KINDS}
 		out["miss"] = {"motion": "none", "color": "#00000000", "shadow": False}
 		return out
@@ -1050,7 +1050,8 @@ class Converter:
 				figure_plans.append({"side": side, "id": fid, "view": "back" if side == "party" else "side", "plan": plan, "animations": anims})
 		figures = {key: {"states": states} for key, states in sorted(self.states.items())}
 		# The engine's default flash limit stays on: some original strobes are faster, and the reduced replacements damp them.
-		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release"}, "weapon_classes": dict(sorted(weapon_classes.items())),
+		# loc_8684 writes the body of the member choosing alone; the actions' recordings say which members they draw.
+		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release", "solo": ["command"]}, "weapon_classes": dict(sorted(weapon_classes.items())),
 			"placements": placements, "select": dict(sorted(self.select.items())), "scripts": self.scripts, "figures": figures,
 			"numbers": numbers, "transitions": transitions}
 		(OUT / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
