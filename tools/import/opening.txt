@@ -726,6 +726,14 @@ talk
 buy monomate 20
 leave
 walk 27 40
+# A night at Zema's inn, open since the cure.
+walk 36 30
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
 # Birth Valley again and the Bio-plant, where Rika joins, with Monomates between walks on whoever the last
 # battles hurt (a member at full health keeps the Monomate).
 status
