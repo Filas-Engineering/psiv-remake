@@ -84,7 +84,7 @@ Trees 31 and 32 are the Talk command, which is party talk in the remake (FLD-072
 |---|---|
 | `dlg.tNN.MMM.S` | Dialogue: tree NN, message MMM (decimal), segment S (from 1) |
 | `talk.tNN.MMM.L` | Party talk: tree 31 or 32, Talk message MMM, line L |
-| `job.<id>` | A Hunters' Guild request's title (`build_all.py` makes the jobs) |
+| `job.<id>` | A Hunters' Guild request's title (`build_all.py` makes the jobs); `job.listing_pending` the row the board draws for a request not listed yet (GuildText_ListingPending, after the titles) |
 | `speaker.<portrait id>` | Speaker name |
 | `choice.yes`, `choice.no` | The yes/no answers the game needs |
 

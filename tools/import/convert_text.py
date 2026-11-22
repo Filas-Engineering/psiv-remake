@@ -876,6 +876,7 @@ def keeper_words(rom, charset):
 # it and close it. The titles' offset table (HuntersGuildTextOffset) follows it in the cartridge, its titles
 # in the window codes.
 GUILD_TITLES = 0x71DBC
+GUILD_ROWS = 8
 GUILD_NEVER = "EventFlag_GuildPlaceholder"
 
 
@@ -900,6 +901,14 @@ def guild_jobs(disasm, rom):
 			job["missed"] = closed
 		jobs.append(job)
 	return jobs
+
+
+def guild_pending(rom):
+	"""GuildText_ListingPending, the row the board draws for a job not listed yet: the string after the last title."""
+	ends = [rom.index(0xFE, GUILD_TITLES + int.from_bytes(rom[GUILD_TITLES + 2 * n:GUILD_TITLES + 2 * n + 2], "big")) for n in range(GUILD_ROWS)]
+	pos = max(ends) + 1
+	pos += pos % 2
+	return "".join(WINDOW_CODES.get(b, "") for b in rom[pos:rom.index(0xFE, pos)])
 
 
 def ui_words(disasm, rom=None, charset=None):
@@ -1197,6 +1206,8 @@ def main():
 	jobs = guild_jobs(args.disasm, rom) if args.disasm and rom is not None else []
 	for job in jobs:
 		strings.append((job["title"], job.pop("text")))
+	if jobs:
+		strings.append(("job.listing_pending", guild_pending(rom)))
 	stats["Hunters' Guild job titles"] = len(jobs)
 
 	# en.strings

@@ -310,11 +310,12 @@ class Builder:
 		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by), "picture_stack": 1}
 		# The text import starts the lines the original writes without a box with `{narration}` (the prologue's screens,
 		# the ending's last four as one): RunText2 (d4 = 1) writes each line whole, Event_GameStart (rev 1) a second
-		# after the landscape is up (VInt_PrepareLoop $3B: 60 frames), and holds each screen 900 frames
-		# (VInt_PrepareLoop $383) without a button before it fades out. The window takes a fifth row so a four-line
-		# screen does not fill it (a full window waits for a press); the next screen starts it afresh.
+		# after the landscape is up (VInt_PrepareLoop $3B: 60 frames), and keeps each screen up without a button for the
+		# 20 frames of GameStart_FadeToWhite's loop and the 900 of VInt_PrepareLoop $383, then fades it out (the
+		# window's close). The window takes a fifth row so a four-line screen does not fill it (a full window waits for a
+		# press); the next screen starts it afresh. The events must not wait those 920 frames again after the line.
 		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": round(60 * 1000 / 60),
-			"narration_wait": "auto", "narration_hold_ms": round(900 * 1000 / 59.92)})
+			"narration_wait": "auto", "narration_hold_ms": round(920 * 1000 / 59.92)})
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
@@ -322,7 +323,7 @@ class Builder:
 		characters wide, in palette line 2's colour 15: from cell (5, 8) over the prologue's landscape, from cell (3, 8)
 		on the ending's black (Cutscene_Ending, rev 1: $FFFF8406). The colour starts at $666 and GameStart_FadeToWhite
 		adds $222 every 4 frames to $EEE (16 frames); GameStart_PlaneAFadeOut takes it back to $666 over 16 frames and
-		clears the plane."""
+		clears the plane, in its 20-frame loop."""
 		facts = self.spec["screens"]["narration"]["facts"]["narration.game_start_layout"]["value"]
 		lines = facts["lines"]
 		x, y = 8 * lines[0]["abs_cell"]["col"], 8 * lines[0]["abs_cell"]["row"]
