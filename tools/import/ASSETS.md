@@ -42,7 +42,7 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 | `vehicles` (3) | Vehicle field art | Real, per facing |
 | `vehicle_overlays` (3) | `loc_740E` cockpits | Real, 320x224 |
 | `backdrops` (188: 3 kinds, 2 terrains, 4 named, 151 areas, 1 flag, 27 bosses), `backdrop_maps` (1) | `BattleBGArtPtrs`, `MotaBattleBGIndexes` | Real, the screen's plane B with the shake's margin (336x232); Motavia's ground per cell, Dezolis's after Dark Force 2 |
-| `ui.frame`, `ui.battle_frame`, `ui.panel_frames`, `ui.cursor` | `Window_Draw` tiles, `FieldObj_RedCursor` | Real, at 1x |
+| `ui.frame`, `ui.battle_frame`, `ui.panel_frames`, `ui.cursor`, `ui.page_arrow` | `Window_Draw` tiles, `FieldObj_RedCursor`, the scroll arrow (`$7F6`, `$7F7`) | Real, at 1x |
 | `title_art` | Title planes B and A, `Pal_TitleScreen` | Real: background and logo (the PS title with "The end of the millennium"); traveler and creature clear (the title has none) |
 | `command_icons` (7) | `loc_771C` icons | Real: the command window's five; a combination the technique's, escape the "?" |
 | `pictures` (311) | `PanelPtrs`, the text's `{panel:N}`, the panels only code draws; `GameStartMotaBG` | Real: each story panel whole-screen, clear but for its own cells, to stack as the original's planes do (310); the prologue's landscape (`prologue_bg`) |

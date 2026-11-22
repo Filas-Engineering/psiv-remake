@@ -857,8 +857,15 @@ class Converter:
 			gone = max((t for f in a["figures"] if f["side"] == "enemy" for t, x in f["x"] if x is None and t > 0), default=None)
 			window = min((t for t, rects in a["windows"] if gone and t > gone and rects), default=None)
 			if gone and window:
-				scripts["psiv.outcome.victory"] = {"phases": {"step": window - gone}, "tracks": []}
+				# loc_8684 draws a member only while it chooses or acts: none stands there from the last action on, through
+				# the victory and its notices (the result screen is the layout's, `result_step`).
+				drawn = any(p is not None and p >= 0 for f in a["figures"] if f["side"] == "member" for t, p in f["frames"] if t >= gone)
+				hidden = [] if drawn else [{"type": "pose", "on": "party", "at": 0, "length": "$phase", "pose": "hidden"}]
+				scripts["psiv.outcome.victory"] = {"phases": {"step": window - gone}, "tracks": hidden}
 				self.select["step:outcome.victory"] = "psiv.outcome.victory"
+				if hidden:
+					scripts["psiv.notice"] = {"tracks": hidden}
+					self.select["step:notice"] = "psiv.notice"
 		# The round's banner and its end: none in the original, the command window comes back after the members.
 		scripts["psiv.none_step"] = {"phases": {"step": 0}, "tracks": []}
 		for key in ("step:round", "step:opening.normal"):

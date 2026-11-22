@@ -725,6 +725,11 @@ UI_WORDS = {
 	"ui.inn.leave": ("loc_2AA126", 1, "{}"),
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
+	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
+	"ui.menu.tab.techniques": ("WinTiles_MainOptions", 1, "{}"),
+	"ui.menu.tab.skills": ("WinTiles_MainOptions", 2, "{}"),
+	"ui.menu.tab.state": ("WinTiles_MainOptions", 4, "{}"),
+	"ui.menu.tab.party_talk": ("WinTiles_MainOptions", 5, "{}"),
 	"ui.common.money": ("WinTiles_Meseta", 0, "{{0}} {}"),
 	"ui.status.exp": ("loc_2AA422", 0, "{} {{0}}"),
 	"ui.stat.strength": ("loc_2AA3E6", 0, "{}"),
@@ -918,6 +923,12 @@ def ui_words(disasm, rom=None, charset=None):
 			words[key] = template.format(found[index].strip(" :"))
 	if "ui.inn.offer" in words:
 		words["ui.inn.cost"] = words["ui.inn.offer"]
+	# The sample's shop in steps says `thanks` after a trade and `cannot_afford` when the money is short: the keepers'
+	# words after a purchase and for too little money.
+	for voice in ("ui.shop", "ui.shop.alt", "ui.shop.special"):
+		for moment, word in (("thanks", "bought"), ("cannot_afford", "no_money")):
+			if f"{voice}.{word}" in words:
+				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
 	return words
 
 
@@ -928,7 +939,8 @@ GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui
 
 # Event_GameStart's prologue: four messages a screen, each one line that RunText2 writes straight into plane A over
 # the landscape (rows 8, 11, 14 and 17), shown together. Each screen is its first message's one four-line string, over
-# the landscape convert_assets.py draws as the picture prologue_bg; the other three messages are left empty.
+# the landscape convert_assets.py draws as the picture prologue_bg, in the dialogue's boxless narration window
+# (`{narration}`); the other three messages are left empty.
 PROLOGUE = [(17, [0x3A, 0x3B, 0x3C, 0x3D]), (17, [0x3E, 0x3F, 0x40, 0x41])]
 # The landscape goes when the opening loads Piata Academy, where Event_PiataChazAlone's line is the next one shown.
 # The opening's script has no command to take a picture down, so that line starts by clearing it.
@@ -944,7 +956,7 @@ def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
 			continue
 		keys = [k[0] for k in keys]
 		text = dict(strings)
-		joined = "{picture:prologue_bg}" + "{br}".join(text[k] for k in keys)
+		joined = "{narration}{picture:prologue_bg}" + "{br}".join(text[k] for k in keys)
 		strings[:] = [(k, joined if k == keys[0] else t) for k, t in strings if k not in keys[1:]]
 		for ref in refs[1:]:
 			keymap[ref].update({"keys": [], "ops": [], "empty": True, "joined_into": refs[0]})
@@ -952,7 +964,7 @@ def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
 			recs = [r for r in table.get(n, []) if f"{r['tree']}.{r['index']}" in keys]
 			if len(recs) != len(keys):
 				continue
-			recs[0]["text"] = "{picture:prologue_bg}" + "{br}".join(r["text"] for r in recs)
+			recs[0]["text"] = "{narration}{picture:prologue_bg}" + "{br}".join(r["text"] for r in recs)
 			recs[0]["codes"] = codes_in(recs[0]["text"])
 			table[n] = [r for r in table[n] if r not in recs[1:]]
 	strings[:] = [(k, "{pictures_clear}" + t if k == AFTER_PROLOGUE else t) for k, t in strings]
@@ -960,6 +972,23 @@ def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
 		for r in table.get(1, []):
 			if f"{r['tree']}.{r['index']}" == AFTER_PROLOGUE:
 				r["text"] = "{pictures_clear}" + r["text"]
+				r["codes"] = codes_in(r["text"])
+
+
+# Cutscene_Ending's last four messages, one line each that RunText2 writes on the cleared planes (rows 8, 11, 14 and 17
+# from column 3) before the staff roll: the narration window's, the first taking down the story panels still up.
+ENDING = {"dlg.t42.018.1": "{narration}{panels_clear}", "dlg.t42.019.1": "{narration}", "dlg.t42.020.1": "{narration}", "dlg.t42.021.1": "{narration}"}
+
+
+def mark_ending(strings, deliveries, deliveries_ja, problems):
+	missing = set(ENDING) - {k for k, _ in strings}
+	if missing:
+		problems.append(f"ending lines {', '.join(sorted(missing))}: not found; left in the box")
+	strings[:] = [(k, ENDING.get(k, "") + t) for k, t in strings]
+	for table in (deliveries, deliveries_ja):
+		for r in table.get(42, []):
+			if lead := ENDING.get(f"{r['tree']}.{r['index']}"):
+				r["text"] = lead + r["text"]
 				r["codes"] = codes_in(r["text"])
 
 
@@ -1139,6 +1168,7 @@ def main():
 			keymap[ref] = entry
 
 	join_prologue(strings, keymap, deliveries, deliveries_ja, problems)
+	mark_ending(strings, deliveries, deliveries_ja, problems)
 	for ref, entry in keymap.items():
 		for op in entry["ops"]:
 			for t in (op.get("goto"), op.get("yes"), op.get("no")):

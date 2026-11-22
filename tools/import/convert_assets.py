@@ -1606,6 +1606,8 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 					arrow.px[o : o + 4] = bytes(pal[c])
 		arrow.save(out / "sprites" / "pointer.png")
 		manifest["sprites"]["pointer"] = "sprites/pointer.png"
+		# The same arrow as the UI skin's page arrow (the dialogue's and the battle result's next-page mark).
+		arrow.save(out / "ui" / "page_arrow.png")
 	window_frame(tiles, rom).save(out / "ui" / "frame.png")
 	# The red cursor (FieldObj_RedCursor, window tile $6E8). The original shows no HP or TP bars, only numbers.
 	window_tile(tiles, rom, 0x68).save(out / "ui" / "cursor.png")
@@ -1638,6 +1640,8 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 		"battle_frame": {"image": "ui/frame_battle.png", "border": 8, "scale": 1},
 		"panel_frames": [{"image": "ui/frame.png", "border": 8, "scale": 1}],
 		"cursor": "ui/cursor.png", "bar_track": "ui/clear.png", "bar_fill": "ui/clear.png"}
+	if (out / "ui" / "page_arrow.png").exists():
+		manifest["ui"]["page_arrow"] = "ui/page_arrow.png"
 	manifest["title_art"] = title_art(rom, disasm, labels, out)
 	# The party panel's chosen-command slot shows the command window's icon of the command chosen; a combination is a
 	# technique to the original, and its party-wide RUN has no icon of a member's own (the slot keeps the "?").

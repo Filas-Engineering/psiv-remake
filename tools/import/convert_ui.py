@@ -43,9 +43,8 @@ def ladder(hex_colour: str) -> str:
 
 
 class Builder:
-	def __init__(self, spec: dict, k: int, panel_values: dict, sound_values: dict, narration: bool = False):
+	def __init__(self, spec: dict, k: int, panel_values: dict, sound_values: dict):
 		self.spec = spec
-		self.narration = narration
 		self.k = k
 		self.size = TEXT * k
 		self.screens = spec["screens"]
@@ -200,8 +199,8 @@ class Builder:
 				"hint": {"size": "size_small", "color": "dim", "role": "hint"},
 				"body": {"size": "size_body"},
 				"title": {"size": "size_title"},
-				# The opening's narration: palette line 2's colour 15 at $EEE.
-				**({"narration": {"size": "size_body", "color": "white"}} if self.narration else {}),
+				# The boxless text (the prologue's, the ending's): palette line 2's colour 15 at $EEE.
+				"narration": {"size": "size_body", "color": "white"},
 			},
 			"frames": {
 				"panel": {"type": "nine_slice", "image": "ui/frame.png", "border": 8, "scale": k},
@@ -220,8 +219,9 @@ class Builder:
 				"command": {"type": "image", "image": "ui/battle_cursor.png", "size": 16 * k},
 			},
 			"timings": {
-				# Message_Speed + 1 frames a character: settings 4, 2 (the default) and 1 of the original's five.
-				"text_speed": {"slow": 12, "normal": 20, "fast": 30},
+				# RunText waits Message_Speed + 1 frames a character (settings 0 to 4: 1 to 5 frames, 59.9 to 12.0 a second
+				# at 59.92 Hz): FST (0), the default (2) and SLW (4).
+				"text_speed": {"slow": 12, "normal": 20, "fast": 60},
 				"punctuation_pauses": {},
 				"auto_advance_ms_per_char": 50,
 				"auto_advance_min_ms": 1000,
@@ -235,12 +235,16 @@ class Builder:
 				"wait_unit_ms": 16,
 				"list_repeat_delay_ms": 0,
 				"list_repeat_ms": 0,
+				# The sound driver starts a track at once: the original cuts.
+				"music_fade_ms": 0,
 			},
 			# The field's cell is the original's 16 pixels; a shake moves it 3 (the sample's 10 at 48). The notices the
 			# code draws (the menus', shop's, travel's and Load screen's `toasts` slots) are one-row windows at the 26x5
 			# message window's place (chests, saves and purchases speak in it in the original), stacked up to four.
-			# The developer tools at half their 1280x720 sizes: the badge's 8-pixel letters leave the windows under it readable.
-			"params": {"field_cell": 16 * k, "field_shake": 3 * k, "toast_h": 24 * k, "toast_gap": 0, "toast_pad": 8 * k, "toast_text_y": 8 * k, "dev_scale": 50},
+			# The developer tools at half their 1280x720 sizes, the bitmap font's text too, and the badge in the bottom left
+			# corner under the windows (in the tools' units, the frame's pixels times two).
+			"params": {"field_cell": 16 * k, "field_shake": 3 * k, "toast_h": 24 * k, "toast_gap": 0, "toast_pad": 8 * k, "toast_text_y": 8 * k, "dev_scale": 50,
+				"dev_scale_bitmap": 1, "dev_badge_x": 4, "dev_badge_y": 430 * k},
 		}
 
 	# ------------------------------------------------------------------ dialogue, inn, confirm
@@ -282,9 +286,9 @@ class Builder:
 			{"type": "role", "role": "dialogue"},
 			{"type": "group", "visible": "has_line", "elements": [
 				self.text("line", 8, 8, name="line", wrap=True, max_width=256, lines=2, line_height=16, reveal="revealed"),
-				# The arrow shows as soon as the box is all shown (the original's first 26 frames); no field tells how long it
-				# has been shown, so a blink on the clock would start it hidden half the time.
-				{"type": "image", "name": "arrow", "visible": "all_shown", "image": "arrow",
+				# The page arrow blinks from the moment the box is all shown: 26 frames shown, then 26 hidden and 16 shown.
+				{"type": "image", "name": "arrow", "visible": f"all_shown && (shown_ms < {round(26000 / 60)} || (shown_ms - {round(26000 / 60)}) % {round(42000 / 60)} >= {round(26000 / 60)})",
+					"image": "page_arrow",
 					"x": self.n(arrow["x"]), "y": self.n(arrow["y"]), "w": self.n(16), "h": self.n(8)},
 			]},
 			{"type": "group", "visible": "has_choice", "elements": [self.text("prompt", 8, 8, wrap=True, max_width=256, lines=2, line_height=16)]},
@@ -302,28 +306,24 @@ class Builder:
 		# The box always sits at the bottom (Dialogue.$1): `top` and the inn and the panels' room follow it. The panels
 		# stack (Panel_Create draws over those up, Panel_Destroy puts back what the last one covered).
 		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by), "picture_stack": 1}
-		windows = [picture, placename, box, portrait, choice]
-		if self.narration:
-			params.update(self.narration_params())
-			windows.append(self.narration_window())
-		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": windows}
-
-	def narration_params(self) -> dict:
-		# Event_GameStart (rev 1) writes each line whole (RunText2, d4 = 1) a second after the landscape is up
-		# (VInt_PrepareLoop $3B: 60 frames), four lines a screen.
-		return {"narration_lines": 4, "narration_cps": 100000, "narration_delay_ms": round(60 * 1000 / 60)}
+		# The text import starts the lines the original writes without a box with `{narration}` (the prologue's screens,
+		# the ending's last lines): RunText2 (d4 = 1) writes each line whole, Event_GameStart (rev 1) a second after the
+		# landscape is up (VInt_PrepareLoop $3B: 60 frames), four lines a screen.
+		params.update({"narration_when": "tagged", "narration_lines": 4, "narration_cps": 100000, "narration_delay_ms": round(60 * 1000 / 60)})
+		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
-		"""The opening's narration (screens.narration): no window, four 8x16 lines straight on plane A from cell (5, 8),
-		three rows apart, 32 characters wide, in palette line 2's colour 15. That colour starts at $666 and
-		GameStart_FadeToWhite adds $222 every 4 frames to $EEE (16 frames); GameStart_PlaneAFadeOut takes it back to
-		$666 over 16 frames and clears the plane."""
+		"""The boxless text (screens.narration): four 8x16 lines straight on plane A, three rows apart from row 8, 32
+		characters wide, in palette line 2's colour 15: from cell (5, 8) over the prologue's landscape, from cell (3, 8)
+		on the ending's black (Cutscene_Ending, rev 1: $FFFF8406). The colour starts at $666 and GameStart_FadeToWhite
+		adds $222 every 4 frames to $EEE (16 frames); GameStart_PlaneAFadeOut takes it back to $666 over 16 frames and
+		clears the plane."""
 		facts = self.spec["screens"]["narration"]["facts"]["narration.game_start_layout"]["value"]
 		lines = facts["lines"]
 		x, y = 8 * lines[0]["abs_cell"]["col"], 8 * lines[0]["abs_cell"]["row"]
 		pitch = 8 * facts["line_pitch_rows"]
 		fade = round(16 * 1000 / 60)
-		return self.window("narration", x, y, 256, pitch * (len(lines) - 1) + 16, frame="none", visible="narration_visible", z=10,
+		return self.window("narration", f"picture_top == 'prologue_bg' ? {{{x}}} : {{24}}", y, 256, pitch * (len(lines) - 1) + 16, frame="none", visible="narration_visible", z=10,
 			open={"kind": "fade", "ms": fade}, close={"kind": "fade", "ms": fade}, elements=[
 				{"type": "role", "role": "narration"},
 				{"type": "repeater", "items": "narration_rows", "dy": self.n(pitch), "template": [
@@ -386,8 +386,7 @@ class Builder:
 		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
 		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
 			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
-		# On arrival the original shows Win_PlaceName (the banner above, for the arrivals FieldRoutine_PlaceName names:
-		# game.json arrive_notice and the areas' own) and no notice besides it.
+		# The original says nothing on arriving in an area.
 		return {"version": 1, "params": {"arrive_toast": 0}, "windows": [placename, prompt, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
@@ -432,13 +431,14 @@ class Builder:
 	def title(self) -> dict:
 		# The start screen first ("start": the logo at cell (11, 3) and PRESS START BUTTON at cell (11, 22)), then the
 		# menu: Other.$4 (START alone, 14x3 at 13,12) grows a row of two cells up per option to Other.$3 (three options,
-		# 14x7 at 13,10); option text from cell (14, y + 1). CONTINUE, START and ERASE DATA are the original's entries
-		# (the sample shows erase once the session can delete a save); Load picks a slot as the original's CONTINUE does,
-		# and the sound test follows a finished story as in the original.
+		# 14x7 at 13,10); option text from cell (14, y + 1). CONTINUE, START and ERASE DATA are the original's entries,
+		# START alone without a save; Load picks a slot as the original's CONTINUE does, and the sound test follows a
+		# finished story as in the original.
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		press = self.spec["screens"]["title"]["facts"]["title.press_start.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
-		return {"version": 1, "start": True, "options": ["continue", "new_game", "load", "sound_test", "erase"], "windows": [
+		options = [{"id": "continue", "when": "has_save"}, "new_game", {"id": "load", "when": "has_save"}, "sound_test", {"id": "erase", "when": "has_save"}]
+		return {"version": 1, "start": True, "options": options, "windows": [
 			self.title_art(),
 			{"name": "logo", "visible": "start && logo >= 0", "elements": [
 				{"type": "image", "image": "logo", "x": f"(W - logo_w) / 2", "y": self.n(logo[1] * 8), "w": "logo_w", "h": "logo_h"},
@@ -791,7 +791,7 @@ class Builder:
 		dx, dy, dw, dh = lx + lw, ly, 304 - (lx + lw), lh
 		inner = dw - 16
 		steps_h = "{16} * min(4, len(steps))"
-		return {"version": 1, "windows": [
+		return {"version": 1, "params": self.pad_params(), "windows": [
 			self.window("macros", lx, ly, lw, lh, elements=[
 				{"type": "text", "key": "ui.macros.count", "args": ["macro_count"], "x": self.n(8), "y": self.n(8), "size": self.size},
 				self.list_rows("macro_rows", "list", 8, 24, lw - 16, lh - 32, active="stage == 'list'", two_lines=True)]),
@@ -834,9 +834,8 @@ class Builder:
 		]}
 
 	def controls(self) -> dict:
-		# Inside the options window: the action, its keys and its buttons in three columns, a row each, the Extras action
-		# with them (the original's BUTTONS page sets the field's three).
-		return {"version": 1, "params": {"list_extras": 1}, "windows": [
+		# Inside the options window: the action, its keys and its buttons in three columns, a row each.
+		return {"version": 1, "windows": [
 			{"name": "page", "x": "area_x", "y": "area_y", "w": "area_w", "h": "area_h", "elements": [
 				{"type": "text", "key": "ui.options.keys", "x": self.n(112), "size": self.size, "color": "dim"},
 				{"type": "text", "key": "ui.options.gamepad", "x": self.n(200), "size": self.size, "color": "dim"},
@@ -859,24 +858,33 @@ class Builder:
 	# ------------------------------------------------------------------ shop, save prompt, overlays
 
 	def shop(self) -> dict:
+		"""The original's steps (`steps` 1): BUY / SELL (Shop.$3), the stock (Shop.$7: slot, name two cells in, the price
+		from cell 13, five digits) or the bag (Shop.$D, higher right), then the sample's quantity with its total in YES /
+		NO's place (Shop.$5; the original sells one at a time and asks YES or NO), then the outcome. The message window
+		(Shop.$2, the dialogue's box) has the keeper's line, the browsed item's description while the list is up, as the
+		original's, and the trade's outcome, where the shop's notices go."""
 		mx, my, mw, mh = self.rect("shop.main", "Shop.$0")
 		tx, ty, tw, th = self.rect("shop.main", "Shop.$3")
 		bx, by, bw, _ = self.rect("shop.buy", "Shop.$7")
 		sx, sy, sw, _ = self.rect("shop.sell", "Shop.$D")
-		# Shop.$7: slot, name two cells in, the price from cell 13 (five digits); Shop.$D the sell list higher right.
-		return {"version": 1, "windows": [
+		qx, qy, _, qh = self.rect("shop.buy", "Shop.$5")
+		listed = "open && step != 'choose'"
+		message = self.message_box("message", "step == 'result' ? result_text : step == 'list' && len(rows) > 0 ? description : voice_line", visible="open")
+		message["elements"][1]["color"] = "step == 'result' && !result_ok ? 'bad' : 'text'"
+		return {"version": 1, "params": {"steps": 1}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.keeper(), "visible": "open && keeper >= 0"},
-			self.window("tabs", tx, ty, tw, th, visible="open", elements=[self.options("tabs", "tab", 8, 8)]),
+			self.window("tabs", tx, ty, tw, th, visible="open", elements=[self.options("choices", "choice_cursor", 8, 8)]),
 			self.window("box", f"tab == 0 ? {{{bx}}} : {{{sx}}}", f"tab == 0 ? {{{by}}} : {{{sy}}}", f"tab == 0 ? {{{bw}}} : {{{sw}}}",
-				"{16} * clamp(len(rows), 1, 8) + {16}", visible="open", elements=[
+				"{16} * clamp(len(rows), 1, 8) + {16}", visible=listed, elements=[
 				{"type": "text", "visible": "len(rows) == 0 && tab == 0", "key": "ui.shop.nothing_for_sale", "x": self.n(8), "y": self.n(8), "size": self.size},
 				{"type": "text", "visible": "len(rows) == 0 && tab != 0", "key": "ui.shop.nothing_to_sell", "x": self.n(8), "y": self.n(8), "size": self.size},
-				self.list_rows("rows", "list", 8, 8, bw - 16, 128, right="price", right_x=f"tab == 0 ? {{{bw - 16}}} : {{{sw - 16}}}", probe=False)]),
-			self.message_box("description", "description", visible="open && len(rows) > 0"),
-			# A purchase's or sale's notice in the shop message window's place (Shop.$2): `x` the margin from the right.
-			self.margin_toasts(*self.rect("shop.main", "Shop.$2")),
+				self.list_rows("rows", "list", 8, 8, bw - 16, 128, right="price", right_x=f"tab == 0 ? {{{bw - 16}}} : {{{sw - 16}}}", probe=False,
+					active="step == 'list'")]),
+			self.window("quantity", qx, qy, 96, qh, visible="open && step == 'quantity'", elements=[
+				self.text("'x' + quantity", 8, 8), self.number("total", 88, 24, 7)]),
+			message,
 		]}
 
 	def save_prompt(self) -> dict:
@@ -912,10 +920,16 @@ class Builder:
 			{"name": "box", "elements": [{"type": "slot", "slot": slot, "x": self.n(16), "y": self.n(16), "w": self.n(288), "h": self.n(192)}]},
 		]}
 
+	def pad_params(self) -> dict:
+		"""The name pad (name entry, macro name) in the menu's 8x8 letters: a box a row of 8-pixel text high with a cell
+		of inset, the cells 16 high (the slot's width over 13 wide), as the original's option rows."""
+		return {k: self.n(v) for k, v in {"pad_box_h": 24, "pad_gap": 4, "pad_cell_h": 16, "pad_entry_size": 8, "pad_label_size": 8,
+			"pad_text_x": 8, "pad_text_y": 8, "pad_label_y": 4}.items()}
+
 	def name_entry(self) -> dict:
 		# The member's portrait and the question at the top of one window; the code draws the letter grid (slot `entry`)
-		# at its own sizes under them.
-		return {"version": 1, "windows": [
+		# under them at the pad's sizes.
+		return {"version": 1, "params": self.pad_params(), "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", 16, 16, 288, 192, elements=[
 				{"type": "image", "image": "portrait", "x": self.n(8), "y": self.n(8), "w": self.n(48), "h": self.n(48)},
@@ -999,7 +1013,8 @@ class Builder:
 		empty = [icon("empty", "true"), self.text("'HP:'", 0, hp_y), self.text("'TP:'", 0, tp_y)]
 		dividers = [{"type": "box", "frame": "divider", "x": self.n(col * 8 - px - 8), "y": 0, "w": self.n(24), "h": self.n(ph)} for col in panel["dividers_cols"]]
 		# loc_7382 copies the panel's map into plane A whole: it does not open as the windows do.
-		strip = self.window("strip", px, py, pw, ph, frame="battle", grow=False, elements=dividers + [
+		# The original writes the panel after the battle-in slide, with the members' bodies.
+		strip = self.window("strip", px, py, pw, ph, frame="battle", grow=False, visible="!transition_playing", elements=dividers + [
 			{"type": "repeater", "items": "members", "count": 5, "layout": "slots", "slots": slots, "template": member, "empty": empty}])
 
 		# Each round opens on COMD / MACR / RUN (Battle_OpenMainOptions, `command_top`); COMD opens the original's command
@@ -1071,14 +1086,17 @@ class Builder:
 			elements=[
 				self.text("outcome", 8, 8, visible=first_page, max_width=rw - 16, ellipsis=False),
 				{"type": "repeater", "items": "result_lines", "x": self.n(8), "y": f"{first_page} ? {self.n(24)} : {self.n(8)}", "dy": self.n(16), "template": [
-					self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]}])
+					self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]},
+				# The page arrow at the window's bottom edge while a page follows.
+				{"type": "image", "visible": "result_more", "image": "page_arrow", "x": f"cw - {self.n(24)}", "y": f"ch - {self.n(8)}", "w": self.n(16), "h": self.n(8)}])
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
 		group_names = {"type": "repeater", "items": "enemy_groups", "count": "min(2, len(enemy_groups))", "layout": "slots",
 			"slots": [[self.n(g["x"]), self.n(g["y"])] for g in groups], "template": [
 			{"type": "box", "frame": "battle", "w": self.n(groups[0]["w"]), "h": self.n(groups[0]["h"])},
 			self.text("name", 8, 8, max_width=groups[0]["w"] - 16, ellipsis=False)]}
-		enemies = {"name": "enemies", "visible": "len(enemy_groups) > 0 && phase != 'ended'", "elements": [group_names]}
+		# The group names come after the battle-in slide too.
+		enemies = {"name": "enemies", "visible": "len(enemy_groups) > 0 && phase != 'ended' && !transition_playing", "elements": [group_names]}
 		# loc_4A94: a member's technique, skill, item, combination or DEFENSE opens a 12x3-cell window on row 18 placed by its
 		# party slot (x 40, 136, 88, 88, 136), the name at cell (1, 1); a plain attack opens none (`action_chosen`). An
 		# enemy's ability name takes the first enemy group's window (the recordings).
@@ -1144,8 +1162,6 @@ def main() -> int:
 	ap.add_argument("-o", "--out", type=Path, default=REPO / "source-material/import/assets", help="the asset directory to write ui/ into")
 	ap.add_argument("--audio", type=Path, default=REPO / "source-material/import/audio", help="convert_audio.py's output (catalog.json, assets.json)")
 	ap.add_argument("--scale", type=int, default=1, help="screen pixels per original pixel (1: 320x224 on a 16-pixel field cell)")
-	ap.add_argument("--narration", action="store_true",
-		help="the dialogue's boxless narration window (every line without a speaker goes there, the game's other lines too)")
 	args = ap.parse_args()
 
 	spec = json.loads((args.ui / "original-ui.json").read_text())
@@ -1153,7 +1169,7 @@ def main() -> int:
 		sys.exit("convert_ui: not an original-ui.json for the 320x224 screen")
 	panels_path = args.out / "pictures" / "panel_values.json"
 	panel_values = json.loads(panels_path.read_text()) if panels_path.exists() else {}
-	b = Builder(spec, args.scale, panel_values, sound_values(args.audio), args.narration)
+	b = Builder(spec, args.scale, panel_values, sound_values(args.audio))
 	builtin = args.builtin / "ui"
 	files = {
 		"styles": b.styles(),
