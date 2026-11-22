@@ -2209,8 +2209,12 @@ def walk_out_of_doors(areas: dict, steps: dict, report: dict) -> None:
 			if target not in final:
 				continue
 			blocked = set(final) | dest.solids()
+			size = dest.regions(blocked)
+			largest = max(size.values(), default=0)
 
 			def onward(start):
+				"""Whether the party, from start, reaches the area's largest stretch of floor or another way out without
+				stepping on an exit cell; and start's door (its exit cells with the same destination)."""
 				seen, queue = {start}, deque([start])
 				while queue:
 					c = queue.popleft()
@@ -2225,9 +2229,9 @@ def walk_out_of_doors(areas: dict, steps: dict, report: dict) -> None:
 						if n in final and final[n] == final[start] and n not in door:
 							door.add(n)
 							queue.append(n)
-				return any(n in final and n not in door for c in seen for n in neighbours(c)), door
-			if not any(c not in onward(target)[1] for c in final):
-				continue  # the area has no other way out
+				leads = any(size.get(c, 0) == largest for c in seen if c != start) or any(
+					n in final and n not in door for c in seen for n in neighbours(c))
+				return leads, door
 			ok, door = onward(target)
 			if ok:
 				continue
@@ -2235,7 +2239,7 @@ def walk_out_of_doors(areas: dict, steps: dict, report: dict) -> None:
 			if better is None:
 				better = dest.landing_beside(target, set(final), steps.get(e["facing"], (0, 1)))
 			if better is not None:
-				report["spawn_walk_out"].append(f"{e['where']}: lands on {list(better)} in {dest.id}; from {list(target)} no other way out is reached without stepping on an exit")
+				report["spawn_walk_out"].append(f"{e['where']}: lands on {list(better)} in {dest.id}; from {list(target)} neither the area's floor nor another way out is reached without stepping on an exit")
 				e["target"] = better
 
 

@@ -33,7 +33,6 @@ enemy and vehicle stats). `status_resist` is no longer written: every roll names
 | `MUSIC_VEHICLES`, `MUSIC_AREAS` | `vehicles`, `areas` | `presentation.music` (battle track by vehicle, area track by flag) |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`, then `camera reset` at the event's end) and `presentation.pictures` (`PRESENTATION_PICTURES`: every `panel_N` the scripts and the text name, with `PROLOGUE_PICTURE`) |
 | `PARTY_ADD_SILENT` | `party add {member} silent` | Alys in the new game's party before its first line |
-| `PARTY_SIZE_VAR`, `MAP_VAR`, `MAP_ID_EVENTS` | `import.party_size`, `import.map`, `map_ids.ev` | the party's size counted for a slot test; the map id that the areas starting a map-testing event set on entry (load hook `map_id`) |
 | `PARTY_SIZE_VAR`, `TILE_TERRAIN` | `import.party_size`; codes 0, 1 `floor`, 9 `water`, $A `soft`, $B `barrier`, $C `counter` | the party's size counted for a slot test; the `tile` condition by the collision code (R147: `leader`, `music`, `area` and `tile` tests) |
 | `MAP_CONVEYORS` | the two belt run-events | left to convert_maps.py's conveyors |
 
@@ -52,7 +51,6 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `ACTOR_WANDER`, `TOUCH_TRIGGER` | `wander`, `touch` | walking townspeople (`object_walkers`, `WALK_PAUSE_MS`, `WALK_SPEED_PERCENT`); `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` in the environment leaves them on their talk points (`WANDERING_TOWNSPEOPLE`), which the chapter scripts need while `game_cli`'s `walk` spins on a wanderer in its way |
 | `AREA_ARRIVE_NOTICE` | `arrive_notice` (false) | areas `FieldRoutine_PlaceName`'s table does not name |
 | `EXIT_CLOSED_TILE` | `closed_tile` (`normal`) | shut doors and the world maps' doors while their flags do not hold |
-| `OPEN_DOORS`, `STORY_DOORS`, `SLIDING_DOOR_EVENTS`, `DOOR_FLAG` | `PSIV_IMPORT_OPEN_DOORS=1`; table; `$13`, 3, 4; `import.door.{area}.{k}` | the doors the static layout keeps shut (MAPS.md, "Doors that open"); the switch leaves them open from the start for the chapter scripts |
 | `OPEN_DOORS`, `STORY_DOORS`, `SLIDING_DOOR_EVENTS`, `DOOR_FLAG` | `PSIV_IMPORT_OPEN_DOORS=1`; table; `$13`, 3, 4; `import.door.{area}.{k}` | the doors the static layout keeps shut: exits closed on the door's cells with the talk point on them (R145); with `AREA_RESET_FLAGS` (off until the sample reads flag objects) the sliding doors' flags in `game_areas.json` `reset_flags`, which `build_all.py` writes as `flags` entries with `FLAG_RESET` (`reset` `area`, R146); off, a load hook `doors_shut` per area clears them |
 | `SPAWN_ON_DOOR` | on (`PSIV_IMPORT_SPAWN_OFF_DOOR=1` turns it off) | arrivals on the door cell they came through (R150) |
 | `FIELD_STATUS` | `field_status` | the maps whose header sets `Field_Poison_Flag` (R141) |
@@ -68,6 +66,7 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `STEP_MS` | 133.5 | every area's `step_ms` |
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
+| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; template values kept and not the original's: `item_cap` 99 (the original has 40 inventory slots and no stacks), `manual_slots` 10 and `autosave_slots` 3 (the original saves to 3 slots, no autosave), `machine_step_heal` 1 (not traced), `round_ms` 4000 (headless play time only) |
 | engine keys | every `game.*` and `ui.*` key of `game/data/text/en.json` | the merged table; the build fails when one is missing |
 | `STAFF_ROLL_MUSIC` | `music.staff_roll` | `game.json` `credits.staff_roll.music` |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |
@@ -80,7 +79,6 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 
 ## Scripts
 
-The chapter scripts name the macro on every auto-battle command (`autobattle on NAME`, `autobattle random NAME`), so
-the engine keeps it every round with a per-step fallback; `set auto` (the save's own auto macro, which stops when a
-member falls or a step cannot be paid) is not used. Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice; the chapter runs set `auto_policy` `expected` in their own data copy (PLAYTHROUGH.md), so N-Spher and X-Burst go where they pay. The only `dev` commands are the balance
-scaffolds (`dev level`, each line marked `# SCAFFOLD: balance`, listed in PLAYTHROUGH.md).
+The chapter scripts use `autobattle on aboard` around every Ice Digger and Hydrofoil drive (the `aboard` macro of
+`dezolis_kyra.txt`: `macro step aboard 0 ice_digger ability vehicle_n_spher` and `1 hydrofoil ability
+vehicle_x_burst`) and `autobattle on` after it. No `dev` command is left in them.

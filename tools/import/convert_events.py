@@ -2388,7 +2388,8 @@ def guild_script(asm, const, names, messages, sc):
 		lines += ["\treturn", "end"]
 	lines += [f"if {' and '.join(j['paid'] for j in jobs)}", f"\tcall {msg(0x12)}", "\treturn", "end",
 		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list",
-		f"choice @{next(op['key'] for op in messages.msgs[messages.ref(GUILD_TREES[0], 0x10)]['ops'] if op['op'] == 'say')}"]
+		# The list's prompt has two pages, which a choice prompt cannot hold: it is said, then the list comes up.
+		f"call {msg(0x10)}", "choice"]
 	for k, j in enumerate(jobs):
 		lines += [f"option @{titles[k]}", "\tsound sfx_selection nowait",
 			f"\tif {j['paid']}", f"\t\tcall {msg(0x11)}", "\t\tgoto guild_list", "\tend",

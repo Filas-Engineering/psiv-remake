@@ -60,8 +60,13 @@ GAME_RULES = {
 	# Every battle outside events is RunRandomBattles' roll; a member who leaves keeps what it wears.
 	"random_encounters_everywhere": True,
 	"leave_equipment": "keep",
+	# RunRandomBattles' only grace is its 10-step countdown after a map load or a battle (the zones' grace_steps 9 and
+	# grace_after_battle); the template's 3,000 ms on top blocked about 22 more steps on foot.
+	"grace_ms": 0,
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
+VICTORY_MUSIC = "music.winners"
+VICTORY_FANFARE_IN_DATA = False
 # A game.json flag entry's reset kind (R146): cleared whenever the party enters an area.
 FLAG_RESET = ("reset", "area")
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them:
@@ -213,6 +218,12 @@ def finish(full, events_out):
 	config["presentation"].update(PRESENTATION_RULES)
 	if NEXT_PUSH:
 		config["presentation"].setdefault("music", {})[MUSIC_FADE_MS[0]] = MUSIC_FADE_MS[1]
+	# A won battle's fanfare (the results routine plays MusicID_Winners): the sample's own `winners` id already maps to
+	# it in the audio manifest, and naming it here as well played it twice (parity s07), so it is left to the sample.
+	if VICTORY_FANFARE_IN_DATA:
+		config["presentation"].setdefault("music", {})["victory"] = VICTORY_MUSIC
+		if VICTORY_MUSIC not in config["presentation"]["audio"]:
+			config["presentation"]["audio"] = sorted(config["presentation"]["audio"] + [VICTORY_MUSIC])
 	# The staff roll the ending plays (convert_text.py's credits), to its music (Cutscene_Ending).
 	credits = load(OUT / "text" / "keymap.json").get("credits")
 	if credits:
