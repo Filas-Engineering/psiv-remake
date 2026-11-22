@@ -2082,6 +2082,10 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 		if started == "cut.inside_spaceship":
 			stats["run-event triggers left to ports"] += 1
 			continue
+		if name in MAP_CONVEYORS:
+			# convert_maps.py writes these belts as the areas' conveyors.
+			stats["run-event triggers left to the maps import's conveyors"] += 1
+			continue
 		if not cond or not started:
 			report.append(f"  {name}: not hooked (polled by {', '.join(sorted(set(polls[rid])))}): its test is not flags and leader position only")
 			stats["run-event triggers not hooked"] += 1
@@ -2166,6 +2170,7 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 # until she joins. A flag hook in the polling areas, after the event that sets its flag.
 RUN_EVENT_ELSE = {"run.carnivorous_trees": ("cut.meeting_kyra", "story.carnivorous_trees", "story.kyra_joined")}
 # Run-event triggers that test the collision code under the leader: the code and the Event_Index they start.
+MAP_CONVEYORS = {"run.vah_fort_conveyor_belt", "run.wpn_plnt_conveyor_belt"}
 TILE_TRIGGERS = {"run.recovery": (2, 0x21)}
 
 

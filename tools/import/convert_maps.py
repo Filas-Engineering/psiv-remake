@@ -462,6 +462,16 @@ class Rom:
 			grid.append(row)
 		return grid
 
+	def walk_chunks(self, map_id: int) -> list[list[int]]:
+		"""The chunk id under every 16 px cell of the layer the party walks on (towns and dungeons)."""
+		pm = self.parse_map(self.data, map_id)
+		bg = bool(pm.camera_flags.get("bg_walk_layer", 0))
+		layout = self.kosinski(pm.layout_bg_rom if bg else pm.layout_fg_rom)
+		stride = (pm.row_fg if bg else pm.row_bg) + 1
+		rows = (pm.col_bg if bg else pm.col_fg) + 1
+		return [[layout[(y >> 1) * stride + (x >> 1)] if (y >> 1) * stride + (x >> 1) < len(layout) else -1
+			for x in range(stride * 2)] for y in range(rows * 2)]
+
 	def world_layout(self, map_id: int) -> bytes:
 		bands = MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS
 		return b"".join(self.data[self.u32(bands + 4 * i) : self.u32(bands + 4 * i) + 1024] for i in range(16))
@@ -580,6 +590,7 @@ class Area:
 		self.kept_doors: list[tuple[tuple[int, int], str]] = []
 		# Further fields of an exit by cell: flags of a door that opens later and how it is drawn while shut.
 		self.exit_fields: dict[tuple[int, int], dict] = {}
+		self.conveyors: list[dict] = []
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
 		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
@@ -1299,6 +1310,8 @@ def main() -> int:
 					# Before it appears or after it goes, the cell is the floor the patch leaves: drawn as the map has it.
 					a.exit_fields[(x, y)] = {EXIT_CLOSED_TILE: "normal"}
 
+	conveyor_belts(asm, rom, areas, flags, map_ids, report)
+
 	# Layouts a map data manager swaps in while a flag holds (Garuberk Tower's eyeballs), as changes by flag on the
 	# layer the party walks on.
 	swaps = layout_swaps(asm, flags)
@@ -1928,7 +1941,8 @@ def main() -> int:
 	events_path.write_text("# Converted from Phantasy Star IV (USA) by tools/import/convert_maps.py. Do not edit; rerun the converter.\n\n" + "\n".join(events))
 	used_flags = sorted({p[k] for a in ordered for p in a.ports + a.changes for k in ("flag", "block_flag") if k in p} |
 		{g[1] for a in ordered for g in a.exit_gates.values()} |
-		{f[k] for a in ordered for f in a.exit_fields.values() for k in ("require_flag", "block_flag") if k in f} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
+		{f[k] for a in ordered for f in a.exit_fields.values() for k in ("require_flag", "block_flag") if k in f} |
+		{c[k] for a in ordered for c in a.conveyors for k in ("require_flag", "block_flag") if k in c} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags, "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
@@ -2062,6 +2076,73 @@ def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]
 	return spots_out, events
 
 
+# Conveyor belts (RunEvent_VahFortConveyorBelt, RunEvent_WpnPlntConveyorBelt): the run-event tests the leader against
+# a list of range boxes and starts the belt event for that box, the other direction while a terminal's flag holds;
+# the belt event (Event_ConveyorBeltDown, Up, Right, Left) carries the party while the chunk under the leader is a
+# belt chunk of its axis. Each box's belt is a conveyor over the connected belt cells it touches.
+CONVEYOR_RUN_EVENTS = {"RunEvent_VahFortConveyorBelt": "VahalFort_F2", "RunEvent_WpnPlntConveyorBelt": "WeaponPlant_F3"}
+BELT_EVENTS = {0x1D: ("south", range(0xA8, 0xAC)), 0x1E: ("north", range(0xA8, 0xAC)), 0x1F: ("east", range(0xAC, 0xB0)),
+	0x20: ("west", range(0xAC, 0xB0))}
+CONVEYOR_STEP_MS = 133.5  # the party walks the belt at its own pace (FieldObj_Move, 2 px a frame)
+CONVEYORS = "conveyors"
+
+
+def conveyor_belts(asm: list[str], rom: "Rom", areas: dict, flags: dict, map_ids: dict, report: dict) -> None:
+	report["conveyors"] = []
+	for label, map_name in CONVEYOR_RUN_EVENTS.items():
+		a = next((x for x in areas.values() if x.name == map_name), None)
+		start = next((i for i, line in enumerate(asm) if line.startswith(f"{label}:")), None)
+		if a is None or start is None:
+			continue
+		boxes, blocks, cur, pos, box = [], {}, None, {}, None
+		for line in asm[start + 1:]:
+			if re.match(r"^RunEvent_\w+:", line):
+				break
+			m = re.match(r"^(loc_\w+):", line)
+			if m:
+				cur = blocks.setdefault(m.group(1), {})
+				continue
+			if (m := re.match(r"\s*move\.w\s+#(\$?\w+),\s*(d[0134])", line)) and cur is None:
+				pos[m.group(2)] = asm_number(m.group(1))
+			elif (m := re.match(r"\s*bne\.w\s+(loc_\w+)", line)) and cur is None:
+				boxes.append(((pos["d0"], pos["d1"]), pos.get("d4", 8), m.group(1)))
+			elif cur is not None and (m := re.match(r"\s*move\.w\s+#(\$?\w+),\s*\(Event_Index\)", line)):
+				cur.setdefault("events", []).append(asm_number(m.group(1)))
+			elif cur is not None and (m := re.match(r"\s*move\.b\s+#(TempEveFlag_\w+),\s*d0", line)):
+				cur["flag"] = flags.get(m.group(1))
+		chunks = rom.walk_chunks(a.map_id)
+		done: set = set()
+		for (x8, y8), d4, target in boxes:
+			block = blocks.get(target, {})
+			events = block.get("events", [])
+			if not events or events[0] not in BELT_EVENTS:
+				continue
+			w, h = RANGE_BOXES.get(d4 // 4, (1, 1))
+			x0, y0 = feet(x8 // 16, y8 // 16)
+			direction, belt = BELT_EVENTS[events[0]]
+			seeds = [(x0 + dx, y0 + dy) for dy in range(h) for dx in range(w)]
+			cells, todo = set(), [c for c in seeds if 0 <= c[1] < len(chunks) and 0 <= c[0] < len(chunks[0]) and chunks[c[1]][c[0]] in belt]
+			while todo:
+				c = todo.pop()
+				if c in cells:
+					continue
+				cells.add(c)
+				todo += [n for n in neighbours(c) if 0 <= n[1] < len(chunks) and 0 <= n[0] < len(chunks[0]) and chunks[n[1]][n[0]] in belt and a.floor(n)]
+			key = (frozenset(cells), direction)
+			if not cells or key in done:
+				continue
+			done.add(key)
+			belt_cells = [list(c) for c in sorted(cells, key=lambda c: (c[1], c[0]))]
+			flag = block.get("flag")
+			if flag and len(events) > 1 and events[1] in BELT_EVENTS:
+				# A terminal's flag turns the belt the other way.
+				a.conveyors.append({"cells": belt_cells, "direction": direction, "step_ms": CONVEYOR_STEP_MS, "block_flag": flag})
+				a.conveyors.append({"cells": belt_cells, "direction": BELT_EVENTS[events[1]][0], "step_ms": CONVEYOR_STEP_MS, "require_flag": flag})
+			else:
+				a.conveyors.append({"cells": belt_cells, "direction": direction, "step_ms": CONVEYOR_STEP_MS})
+			report["conveyors"].append(f"{a.id}: {len(cells)} cells {direction}" + (f", reversed by {flag}" if flag else ""))
+
+
 def area_json(a: Area) -> dict:
 	area: dict = {"id": a.id, "kind": a.kind, "encounter_mode": "random"}
 	if a.region:
@@ -2079,7 +2160,7 @@ def area_json(a: Area) -> dict:
 		if gate:
 			e[gate[0]] = gate[1]
 		e.update(a.exit_fields.get(tuple(e["at"]), {}))
-	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes)):
+	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes), (CONVEYORS, a.conveyors)):
 		if items:
 			area[key] = items
 	return area
