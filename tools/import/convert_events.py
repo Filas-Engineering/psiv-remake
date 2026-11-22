@@ -2078,6 +2078,80 @@ MUSIC_WAITING = ["music.land_master while the party rides a vehicle in a field a
 VEHICLE_BATTLE_MUSIC = "MusicID_CyberneticCarnival"
 
 
+GUILD = "Event_HuntersGuild"
+GUILD_TREES = (26, 27)  # a message index under $1F is in tree 26, else tree 27
+GUILD_NEVER = "EventFlag_GuildPlaceholder"  # the "withdrawn" flag of jobs that are never withdrawn
+
+
+def guild_script(asm, const, names, messages, sc):
+	"""Event_HuntersGuild, from its table (HuntersGuildData: per job the accepted, done and paid flags, the offer,
+	reminder and report messages, the flag that lists it and the flag that withdraws it) and its fees in thousands
+	of meseta. Talking reports the first job in progress (a reminder, or the report and fee); with all eight paid,
+	there are no more jobs; otherwise the list, as a choice ending in No (the original's Cancel)."""
+	start, end = asm.labels[GUILD], min(i for i in asm.labels.values() if i > asm.labels[GUILD] and asm.lines[i].label
+		and not asm.lines[i].label.startswith(("loc_", "locret_")))
+	leas = [(i, m.group(1)) for i, ln in enumerate(asm.lines[start:end], start)
+		if ln.op == "lea" and len(ln.args) == 2 and ln.args[1] == "a0" and (m := re.fullmatch(r"\((\w+)\)\.l", ln.args[0]))]
+	table = leas[0][1]
+	fees_label = next(lab for i, lab in leas if any(x.op == "mulu" for x in asm.lines[i + 1:i + 6]))
+
+	def data(label, count):
+		out = []
+		for ln in asm.lines[asm.labels[label] + 1:]:
+			if ln.op == "dc":
+				out += ln.args
+			elif ln.op not in (None, "even"):
+				break
+			if len(out) >= count:
+				break
+		return out[:count]
+
+	rows = data(table, 64)
+	fees = [number(x) for x in data(fees_label, 8)]
+
+	def flag(sym):
+		return names.flag("EventFlag_", sym)
+
+	def msg(n):
+		ref = messages.ref(GUILD_TREES[0] if n < 0x1F else GUILD_TREES[1], n)
+		return message_event(ref) if messages.exists(ref) else None
+
+	jobs = []
+	for k in range(8):
+		r = rows[8 * k:8 * k + 8]
+		jobs.append({"accepted": flag(r[0]), "done": flag(r[1]), "paid": flag(r[2]), "offer": msg(number(r[3])),
+			"remind": msg(number(r[4])), "report": msg(number(r[5])), "listed": flag(r[6]),
+			"withdrawn": flag(r[7]) if r[7] != GUILD_NEVER else None, "fee": fees[k] * 1000})
+	titles = [f"job.{j}" for j in ("ranch_owner", "tinkerbell_dog", "missing_student", "fissure_fear", "stain_life",
+		"dying_boy", "man_twist", "silver_soldier")]
+	lines = []
+	for k, j in enumerate(jobs):
+		lines += [f"if {j['accepted']} and not {j['done']}"]
+		if k == 0:
+			# loc_7197E: the ranch job taken but not done once the Elsydeon is found: withdrawn, its flags cleared.
+			# Its message (tree 27's $19) is empty in the English cartridge.
+			gone = messages.ref(GUILD_TREES[1], 0x19)
+			lines += ["\tif story.elsydeon"] + ([f"\t\tcall {message_event(gone)}"] if messages.exists(gone) else []) + [
+				f"\t\tclear {j['accepted']}", f"\t\tclear {j['done']}", "\t\treturn", "\tend"]
+		lines += [f"\tcall {j['remind']}", "\treturn", "end",
+			f"if {j['accepted']} and {j['done']} and not {j['paid']}", f"\tcall {j['report']}", f"\tset {j['paid']}"]
+		lines += [f"\tmoney give {j['fee']}"] if j["fee"] else []
+		lines += ["\treturn", "end"]
+	lines += [f"if {' and '.join(j['paid'] for j in jobs)}", f"\tcall {msg(0x12)}", "\treturn", "end",
+		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list",
+		f"choice @{next(op['key'] for op in messages.msgs[messages.ref(GUILD_TREES[0], 0x10)]['ops'] if op['op'] == 'say')}"]
+	for k, j in enumerate(jobs):
+		lines += [f"option @{titles[k]}", "\tsound sfx_selection nowait",
+			f"\tif {j['paid']}", f"\t\tcall {msg(0x11)}", "\t\tgoto guild_list", "\tend",
+			f"\tif not {j['listed']}", f"\t\tcall {msg(0x12)}", "\t\tgoto guild_list", "\tend"]
+		if j["withdrawn"]:
+			lines += [f"\tif {j['withdrawn']}", f"\t\tcall {msg(0x19) if k == 0 else message_event(messages.ref(GUILD_TREES[1], 0x3A))}",
+				"\t\tgoto guild_list", "\tend"]
+		lines += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}"]
+	lines += ["option @choice.no", f"\tcall {msg(0x13)}", "end"]
+	sc.items = [("block", lines)]
+
+
 def music_rules(areas, names, const):
 	"""Load hooks and events for MUSIC_BY_FLAG, by the areas whose map is one of the rule's."""
 	hooks, text = defaultdict(list), []
@@ -2109,7 +2183,11 @@ def stairs_exits(dump, rom_path, areas, asm, const):
 	sys.path.insert(0, str(Path(__file__).resolve().parent))
 	from convert_maps import WORLD_MAPS, Rom  # noqa: PLC0415
 
-	table = asm.labels["MapTransStairsTileTable"]
+	# The table the routine reads (MapTransStairsTileTable in one disassembly, loc_46260 in the retranslation's).
+	start = asm.labels["MapTrans_CheckStairs"]
+	name = next(re.sub(r"[()]|\.[lw]$", "", ln.args[0]) for ln in asm.lines[start + 1:start + 20]
+		if ln.op == "lea" and len(ln.args) == 2 and ln.args[1] == "a0")
+	table = asm.labels[name]
 	offsets = []
 	for ln in asm.lines[table + 1:]:
 		if ln.op != "dc":
@@ -2306,6 +2384,14 @@ def main():
 		tr.current_lines = asm.lines[slice(*tr.body(lab))]
 		handler_scripts.append(tr.translate(lab, name, tree, False, [f"{lab}: code that handlers call or jump to (ps4.asm line {asm.lines[asm.labels[lab]].no})"]))
 		stats["fragments"] += 1
+
+	guild = tr.scripts.get(events_by_label.get(GUILD))
+	if guild:
+		for it in guild.items:
+			if it[0] == "note":
+				notes[it[1]] -= 1
+		guild_script(asm, const, names, messages, guild)
+		stats["guild jobs"] += 8
 
 	# loc_72182: the companions Event_PickingFifthCharacter offers, each a cell (its pixel position, feet one row
 	# lower), a character, the first of its messages and the flag that says it was picked.
