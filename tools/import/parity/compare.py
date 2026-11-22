@@ -241,6 +241,13 @@ class Compare:
 				wa = [tuple(w) for w in a["windows"]]
 				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16]
 			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
+			# Two windows that touch read as one box of fill in the pixels (the interaction prompt over a message):
+			# such a box is taken apart by the rectangles the sample says it drew.
+			for w in [w for w in wb if w not in wa and w not in named]:
+				parts = [r for r in named if r[0] >= w[0] and r[1] >= w[1] and r[0] + r[2] <= w[0] + w[2] and r[1] + r[3] <= w[1] + w[3] and r[2] * r[3] < 320 * 224]
+				if len(parts) >= 2 and min(r[0] for r in parts) == w[0] and min(r[1] for r in parts) == w[1] \
+						and max(r[0] + r[2] for r in parts) == w[0] + w[2] and max(r[1] + r[3] for r in parts) == w[1] + w[3]:
+					wb = [x for x in wb if x != w] + parts
 			furniture = [w for w in wb if w not in wa and (named.get(w, "").startswith(("field/toasts", "field/banner", "field/prompt")) or (w[1] == 168 and w[3] == 40 and w not in named)
 				or (w[1] == 56 and w[3] == 24))]
 			self.notices += [f"{named.get(w, 'notice box')} {list(w)}" for w in furniture]
@@ -273,7 +280,7 @@ class Compare:
 				self.followers(where, a, b)
 				self.npcs(where, a, b)
 			if b.get("shot") and a.get("shot"):
-				self.shot(where, self.out / a["shot"], self.out / b["shot"], a)
+				self.shot(where, self.out / a["shot"], self.out / b["shot"], a, b)
 
 	def said(self) -> str:
 		if not hasattr(self, "_said"):
@@ -318,7 +325,7 @@ class Compare:
 			self.add("mark.npcs", where, "Different people or objects standing in the area", f"{len(seen)} objects; not in the remake at: {missing}",
 				f"{len(nb)} drawn; not in the original at: {left}")
 
-	def shot(self, where, pa: Path, pb: Path, snap):
+	def shot(self, where, pa: Path, pb: Path, snap, other=None):
 		a, b = screen.load(pa, "orig"), screen.load(pb, "remake")
 		import numpy as np
 		mask = np.zeros(a.shape[:2], bool)
@@ -328,6 +335,10 @@ class Compare:
 			for x, y in people:
 				sx, sy = x - cam[0], y - cam[1]
 				mask[max(sy - 24, 0):max(sy + 24, 0), max(sx - 12, 0):max(sx + 28, 0)] = True
+		# the sample's prompt and arrival banner are one entry a scenario (notices), not a difference of every screen
+		for name, x, y, w, h in (other or {}).get("windows_named", []):
+			if name.startswith(("field/prompt", "field/banner")):
+				mask[max(y, 0):y + h, max(x, 0):x + w] = True
 		for it in screen.text_items(b):
 			if it["text"].startswith("DEV"):
 				mask[max(it["y"] - 8, 0):it["y"] + 16, max(it["x"] - 16, 0):it["x"] + 8 * len(it["text"]) + 16] = True
