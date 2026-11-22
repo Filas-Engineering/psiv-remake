@@ -57,6 +57,7 @@ GAME_RULES = {
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,
 }
+STAFF_ROLL_MUSIC = "music.staff_roll"
 # presentation: a new profile starts at the original's flashing.
 PRESENTATION_RULES = {"flash_default": "original"}
 
@@ -194,6 +195,10 @@ def finish(full, events_out):
 	config["tick_ms"] = TICK_MS
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)
+	# The staff roll the ending plays (convert_text.py's credits), to its music (Cutscene_Ending).
+	credits = load(OUT / "text" / "keymap.json").get("credits")
+	if credits:
+		config["credits"] = {credits["id"]: {"music": STAFF_ROLL_MUSIC, "entries": credits["entries"]}}
 	flags = set(config["flags"])
 	for flag in (OUTSIDE_EXPERIENCE_UNTIL, CLEAR_FLAG):
 		if flag not in flags:

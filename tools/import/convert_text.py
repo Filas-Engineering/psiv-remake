@@ -967,6 +967,47 @@ def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
 REFLOW = {"dlg.t15.038.1": ("Dezolisian sense{page}of humor", "Dezolisian{page}sense of humor")}
 
 
+# The staff roll (CreditsStage1 to CreditsStage3): CreditTextHeaders and CreditTextNames, plain ASCII ended by $FF.
+# CreditsLoop shows header n with the four name lines from 4 * n (CredText_A and CredText_B count in step); the
+# headers past the name groups (THANK YOU FOR PLAYING, CREATED BY, TEAM PS, PRESENTED BY, SEGA) stand alone.
+CREDITS_ID = "staff_roll"
+CREDITS_PREFIX = "credits.staff_roll"
+
+
+def credit_table(asm: list[str], label: str) -> list[str]:
+	start = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+	out, cur = [], ""
+	for line in asm[start + 1:]:
+		if re.match(r"^\w+:", line):
+			break
+		m = re.match(r"\s*dc\.b\s+(.*)$", line)
+		if not m:
+			continue
+		for part in re.findall(r'"[^"]*"|\$[0-9A-Fa-f]+|\d+', m.group(1)):
+			if part.startswith('"'):
+				cur += part[1:-1]
+			elif part.upper() == "$FF":
+				out.append(cur.strip())
+				cur = ""
+	return out
+
+
+def staff_roll(disasm: Path) -> tuple[dict, list]:
+	"""Text keys for the staff roll and its entries in order, as game.json credits take them."""
+	asm = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
+	headers, names = credit_table(asm, "CreditTextHeaders"), credit_table(asm, "CreditTextNames")
+	keys, entries = {}, []
+	for n, header in enumerate(headers):
+		key = f"{CREDITS_PREFIX}.h{n:02d}"
+		keys[key] = header
+		entries.append({"heading": key, **({"gap": 1} if n else {})})
+		for m, name in enumerate(names[4 * n:4 * n + 4]):
+			if name:
+				keys[f"{key}.l{m}"] = name
+				entries.append({"line": f"{key}.l{m}"})
+	return keys, entries
+
+
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
 	ap.add_argument("--dump", required=True, type=Path, help="psiv-dump out/handoff folder")
@@ -1167,6 +1208,11 @@ def main():
 	table = {k: v for k, v in base.items() if k.startswith("game.")}
 	table.update(GAME_WORDS)
 	table.update({k: words[w] for k, w in GAME_KEEPER_WORDS.items() if w in words})
+	credits = None
+	if args.disasm:
+		credit_keys, credit_entries = staff_roll(args.disasm)
+		table.update(credit_keys)
+		credits = {"id": CREDITS_ID, "entries": credit_entries}
 	(args.out / "en.json").write_text(json.dumps({"text": table}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 	# ui.json: the sample's menu words that the cartridge's windows name, and the keepers' lines.
 	if args.disasm:
@@ -1199,6 +1245,7 @@ def main():
 		"talk_default": msg_ref(31, 0),
 		"talk_area": load_talk_area(args.disasm),
 		"guild_jobs": jobs,
+		"credits": credits,
 		"messages": keymap,
 	}
 	(args.out / "keymap.json").write_text(json.dumps(keymap_doc, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")

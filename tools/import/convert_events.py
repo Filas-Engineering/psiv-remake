@@ -64,6 +64,9 @@ STORY_LOSSES = {4: 2}
 # EnemyAttack_ProfoundDarkness1). The other $EE87 bosses (Zio, the Carnivorous Tree, Dark Force 1 and 2) run scripted
 # first moves the battle import does not have, so they open as the roll says.
 ENEMY_FIRST_BATTLES = {26}
+# The event that ends the story and the credits id it rolls (convert_text.py's CREDITS_ID).
+ENDINGS = {"Cutscene_Ending": "staff_roll"}
+END_GAME = "end game"
 BATTLE_OPENING_ENEMY_FIRST = "opening enemy_first"
 # Events that walk each party member to a seat from a table of characters and end at once when a member has no
 # seat (Event_GettingLandRover, loc_6E0D2: Chaz, Gryz, Rika and Demi): the scan's branches, up to the label the
@@ -820,6 +823,11 @@ class Translator:
 			self.note(sc, "party", f"party slots {sorted(n for n, c in slots.items() if c is None)} emptied: who leaves is known only when all five slots are written")
 		if label in PARTY_SCANS:
 			self.party_scan(sc, *PARTY_SCANS[label])
+		if label in ENDINGS:
+			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
+			# screen: the game rolls the credits, then ends.
+			sc.add("cmd", f"credits {ENDINGS[label]}")
+			sc.add("cmd", END_GAME)
 		self.scripts[name] = sc
 		if name.startswith("run."):
 			later_index_wins(sc)
