@@ -60,6 +60,11 @@ VEHICLE_FIELD = {
 # Zio's first battle (event battle 4) ends on Zio's third turn (EnemyAttack_Zio3: Mag.Barrir, a scripted move,
 # then the end of the battle), not by either side falling: rounds the party survives before the scripted end.
 STORY_LOSSES = {4: 2}
+# EnemyInit_ProfoundDarkness1 sets $EE87, so loc_B62A opens event battle 26 Enemy first (its first turn does nothing,
+# EnemyAttack_ProfoundDarkness1). The other $EE87 bosses (Zio, the Carnivorous Tree, Dark Force 1 and 2) run scripted
+# first moves the battle import does not have, so they open as the roll says.
+ENEMY_FIRST_BATTLES = {26}
+BATTLE_OPENING_ENEMY_FIRST = "opening enemy_first"
 # Events that walk each party member to a seat from a table of characters and end at once when a member has no
 # seat (Event_GettingLandRover, loc_6E0D2: Chaz, Gryz, Rika and Demi): the scan's branches, up to the label the
 # scan leaves by, become a `party` test.
@@ -1251,6 +1256,8 @@ class Translator:
 		elif self.names.encounters[encounter]:
 			# The carnivorous trees grow back for good (replace_fallen): the party runs, and the event goes on.
 			sc.add("block", [f"battle {encounter}", "win", "flee", "end"])
+		elif n in ENEMY_FIRST_BATTLES:
+			sc.add("block", [f"battle {encounter} {BATTLE_OPENING_ENEMY_FIRST}", "win", "end"])
 		else:
 			sc.add("block", [f"battle {encounter}", "win", "end"])
 		self.stats["battle"] += 1

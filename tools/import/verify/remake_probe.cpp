@@ -92,6 +92,8 @@ int main(int argc, char** argv) {
 			Combatant c = memberCombatant(db, m);
 			out << "{";
 			statsJson(out, c.stats);
+			// Core's attack stat: strength plus both hands' weapon attack bonuses.
+			out << ",\"attack\":" << c.stats.strength + c.attackBonus;
 			out << ",\"basic_attack\":\"" << c.basicAttack << "\",\"attack_element\":\"" << toString(c.attackElement)
 				<< "\",\"missing\":\"" << missing << "\",";
 			affinitiesJson(out, db, c.affinities, c.neutralAffinity);

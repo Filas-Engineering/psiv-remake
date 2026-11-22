@@ -201,6 +201,8 @@ class Fight:
 					continue
 				eff = next(x for x in conv["effects"] if x["type"] in ("elemental_damage", "physical_damage"))
 				stat = conv.get("attack_stat", "strength")
+				# an enemy's attack stat is its strength (no weapons)
+				stat = "strength" if stat == "attack" else stat
 				conv_attack = conv_enemy["stats"].get(stat, 0) * eff.get("stat_permille", 1000) // 1000
 				stat_name = RESIST_STAT.get(row["resist"], "defense")
 				if eff["type"] == "elemental_damage" and self.data.rules.get("magic_defense"):

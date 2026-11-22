@@ -10,14 +10,14 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt > RUN.txt
 #
-# Needs the scaffold runner (tools/import/PLAYTHROUGH.md, "Scaffolds"): the `dev vehicle_wins` lines marked
-# `# SCAFFOLD: request 56` stand in for the vehicle's command and are to be replaced by it.
+# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
+# X-Burst while their uses last, then core's automatic choice for the vehicle.
 # The Ice Digger to the Esper Mansion; the guards let Kyra and Rune pass.
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 230 54
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 status
 walk 33 35
 walk 27 25
@@ -42,10 +42,10 @@ walk 66 56
 walk 47 66
 walk 29 40
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 147 53
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 28 41
 walk 31 32
 face north
@@ -62,10 +62,10 @@ leave
 walk 35 40
 walk 28 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 127 69
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 31 31
 walk 37 59
 status
@@ -79,10 +79,10 @@ walk 19 47
 walk 47 66
 walk 31 40
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 13 73
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 26 38
 status
 quests
@@ -1817,10 +1817,10 @@ walk 19 47
 walk 47 66
 walk 31 40
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 147 53
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 28 41
 walk 31 32
 face north

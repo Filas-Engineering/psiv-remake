@@ -7,7 +7,7 @@
 # and Moon Dews and Rever where a member is down), the ending and the staff roll.
 #
 #   cat tools/import/opening.txt ... tools/import/reunion_anger.txt tools/import/edge_ending.txt > RUN.txt
-#   ~/Code/psiv-scaffold-runner/game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
+#   game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
 #       --script RUN.txt --saves EMPTY_DIR
 # Out of the Anger Tower (its Escapipe leads back to the top floor, INTEGRATION.md 58) and back to Le Roof's room.
 walk 25 45

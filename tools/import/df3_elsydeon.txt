@@ -11,8 +11,8 @@
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt \
 #       tools/import/df2_df3.txt tools/import/df3_elsydeon.txt > RUN.txt
 #
-# Needs the scaffold runner (tools/import/PLAYTHROUGH.md, "Scaffolds"): the `dev vehicle_wins` lines marked
-# `# SCAFFOLD: request 56` stand in for the vehicle's command and are to be replaced by it.
+# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
+# X-Burst while their uses last, then core's automatic choice for the vehicle.
 # A Telepipe to Zema: a night at the inn and Escapipes from its item shop.
 menu
 travel town zema telepipe
@@ -31,10 +31,10 @@ leave
 walk 27 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 52 90
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 26 38
 # The Landale to Dezolis for Moon Dews from Meese and a night at its inn, then back to the Dezolis spaceport and
 # the Landale to Rykros, where Le Roof waits.
@@ -45,10 +45,10 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 147 53
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 28 41
 walk 31 32
 face north
@@ -65,10 +65,10 @@ leave
 walk 31 40
 walk 28 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 13 73
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 26 38
 walk 30 20
 face north
@@ -1226,10 +1226,10 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 230 54
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 33 35
 walk 27 25
 walk 48 20

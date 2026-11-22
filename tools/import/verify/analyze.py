@@ -285,7 +285,38 @@ class Analysis:
 	UNMOD = {"strength_byte": "str_mod", "mental": "men_mod", "agility": "agi_mod", "dexterity": "dex_mod", "attack": "atk",
 		"defense": "dfs", "magic_defense": "mdfs"}
 	REMAKE_STAT = {"strength_byte": "strength", "mental": "mental", "agility": "agility", "dexterity": "dexterity",
-		"attack": "strength", "defense": "defense", "magic_defense": "magic_defense"}
+		"attack": "attack", "defense": "defense", "magic_defense": "magic_defense"}
+
+	@staticmethod
+	def rstat(F, name):
+		"""A remake stat of a fighter: core's attack stat is strength plus the weapons' attack bonuses (the probe
+		reports it for members; an enemy's or a vehicle's is its strength)."""
+		if name == "attack":
+			return F["remake"].get("attack", F["remake"].get("strength", 0))
+		return F["remake"].get(name, 0)
+
+	def remake_roll(self, A, T, conv, eff):
+		"""Core's effect roll (core/README.md, abilities.json "Effect rolls"): U is user_power, else the user's user_stat,
+		else the attacking stat (attack_stat, plain strength for attack; mental otherwise); T the target's target_stat,
+		else mental; the factor affinity * (100 - resistance) * 4 / (divisor * 100) for the effect's element, else the
+		divisor's. Returns (U, its name, T, its name, factor, always)."""
+		eff = eff or {}
+		if eff.get("always_lands"):
+			return None, "always", None, "always", None, True
+		if "user_power" in eff:
+			u_name, u = "user_power", eff["user_power"]
+		elif "user_stat" in eff:
+			u_name = eff["user_stat"]
+			u = self.rstat(A, u_name)
+		else:
+			u_name = "mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "mental")
+			u_name = "strength" if u_name == "attack" else u_name
+			u = self.rstat(A, u_name)
+		t_name = eff.get("target_stat", "mental")
+		aff = T["remake"].get("affinities", {}).get(eff["element"], self.data.divisor) if eff.get("element") else self.data.divisor
+		res = self.status_resist(T, eff.get("status")) if eff.get("type") == "apply_status" else 0
+		factor = aff * (100 - res) * 4 // (self.data.divisor * 100)
+		return u, u_name, self.rstat(T, t_name), t_name, factor, False
 
 	def stat_term(self, F, ram_stat, remake_value, label):
 		"""Why the remake's value of a stat differs from the one the original used, or None when they agree."""
@@ -339,8 +370,8 @@ class Analysis:
 				self.add("enemy_record", False, enemy=eid, term="missing in enemies.json")
 				continue
 			s = c["stats"]
-			want = {"hp": max(1, e["hp"]), "strength": max(1, min(999, e["attack"])), "mental": max(1, e["mental"]),
-				"agility": max(1, e["agility"]), "dexterity": max(1, e["dexterity"]), "defense": e["defense"],
+			want = {"hp": max(1, e["hp"]), "strength": min(999, e["attack"]), "mental": e["mental"],
+				"agility": e["agility"], "dexterity": e["dexterity"], "defense": e["defense"],
 				"magic_defense": e["magic_defense"]}
 			got = {k: s.get(k, 0) for k in want}
 			diff = {k: (want[k], got[k]) for k in want if want[k] != got[k]}
@@ -382,8 +413,8 @@ class Analysis:
 				if r is None:
 					continue
 				ls = ch["level_stats"][level - 1]
-				want = {"hp": max(1, r["hp"]), "tp": r["tp"], "strength": max(1, r["str"]), "mental": max(1, r["men"]),
-					"agility": max(1, r["agi"]), "dexterity": max(1, r["dex"])}
+				want = {"hp": max(1, r["hp"]), "tp": r["tp"], "strength": r["str"], "mental": r["men"],
+					"agility": r["agi"], "dexterity": r["dex"]}
 				diff = {k: (want[k], ls.get(k)) for k in want if want[k] != ls.get(k)}
 				table = ch.get("experience_table", [])
 				if level - 2 < len(table) and table[level - 2] != r["exp"]:
@@ -406,7 +437,6 @@ class Analysis:
 			user = "mental" if source == "technique" else romdata.STAT_NAMES.get(row["stat"])
 			target = romdata.STAT_NAMES.get(row["resist"]) if row["resist"] else None
 			element = PROPERTIES[row["element"] - 1] if 1 <= row["element"] <= 14 else None
-			r_user = "mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "strength")
 			terms = []
 			if conv is None:
 				used = source != "enemy" or any(i in self.rom.enemy(x)["slots"] or i in self.rom.d[romdata.ENEMY_DATA + 48 * x + 32:
@@ -417,14 +447,19 @@ class Analysis:
 			else:
 				if eff.get("threshold") != row["power"]:
 					terms.append(f"threshold: data ({row['power']} vs {eff.get('threshold')})")
-				if target is None:
-					terms.append("the original makes no roll (always lands); the remake rolls")
-				elif target != "mental":
-					terms.append(f"target stat: original {target}, remake mental")
-				if self.REMAKE_STAT.get(user, user) != r_user:
-					terms.append(f"user stat: original {user}, remake {r_user}")
-				if target is not None:
-					terms.append(f"property read: {element} (the remake reads the status's own resistance)")
+				always = bool(eff.get("always_lands"))
+				if (target is None) != always:
+					terms.append(f"always lands: original {target is None}, remake {always}")
+				if target is not None and not always:
+					r_target = eff.get("target_stat", "mental")
+					if self.REMAKE_STAT.get(target, target) != r_target:
+						terms.append(f"target stat: original {target}, remake {r_target}")
+					r_user = eff.get("user_stat") or ("user_power" if "user_power" in eff else
+						"mental" if conv.get("kind") == "technique" else conv.get("attack_stat", "mental"))
+					if self.REMAKE_STAT.get(user, user) != r_user and not (source == "enemy" and user == "strength_byte" and r_user == "user_power"):
+						terms.append(f"user stat: original {user}, remake {r_user}")
+					if eff.get("element") != element:
+						terms.append(f"property read: original {element}, remake {eff.get('element')}")
 			self.add("status row", not [t for t in terms if "property read" not in t and "no enemy uses it" not in t], source=source, ability=aid, status=status,
 				original={"user": user, "target": target, "element": element, "threshold": row["power"]},
 				term=", ".join(terms))
@@ -477,12 +512,12 @@ class Analysis:
 			if names.get(row["resist"], str(row["resist"])) != uses:
 				diff["defense_stat"] = (names.get(row["resist"], row["resist"]), uses)
 			if source == "skill":
-				stat = {1: "strength_byte", 2: "mental", 3: "agility", 4: "dexterity", 5: "strength"}.get(row["stat"])
+				stat = {1: "strength", 2: "mental", 3: "agility", 4: "dexterity", 5: "attack"}.get(row["stat"])
 				got = a.get("attack_stat", "strength")
 				if stat != got:
 					diff["attack_stat"] = (stat, got)
 		elif row["effect"] == 0x12 and heal:
-			if heal[0]["power"] != row["power"] and not (heal[0]["power"] == 1 and row["power"] == 0):
+			if heal[0]["power"] != row["power"]:
 				diff["heal_power"] = (row["power"], heal[0]["power"])
 
 	# --- logs ----------------------------------------------------------------
@@ -589,7 +624,8 @@ class Analysis:
 			remake, eq = self.member(cid, blk)
 			fresh = self.fresh(blk)
 			# the stats UpdateCharModStats gives the member now (the game's own rule) against the remake's
-			ram = {"hp": blk["max_hp"], "tp": blk["max_tp"], "strength": fresh["attack"], "mental": fresh["mental"],
+			ram = {"hp": blk["max_hp"], "tp": blk["max_tp"], "strength": fresh["strength_byte"], "attack": fresh["attack"],
+				"mental": fresh["mental"],
 				"agility": fresh["agility"], "dexterity": fresh["dexterity"], "defense": fresh["defense"],
 				"magic_defense": fresh["magic_defense"]}
 			diff = {k: (v, remake.get(k)) for k, v in ram.items() if v != remake.get(k)}
@@ -897,7 +933,7 @@ class Analysis:
 			element = ra.get("attack_element") or None
 		bonus = (a["attack"] & 0xFF) >> 2 if flag == 1 else 0
 		ram_in = {"attack": a["attack"], "defense": t["defense"], "factor": factor, "bonus": bonus}
-		r_atk = ra.get("strength", 0)
+		r_atk = self.rstat(A, "attack")
 		rem_in = {"attack": r_atk, "defense": rt.get("defense", 0), "affinity": self.affinity(T, element, self.remake_defending(defending)),
 			"bonus": self.data.critical_bonus(r_atk) if flag == 1 else 0}
 		self.damage_event(f"physical damage ({side})", ctx, A, T, ram_in, rem_in, value, defending,
@@ -1007,7 +1043,7 @@ class Analysis:
 			r_def_name = "defense" if eff["type"] == "physical_damage" else "magic_defense"
 			# stat_permille: the core attacks with stat * permille / 1000 (the converter's strength-byte copies)
 			scaled = "stat_permille" in eff or "stat_percent" in eff
-			rem_in = {"attack": scaled_stat(A["remake"].get(stat, 0), eff), "defense": T["remake"].get(r_def_name, 0),
+			rem_in = {"attack": scaled_stat(self.rstat(A, stat), eff), "defense": T["remake"].get(r_def_name, 0),
 				"affinity": self.affinity(T, element, self.remake_defending(defending)), "bonus": eff.get("power", 0)}
 			# the stat the original reads must be the stat the remake reads
 			stat_ok = self.REMAKE_STAT.get(atk_stat) == stat or scaled
@@ -1053,7 +1089,7 @@ class Analysis:
 			spreads = [s for s in range(8, 121) if rom_heal(stat, row["power"], s) == value or capped and rom_heal(stat, row["power"], s) > value]
 			eff = next((e for e in (conv or {}).get("effects", []) if e["type"] == "heal"), None)
 			r_stat_name = "mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "mental")
-			r_stat = A["remake"].get(r_stat_name, 0)
+			r_stat = self.rstat(A, r_stat_name)
 			rem = sorted({min(value, remake_heal(eff["power"], r_stat, s)) if capped else remake_heal(eff["power"], r_stat, s)
 				for s in spreads}) if eff else []
 			same = sorted({min(value, remake_heal(row["power"], stat, s)) if capped else remake_heal(row["power"], stat, s) for s in spreads})
@@ -1063,8 +1099,7 @@ class Analysis:
 			elif same != [value]:
 				terms.append("formula")
 			if eff and eff["power"] != row["power"]:
-				terms.append("heal power 0: core's loader requires at least 1" if row["power"] == 0 and eff["power"] == 1
-					else f"power: data ({row['power']} vs {eff['power']})")
+				terms.append(f"power: data ({row['power']} vs {eff['power']})")
 			if self.REMAKE_STAT.get(atk_stat) != r_stat_name:
 				terms.append(f"heal stat: data (original {atk_stat}, remake {r_stat_name})")
 			elif r_stat != stat:
@@ -1089,11 +1124,14 @@ class Analysis:
 			eff = next((e for e in (conv or {}).get("effects", []) if e["type"] == "modify_stat"), None)
 			r_amount = None
 			if eff:
-				r_amount = eff.get("power") or A["remake"].get("mental" if conv["kind"] == "technique" else conv.get("attack_stat", "strength"), 0)
+				r_amount = eff.get("power") if "power" in eff else self.rstat(A, "mental" if conv["kind"] == "technique" else conv.get("attack_stat", "strength"))
 			r_stat = self.REMAKE_STAT[stat]
 			terms = []
 			if eff is None:
 				terms.append("no stat change in the conversion: data")
+			elif r_stat == "attack" and eff["stat"] == "strength":
+				# core changes no attack stat of its own: a strength change moves the attack stat by the same amount
+				pass
 			elif eff["stat"] != r_stat:
 				terms.append(f"stat: data ({r_stat} vs {eff['stat']})")
 			if delta != sign * power and not (sign < 0 and new in (0, 1)):
@@ -1118,23 +1156,32 @@ class Analysis:
 			d2 = stat_of(t, row["resist"])
 			factor = t["raw"][0x2E + 2 * row["element"]] if row["element"] else 0
 			pf, pn, ps = chance_outcomes(d1, d2, factor, row["power"], 0x7FFF)
-			# the remake: user's mental (technique) or attack stat against the target's mental, factor from status_resist
+			# the remake: core's effect roll with the effect's keys
 			eff = next((e for e in (conv or {}).get("effects", []) if e["type"] == "apply_status"), None)
-			r_user = A["remake"].get("mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "strength"), 0)
-			res = T["remake"].get("status_resist", {}).get(status) if False else self.status_resist(T, status)
-			r_factor = (100 - res) * 4 // 100
-			rp = 0.0 if res >= 100 else sum(1 for roll in range(64) if (roll + r_user - T["remake"].get("mental", 0)) * r_factor > (eff or {}).get("threshold", 0)) / 64
+			r_user, u_name, r_target, t_name, r_factor, always = self.remake_roll(A, T, conv, eff)
+			if always:
+				rp = 1.0
+			else:
+				rp = 0.0 if r_factor <= 0 else sum(1 for roll in range(64) if (roll + r_user - r_target) * r_factor > (eff or {}).get("threshold", 0)) / 64
 			self.rate(f"status {status} lands ({source})", got, 1 - pf, rp)
 			terms = []
-			if romdata.STAT_NAMES.get(row["resist"]) != "mental":
-				terms.append(f"status roll defense stat: original {romdata.STAT_NAMES.get(row['resist'])}, remake mental")
+			o_target = romdata.STAT_NAMES.get(row["resist"])
+			if self.REMAKE_STAT.get(o_target, o_target) != t_name:
+				terms.append(f"status roll defense stat: original {o_target}, remake {t_name}")
+			elif r_target != d2:
+				terms.append(self.stat_term(T, o_target, r_target, "status roll defense stat") if o_target in self.UNMOD else "status roll defense stat: data")
+			if r_user != d1:
+				o_user = "mental" if source == "technique" else romdata.STAT_NAMES.get(row["stat"])
+				terms.append(self.stat_term(A, o_user, r_user, f"status roll user stat ({u_name})") if o_user in self.UNMOD and u_name != "user_power"
+					else f"status roll user stat: original {o_user} {d1}, remake {u_name} {r_user}")
 			if factor != r_factor:
 				terms.append(f"status roll factor: original {factor} (element {PROPERTIES[row['element'] - 1] if row['element'] else None}), remake {r_factor}")
 			if eff and eff.get("threshold") != row["power"]:
 				terms.append(f"threshold: data ({row['power']} vs {eff.get('threshold')})")
-			self.add(f"status roll inputs ({source})", not terms, **ctx, status=status, landed=got,
+			terms = [x for x in terms if x]
+			self.add(f"status roll inputs ({source})", not [x for x in terms if "not compared" not in x and "pre-level-up" not in x], **ctx, status=status, landed=got,
 				ram={"user": d1, "target": d2, "factor": factor, "threshold": row["power"]},
-				remake={"user": r_user, "target": T["remake"].get("mental"), "factor": r_factor, "threshold": (eff or {}).get("threshold")},
+				remake={"user": r_user, "target": r_target, "factor": r_factor, "threshold": (eff or {}).get("threshold")},
 				p_original=round(1 - pf, 3), p_remake=round(rp, 3), term=", ".join(terms))
 
 	def death_event(self, ctx, A, T, source, row, conv, post):
@@ -1150,9 +1197,7 @@ class Analysis:
 		pf, _, _ = chance_outcomes(d1, d2, factor, row["power"], 0x7FFF)
 		got = post["hp"] <= 0 or bool(post["status"] & 0x44)
 		eff = next((e for e in (conv or {}).get("effects", []) if e["type"] == "instant_defeat"), None)
-		stat = "mental" if (conv or {}).get("kind") == "technique" else (conv or {}).get("attack_stat", "mental")
-		r_user = A["remake"].get(stat, 0)
-		r_target = T["remake"].get("mental", 0)
+		r_user, stat, r_target, t_name, r_factor, always = self.remake_roll(A, T, conv, eff)
 		if T["side"] == "enemy":
 			vulnerable = self.data.enemies.get(T["name"], {}).get("vulnerable", False)
 		elif T.get("vehicle"):
@@ -1161,9 +1206,11 @@ class Analysis:
 			ch = self.data.characters.get(T["name"], {})
 			vulnerable = ch.get("vulnerable", False) or ch.get("kind", "living") in self.data.rules.get("instant_defeat_kinds", [])
 		aff = T["remake"].get("affinities", {}).get(eff.get("element")) if eff and eff.get("element") else None
-		r_factor = aff * 4 // self.data.divisor if aff is not None else 1
-		rp = 0.0 if not eff or not vulnerable or (aff is not None and aff <= 0) else sum(
-			1 for roll in range(64) if (roll + r_user - r_target) * r_factor > eff.get("threshold", 0)) / 64
+		if always:
+			rp = 1.0 if eff and vulnerable else 0.0
+		else:
+			rp = 0.0 if not eff or not vulnerable or (aff is not None and aff <= 0) else sum(
+				1 for roll in range(64) if (roll + r_user - r_target) * r_factor > eff.get("threshold", 0)) / 64
 		self.rate(f"instant defeat lands ({ctx.get('ability')})", got, 1 - pf, rp)
 		terms = []
 		user_name = "mental" if source == "technique" else romdata.STAT_NAMES.get(row["stat"])
@@ -1172,13 +1219,15 @@ class Analysis:
 		elif factor == 0 and (rp == 0.0):
 			pass        # neither side can land it
 		else:
-			if r_user != d1:
+			if always != (not row["resist"]):
+				terms.append(f"always lands: original {not row['resist']}, remake {always}")
+			if not always and r_user != d1:
 				terms.append(f"user stat: original {user_name} {d1}, remake {stat} {r_user}")
-			if r_target != d2:
-				terms.append(f"target stat: original {romdata.STAT_NAMES.get(row['resist'])} {d2}, remake mental {r_target}")
-			if r_factor != factor:
+			if not always and r_target != d2:
+				terms.append(f"target stat: original {romdata.STAT_NAMES.get(row['resist'])} {d2}, remake {t_name} {r_target}")
+			if not always and r_factor != factor:
 				terms.append(f"factor: original {factor}, remake {r_factor}")
-			if eff.get("threshold") != row["power"]:
+			if not always and eff.get("threshold") != row["power"]:
 				terms.append(f"threshold: data ({row['power']} vs {eff.get('threshold')})")
 			if not vulnerable and factor:
 				terms.append("vulnerable: data (the original can fell it, property %d)" % factor)

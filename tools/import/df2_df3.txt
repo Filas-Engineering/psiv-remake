@@ -9,8 +9,8 @@
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt \
 #       tools/import/df2_df3.txt > RUN.txt
 #
-# Needs the scaffold runner (tools/import/PLAYTHROUGH.md, "Scaffolds"): the `dev vehicle_wins` lines marked
-# `# SCAFFOLD: request 56` stand in for the vehicle's command and are to be replaced by it.
+# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
+# X-Burst while their uses last, then core's automatic choice for the vehicle.
 # A night at Meese; the Gumbious crater leads to B2, where the bishop waits.
 walk 146 52
 walk 28 41
@@ -21,10 +21,10 @@ rest
 walk 31 40
 walk 28 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item ice_digger
 walk 127 69
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 30 23
 walk 30 24
 # The Mota spaceport's recovery floor, then the last Telepipe to Zema for thirty more and a night at the inn.
@@ -48,10 +48,10 @@ walk 33 40
 walk 30 50
 # The Hydrofoil to the island cave's mouth on Motavia, where Seth joins.
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 156
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 status
 walk 119 155
 # Rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
@@ -85,10 +85,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -118,10 +118,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -151,10 +151,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -184,10 +184,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -217,10 +217,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -250,10 +250,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -283,10 +283,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -316,10 +316,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -349,10 +349,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -382,10 +382,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -415,10 +415,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -448,10 +448,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -481,10 +481,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -514,10 +514,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -547,10 +547,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -580,10 +580,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -613,10 +613,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -646,10 +646,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -679,10 +679,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -712,10 +712,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -745,10 +745,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -778,10 +778,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -811,10 +811,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 walk 83 79
 walk 56 79
 menu
@@ -844,10 +844,10 @@ rest
 walk 33 40
 walk 30 50
 menu
-dev vehicle_wins on  # SCAFFOLD: request 56
+autobattle on aboard
 item hydrofoil
 walk 119 155
-dev vehicle_wins off  # SCAFFOLD: request 56
+autobattle on
 # Through the island cave with attacks and Rune's Gigra (an auto macro) to the Soldiers' Temple.
 menu
 macro create cave
