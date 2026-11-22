@@ -294,6 +294,29 @@ def place_name_maps(asm: list[str], map_ids: dict[str, int]) -> set[int]:
 	return out
 
 
+def place_name_escapipes(asm: list[str], map_ids: dict[str, int]) -> dict[int, int]:
+	"""The Escapipe index FieldRoutine_PlaceName sets on arrival (byte 5 of a table entry with bit 7 set, not $FE),
+	by map: the first entry naming the map."""
+	start = next(i for i, line in enumerate(asm) if line.startswith("FieldRoutine_PlaceName:"))
+	label = next(m.group(1) for line in asm[start:start + 12] if (m := re.search(r"lea\s+\((\w+)\)\.l,\s*a0", line)))
+	table = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+	values = []
+	for line in asm[table + 1:]:
+		if re.match(r"^\w+:", line):
+			break
+		m = re.match(r"\s*dc\.[wb]\s+(\S+)", line)
+		if m:
+			values.append(m.group(1))
+	out: dict[int, int] = {}
+	for k in range(0, len(values) - 3, 4):
+		if values[k] == "$FFFF":
+			break
+		name, byte = values[k].removeprefix("MapID_"), asm_number(values[k + 3])
+		if name in map_ids and byte >= 0x80 and byte != 0xFE:
+			out.setdefault(map_ids[name], byte & 0x7F)
+	return out
+
+
 def world_patches(asm: list[str], table: str) -> list[tuple[str, list[tuple[int, int, int]]]]:
 	"""The chunk patches of a world map's band routines, in band order: (EventFlag_ name, [(chunk x, chunk y,
 	chunk)]) for each `move.w #EventFlag_X, d0` / `GetMapLayoutChunkBG` block, writes to the walk layer only."""
@@ -1343,10 +1366,28 @@ def main() -> int:
 	named = place_name_maps(asm, map_ids)
 	for a in areas.values():
 		a.named = a.map_id in named
-	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index).
+	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index). A dungeon whose header names
+	# none keeps the index FieldRoutine_PlaceName set at its way in (the Valley Maze, the Passageway): the entrance's
+	# own entry, else the one of the headerless dungeon maps it is reached through.
 	teleports = dungeon_teleports(asm, map_ids)
+	entered = place_name_escapipes(asm, map_ids)
+	inherited: dict[int, int] = {}
 	for a in areas.values():
-		index = a.record["dungeon_teleport"] or 0
+		if a.kind != "dungeon" or a.record["dungeon_teleport"]:
+			continue
+		seen, todo = {a.map_id}, deque([a])
+		while todo:
+			b = todo.popleft()
+			if b.map_id in entered:
+				inherited[a.map_id] = entered[b.map_id]
+				break
+			for e in b.door_exits + b.edge_exits:
+				c = e["to"]
+				if c.map_id not in seen and c.kind == "dungeon" and not c.record["dungeon_teleport"]:
+					seen.add(c.map_id)
+					todo.append(c)
+	for a in areas.values():
+		index = a.record["dungeon_teleport"] or inherited.get(a.map_id, 0)
 		place = teleports[index] if a.kind == "dungeon" and 0 < index < len(teleports) else None
 		dest = areas.get(place[0]) if place else None
 		if dest and dest.kind != "dungeon":
