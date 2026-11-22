@@ -45,14 +45,15 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `POINT_KEEPER`, `POINT_VOICE`, `REST_PER_MEMBER` | `keeper`, `voice`, `per_member` | shops and rest points |
 | `DUNGEON_EXIT` | `dungeon_exit` | each dungeon area's Escapipe place |
 | `STEP_CHANCE_FOOT`, `STEP_CHANCE_VEHICLE` | 37, 33 | random zones' `step_chance`, `vehicle_step_chance` (no `min_steps`/`max_steps`) |
-| `ACTOR_WANDER`, `TOUCH_TRIGGER` | `wander`, `touch` | walking townspeople (`object_walkers`, `WALK_PAUSE_MS`, `WALK_SPEED_PERCENT`) |
+| `ACTOR_WANDER`, `TOUCH_TRIGGER` | `wander`, `touch` | walking townspeople (`object_walkers`, `WALK_PAUSE_MS`, `WALK_SPEED_PERCENT`); `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` in the environment leaves them on their talk points (`WANDERING_TOWNSPEOPLE`), which the chapter scripts need while `game_cli`'s `walk` spins on a wanderer in its way |
+| `AREA_ARRIVE_NOTICE` | `arrive_notice` (false) | areas `FieldRoutine_PlaceName`'s table does not name |
 
 ## build_all.py
 
 | Constant | Value | Where it goes |
 | --- | --- | --- |
 | `STEP_MS` | 133.5 | every area's `step_ms` |
-| `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `never`, `step_timing` `exact`, `party_talk_ambient` false | `game.json` |
+| `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
 | `STAFF_ROLL_MUSIC` | `music.staff_roll` | `game.json` `credits.staff_roll.music` |
 | `NEXT_PUSH` | `False` | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |

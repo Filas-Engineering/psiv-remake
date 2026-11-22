@@ -57,6 +57,9 @@ GAME_RULES = {
 	"step_timing": "exact",
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,
+	# Every battle outside events is RunRandomBattles' roll; a member who leaves keeps what it wears.
+	"random_encounters_everywhere": True,
+	"leave_equipment": "keep",
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them:

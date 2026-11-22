@@ -1902,6 +1902,9 @@ def area_json(a: Area) -> dict:
 # As the engine's wander: the pause's mean is two decisions' mean wait (each decision steps half the time).
 WALK_PAUSE_MS = {"FieldObj_GetRandomMove": [0, 2170], "FieldObj_GetRandomMove2": [0, 4300], "FieldObj_GetRandomMove3": [0, 67]}
 WALK_SPEED_PERCENT = 25
+# Off, the walkers stand still on their talk points as before (game_cli's `walk X Y` spins when a wanderer stands in
+# its way, so the chapter scripts are measured with this off).
+WANDERING_TOWNSPEOPLE = os.environ.get("PSIV_IMPORT_STILL_TOWNSPEOPLE") != "1"
 ACTOR_WANDER = "wander"
 TOUCH_TRIGGER = "touch"
 
@@ -2014,7 +2017,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			# drawn off the object's cell.
 			# A copy on another faced cell (npc_<n>_<k>, place_hooks) stays a plain talk point.
 			n = int(h["id"].removeprefix("npc_")) if re.fullmatch(r"npc_\d+", h["id"]) else None
-			walk = walkers.get(a.npcs[n]["object"]) if n is not None else None
+			walk = walkers.get(a.npcs[n]["object"]) if n is not None and WANDERING_TOWNSPEOPLE else None
 			if (walk and h.get("at") == a.npcs[n]["at"] and not h.get("require_flag") and not h.get("block_flag")
 					and h.get("trigger", "interact") == "interact"):
 				# A townsperson who walks about: a wandering actor with a home, talked to by its touch hook.
