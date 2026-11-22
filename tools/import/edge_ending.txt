@@ -1271,11 +1271,11 @@ item trimate hahn
 close
 status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
-dev level chaz 70  # SCAFFOLD: balance
-dev level rika 72  # SCAFFOLD: balance
-dev level rune 66  # SCAFFOLD: balance
-dev level wren 66  # SCAFFOLD: balance
-dev level hahn 70  # SCAFFOLD: balance
+dev level chaz 52  # SCAFFOLD: balance
+dev level rika 55  # SCAFFOLD: balance
+dev level rune 47  # SCAFFOLD: balance
+dev level wren 47  # SCAFFOLD: balance
+dev level hahn 50  # SCAFFOLD: balance
 autobattle random edge recover
 walk 30 23
 # The opening round is his (opening enemy_first), so the buffs go again in the next.

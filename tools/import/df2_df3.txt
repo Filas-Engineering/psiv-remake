@@ -1902,10 +1902,10 @@ item dimate rune
 tech wren recover_2 wren
 close
 autobattle on
-dev level chaz 50  # SCAFFOLD: balance
-dev level rika 52  # SCAFFOLD: balance
-dev level rune 47  # SCAFFOLD: balance
-dev level wren 47  # SCAFFOLD: balance
+dev level chaz 39  # SCAFFOLD: balance
+dev level rika 42  # SCAFFOLD: balance
+dev level rune 36  # SCAFFOLD: balance
+dev level wren 36  # SCAFFOLD: balance
 autobattle random
 walk 31 34
 macro df3a

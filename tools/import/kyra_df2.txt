@@ -1810,11 +1810,11 @@ item dimate kyra
 tech wren recover_2 wren
 close
 status
-dev level chaz 35  # SCAFFOLD: balance
-dev level rika 38  # SCAFFOLD: balance
-dev level rune 33  # SCAFFOLD: balance
-dev level wren 33  # SCAFFOLD: balance
-dev level kyra 34  # SCAFFOLD: balance
+dev level chaz 31  # SCAFFOLD: balance
+dev level rika 33  # SCAFFOLD: balance
+dev level rune 30  # SCAFFOLD: balance
+dev level wren 29  # SCAFFOLD: balance
+dev level kyra 29  # SCAFFOLD: balance
 autobattle random
 walk 32 19
 macro xe1
@@ -2179,11 +2179,11 @@ macro step lash2 4 chaz ability githu e0
 macro step lash2 4 chaz ability nathu e0
 close
 status
-dev level chaz 37  # SCAFFOLD: balance
-dev level rika 40  # SCAFFOLD: balance
-dev level rune 35  # SCAFFOLD: balance
-dev level wren 35  # SCAFFOLD: balance
-dev level kyra 36  # SCAFFOLD: balance
+dev level chaz 33  # SCAFFOLD: balance
+dev level rika 36  # SCAFFOLD: balance
+dev level rune 32  # SCAFFOLD: balance
+dev level wren 31  # SCAFFOLD: balance
+dev level kyra 31  # SCAFFOLD: balance
 autobattle random
 walk 30 28
 face north
@@ -2554,11 +2554,11 @@ macro step df2b 4 chaz ability nathu e0
 close
 status
 autobattle on
-dev level chaz 38  # SCAFFOLD: balance
-dev level rika 41  # SCAFFOLD: balance
-dev level rune 36  # SCAFFOLD: balance
-dev level wren 36  # SCAFFOLD: balance
-dev level kyra 36  # SCAFFOLD: balance
+dev level chaz 37  # SCAFFOLD: balance
+dev level rika 40  # SCAFFOLD: balance
+dev level rune 35  # SCAFFOLD: balance
+dev level wren 35  # SCAFFOLD: balance
+dev level kyra 34  # SCAFFOLD: balance
 autobattle random
 walk 33 16
 macro df2a

@@ -553,13 +553,13 @@ macro option kuran unnamed attack
 macro create df
 macro step df 0 wren ability barrier_2
 macro step df 1 rika ability deban
-macro step df 2 raja ability st_fire
+macro step df 2 raja ability blessing
 macro step df 3 rune ability gifoi e0
 macro step df 3 rune ability nawat e0
 macro step df 4 chaz ability githu e0
 macro create df2
 macro step df2 0 wren ability flare e0
-macro step df2 1 raja ability rever
+macro step df2 1 raja ability gires
 macro step df2 2 rika ability sar
 macro step df2 2 rika ability gisar
 macro step df2 3 rune ability gifoi e0
@@ -608,8 +608,8 @@ face north
 talk
 walk 46 45
 status
-# Dark Force (weak to anti-evil and efess): Barrier, Deban and Raja's St. Fire in the first round, then Githu, Flare,
-# Nawat, Rika's Sar (Gisar once she knows it) and Raja's Rever on whoever falls (Res otherwise). Rever and Gires
+# Dark Force (weak to anti-evil and efess): Barrier, Deban and Raja's Blessing in the first round, then Githu, Flare,
+# Nawat, Rika's Sar (Gisar once she knows it) and Raja's Gires on whoever is hurt most. Rever and Gires
 # first on whoever Kuran's floors left down or hurt.
 walk 30 34
 face north
@@ -628,11 +628,11 @@ tech raja gires rune
 tech raja gires raja
 close
 status
-dev level chaz 28  # SCAFFOLD: balance
-dev level rika 29  # SCAFFOLD: balance
-dev level rune 27  # SCAFFOLD: balance
-dev level wren 26  # SCAFFOLD: balance
-dev level raja 28  # SCAFFOLD: balance
+dev level chaz 24  # SCAFFOLD: balance
+dev level rika 26  # SCAFFOLD: balance
+dev level rune 25  # SCAFFOLD: balance
+dev level wren 23  # SCAFFOLD: balance
+dev level raja 26  # SCAFFOLD: balance
 autobattle random kuran recover
 walk 25 14
 macro df
