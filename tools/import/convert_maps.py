@@ -130,8 +130,8 @@ SPAWN_ON_DOOR = os.environ.get("PSIV_IMPORT_SPAWN_OFF_DOOR") != "1"
 AREA_ARRIVE_NOTICE = "arrive_notice"
 # The Telepipe and Ryuka (ProcessTownTeleportData) land on the world map beside the chosen town, with the town as the
 # map the party came from: each world's table (a name byte, $00, the town's map, x and y in 8 px units) by the world
-# map it lands on. Listed in game_areas.json for build_all.py to write as the town's `return` (R192; the area
-# format's tools/maps/mapkit has no such field yet); False keeps the landing at the town's arrival marker.
+# map it lands on: the town's `return` (R192), members on the leader (Map_Start_Char_Align 0, the default
+# followers_arrive_other); False keeps the landing at the town's arrival marker.
 TOWN_RETURNS = True
 TELEPORT_TABLES = {"MotaTeleportPlaces": "Motavia", "DezoTeleportPlaces": "Dezolis", "RykrosTeleportPlaces": "Rykros"}
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
@@ -2099,8 +2099,7 @@ def main() -> int:
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags, "reset_flags": sorted({f for a in ordered for f in a.reset_flags}),
-		"start_towns": [[a.id, a.arrival] for a in ordered if a.registered_at_start and a.arrival],
-		"town_returns": {a.id: a.town_return for a in ordered if a.town_return}, "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
+		"start_towns": [[a.id, a.arrival] for a in ordered if a.registered_at_start and a.arrival], "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
 	(meta / "game_areas.json").write_text(json.dumps(game, indent="\t") + "\n")
 	counts = {
 		"areas": len(ordered),
@@ -2323,6 +2322,8 @@ def area_json(a: Area) -> dict:
 		area["region"] = a.region
 	if a.arrival:
 		area["arrival"] = a.arrival
+	if a.town_return:
+		area["return"] = a.town_return
 	if a.dungeon_exit:
 		area[DUNGEON_EXIT] = a.dungeon_exit
 	if not a.named:

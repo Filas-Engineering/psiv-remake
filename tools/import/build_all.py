@@ -226,13 +226,9 @@ def finish(full, events_out):
 		added += len(extra)
 		dump(path, data)
 	sounds = load(events_out / "hooks.json").get("exit_sounds", {}) if NEXT_PUSH else {}
-	# The Telepipe's landing beside each town on its world map (convert_maps.py, R192).
-	returns = load(OUT / "areas" / "meta" / "game_areas.json").get("town_returns", {})
 	for path in (full / "areas").glob("*.json"):
 		data = load(path)
 		data["step_ms"] = STEP_MS
-		if path.stem in returns:
-			data["return"] = returns[path.stem]
 		for found in sounds.get(path.stem, []):
 			for e in data.get("exits", []):
 				if e["at"] == found["at"] and e["to"] == found["to"]:

@@ -1331,6 +1331,15 @@ class Translator:
 			return
 		if "Field_Map_Index_2" in dst:
 			return
+		if "Map_Start_Char_Align" in dst:
+			# Where the members stand after the handler's warp (loc_535D4's table): 0 on the leader, the default.
+			placement = WARP_FOLLOWERS.get(self.names.const.num(value))
+			k = st.get("warp_item")
+			if placement and k is not None and k < len(sc.items) and sc.items[k][0] == "cmd" and sc.items[k][1].startswith("warp "):
+				sc.items[k] = ("cmd", f"{sc.items[k][1]} followers {placement}")
+				self.stats["warps with their followers placed"] += 1
+			st["warp_item"] = None
+			return
 		if "Field_Map_Index" in dst:
 			st["warp"] = {"map": self.names.const.num(value), "sym": src.lstrip("#")}
 			return
@@ -1509,6 +1518,7 @@ class Translator:
 		st["trail"] = []
 		if marker:
 			sc.add("cmd", f"warp {area} {marker}")
+			st["warp_item"] = len(sc.items) - 1
 			st["last_warp"] = (area, marker)
 			self.stats["warp"] += 1
 		else:
@@ -2383,6 +2393,9 @@ VEHICLE_BATTLE_MUSIC = "MusicID_CyberneticCarnival"
 # AdjustMusicIDs: the Land Master plays on the field while any vehicle is out (Vehicle_Index set), after the Dezolis
 # rule and before the map's own track (R193).
 VEHICLE_FIELD_MUSIC = "MusicID_LandMaster"
+# Map_Start_Char_Align after a handler's warp (loc_535D4): 4 a column below the leader, 8 above, $C to its left, $10
+# to its right; 0, all on the leader, is game.json's followers_arrive_other (R195).
+WARP_FOLLOWERS = {4: "down", 8: "up", 0xC: "left", 0x10: "right"}
 # An actor a script cleared and whose talk point a flag hides for good: the flags on the game.json actor (R194).
 ACTOR_FLAGS = True
 
