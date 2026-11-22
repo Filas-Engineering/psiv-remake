@@ -15,20 +15,22 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 ## Chapters
 
-| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned |
-|---|---|---|---|---|
-| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 |
-| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 |
-| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 |
-| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 |
-| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 |
-| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 |
-| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 |
-| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 |
-| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 |
-| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 |
+| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors |
+|---|---|---|---|---|---|
+| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 |
+| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 |
+| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 |
+| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 |
+| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 |
+| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 |
+| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 |
+| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 |
+| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 |
+| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 |
 
 Before: the branch's converters before the rules push, on the scaffold runner (`dev vehicle_wins`, `dev party add`), seeds 1 to 16 (the older table, on an earlier build, had 16, 16, 16, 16, 16, 14, 10, 8, 8 and 5). Rules push: the converters on the rules push and `origin/main`'s `game_cli`, with the scripts tuned to the easier numbers. Retuned: the same data with the scripts played like the original asks for now (no scaffold): the battle drops sold for ceramic mail at Aiedo, rounds of battles in Ladea's first hall (Rune reaches Rever), the Dezolis spaceport's snowfield, Garuberk Tower's first hall and the island cave; towers climbed with attacks (an auto macro) so techniques and skills are left for the boss; Moon Dews, Dimates and status cures carried and used between walks; boss macros on each boss's weakness (Githu and Giwat on Gy-Laguiah, Githu and Gifoi on Zio, St. Fire and Githu on Dark Force, Nathu, Nafoi and Efess on Lashiec, Telele, Nathu and Nawat on the second Dark Force, Nathu and Nawat on the third). Where seeds stop now: Kuran's Dark Force (3, close fights), Garuberk Tower and the second Dark Force (5), Lashiec (3), the third Dark Force (2), Sa-Lews in the Courage Tower (2), the Bio-plant (1) and the Nurvus Zio (1).
+
+Shut doors: the integrated converters with the doors shut as the original keeps them (`build_all.py` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1`, `origin/main` a0656b0's `game_cli`). The scripts talk to each sliding door (the elevators of the Bio-plant, the Climate Center, Kuran, Nurvus, Garuberk Tower) and walk one cell on to its exit; they walk the extra cell into Zema's four doors, which open with `story.igglanova_zema`, and skip Zema's inn on the way to Molcum, locked until then. Meese's shop with Moon Dews stays closed until the second Dark Force, so `kyra_df2.txt` buys none. Every seed that beats the second Dark Force stops at the Gumbious crater: after `story.dark_force2` all eight of its door cells close on Dezolis and the middle of the door is plain floor, so the crater cannot be entered (converter request below). Where the others stop: Garuberk Tower's climb (5) and its second Dark Force (3), the Air Castle's halls (2) and Lashiec (2), Kuran's Dark Force (1), the Bio-plant (1).
 
 Levels after the retune: 16 to 17 at Gy-Laguiah (Rune 20 to 21 after Ladea's first hall), 19 to 22 at the Nurvus Zio, 25 to 30 at Kuran's Dark Force, 33 to 38 at Lashiec, 37 to 41 at the second Dark Force, 43 to 47 at the third, 44 to 52 at Sa-Lews.
 
@@ -43,8 +45,8 @@ Levels reached before the rules push: 17 to 18 at Gy-Laguiah, 20 to 21 at the Nu
 * Nurvus Zio: Rika swings the Psyco-Wand from the bag in the first macro (a piece step) while Demi casts Barrier and Gryz cries; then Githu, Gifoi, Gires and Demi's Dimates on whoever is hurt most; paralysis and poison cured before the room; Nurvus crossed with attacks so the techniques are left for him.
 * Kuran's Dark Force (4,540 HP, weak to anti-evil and efess): Wren's Barrier, Rika's Deban and Raja's St. Fire, then Githu, Flare, Nawat, Rika's Sar and Raja's Rever on whoever falls (Res otherwise); silver shields and mail from Tyler, the ceramic pieces sold.
 * The Xe-A-Thouls (three of 1,520 HP): a group hit makes all three cast Thndrblast (`hit_by_group`), so single-target techniques only: Barrier and Deban first, then Githu, Nafoi, Flare, Gisar and Kyra's Medice.
-* Lashiec (6,383 HP, weak to fire): Barrier, Deban, Efess and Kyra's Nafoi first, then Flare, Nathu, Rune's and Kyra's Nafoi and Gisar (Nawat, the automatic fallback, is resisted); the inner castle is crossed with attacks and Rune's Gigra (an auto macro); Moon Dews from Meese and heals between the walks to the Xe-A-Thouls.
-* The second Dark Force (7,524 HP): Barrier, Deban, Kyra's Telele (his strength, which Lightshowr reads, down), Nawat and Nathu, then Flare, Nawat, Nathu, Gisar and Kyra's Medice (it heals Wren too); Garuberk Tower levelled in its first hall and climbed with attacks, Moon Dews, Dimates and cures between walks.
+* Lashiec (6,383 HP, weak to fire): Barrier, Deban, Efess and Kyra's Nafoi first, then Flare, Nathu, Rune's and Kyra's Nafoi and Gisar (Nawat, the automatic fallback, is resisted); the inner castle is crossed with attacks and Rune's Gigra (an auto macro); heals between the walks to the Xe-A-Thouls.
+* The second Dark Force (7,524 HP): Barrier, Deban, Kyra's Telele (his strength, which Lightshowr reads, down), Nawat and Nathu, then Flare, Nawat, Nathu, Gisar and Kyra's Medice (it heals Wren too); Garuberk Tower levelled in its first hall and climbed with attacks, Rever, Dimates and cures between walks (Meese's shop with Moon Dews opens only after him).
 * The third Dark Force (8,240 HP): Barrier, Deban, Nathu and Efess, then Flare, Gisar, Nathu and Nawat; Moon Dews, Rever, cures and Dimates before; the island cave with attacks so Chaz keeps his technique points.
 * Sa-Lews answers attacks with Legeon and De-Vars answers techniques with Disrupt Arm: Barrier or Deban first, then Nathu, Nawat, Gisar and Moon Dews.
 * The carnivorous trees grow back for good: the party runs, as in the original.
@@ -81,6 +83,7 @@ Earlier rounds: the vehicles' battles and their physical property; the ROM's nor
 * 66: `walk X Y` around wanderers and with solid actors (the walking townspeople are off for the chapter runs).
 * 65: an enemy's strength byte apart from its attack word.
 * 55: doors that shrink on the world map (`closed_tile` not adopted yet).
-* Found by the retune (engine): a save holding a macro with a vehicle step (`aboard`, `ice_digger ability vehicle_n_spher`) does not load (`bad step in macro 'aboard'`), so every save after `dezolis_kyra.txt` is unreadable.
-* Found by the retune (engine): an auto macro stops for the rest of the battle when a member falls or a step cannot be paid, and core's policy then spends the techniques and skill uses the climb was saving for the boss; a per-step fallback like `fight`'s (`MacroFallback::Automatic`) would keep the plan.
+* Found with the shut doors (`convert_maps.py`): the Gumbious entrance on Dezolis is a ring of eight exit cells around floor, and with `story.dark_force2` every one of them closes (`block_flag`), so after the second Dark Force the crater, and `AdjustGumbiousMap`'s way to B2, cannot be reached; the middle cells the shrunken door keeps need exits (or the ring's inner cells stay open).
+* Found by the retune (engine): a save holding a macro with a vehicle step (`aboard`, `ice_digger ability vehicle_n_spher`) does not load (`bad step in macro 'aboard'`), so every save after `dezolis_kyra.txt` is unreadable (a hotfix is on its way upstream).
+* Found by the retune (engine): an auto macro stops for the rest of the battle when a member falls or a step cannot be paid, and core's policy then spends the techniques and skill uses the climb was saving for the boss; a per-step fallback like `fight`'s (`MacroFallback::Automatic`) would keep the plan (on its way upstream; the scripts' `set auto` macros will then be the real fallback).
 * Found by the retune (to check against the original): Demi's Medic Pw has a `revive` effect on `all_allies`, which reaches only living members, so it never revives; a Rever whose default target is a fallen android turns to a living member and is lost ("has no target").
