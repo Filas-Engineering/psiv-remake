@@ -126,7 +126,9 @@ status
 walk 46 73
 walk 46 74
 menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
 travel town jut telepipe
+walk 121 77
 walk 56 69
 walk 28 36
 face north

@@ -42,7 +42,9 @@ walk 30 24
 walk 26 38
 walk 30 44
 menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
 travel town zema telepipe
+walk 99 83
 walk 42 44
 face north
 talk
@@ -96,6 +98,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -143,6 +146,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -190,6 +194,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -237,6 +242,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -284,6 +290,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -331,6 +338,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -378,6 +386,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -425,6 +434,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -472,6 +482,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -519,6 +530,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -566,6 +578,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -613,6 +626,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -660,6 +674,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -707,6 +722,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -754,6 +770,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk
@@ -801,6 +818,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk

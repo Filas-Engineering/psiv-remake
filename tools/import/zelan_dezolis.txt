@@ -39,10 +39,12 @@ status
 # Dezolis: out of Raja's temple into the snowstorm, Gyuna in Ryuon's pub tells of the Landale.
 walk 95 38
 walk 37 83
-# A townsperson wanders below the pub's door: a second try after a wait (inside, it is a walk across the pub).
+# A townsperson wanders below the pub's door: more tries after waits (inside, it is a walk across the pub).
 walk 40 37
 walk 40 35
 wait 2000
+walk 40 35
+wait 4000
 walk 40 35
 walk 38 30
 face north

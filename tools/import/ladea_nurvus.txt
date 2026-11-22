@@ -139,7 +139,9 @@ walk 30 45
 walk 66 56
 walk 47 82
 menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -167,6 +169,7 @@ walk 66 56
 walk 47 82
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -194,6 +197,7 @@ walk 66 56
 walk 47 82
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -221,6 +225,7 @@ walk 66 56
 walk 47 82
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -248,6 +253,7 @@ walk 66 56
 walk 47 82
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -440,6 +446,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -531,6 +538,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -622,6 +630,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -713,6 +722,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -804,6 +814,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -895,6 +906,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -986,6 +998,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -1077,6 +1090,7 @@ walk 32 34
 walk 46 72
 menu
 travel town krup telepipe
+walk 108 153
 walk 38 43
 walk 23 36
 face north
@@ -1215,6 +1229,7 @@ travel dungeon_exit escapipe
 status
 menu
 travel town kadary telepipe
+walk 49 83
 walk 22 45
 walk 31 34
 face north

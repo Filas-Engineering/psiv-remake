@@ -53,7 +53,9 @@ walk 66 56
 walk 47 66
 walk 29 40
 menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2315,6 +2317,7 @@ walk 47 66
 walk 31 40
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2389,6 +2392,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2410,6 +2414,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2431,6 +2436,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2452,6 +2458,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2473,6 +2480,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2494,6 +2502,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2515,6 +2524,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north
@@ -2536,6 +2546,7 @@ walk 22 33
 walk 30 50
 menu
 travel town meese telepipe
+walk 147 52
 walk 28 41
 walk 31 32
 face north

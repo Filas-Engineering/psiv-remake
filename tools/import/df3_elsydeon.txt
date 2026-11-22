@@ -15,7 +15,9 @@
 # `autobattle` call and macro of the scripts names, so N-Spher and X-Burst go where they pay.
 # A Telepipe to Zema: a night at the inn and Escapipes from its item shop.
 menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
 travel town zema telepipe
+walk 99 83
 walk 36 32
 face north
 talk

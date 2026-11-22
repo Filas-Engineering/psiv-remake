@@ -13,6 +13,12 @@ A `game_cli` built from `origin/main` (library 0.18.0) runs every script on the 
 
 A chapter counts as reached when its closing `status` shows the field in the area the chapter ends in.
 
+## On engine 0.19 (feat/integrate fae62eb0)
+
+A return to a town now lands on the world map beside it, as the original's Telepipe and Ryuka do: each `travel town X telepipe` is followed by a walk in at the town's door (Krup (108,153), Zema (99,83), Meese (147,52), Jut (121,77), Kadary (49,83); the Dezolis spaceport has no return and still lands inside). The field menu's Confirm to open a page changes nothing for `game_cli`'s menu commands.
+
+Broken by the data: in the Air Castle's hall (`air_castle_part3`) the way to F1 Part9's door (47..48,39) is walled before the Xe-A-Thouls: `obj.air_castle_part3.0` (47,41, gated by `story.xe_a_thoul`), the talk point `npc_1` (48,41, not gated) and now `obj.air_castle_part3.4` standing on its own cell (49,40), where earlier builds put its talk point on the wall (49,39) and left (49,40) open. Every seed stops there (`kyra_df2.txt` 0 of 16). With `npc_1` taken out of a copy of the data (measurement only, not committed) the chain gives 16, 15, 15, 14, 13, 12, 7, 5, 5, 2 for seeds 1 to 16 and the structure test 12 of 13; the pair `obj.0`/`npc_1` likely wants one gate, which is the map import's to decide.
+
 ## Chapters on engine 0.18 (normal build, natural levels)
 
 Seeds 1 to 16, and 1 to 48 for a steadier rate, through the chain on feat/integrate 074178bb's data; a chapter counts when its closing `status` shows the field where it ends (`edge_ending`: the staff roll plays). The only scaffolds are `dev rest` before the Xe-A-Thouls, Lashiec, the second and third Dark Force, Kuran's Dark Force and The Profound Darkness; no level is set.
