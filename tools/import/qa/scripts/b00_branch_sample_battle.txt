@@ -1,0 +1,14 @@
+# The battle screen in the sample this branch builds (tools/import/play.sh): run with -w -B -S a.
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev battle formation_003
+wait 160
+shot shots/b00_branch_sample_command.png
+press Down
+wait 6
+press Enter
+wait 14
+shot shots/b00_branch_sample_tech_list.png

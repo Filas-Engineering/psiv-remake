@@ -1,0 +1,66 @@
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev vehicle land_rover motavia spawn_99_84
+dev warp motavia 99 85
+wait 20
+cmd face north
+cmd board
+wait 30
+hold Left 60
+trace leader,aboard
+wait 1
+trace off
+cmd disembark
+wait 20
+hold Left 60
+trace leader
+wait 1
+trace off
+dev warp ladea_tower_f1 34 42
+wait 30
+cmd face north
+press Enter
+wait 25
+shot shots/r03_02_chest_toast.png
+trace overlaps
+wait 1
+trace off
+expect toast DIMATE
+pressuntil X Field 300
+press M
+wait 30
+shot shots/r03_03_menu.png
+press Right
+wait 10
+shot shots/r03_04_items.png
+press Right 4
+wait 10
+press Enter
+wait 15
+shot shots/r03_05_macros.png
+press X 6
+wait 10
+press M
+wait 20
+press Right 10
+wait 10
+press Enter
+wait 20
+shot shots/r03_06_options.png
+press X 6
+pressuntil X Field 300
+press L
+wait 20
+shot shots/r03_07_textlog.png
+press X
+pressuntil X Field 300
+dev battle formation_003
+wait 160
+dev win
+wait 200
+shot shots/r03_08_victory.png
+wait 200
+shot shots/r03_09_victory2.png

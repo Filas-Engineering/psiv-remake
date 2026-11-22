@@ -1,0 +1,51 @@
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev warp piata_item_shop 33 32
+wait 30
+cmd face north
+press Enter
+wait 30
+trace tab,selected,windows
+wait 1
+trace off
+press Right
+wait 8
+trace tab,selected
+wait 1
+trace off
+press Left
+wait 8
+press Down
+wait 8
+trace tab,selected
+wait 1
+trace off
+press X
+wait 10
+trace tab,selected,screen
+wait 1
+trace off
+press Down
+wait 8
+press Enter
+wait 20
+trace tab,selected,screen
+wait 1
+trace off
+press Enter
+wait 20
+cmd status
+press X 4
+pressuntil X Field 300
+press T
+wait 30
+press T
+wait 30
+press L
+wait 20
+dump
+press X
+pressuntil X Field 300

@@ -1,0 +1,149 @@
+# Field checks from the save after the Bio-plant: followers, vehicle, logs, pause, talk, selling, frame time.
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+hold Down 80
+hold Right 80
+shot shots/f01_00_motavia_walk.png
+trace leader,follower,party,walkstep
+wait 1
+trace off
+dev overlay fps on
+hold Left 120
+trace overlay.fps,leader
+wait 1
+trace off
+shot shots/f01_01_motavia_fps.png
+dev overlay fps off
+press P
+wait 15
+shot shots/f01_02_pause.png
+trace screen,windows
+wait 1
+trace off
+press P
+wait 10
+press X
+wait 10
+pressuntil X Field 200
+press Q
+wait 15
+shot shots/f01_03_questlog.png
+press X
+wait 10
+pressuntil X Field 200
+press L
+wait 15
+shot shots/f01_04_textlog.png
+press X
+wait 10
+pressuntil X Field 200
+press T
+wait 40
+shot shots/f01_05_partytalk.png
+trace screen,line
+wait 1
+trace off
+pressuntil Enter Field 600
+dev warp aiedo 46 78
+wait 30
+hold Down 50
+shot shots/f01_06_aiedo_walk.png
+trace leader,follower
+wait 1
+trace off
+dev warp aiedo 46 82
+wait 20
+cmd face south
+press Enter
+wait 50
+shot shots/f01_07_aiedo_npc.png
+trace screen,line,lineportrait,dialogue
+wait 1
+trace off
+press Enter
+wait 40
+shot shots/f01_08_aiedo_npc2.png
+pressuntil Enter Field 900
+dev overlay fps on
+dev warp aiedo 50 60
+wait 30
+hold Left 100
+trace overlay.fps,leader
+wait 1
+trace off
+dev overlay fps off
+dev warp piata_item_shop 33 32
+wait 30
+cmd face north
+press Enter
+wait 30
+press Down
+wait 8
+shot shots/f01_09_sell_tab.png
+press Enter
+wait 20
+shot shots/f01_10_sell_list.png
+trace tab,selected,description
+wait 1
+trace off
+press Enter
+wait 20
+shot shots/f01_11_sell_after.png
+press Down
+wait 8
+press Down
+wait 8
+press Down
+wait 8
+shot shots/f01_12_sell_scrolled.png
+trace tab,selected
+wait 1
+trace off
+press X 4
+wait 10
+pressuntil X Field 200
+dev vehicle land_rover motavia spawn_99_84
+dev warp motavia 99 86
+wait 30
+shot shots/f01_13_vehicle_parked.png
+dev warp motavia 99 85
+wait 20
+cmd face north
+cmd board
+wait 40
+shot shots/f01_14_vehicle_aboard.png
+hold Right 60
+shot shots/f01_15_vehicle_driving.png
+trace aboard,leader,vehicles,music
+wait 1
+trace off
+press M
+wait 15
+shot shots/f01_16_vehicle_menu.png
+press X 4
+wait 10
+pressuntil X Field 200
+cmd disembark
+wait 30
+shot shots/f01_17_vehicle_left.png
+trace aboard,leader,vehicles
+wait 1
+trace off
+dev overlay fps on
+dev warp air_castle_f1 34 45
+wait 40
+hold Down 60
+trace overlay.fps,leader,area
+wait 1
+trace off
+shot shots/f01_18_air_castle.png
+dev warp dezolis 120 77
+wait 40
+hold Down 60
+trace overlay.fps,leader,area
+wait 1
+trace off
+shot shots/f01_19_dezolis.png

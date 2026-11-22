@@ -1,0 +1,25 @@
+expect screen Title
+press Enter
+wait 30
+dump
+cmd skip
+wait 30
+dump
+cmd skip
+wait 60
+cmd status
+cmd look
+trace area,leader,music,screen
+wait 2
+trace off
+dev encounters off
+dev warp piata 31 44
+wait 30
+trace area,leader,music
+wait 2
+trace off
+hold Down 120
+trace area,leader,music
+wait 2
+trace off
+dump

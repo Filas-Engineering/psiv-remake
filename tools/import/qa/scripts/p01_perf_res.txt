@@ -1,0 +1,60 @@
+# Real-time frame time in the largest areas (run with --realtime), then Res from the field menu on a hurt member.
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+dev overlay fps on
+dev warp motavia 60 128
+wait 60
+hold Right 120
+trace overlay.fps,area
+wait 1
+trace off
+hold Down 120
+trace overlay.fps,area
+wait 1
+trace off
+dev warp dezolis 100 100
+wait 60
+pressuntil Enter Field 600
+hold Right 120
+trace overlay.fps,area
+wait 1
+trace off
+dev warp aiedo 50 60
+wait 60
+hold Left 120
+trace overlay.fps,area
+wait 1
+trace off
+dev warp air_castle_f1 34 45
+wait 60
+hold Down 120
+trace overlay.fps,area
+wait 1
+trace off
+dev overlay fps off
+cmd status
+press M
+wait 15
+press Enter
+wait 15
+press Right
+wait 15
+trace tab,page,selected,description
+wait 1
+trace off
+shot shots/p01_res_list.png
+press Enter
+wait 15
+shot shots/p01_res_target.png
+trace tab,page,selected
+wait 1
+trace off
+press Down
+wait 8
+press Enter
+wait 30
+shot shots/p01_res_used.png
+cmd status

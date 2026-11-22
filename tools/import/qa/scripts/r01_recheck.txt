@@ -1,0 +1,54 @@
+# Recheck of the main findings on the later snapshot (run with -L -S a).
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+hold Right 60
+trace leader
+wait 1
+trace off
+hold Left 60
+trace leader
+wait 1
+trace off
+press T
+wait 20
+expect toast Nobody
+dev vehicle land_rover motavia spawn_99_84
+dev warp motavia 99 85
+wait 30
+cmd face north
+audio mark
+cmd board
+wait 40
+trace leader,aboard
+wait 1
+trace off
+hold Down 60
+trace leader,aboard
+wait 1
+trace off
+audio log
+audio mark
+dev battle formation_080
+wait 150
+audio log
+dev win
+wait 400
+pressuntil Enter Field 900
+cmd disembark
+wait 20
+audio mark
+dev warp zema 30 17
+wait 60
+audio log
+dev warp piata_inn 41 32
+wait 30
+cmd face north
+press Enter
+wait 40
+trace line,windows
+wait 1
+trace off
+dump
