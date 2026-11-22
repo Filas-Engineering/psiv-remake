@@ -1866,6 +1866,49 @@ def area_json(a: Area) -> dict:
 	return area
 
 
+# Townspeople's random walks (FieldObj_GetRandomMove, ...2, ...3): when the object stands still, a timer of
+# (random & $3F) frames (& $7F for ...2, none for ...3) runs out, then a random 0-7 picks a direction from loc_4A150
+# (four of the eight stay put); FieldObj_NPCMove takes a step of 32 frames (step constant $80, a quarter of the
+# leader's 8) inside the box x_max_move_boundary/y_max_move_boundary around the start x_move_boundary/y_move_boundary.
+# As the engine's wander: the pause's mean is two decisions' mean wait (each decision steps half the time).
+WALK_PAUSE_MS = {"FieldObj_GetRandomMove": [0, 2170], "FieldObj_GetRandomMove2": [0, 4300], "FieldObj_GetRandomMove3": [0, 67]}
+WALK_SPEED_PERCENT = 25
+ACTOR_WANDER = "wander"
+TOUCH_TRIGGER = "touch"
+
+
+def object_walkers(asm: list[str]) -> dict[str, dict]:
+	"""Per object type ($3C, ...), the random walk its FieldObjectsJmpTbl routine runs: the move routine, the box's
+	maximum and the start inside it (cells)."""
+	labels = {m.group(1): i for i, line in enumerate(asm) if (m := re.match(r"^(\w+):", line))}
+	out = {}
+	for line in asm[labels["FieldObjectsJmpTbl"] + 1:]:
+		m = re.match(r"\s*bra\.w\s+(\w+)\s*;\s*(\$?[0-9A-Fa-f]+)", line)
+		if not m:
+			break
+		kind, box = None, {}
+		for ln in asm[labels[m.group(1)] + 1:labels[m.group(1)] + 80]:
+			if re.match(r"^FieldObj_\w+:", ln):
+				break
+			k = re.search(r"bsr\.w\s+(FieldObj_GetRandomMove\d?)\b", ln)
+			kind = kind or (k.group(1) if k else None)
+			b = re.search(r"move\.w\s+#\$([0-9A-Fa-f]+),\s*(\$3[CE]|x_max_move_boundary|x_move_boundary)\(a4\)", ln)
+			if b and b.group(2) not in box:
+				box[b.group(2)] = int(b.group(1), 16)
+		big, start = box.get("$3C", box.get("x_max_move_boundary")), box.get("$3E", box.get("x_move_boundary"))
+		if kind and big is not None and start is not None:
+			out[m.group(2) if m.group(2).startswith("$") else f"${int(m.group(2)):X}"] = {
+				"move": kind, "max": (big >> 8, big & 0xFF), "start": (start >> 8, start & 0xFF)}
+	return out
+
+
+def wander(a: Area, at, walk: dict) -> dict:
+	(mx, my), (sx, sy) = walk["max"], walk["start"]
+	lo = [max(0, at[0] - sx), max(0, at[1] - sy)]
+	hi = [min(a.width - 1, at[0] + mx - sx), min(a.height - 1, at[1] + my - sy)]
+	return {"from": lo, "to": hi, "speed_percent": WALK_SPEED_PERCENT, "pause_ms": WALK_PAUSE_MS[walk["move"]]}
+
+
 def keeper_cell(a: Area, area: dict, hook: dict, at) -> bool:
 	"""Whether an object whose talk point stands beside it is a keeper behind a counter: the talk point on a counter
 	next to the object, and the object's cell holding nothing else."""
@@ -1917,6 +1960,8 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 	kept = dropped = 0
 	actors: list[str] = []
 	homed: list[dict] = []
+	walkers = object_walkers((args.disasm / "ps4.asm").read_text(errors="replace").splitlines())
+	walk_counts: Counter = Counter()
 	for a in ordered:
 		dest = args.scratch / "areas" / f"{a.id}.json"
 		rel = f"areas/{a.id}.json"
@@ -1940,9 +1985,22 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			# drawn off the object's cell.
 			# A copy on another faced cell (npc_<n>_<k>, place_hooks) stays a plain talk point.
 			n = int(h["id"].removeprefix("npc_")) if re.fullmatch(r"npc_\d+", h["id"]) else None
-			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
+			walk = walkers.get(a.npcs[n]["object"]) if n is not None else None
+			if (walk and h.get("at") == a.npcs[n]["at"] and not h.get("require_flag") and not h.get("block_flag")
+					and h.get("trigger", "interact") == "interact"):
+				# A townsperson who walks about: a wandering actor with a home, talked to by its touch hook.
+				actor_id = f"obj.{a.id}.{n}"
+				homed.append({"id": actor_id, "area": a.id, "at": list(h["at"]), "facing": a.npcs[n]["facing"]
+					if a.npcs[n]["facing"] in FACINGS.values() else "south", ACTOR_WANDER: wander(a, h["at"], walk)})
+				for key in ("at", HOOK_CELLS, "solid"):
+					h.pop(key, None)
+				h.update(id=f"talk_{n}", trigger=TOUCH_TRIGGER, actor=actor_id)
+				walk_counts[walk["move"]] += 1
+			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
 				actors.append(h["id"])
+				if walk:
+					walk_counts["kept still (flags or trigger)"] += 1
 			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") and keeper_cell(a, area, h, a.npcs[n]["at"]):
 				# The object stands elsewhere (a keeper behind the counter): its actor stands on its own cell while the
 				# party talks to the hook's.
@@ -1979,6 +2037,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 	config["flags"] = sorted(set(config["flags"]) | set(game["flags"]))
 	config["actors"] = sorted(set(config.get("actors", [])) | set(actors), key=str) + homed
 	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(actors) | {h["id"] for h in homed})
+	print(f"walking townspeople: {dict(walk_counts)}")
 	# Objects whose talk point the placement put beside them (keepers behind counters): where to draw them.
 	(args.out / "meta" / "keepers.json").write_text(json.dumps({"keepers": keepers}, indent="\t") + "\n")
 	config["start"].update(game["start"])
