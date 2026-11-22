@@ -460,15 +460,18 @@ class Builder:
 					self.text("value", x0, 0, visible="value != '' && label != ''", w=right - x0, align="right"),
 					self.text("value", x0 + 16, 0, visible="label == ''", max_width=right - x0 - 16, ellipsis=False)]}]}
 
+		# STATE's window and the WHOSE? list stay open under the status pages, as the original leaves them.
 		return {"version": 1, "windows": [
-			self.window("members", mx, my, mw, "{16} * len(members) + {16}", visible="view == 'members'",
+			self.state_window(0),
+			self.window("members", mx, my, mw, "{16} * len(members) + {16}",
 				elements=[self.list_rows("members", "list", 8, 8, mw - 16, 80)]),
 			# Menu.$C9 (portrait), $CA (name, level, HP, TP), $CD (experience), the original's status page.
 			self.window("portrait", ix, iy, iw, ih, visible=detail, elements=[
 				{"type": "image", "image": "portrait", "x": self.n(16), "y": self.n(16), "w": self.n(48), "h": self.n(48)}]),
 			self.window("header", cx, cy, cw, ch, visible=detail, elements=[
-				self.text("name", 112 - cx, 24 - cy, max_width=80),
-				self.text("'LV'", 112 - cx, 56 - cy), self.number("level", 184 - cx, 56 - cy, 3),
+				# The name from cell (15, 3), " LV  :" from cell (14, 7), the level's three digits from cell 20.
+				self.text("name", 120 - cx, 24 - cy, max_width=72),
+				self.text("'LV'", 120 - cx, 56 - cy), self.text("':'", 152 - cx, 56 - cy), self.number("level", 184 - cx, 56 - cy, 3),
 				self.text("'HP:'", 112 - cx, 88 - cy), *self.hp_number("hp", 160 - cx, 88 - cy, 3), self.text("'/'", 160 - cx, 88 - cy),
 				*self.hp_number("max_hp", 192 - cx, 88 - cy, 3),
 				self.text("'TP:'", 112 - cx, 96 - cy), *self.hp_number("tp", 160 - cx, 96 - cy, 3), self.text("'/'", 160 - cx, 96 - cy),
@@ -530,9 +533,27 @@ class Builder:
 				self.red(0, 0, visible="selected && active"),
 				{"type": "text", "value": "head", "x": self.n(16), "size": self.size, "max_width": "cw - " + str(self.n(32)), "ellipsis": False, "color": "enabled ? 'text' : 'dim'"}]}])]}
 
+	def state_window(self, chosen: int) -> dict:
+		"""Menu.$C4, STATE's STATUS / ORDER window (two rows from cell (3, 6)), the red box on the page shown."""
+		x, y, w, h = self.rect("field_menu.status", "Menu.$C4")
+		rows = []
+		for i, key in enumerate(("ui.menu.tab.status", "ui.menu.tab.order")):
+			rows += [self.slot(8, 8 + 16 * i), *([self.red(8, 8 + 16 * i)] if i == chosen else []),
+				{"type": "text", "key": key, "x": self.n(24), "y": self.n(8 + 16 * i), "size": self.size}]
+		return self.window("state", x, y, w, h, elements=rows)
+
 	def menu_order(self) -> dict:
+		# Menu.$D2 lists the members not yet placed and Menu.$D6 beside it those placed, both as tall as the party; the
+		# sample's page is the one lineup list, so $D6 stands empty as the original's does when ORDER opens. The sample's
+		# rows carry their place ("1. Chaz"): $D2 is two cells wider and $D6 stands beside it.
 		x, y, w, _ = self.rect("field_menu.order", "Menu.$D2")
-		return {"version": 1, "windows": [self.window("page", x, y, w + 16, "{16} * len(rows) + {16}", elements=[self.list_rows("rows", "list", 8, 8, w, 80)])]}
+		_, ny, nw, _ = self.rect("field_menu.order", "Menu.$D6")
+		height = "{16} * len(rows) + {16}"
+		return {"version": 1, "windows": [
+			self.state_window(1),
+			self.window("page", x, y, w + 16, height, elements=[self.list_rows("rows", "list", 8, 8, w, 80)]),
+			self.window("placed", x + w + 16, ny, nw, height),
+		]}
 
 	def menu_options(self) -> dict:
 		x, y, w, _ = self.rect("system.menu", "System.$0")
@@ -651,11 +672,13 @@ class Builder:
 			"effect_scale": k, "effect_scale_large": k, "motion_percent": 25,
 			"dev_badge_y": "H - " + str(10 * k),
 		}
-		# The figures stand on their section's middle, at the panel's top (plane A row 21; the figure box's bottom).
-		for i, sec in sections.items():
-			r = sec["rect"]["px"]
-			params[f"party_slot_{i}_x"] = (r["x"] + r["w"] // 2) * k
-			params[f"party_slot_{i}_foot"] = py * k
+		# loc_8684 draws each member's 6x6-cell body at its party slot's x ($120/$F0/$150/$C0/$180: centres 160, 112, 208,
+		# 64, 256), rows 15 to 20, so the feet stand on the panel's top. The sections under them are 56 apart, the bodies 48.
+		bodies = b["facts"]["layering.party_bodies"]["value"]
+		for i in range(5):
+			params[f"party_slot_{i}_x"] = bodies["slot_x_screen_centre"][f"slot{i}"] * k
+			params[f"party_slot_{i}_foot"] = (bodies["row"] + bodies["rect_tiles_each"]["h"]) * 8 * k
+		assert params["party_slot_0_foot"] == py * k
 		# Battle_DrawCommandIcons: a member's name, labels and numbers take its status's palette line (poisoned, then
 		# paralyzed or asleep, then fallen); the command slot shows the command chosen, "?" before, or the paralyzed,
 		# asleep and fallen marks. The statuses table names the colours, so `status_color` tells the marks apart.
@@ -679,7 +702,8 @@ class Builder:
 		]
 		empty = [icon("empty", "true"), self.text("'HP:'", 0, hp_y), self.text("'TP:'", 0, tp_y)]
 		dividers = [{"type": "box", "frame": "divider", "x": self.n(col * 8 - px - 8), "y": 0, "w": self.n(24), "h": self.n(ph)} for col in panel["dividers_cols"]]
-		strip = self.window("strip", px, py, pw, ph, frame="battle", elements=dividers + [
+		# loc_7382 copies the panel's map into plane A whole: it does not open as the windows do.
+		strip = self.window("strip", px, py, pw, ph, frame="battle", grow=False, elements=dividers + [
 			{"type": "repeater", "items": "members", "count": 5, "layout": "slots", "slots": slots, "template": member, "empty": empty}])
 
 		# Choosing a command, the original's command window (Battle_OpenCharComd) by the chooser's party slot: its five
@@ -737,18 +761,35 @@ class Builder:
 				self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]}])
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
-		enemies = {"name": "enemies", "visible": "len(enemy_groups) > 0 && phase != 'ended'", "elements": [
-			{"type": "repeater", "items": "enemy_groups", "count": "min(2, len(enemy_groups))", "layout": "slots",
-				"slots": [[self.n(g["x"]), self.n(g["y"])] for g in groups], "template": [
-				{"type": "box", "frame": "battle", "w": self.n(groups[0]["w"]), "h": self.n(groups[0]["h"])},
-				self.text("name", 8, 8, max_width=groups[0]["w"] - 16, ellipsis=False)]}]}
+		group_names = {"type": "repeater", "items": "enemy_groups", "count": "min(2, len(enemy_groups))", "layout": "slots",
+			"slots": [[self.n(g["x"]), self.n(g["y"])] for g in groups], "template": [
+			{"type": "box", "frame": "battle", "w": self.n(groups[0]["w"]), "h": self.n(groups[0]["h"])},
+			self.text("name", 8, 8, max_width=groups[0]["w"] - 16, ellipsis=False)]}
+		enemies = {"name": "enemies", "visible": "len(enemy_groups) > 0 && phase != 'ended'", "elements": [group_names]}
+		# loc_4A94: a member's technique, skill, item or combination name opens in a 12x3-cell window on row 18 placed by
+		# its party slot (x 40, 136, 88, 88, 136), the name at cell (1, 1); a plain attack opens none. An enemy's ability
+		# name takes the first enemy group's window instead (the recordings). The fields name no acting enemy, so the
+		# enemy's plate draws whenever the name shows, and an acting member draws the group names over it again.
+		act = win["battle.action_name"]
+		aw, ah, ay = act["rect"]["px"]["w"], act["rect"]["px"]["h"], act["rect"]["px"]["y"]
+		act_x = {v["slot"]: v["rect"]["x"] * 8 for v in act["variants"]}
+		plate_x = " : ".join(f"i == {i} ? {self.n(act_x[i])}" for i in range(4)) + f" : {self.n(act_x[4])}"
+		plate = lambda w, h: [  # noqa: E731
+			{"type": "box", "frame": "battle", "w": self.n(w), "h": self.n(h)},
+			self.text("banner", 8, 8, max_width=w - 16, ellipsis=False, color="banner_cancel ? 'bad' : 'text'")]
+		name_plate = {"name": "name_plate", "visible": "banner != '' && banner_plate", "elements": [
+			{"type": "group", "x": self.n(groups[0]["x"]), "y": self.n(groups[0]["y"]), "alpha": "banner_alpha", "elements": plate(groups[0]["w"], groups[0]["h"])},
+			{"type": "repeater", "items": "members", "count": "len(members)", "layout": "slots", "slots": [[0, 0]] * 5, "template": [
+				{"type": "group", "visible": "acting", "elements": [
+					{"type": "group", "visible": "len(enemy_groups) > 0", "elements": [group_names]},
+					{"type": "group", "visible": "command != 'attack'", "x": plate_x, "y": self.n(ay), "alpha": "banner_alpha", "elements": plate(aw, ah)}]}]}]}
 		windows = [
 			{"name": "stage", "elements": [{"type": "slot", "slot": "stage"}]},
 			strip,
 			enemies,
 			self.window("vehicle", 208, 144, 96, 24, frame="battle", visible="len(vehicle) > 0", elements=[
 				{"type": "repeater", "items": "vehicle", "template": [self.text("name", 8, 8, max_width=80, ellipsis=False)]}]),
-			message("name_plate", "banner != '' && banner_plate"),
+			name_plate,
 			{"name": "effects", "elements": [{"type": "slot", "slot": "effects"}]},
 			self.window("log", 16, 8, 288, 4 * 16 + 16, frame="battle", visible="log_shown", elements=[
 				{"type": "repeater", "items": "log_lines", "x": self.n(8), "y": self.n(8), "dy": self.n(16), "template": [self.text("text", 0, 0, color="newest ? 'text' : 'dim'")]}]),

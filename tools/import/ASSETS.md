@@ -38,7 +38,7 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 | `figures`, party (11, back and side) | Battle plane maps and art | Real, at the ROM's resolution, natural size |
 | `figures`, enemies (153) | Enemy graphics table, piece animations, palette table | Real, idle animation and palette cycling, natural size |
 | `figures`, vehicles (3) | | Clear: the original shows the cockpit instead |
-| `battle_figures` | | `reference_height` 224 (1x at 320x224), no shadows |
+| `battle_figures` | | `reference_height` 224 (1x at 320x224), no generated shadows: an enemy's shadow is part of its plane map, so its figure (ROM-drawn or recorded) carries it; 25 enemies (the worms, moles, ghosts, trees, Leviathan, De Vars, Zio) have none in the original either |
 | `vehicles` (3) | Vehicle field art | Real, per facing |
 | `vehicle_overlays` (3) | `loc_740E` cockpits | Real, 320x224 |
 | `backdrops` (188: 3 kinds, 2 terrains, 4 named, 151 areas, 1 flag, 27 bosses), `backdrop_maps` (1) | `BattleBGArtPtrs`, `MotaBattleBGIndexes` | Real, the screen's plane B with the shake's margin (336x232); Motavia's ground per cell, Dezolis's after Dark Force 2 |
