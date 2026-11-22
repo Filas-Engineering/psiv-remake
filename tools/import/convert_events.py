@@ -868,6 +868,16 @@ class Translator:
 			later_index_wins(sc)
 		return sc
 
+	def clear_object(self, sc, area, n):
+		"""An object slot cleared: the object is gone until the map loads again. One whose talk point a flag hides for
+		good after this (block_flag, the map data manager's clear) is removed for good, since a script's turn or move of
+		it would otherwise show it again on the next entry (INTEGRATION.md, 75)."""
+		gated = any(h.get("id") == f"npc_{n}" and h.get("block_flag") for h in self.names.areas.meta_hooks.get(area, []))
+		cmd = f"remove obj.{area}.{n}" + ("" if gated else " until reload")
+		if ("cmd", cmd) not in sc.items:
+			sc.add("cmd", cmd)
+			self.stats["objects cleared"] += 1
+
 	def start_towns(self, sc):
 		"""The new game's Town_Flags put the first town on the return list before the party enters it; the engine
 		registers a town only on an entry, so the opening visits each such town at its arrival marker behind the black
@@ -1093,6 +1103,13 @@ class Translator:
 		if dest == "a4" and op in ("lea", "move", "movea"):
 			st["a4"] = self.object_slot(st, args[0]) if op == "lea" else None
 			return
+		if op == "trap" and args and args[0] == "#0" and st.get("a0_slot") and st["a0_slot"][0] == "obj":
+			# trap #0 zero-fills from a0: an object's slot cleared (Event_MeetingHahn's Hahn once he joins).
+			slot = st["a0_slot"]
+			if st["area"] and (st["area"], slot[1]) in self.object_actors:
+				self.clear_object(sc, st["area"], slot[1])
+			st["cc"] = None
+			return
 		if dest == "a3" and op in ("lea", "move", "movea"):
 			st["a3"] = self.object_slot(st, args[0]) if op == "lea" else None
 			return
@@ -1124,8 +1141,7 @@ class Translator:
 			# An object slot cleared: the map object is gone until the map loads again (Event_AlysFound's Alys).
 			slot = st.get("a3" if args[0] == "(a3)" else "a4")
 			if slot and slot[0] == "obj" and st["area"] and (st["area"], slot[1]) in self.object_actors:
-				sc.add("cmd", f"remove obj.{st['area']}.{slot[1]} until reload")
-				self.stats["objects cleared"] += 1
+				self.clear_object(sc, st["area"], slot[1])
 				st["cc"] = None
 				return
 		if op in ("bset", "bclr") and len(args) == 2 and "Char_Move_Flags" in args[1] and args[0].startswith("#"):
@@ -1248,6 +1264,7 @@ class Translator:
 			regs.pop(dest, None)
 		if op == "lea" and dest == "a0":
 			st["a0"] = None
+			st["a0_slot"] = self.object_slot(st, args[0])
 			stats_of = re.fullmatch(r"\((\w+)_Stats\)(?:\.w)?", args[0])
 			if args[0].startswith("(Inventory)"):
 				# The inline free-slot scan: tst.b (a0)+ / bne back / move.b #ItemID_X, -$1(a0).
