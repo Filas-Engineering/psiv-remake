@@ -62,6 +62,8 @@ The scripts cover the converted content to the credits; battle fidelity is verif
 
 Where seeds stop (trouble modes, seeds 1 to 16): the Elsydeon cave (7, below), Kuran's Dark Force (2), the Nurvus Zio (1), the Air Castle's and Garuberk Tower's halls (4), an Ice Digger battle (1) and the Bio-plant (1). Two converter findings stop the late chapters on this build: in the Elsydeon cave's B1 the party arrives on (32,45), whose only neighbours are the door's own exit cells (32,44) and (33,45), so `walk` cannot leave it without going back through the door and the Elsydeon is never taken (the arrival fix of 313eb35 does not cover a door whose cells surround the arrival); and at the Meese clinic Raja's fever plays and Kyra joins only through the clinic doctor, who is a walker in the normal build (the still build, which the chapter runs use, has him on his cell).
 
+Current (pacing levels, `grace_ms` 0 and `auto_policy` `expected` on the data copy, Elsydeon cave still blocking): 16, 14, 12, 12, 11, 0 by chapter. After Lashiec's fix the next losses are Garuberk Tower's climb (5: Frostsabers and Ghouls, Chaossorcrs, a Bladeright), the Xe-A-Thouls (3), LW-Addmers (3) and the Nurvus Zio (2). `dev level` sets the level outright, so Lashiec's scaffold sets seeds that ground past 33 to 36 back down to them for the rest of the chapter, Garuberk Tower included: a scaffold that rests without changing the level (a `dev rest`) would keep the levels the grinding earned.
+
 ## Boss tactics
 
 * Juza: Gires from Rika and Hahn on whoever is hurt most, Gifoi, attacks; Dimates in the fort.
