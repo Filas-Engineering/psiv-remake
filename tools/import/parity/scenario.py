@@ -7,6 +7,8 @@ A scenario file (tools/import/parity/scenarios/NAME.txt):
     resume: academy            the capture state the original starts from (source-material/import/capture/states);
                                without it the original starts at power-on
     ignore: CHECK ...          checks not reported for this scenario (say why in a comment: a start the two runs do not share)
+    dev: on                    the remake runs with the developer tools, for `dev` lines in its setup (a warp, encounters off);
+                               such a game is marked and shows the DEV badge, which the screenshot check masks
     setup:                     sample script lines that bring the remake to the same point, to `end` (not compared)
         press Enter
     end
@@ -60,6 +62,7 @@ class Scenario:
 	steps: list[Step] = field(default_factory=list)
 	seed: int = 7
 	ignore: list[str] = field(default_factory=list)
+	dev: bool = False
 
 
 def load(name: str) -> Scenario:
@@ -84,6 +87,8 @@ def load(name: str) -> Scenario:
 			sc.resume = line[7:].strip()
 		elif line.startswith("ignore:"):
 			sc.ignore += line[7:].split()
+		elif line.startswith("dev:"):
+			sc.dev = line[4:].strip() == "on"
 		elif line.startswith("seed:"):
 			sc.seed = int(line[5:])
 		elif line.startswith("o:"):

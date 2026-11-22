@@ -1,0 +1,160 @@
+title: Defeat in a random battle: what the game shows and where it goes
+resume: battle1
+dev: on
+# the defeat is forced on both sides: the capture sets every member's HP to 1, the remake uses `dev lose`
+ignore: notices mark.stats mark.items mark.money battle.damage battle.reward
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 7
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 30 8
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 13 18
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 18 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+end
+encounter LR
+o: wait 30
+r: waitstatehas 4000 battlemenu COMD
+r: wait 20
+mark battle
+o: poke F50E 0
+o: poke F50F 1
+o: poke F58E 0
+o: poke F58F 1
+o: poke F60E 0
+o: poke F60F 1
+o: tap C
+o: wait 30
+o: tap R 4
+o: tap C
+o: wait 20
+o: tap R 4
+o: tap C
+o: wait 20
+o: tap R 4
+o: tap C
+o: wait 500
+o: tap C
+o: wait 30
+o: tap R 4
+o: tap C
+o: wait 20
+o: tap R 4
+o: tap C
+o: wait 20
+o: tap R 4
+o: tap C
+o: wait 500
+o: tap C
+o: wait 30
+o: tap R 4
+o: tap C
+o: wait 20
+o: tap R 4
+o: tap C
+o: wait 20
+o: tap R 4
+o: tap C
+o: wait 500
+r: dev lose
+o: until r16 4108 == 002A max 3000 keys C every 20
+r: wait 200
+wait 60
+mark defeated
+wait 400
+mark after_defeat
+r: press Enter
+wait 300
+mark later
+r: press Enter
+wait 300
+mark much_later

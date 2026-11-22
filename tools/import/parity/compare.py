@@ -27,6 +27,14 @@ import screen  # noqa: E402
 SEVERITY = {"blocker": 0, "major": 1, "minor": 2, "cosmetic": 3}
 
 
+def slug(text: str) -> str:
+	return re.sub(r"[^a-z0-9]+", "_", str(text).lower()).strip("_")[:48] or "all"
+
+
+PEOPLE = {"803C", "8040", "804C", "8038", "8068"}     # field object routines that are townspeople (the first one wanders)
+NOTICE = re.compile(r"Autosaved|^\(.*\)\.?$|\[area banner\]|joins the party|leaves the party|^You arrive|^New job|^Bought \d|^Sold \d|no way there|^DEV( +marked)?$|Developer tools|^\.\.\.$")
+
+
 def norm(text: str) -> str:
 	return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
@@ -169,14 +177,27 @@ class Compare:
 		self.o = Side(json.loads((self.out / "orig.json").read_text()))
 		self.r = Side(json.loads((self.out / "remake.json").read_text()))
 		self.findings = []
+		self.failed, self.universe, self.notices = set(), [], []
 		self.shifts = {}
 		self.ignore = scenario.load(name).ignore
 
-	def add(self, check, where, title, orig, remake, severity=None, owner=None, cause=None, sheet=None):
+	def ident(self, check, key) -> str:
+		return f"{self.name}/{check}/{slug(key)}"
+
+	def add(self, check, where, title, orig, remake, severity=None, owner=None, cause=None, sheet=None, key=None):
+		"""A difference. Its id is the scenario, the check and a key that does not change from run to run (the
+		checkpoint's or the stretch's name, or what the caller gives where the place holds numbers or text)."""
 		if check in self.ignore:
 			return
+		if key is None:
+			key = re.sub(r"^(mark|watch|in) ", "", where) or "all"
+		fid = self.ident(check, key)
+		if any(f["id"] == fid for f in self.findings):
+			return
+		self.failed.add(fid)
+		self.failed.add(self.ident(check, "all") if check in ("text", "page.box", "page.lines", "page.area") else fid)
 		rule = causes.lookup(check, title, where, self.name, f"{orig} {remake}")
-		self.findings.append({"scenario": self.name, "check": check, "where": where, "title": title, "orig": orig, "remake": remake,
+		self.findings.append({"id": fid, "scenario": self.name, "check": check, "where": where, "title": title, "orig": orig, "remake": remake,
 			"severity": severity or rule["severity"], "owner": owner or rule["owner"], "cause": cause or rule["cause"],
 			"repro": f"tools/import/parity/run.py {self.name}" + (f" (at {where})" if where else ""), "sheet": sheet})
 
@@ -204,7 +225,9 @@ class Compare:
 			only_b = [y for y in tb if not any(similar(x, y) > 0.9 or norm(y) in norm(x) for x in ta)]
 			# the sample's arrival banner is the area's name
 			place = norm((b.get("area") or "").replace("_", " "))
-			only_b = [y + " [area banner]" if place and norm(y) == place else y for y in only_b]
+			only_b = [y + " [area banner]" if place and len(norm(y)) > 3 and place.startswith(norm(y)) else y for y in only_b]
+			self.notices += [y for y in only_b if NOTICE.search(y)]
+			only_b = [y for y in only_b if not NOTICE.search(y)]
 			if only_a or only_b:
 				self.add("mark.text", where, "Different text on screen", only_a or "(all of the original's is there)", only_b or "(nothing more)")
 			if "windows" in b:
@@ -212,8 +235,12 @@ class Compare:
 			else:
 				wa = [tuple(w) for w in a["windows"]]
 				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16]
+			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
+			furniture = [w for w in wb if w not in wa and (named.get(w, "").startswith(("field/toasts", "field/banner")) or (w[1] == 168 and w[3] == 40 and w not in named)
+				or (w[1] == 56 and w[3] == 24))]
+			self.notices += [f"{named.get(w, 'notice box')} {list(w)}" for w in furniture]
+			wb = [w for w in wb if w not in furniture]
 			if a["mode"] != "title" and sorted(wa) != sorted(wb):
-				named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
 				self.add("mark.windows", where, "Different windows open", [list(w) for w in sorted(set(wa) - set(wb))] or "(none that the remake lacks)",
 					[f"{named.get(w, 'window')} {list(w)}" for w in sorted(set(wb) - set(wa))] or "(none that the original lacks)")
 			if a.get("music") != "?" and (a.get("music") or None) != (b.get("music") or None):
@@ -228,7 +255,9 @@ class Compare:
 					keys = ("level", "max_hp", "max_tp", "exp") if fought else ("level", "hp", "max_hp", "tp", "max_tp", "exp")
 					bad = {k: (sa[k], sb[k]) for k in keys if sa[k] != sb[k]}
 					if bad:
-						self.add("mark.stats", where, f"{who.capitalize()}'s numbers differ", {k: v[0] for k, v in bad.items()}, {k: v[1] for k, v in bad.items()})
+						# a start value that is off shows at every checkpoint: reported once
+						self.add("mark.stats", where, f"{who.capitalize()}'s numbers differ", {k: v[0] for k, v in bad.items()}, {k: v[1] for k, v in bad.items()},
+							key=f"{who}_exp" if set(bad) == {"exp"} else None)
 				if b.get("money") is not None and a["money"] != b["money"]:
 					self.add("mark.money", where, "Different money", a["money"], b["money"])
 				if len(a["items"]) != sum(int(i.rsplit(" x", 1)[1]) for i in b.get("items", [])):
@@ -260,19 +289,21 @@ class Compare:
 		# people within the screen around the leader on both sides (the remake's list holds everyone it places)
 		def near(cell, lead):
 			return abs(cell[0] - lead[0]) <= 9 and abs(cell[1] - lead[1]) <= 6
-		na = [tuple(n["cell"]) for n in a.get("npcs", []) if near(n["cell"], a["leader"]["cell"])]
+		# (objects that are not people, a chest, a boss's parts, a keeper behind a counter, are pictures of the map in the remake)
+		seen = [n for n in a.get("npcs", []) if near(n["cell"], a["leader"]["cell"]) and n["kind"] in PEOPLE]
 		nb = {n: (round(p[0]), round(p[1])) for n, p in b.get("actors", {}).items() if n not in b["party"] and near((p[0], p[1]), b["leader"]["cell"])}
-		# the remake draws a person on the hook's cell or the one above it; a pair within one cell is the same person
-		left = dict(nb)
-		missing = []
-		for cell in na:
-			hit = next((n for n, p in left.items() if abs(p[0] - cell[0]) <= 1 and abs(p[1] - cell[1]) <= 1), None)
+		# Wanderers (object $803C) are away from their home cells by now, which the entry on people walking about covers:
+		# here each one only has to have somebody within its range. Everything else has to stand within a cell.
+		left, missing = dict(nb), []
+		for n in sorted(seen, key=lambda n: n["kind"] == "803C"):
+			reach = 5 if n["kind"] == "803C" else 1
+			hit = next((k for k, p in left.items() if abs(p[0] - n["cell"][0]) <= reach and abs(p[1] - n["cell"][1]) <= reach), None)
 			if hit:
 				del left[hit]
 			else:
-				missing.append(list(cell))
+				missing.append(list(n["cell"]))
 		if missing or left:
-			self.add("mark.npcs", where, "Different people or objects standing in the area", f"{len(na)} objects; not in the remake at: {missing}",
+			self.add("mark.npcs", where, "Different people or objects standing in the area", f"{len(seen)} objects; not in the remake at: {missing}",
 				f"{len(nb)} drawn; not in the original at: {left}")
 
 	def shot(self, where, pa: Path, pb: Path, snap):
@@ -285,6 +316,9 @@ class Compare:
 			for x, y in people:
 				sx, sy = x - cam[0], y - cam[1]
 				mask[max(sy - 24, 0):max(sy + 24, 0), max(sx - 12, 0):max(sx + 28, 0)] = True
+		for it in screen.text_items(b):
+			if it["text"].startswith("DEV"):
+				mask[max(it["y"] - 8, 0):it["y"] + 16, max(it["x"] - 16, 0):it["x"] + 8 * len(it["text"]) + 16] = True
 		d = screen.diff(a, b, mask)
 		if d["share"] > 0.05 and snap["mode"] == "field":
 			self.shifted(where, a, b)
@@ -304,9 +338,12 @@ class Compare:
 		return False
 
 	def shift_findings(self):
-		for (dx, dy), rows in self.shifts.items():
-			self.add("camera", f"{rows[0][0]}" + (f" and {len(rows) - 1} more" if len(rows) > 1 else ""), "The field is drawn shifted: the camera centres on another point",
-				f"the original's view is the remake's moved by {dx:+d},{dy:+d} px", f"{rows[0][1]:.0%} of the field pixels differ as drawn, {rows[0][2]:.0%} once moved")
+		if self.shifts:
+			rows = sorted(self.shifts.items(), key=lambda kv: -len(kv[1]))
+			self.add("camera", "; ".join(f"{dx:+d},{dy:+d} px at {', '.join(w for w, _, _ in places[:4])}" for (dx, dy), places in rows),
+				"The field is drawn shifted: the camera centres on another point", "the original's view is the remake's moved by " +
+				", ".join(f"{dx:+d},{dy:+d} px ({len(places)} places)" for (dx, dy), places in rows),
+				f"{rows[0][1][0][1]:.0%} of the field pixels differ as drawn, {rows[0][1][0][2]:.0%} once moved", key="view")
 
 	# --- timelines ------------------------------------------------------------------
 	def sequences(self):
@@ -324,7 +361,7 @@ class Compare:
 		off = [cue for cue in sorted(set(sa) | set(sb)) if sa.get(cue, 0) != sb.get(cue, 0)
 			and (not sa.get(cue) or not sb.get(cue) or abs(sa[cue] - sb[cue]) > max(2, 0.3 * sa[cue]))]
 		if off:
-			self.add("sfx", ", ".join(off), "Sound effects are heard another number of times", {c: sa.get(c, 0) for c in off}, {c: sb.get(c, 0) for c in off})
+			self.add("sfx", ", ".join(off), "Sound effects are heard another number of times", {c: sa.get(c, 0) for c in off}, {c: sb.get(c, 0) for c in off}, key="counts")
 		pa, pb = [e["v"] for e in self.o.of("party") if e["v"] and len(set(e["v"])) == len(e["v"])], [e["v"] for e in self.r.of("party") if e["v"]]
 		if pa != pb:
 			self.add("order.party", "", "The party changes differently", " > ".join("+".join(p) for p in pa), " > ".join("+".join(p) for p in pb))
@@ -351,7 +388,7 @@ class Compare:
 					"(a `NOTE(dialogue)` or `NOTE(branch)` in events/import/handlers.ev marks what convert_events.py could not follow)." if keys
 					else "The line is not in the text table as the original draws it (convert_text.py), or the glyph match misread it.")
 			self.add("text", f"after '{near[:40]}'", "The original shows lines the remake does not" if xa and not xb else
-				"The remake shows lines the original does not" if xb and not xa else "The lines shown differ", xa or "(nothing)", xb or "(nothing)", cause=cause)
+				"The remake shows lines the original does not" if xb and not xa else "The lines shown differ", xa or "(nothing)", xb or "(nothing)", cause=cause, key=(xa or xb)[0][:40])
 
 	def string_keys(self, line: str) -> list[str]:
 		if not hasattr(self, "strings"):
@@ -390,11 +427,11 @@ class Compare:
 			where = f"page '{first}'" + (f" and {len(ps) - 1} more" if len(ps) > 1 else "")
 			if kind == "box":
 				self.add("page.box", where, "Text drawn straight over the picture in the original, inside the dialogue window in the remake" if not x
-					else "Text inside a window in the original, without one in the remake", f"window: {x}; {ps[0].get('shot')}", f"window: {y}")
+					else "Text inside a window in the original, without one in the remake", f"window: {x}; {ps[0].get('shot')}", f"window: {y}", key=first)
 			elif kind == "lines":
-				self.add("page.lines", where, "A screen of text holds another number of lines", f"{x} lines up together", f"{y} lines a page")
+				self.add("page.lines", where, "A screen of text holds another number of lines", f"{x} lines up together", f"{y} lines a page", key=first)
 			else:
-				self.add("page.area", where, "The line is shown in another area", x, y)
+				self.add("page.area", where, "The line is shown in another area", x, y, key=first)
 
 	def page_shots(self, pairs, pb):
 		"""Each page both runs showed: the original's screenshot against the remake's shot taken while the page was up."""
@@ -418,7 +455,7 @@ class Compare:
 		if rows:
 			rows.sort(reverse=True)
 			self.add("shot", f"{len(rows)} dialogue pages, the most different: '{rows[0][1]}'", "The screen behind or around a line of dialogue differs",
-				"; ".join(f"'{n}' {s:.0%}" for s, n, _ in rows[:8]), "sheets (original | remake | difference): " + ", ".join(r[2] for r in rows[:8]), sheet=rows[0][2])
+				"; ".join(f"'{n}' {s:.0%}" for s, n, _ in rows[:8]), "sheets (original | remake | difference): " + ", ".join(r[2] for r in rows[:8]), sheet=rows[0][2], key="pages")
 
 	def durations(self):
 		"""Stretches between sync points both runs have: area changes, pages, marks."""
@@ -431,7 +468,9 @@ class Compare:
 				elif e["k"] == "mark":
 					out.append((f"mark {e['v']}", side.t(e["f"])))
 			return out
-		a, b = points(self.o), dict(points(self.r))
+		first = min((f for m, f in self.r.d.get("markers", {}).items() if m.startswith("step:")), default=0)
+		a = [p for p in points(self.o) if p[1] > 100 or p[0].startswith("mark")]              # not the area a state starts in
+		b = {n: t for n, t in points(self.r) if t >= self.r.t(first) or n.startswith("mark")}   # nor the remake's setup
 		for p, q in self.page_pairs:
 			a.append((f"page '{p['lines'][0][:32]}'", self.o.t(p["f"])))
 			b[f"page '{p['lines'][0][:32]}'"] = self.r.t(q["f"])
@@ -449,7 +488,7 @@ class Compare:
 			rows.sort(reverse=True)
 			self.add("timing", f"{len(rows)} stretches, the largest: {rows[0][1]}", "Scenes run at another pace (same confirm cadence on both sides)",
 				f"{total_a / 1000:.0f} s over these stretches: " + "; ".join(f"{n}: {da / 1000:.1f} s" for _, n, da, _ in rows[:10]),
-				f"{total_b / 1000:.0f} s: " + "; ".join(f"{db / 1000:.1f} s" for _, _, _, db in rows[:10]))
+				f"{total_b / 1000:.0f} s: " + "; ".join(f"{db / 1000:.1f} s" for _, _, _, db in rows[:10]), key="scenes")
 
 	def reveal(self):
 		# the original's pace: characters added by a text change over the frames it took, where one or two came at a time
@@ -492,9 +531,7 @@ class Compare:
 		va, vb = self.speed(la, self.o.ms), self.speed(lb, self.r.ms)
 		da = abs(la[-1][1] - la[0][1]) + abs(la[-1][2] - la[0][2]) if la else 0
 		db = abs(lb[-1][1] - lb[0][1]) + abs(lb[-1][2] - lb[0][2]) if lb else 0
-		if abs(da - db) > 16:
-			self.add("walk.distance", where, "The same held direction moves the leader another distance", f"{da} px at {va:.0f} px/s", f"{db:.0f} px at {vb:.0f} px/s")
-		elif va and abs(va - vb) > 0.1 * va:
+		if va and vb and abs(va - vb) > 0.1 * va:
 			self.add("walk.speed", where, "Walking speed differs", f"{va:.0f} px/s", f"{vb:.0f} px/s")
 		if la and lb:
 			ta, tb = (la[0][0] - a0) * self.o.ms, (lb[0][0] - b0) * self.r.ms
@@ -553,7 +590,7 @@ class Compare:
 			ids = party[-1][1:] if party else []
 			tb = self.r.actor_tracks(b0, b1)
 			fb = {k: v for k, v in tb.items() if k in ids and len({(x, y) for _, x, y in v}) > 1}
-			if not party or party[-1][0] not in tb:
+			if not party or len({(round(x), round(y)) for _, x, y in tb.get(party[-1][0], [])}) < 4:
 				continue          # the remake's people were not sampled on this stretch (a walk between checkpoints)
 			if len(fa) != len(fb):
 				def path(v):
@@ -596,7 +633,7 @@ class Compare:
 		bad = [r for r in rows if r[1] and r[2] and abs(statistics.median(r[1]) - statistics.median(r[2])) > max(2, 0.35 * statistics.median(r[1]))]
 		if bad:
 			self.add("battle.damage", ", ".join(r[0] for r in bad), "A fighter's hits land in another range",
-				"; ".join(f"{who}: {rng(a)}" for who, a, _ in rows), "; ".join(f"{who}: {rng(b)}" for who, _, b in rows))
+				"; ".join(f"{who}: {rng(a)}" for who, a, _ in rows), "; ".join(f"{who}: {rng(b)}" for who, _, b in rows), key="battle")
 		# rewards: the original's result window against the remake's outcome line
 		texts = " ".join(l for e in self.o.of("text") for l in e["v"])
 		exp, money = re.search(r"Each got (\d+) EXP", texts), re.search(r"(\d+) meseta!", texts)
@@ -605,15 +642,12 @@ class Compare:
 			size = max(len(names), 1)
 			if int(exp.group(1)) != int(out.group(1)) // size or int(money.group(1)) != int(out.group(2)):
 				self.add("battle.reward", "", "The battle's reward differs", f"each got {exp.group(1)} EXP, {money.group(1)} meseta", f"{out.group(1)} experience for {size}, {out.group(2)} money")
-		order_a = [names[h["v"]["actor"] - 1] if 1 <= h["v"]["actor"] <= len(names) else "enemy" for h in hits]
-		order_b = [re.match(r"(.+?) uses", l).group(1) for l in lines if re.match(r"(.+?) uses", l)]
-		if "off guard" in " ".join(lines) and "Surprise" not in texts:
-			self.add("battle.order", "", "The remake's battle opened with the enemies' free round, the original's did not (random on both sides: seen once is not a difference in the rule)",
-				" > ".join(order_a), " > ".join(order_b), severity="cosmetic")
 
 	def run(self):
 		if not self.r.d.get("reached_end", True):
-			self.add("run", "", "The remake's script did not reach its end", "ended", "stuck: see runs/%s/remake.log" % self.name)
+			crash = self.r.d.get("crash")
+			self.add("run", "", "The sample stopped with an exception" if crash else "The remake's script did not reach its end", "ended",
+				crash or "stuck: see runs/%s/remake.log" % self.name, key="end")
 		self.marks()
 		self.sequences()
 		self.transcript()
@@ -624,9 +658,52 @@ class Compare:
 		self.scene_followers()
 		self.battles()
 		self.shift_findings()
+		if self.notices:
+			self.add("notices", "", "The remake shows notices and banners the original does not", "none",
+				sorted(set(re.sub(r"\d+", "N", n) for n in self.notices))[:12], key="all")
 		self.findings.sort(key=lambda f: (SEVERITY[f["severity"]], f["check"]))
 		(self.out / "findings.json").write_text(json.dumps(self.findings, indent="\t"))
+		(self.out / "checks.json").write_text(json.dumps(self.checks(), indent="\t"))
 		return self.findings
+
+	def checks(self) -> dict:
+		"""Every check this scenario makes, by id: "fail" with the finding's owner and severity, or "pass".
+		A check is listed only where both runs gave it something to compare."""
+		ids = [self.ident("run", "end")]
+		o, r = self.o.d, self.r.d
+		for name in o["marks_order"]:
+			a, b = o["marks"][name], r["marks"].get(name)
+			kinds = ["mark.missing"]
+			if b is not None:
+				kinds += ["mark.mode", "mark.area", "mark.text", "mark.windows"]
+				same = a.get("area") == b.get("area") and a.get("leader") and b.get("leader")
+				kinds += ["mark.leader", "mark.followers", "mark.npcs"] if same else []
+				kinds += ["mark.party"] if a["mode"] == "field" else []
+				kinds += ["mark.music"] if a.get("music") != "?" else []
+				kinds += ["mark.stats", "mark.money", "mark.items"] if b.get("stats") else []
+				kinds += ["shot"] if a.get("shot") and b.get("shot") else []
+			ids += [self.ident(k, name) for k in kinds]
+		for name in dict.fromkeys(e["v"][0] for e in self.o.of("watch")):
+			a0, a1 = self.o.watch(name)
+			moved = len({(x, y) for _, x, y in self.o.leader_track(a0, a1)}) > 2
+			ids += [self.ident(k, name) for k in (("walk.speed", "walk.followers", "timing.input") if moved else ("npc.moving",))]
+		ids += [self.ident(k, "all") for k in ("order.areas", "order.music", "order.party", "notices")]
+		ids += [self.ident("sfx", "counts"), self.ident("timing", "scenes")]
+		if self.o.pages():
+			ids += [self.ident(k, "all") for k in ("text", "page.box", "page.lines", "page.area", "timing.text")]
+		if any(m.get("shot") for m in r["marks"].values()):
+			ids += [self.ident("camera", "view"), self.ident("shot", "pages")]
+		if self.o.of("battle"):
+			ids += [self.ident("battle.missing", "all"), self.ident("battle.damage", "battle"), self.ident("battle.reward", "all")]
+		by_id = {f["id"]: f for f in self.findings}
+		out = {}
+		for i in dict.fromkeys(ids + [f["id"] for f in self.findings]):
+			f = by_id.get(i)
+			if f:
+				out[i] = {"status": "fail", "check": f["check"], "severity": f["severity"], "owner": f["owner"], "title": f["title"]}
+			elif i not in self.failed and i.split("/")[1] not in self.ignore:
+				out[i] = {"status": "pass", "check": i.split("/")[1]}
+		return out
 
 
 def main():

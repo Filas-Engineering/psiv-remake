@@ -114,7 +114,9 @@ class Build:
 		ids = list(PARTY_IDS)
 		path = self.areas / f"{area}.json" if area else None
 		if path and path.exists():
-			ids += [h["id"] for h in json.loads(path.read_text()).get("hooks", []) if h.get("trigger") == "interact"]
+			# a person is drawn under its hook's id, or under the hook's `actor` where the data gives it one (people who walk)
+			ids += list(dict.fromkeys(h.get("actor") or h["id"] for h in json.loads(path.read_text()).get("hooks", [])
+				if h.get("actor") or h.get("trigger") == "interact"))
 		for i in ids:
 			self.lines.append(f"expect actor {i} hidden")
 
@@ -184,13 +186,14 @@ class Build:
 			raise SystemExit(f"{self.sc.name}:{step.line}: no remake translation for '{step.text}'")
 
 
-def run_sample(snap: Path, script: Path, log: Path, saves: Path, seed: int, max_frames: int, window: bool, cwd: Path):
+def run_sample(snap: Path, script: Path, log: Path, saves: Path, seed: int, max_frames: int, window: bool, cwd: Path, dev: bool = False):
 	shutil.rmtree(saves, ignore_errors=True)
 	saves.mkdir(parents=True)
 	env = dict(os.environ, PATH=f"{Path.home() / '.dotnet'}:{os.environ['PATH']}", DOTNET_ROOT=str(Path.home() / ".dotnet"))
 	cmd = ["dotnet", str(snap / "bin/Psiv.Sample.dll"), "--script", str(script), "--data", str(snap / "data/game_full"),
 		"--assets", str(snap / "assets"), "--saves", str(saves), "--seed", str(seed)]
 	cmd += ["--window", "--mute", "--window-size", "320x224"] if window else ["--frames", str(max_frames)]
+	cmd += ["--dev"] if dev else []
 	with open(log, "w") as f:
 		if window:
 			subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, cwd=cwd, check=False)
@@ -383,7 +386,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 	for _ in range(0 if reparse else 6):
 		first = Build(sc, orig, None, areas, enc)
 		(out / "pass1.txt").write_text("\n".join(first.lines) + "\n")
-		run_sample(snap, out / "pass1.txt", out / "pass1.log", out / "saves", sc.seed, cost(first.lines) + 50, False, out)
+		run_sample(snap, out / "pass1.txt", out / "pass1.log", out / "saves", sc.seed, cost(first.lines) + 50, False, out, sc.dev)
 		events, markers, shots, *_ = parse((out / "pass1.log").read_text(errors="replace"), tracks)
 		todo = [k for k in first.enc_loops if k not in enc]
 		if not todo:
@@ -418,9 +421,9 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 	if not reparse:
 		final = Build(sc, orig, learned, areas, enc)
 		(out / "remake.txt").write_text("\n".join(final.lines) + "\n")
-		run_sample(snap, out / "remake.txt", out / "remake.log", out / "saves", sc.seed, cost(final.lines) + 50, False, out)
+		run_sample(snap, out / "remake.txt", out / "remake.log", out / "saves", sc.seed, cost(final.lines) + 50, False, out, sc.dev)
 	if window:
-		run_sample(snap, out / "remake.txt", out / "window.log", out / "saves_window", sc.seed, 0, True, out)
+		run_sample(snap, out / "remake.txt", out / "window.log", out / "saves_window", sc.seed, 0, True, out, sc.dev)
 	events, markers, shots, statuses, dumps, actors_at = parse((out / "remake.log").read_text(errors="replace"), tracks)
 	marks, order = {}, []
 	for mark, s in shots.items():
@@ -450,8 +453,11 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 		marks[mark] = snapshot
 		order.append(mark)
 	total = markers.get("end", max((e["f"] for e in events), default=0))
+	head = (out / "remake.log").read_text(errors="replace")[:4000]
+	crash = re.search(r"Unhandled exception\. (.{0,220})", head)
 	result = {"side": "remake", "scenario": sc.name, "fps": 1000 / FRAME_MS, "frames": total, "events": events, "marks": marks,
-		"marks_order": order, "markers": markers, "reached_end": "end" in markers}
+		"marks_order": order, "markers": markers, "reached_end": "end" in markers,
+		"crash": crash.group(1).split("\n")[0] if crash else None}
 	(out / "remake.json").write_text(json.dumps(result))
 	print(f"{sc.name}: {total} frames, {len(events)} events, {len(marks)} marks, end reached: {'end' in markers} -> {out / 'remake.json'}")
 	return result

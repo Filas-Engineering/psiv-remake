@@ -39,9 +39,11 @@ def main():
 	ap.add_argument("--snapshot", action="store_true")
 	ap.add_argument("--skip-orig", action="store_true", help="keep each scenario's orig.json")
 	ap.add_argument("--compare-only", action="store_true")
+	ap.add_argument("--snap", help="the snapshot directory to play (default: OUT/snap)")
+	ap.add_argument("--no-report", action="store_true")
 	args = ap.parse_args()
 	out = Path(args.out)
-	snap = out / "snap"
+	snap = Path(args.snap) if args.snap else out / "snap"
 	if args.snapshot or not snap.exists():
 		snapshot(snap)
 	names = args.scenarios or sorted(p.stem for p in (HERE / "scenarios").glob("*.txt"))
@@ -51,9 +53,15 @@ def main():
 				# the core is one per process
 				subprocess.run([sys.executable, "-I", str(HERE / "orig.py"), name, "--out", str(out / "runs")], check=True)
 			remake.play(name, out / "runs", snap, args.window)
-		found = compare.Compare(name, out / "runs").run()
+		cmp = compare.Compare(name, out / "runs")
+		found = cmp.run()
 		print(f"{name}: {len(found)} differences")
-	subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--out", str(out)], check=True)
+		# where each checkpoint found the two games: the quickest way to see a scenario that went off its route
+		for mark in cmp.o.d["marks_order"]:
+			a, b = cmp.o.d["marks"][mark], cmp.r.d["marks"].get(mark, {})
+			print(f"  {mark}: original {a['mode']} {a.get('area')} {a.get('leader', {}).get('cell')} | remake {b.get('mode')} {b.get('area')} {b.get('leader', {}).get('cell')}")
+	if not args.no_report:
+		subprocess.run([sys.executable, "-I", str(HERE / "report.py"), "--out", str(out)], check=True)
 
 
 if __name__ == "__main__":

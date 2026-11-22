@@ -23,6 +23,8 @@ NOTES = """## How the comparison works, and what it cannot see
 * The original is read from 68K RAM every frame (mode, map, party slots, every field object's position and facing, Sound_Index, stats, money, inventory, event flags, battle HP and damage lists) and from the frame's pixels (text by matching the cartridge's 8x8 and 8x16 glyphs, windows by their fill colour). The remake is read from the sample's probes on every frame (leader, page text, windows, music, party, panels and pictures, battle log), its notices and audio calls, the people it draws (`expect actor`), and, with `--window`, its screenshots read with the same glyph and window match.
 * Screenshots are compared after both are brought to Mega Drive colour levels (the harness writes level x 36, the import's pictures use the console's measured ramp), with a 40x48 box masked around every object of the original. Sheets are original, remake, difference.
 * Not seen: sound effects that the original starts twice in one frame (one Sound_Index read a frame); the remake's sound effects between two reads of its audio log (every 20 frames in scenes, at checkpoints otherwise); people the remake draws are sampled every 20 frames in scenes and every 4 frames in a `watch`; the remake's numbers (level, HP, money, items) only at checkpoints where the field has control; random battles are random on both sides (the original mixes the beam counter into its rolls), so battle numbers compare as ranges, not hit for hit.
+* Kept out on purpose: HP and TP after a random battle (only level, maxima and experience are compared then), which side of the leader a follower stands on and how far a held direction got (both depend on the route and on who stood in the way: the speed is compared), a wanderer's exact cell (it only has to have somebody within its range; whether people move at all is its own check), objects that are not people, and the sample's banners and notices, which are one entry a scenario instead of one at every checkpoint.
+* Ids: SCENARIO/CHECK/KEY, the key a checkpoint's or a stretch's name. `gate.py` writes them to results.json with pass or fail, owner and severity, and holds them against baseline.json.
 * A difference in an early step moves everything after it. The first entries of a scenario are the ones to trust; a checkpoint that reports another area or mode means the two runs had already parted, and the entries on text and timing say where.
 """
 
@@ -79,9 +81,9 @@ def main():
 	L += ["## Every difference, by scenario", ""]
 	for name, title, *_ in summary:
 		items = [f for f in found if f["scenario"] == name]
-		L += [f"### `{name}`: {title}", "", "| Severity | Owner | Check | Where | Difference | Original | Remake |", "| --- | --- | --- | --- | --- | --- | --- |"]
+		L += [f"### `{name}`: {title}", "", "| Id | Severity | Owner | Where | Difference | Original | Remake |", "| --- | --- | --- | --- | --- | --- | --- |"]
 		for f in items:
-			L.append(f"| {f['severity']} | {f['owner']} | `{f['check']}` | {cell(f['where'], 80)} | {cell(f['title'], 120)} | {cell(f['orig'], 220)} | {cell(f['remake'], 220)} |")
+			L.append(f"| `{f['id']}` | {f['severity']} | {f['owner']} | {cell(f['where'], 80)} | {cell(f['title'], 120)} | {cell(f['orig'], 220)} | {cell(f['remake'], 220)} |")
 		L.append("")
 	L += [NOTES.rstrip(), ""]
 	(out / "REPORT.md").write_text("\n".join(L) + "\n")
