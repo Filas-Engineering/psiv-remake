@@ -109,7 +109,7 @@ mark field
 tap A
 wait 40
 mark menu_field
-o: tap C                   # into ITEM: the remake's menu opens with the ITEM list active
+tap C                      # into ITEM
 wait 40
 mark menu_item
 tap C
@@ -121,8 +121,9 @@ r: pressuntil X Field 200
 tap A
 wait 40
 o: tap D
-o: tap C
-r: press Right             # TECH: the remake's entries change with Left / Right and need no confirm
+r: press Right             # the remake's entries move with Left / Right
+r: wait 15
+tap C                      # into TECH
 wait 40
 mark menu_tech_who
 tap B 3
@@ -131,8 +132,9 @@ r: pressuntil X Field 200
 tap A
 wait 40
 o: tap D 4
-o: tap C
-r: press Right 4           # STATE
+r: press Right 4
+r: wait 15
+tap C                      # into STATE
 wait 40
 mark menu_state_who
 tap C

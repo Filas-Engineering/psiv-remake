@@ -39,7 +39,7 @@ wait 20
 mark given
 tap A
 wait 40
-o: tap C                   # into ITEM: the original's menu opens on its seven entries; the remake's opens with the ITEM list active (its entries change with Left / Right)
+tap C                      # into ITEM
 wait 40
 mark item_list
 tap C
@@ -56,7 +56,7 @@ r: wait 10
 mark menu_closed
 tap A
 wait 40
-o: tap C                   # into ITEM: the original's menu opens on its seven entries; the remake's opens with the ITEM list active (its entries change with Left / Right)
+tap C                      # into ITEM
 wait 40
 tap D
 wait 20
@@ -80,7 +80,7 @@ settle
 mark basement
 tap A
 wait 40
-o: tap C                   # into ITEM: the original's menu opens on its seven entries; the remake's opens with the ITEM list active (its entries change with Left / Right)
+tap C                      # into ITEM
 wait 40
 mark item_list_basement
 tap C
