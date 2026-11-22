@@ -1670,40 +1670,45 @@ def main() -> int:
 					ins[e["to"].map_id].add(e["target"])
 		return ins
 
-	previous = None
-	while True:
-		ins = entrances()
-		key = {m: frozenset(v) for m, v in ins.items()}
-		if key == previous:
-			break
-		previous = key
-		for a in areas.values():
-			terminal = {c for e in a.door_exits + a.edge_exits for c in e["all_cells"]}
-			blocked = a.solids()
-			if not ins[a.map_id]:
-				# Nothing leads in (a story variant of another map): start from the floor beside every exit.
-				reached = {
-					n for c in terminal for n in ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
-					if a.floor(n) and n not in terminal and n not in blocked
-				}
-			else:
-				reached = set(ins[a.map_id])
-			seeds = set(reached)
-			queue = deque(reached)
-			while queue:
-				c = queue.popleft()
-				# A way in standing on a door's cell (the party lands on the door it came through) leads on.
-				if c in terminal and c not in seeds:
-					continue
-				for n in ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1])):
-					if n not in reached and a.floor(n) and n not in blocked:
-						reached.add(n)
-						queue.append(n)
-			for e in a.door_exits:
-				e["cells"] = [c for c in e["all_cells"] if c in reached] or e["all_cells"]
-			for e in a.edge_exits:
-				e["cells"] = [c for c in e["all_cells"] if c in reached]
+	def prune_exits() -> None:
+		previous = None
+		while True:
+			ins = entrances()
+			key = {m: frozenset(v) for m, v in ins.items()}
+			if key == previous:
+				break
+			previous = key
+			for a in areas.values():
+				terminal = {c for e in a.door_exits + a.edge_exits for c in e["all_cells"]}
+				blocked = a.solids()
+				if not ins[a.map_id]:
+					# Nothing leads in (a story variant of another map): start from the floor beside every exit.
+					reached = {
+						n for c in terminal for n in ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1]))
+						if a.floor(n) and n not in terminal and n not in blocked
+					}
+				else:
+					reached = set(ins[a.map_id])
+				seeds = set(reached)
+				queue = deque(reached)
+				while queue:
+					c = queue.popleft()
+					# A way in standing on a door's cell (the party lands on the door it came through) leads on.
+					if c in terminal and c not in seeds:
+						continue
+					for n in ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1])):
+						if n not in reached and a.floor(n) and n not in blocked:
+							reached.add(n)
+							queue.append(n)
+				for e in a.door_exits:
+					e["cells"] = [c for c in e["all_cells"] if c in reached] or e["all_cells"]
+				for e in a.edge_exits:
+					e["cells"] = [c for c in e["all_cells"] if c in reached]
 
+	prune_exits()
+	walk_out_of_doors(areas, steps, report)
+	# The exit cells the moved arrivals no longer reach (a stairs block's far row) are dropped.
+	prune_exits()
 	ins = entrances()
 	redirects: list = []
 	for a in areas.values():
@@ -2186,6 +2191,52 @@ def conveyor_belts(asm: list[str], rom: "Rom", areas: dict, flags: dict, map_ids
 			else:
 				a.conveyors.append({"cells": belt_cells, "direction": direction, "step_ms": CONVEYOR_STEP_MS})
 			report["conveyors"].append(f"{a.id}: {len(cells)} cells {direction}" + (f", reversed by {flag}" if flag else ""))
+
+
+def walk_out_of_doors(areas: dict, steps: dict, report: dict) -> None:
+	"""An arrival on a door's cell must lead somewhere without stepping on another exit cell: the original's exit check
+	fires on entering a door's chunk, so the party walks from the cell it lands on across the rest of a 2x2 stairs
+	block; here a step onto another exit cell leaves. When the cell it lands on reaches no other way out of the area
+	(Tonoe basement B2's stairs, landing on their south row over a dead end), it lands on the cell of the same door
+	that does, else on the floor beside the door as before."""
+	report["spawn_walk_out"] = []
+	for a in areas.values():
+		for e in a.door_exits + a.edge_exits:
+			dest, target = e["to"], e.get("target")
+			if target is None:
+				continue
+			final = {c: d["to"].id for d in dest.door_exits + dest.edge_exits for c in d["cells"]}
+			if target not in final:
+				continue
+			blocked = set(final) | dest.solids()
+
+			def onward(start):
+				seen, queue = {start}, deque([start])
+				while queue:
+					c = queue.popleft()
+					for n in neighbours(c):
+						if n not in seen and dest.floor(n) and n not in blocked:
+							seen.add(n)
+							queue.append(n)
+				door, queue = {start}, deque([start])
+				while queue:
+					c = queue.popleft()
+					for n in neighbours(c):
+						if n in final and final[n] == final[start] and n not in door:
+							door.add(n)
+							queue.append(n)
+				return any(n in final and n not in door for c in seen for n in neighbours(c)), door
+			if not any(c not in onward(target)[1] for c in final):
+				continue  # the area has no other way out
+			ok, door = onward(target)
+			if ok:
+				continue
+			better = next((c for c in sorted(door, key=lambda c: abs(c[0] - target[0]) + abs(c[1] - target[1])) if c != target and onward(c)[0]), None)
+			if better is None:
+				better = dest.landing_beside(target, set(final), steps.get(e["facing"], (0, 1)))
+			if better is not None:
+				report["spawn_walk_out"].append(f"{e['where']}: lands on {list(better)} in {dest.id}; from {list(target)} no other way out is reached without stepping on an exit")
+				e["target"] = better
 
 
 def area_json(a: Area) -> dict:
