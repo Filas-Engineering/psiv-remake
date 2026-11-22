@@ -6,7 +6,7 @@
 # and Kuran down to the first Dark Force on F3. No developer commands.
 #
 # Dark Force (boss_09, 4,540 HP) is fought at the levels the rounds of battles outside the Dezolis spaceport give
-# (26 to 30), with silver shields for Chaz, Rune and Raja and silver mail for Rika bought at Tyler with what the
+# (26 to 30), with silver shields for Rune and Raja (Chaz's ceramic sword takes both hands) and silver mail for Rika bought at Tyler with what the
 # rounds paid (the old ceramic pieces sold first), and the field menu's macros.
 walk 52 90
 walk 30 20
@@ -522,7 +522,7 @@ walk 38 69
 walk 13 70
 walk 12 73
 walk 26 38
-# Tyler's armor counter with what the rounds paid: silver shields for Chaz, Rune and Raja, silver mail for Rika;
+# Tyler's armor counter with what the rounds paid: silver shields for Rune and Raja (Chaz's ceramic sword takes both hands), silver mail for Rika;
 # then the recovery floor again.
 walk 30 44
 walk 14 69
@@ -530,11 +530,10 @@ walk 50 23
 walk 36 32
 face north
 talk
-buy silvshield 3
+buy silvshield 2
 buy silv_mail
 leave
 menu
-equip chaz silvshield
 equip rune silvshield
 equip raja silvshield
 equip rika silv_mail

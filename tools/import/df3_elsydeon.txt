@@ -33,7 +33,11 @@ walk 42 43
 walk 26 30
 face north
 talk
-buy escapipe 4
+sell telepipe 1
+sell telepipe 1
+buy escapipe 2
+buy monomate 5
+buy monomate 5
 leave
 walk 27 40
 walk 30 50
@@ -1199,6 +1203,10 @@ item monomate rune
 item monomate chaz
 item monomate rika
 item monomate rune
+tech rika gisar
+item trimate chaz
+item trimate rika
+item trimate rune
 tech wren recover_2 wren
 close
 walk 44 22
@@ -1212,6 +1220,10 @@ item monomate rune
 item monomate chaz
 item monomate rika
 item monomate rune
+tech rika gisar
+item trimate chaz
+item trimate rika
+item trimate rune
 tech wren recover_2 wren
 close
 walk 26 28
@@ -1225,6 +1237,10 @@ item monomate rune
 item monomate chaz
 item monomate rika
 item monomate rune
+tech rika gisar
+item trimate chaz
+item trimate rika
+item trimate rune
 tech wren recover_2 wren
 close
 walk 32 34
@@ -1238,6 +1254,10 @@ item monomate rune
 item monomate chaz
 item monomate rika
 item monomate rune
+tech rika gisar
+item trimate chaz
+item trimate rika
+item trimate rune
 tech wren recover_2 wren
 close
 status

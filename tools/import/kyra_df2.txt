@@ -4,7 +4,7 @@
 # then the Xe-A-Thouls with macros (Barrier, Deban, single-target techniques only: a group hit makes all three cast
 # Thndrblast); out with an Escapipe to the Dezolis spaceport and back for the inner castle with attacks (Kyra's
 # Gigra for the Dimensworms), the fake chest's Spector and Lashiec with macros; the Eclipse Torch back at Gumbious,
-# reflect mail and Dimates from Meese, rounds of battles in Garuberk Tower's first hall with nights at
+# reflect mail, thunder claws and Dimates from Meese, rounds of battles in Garuberk Tower's first hall with nights at
 # Meese, the climb through its two eyeballs with attacks (an auto macro) and heals between walks, and the second Dark
 # Force with macros (Barrier, Deban, Telele, Nathu, Nawat, Flare, Gisar, Medice). Kyra leaves.
 #
@@ -2334,18 +2334,24 @@ macro option tower recover_who all
 macro option tower unnamed attack
 close
 walk 31 40
-# Reflect mail for Chaz and Rika and a reflect shield for Chaz from Meese's armor counter.
+# Reflect mail for Chaz and Rika from Meese's armor counter (no shield for Chaz: his Laconian sword takes both hands)
+# and thunder claws for Rika from its weapon counter.
 walk 22 31
 walk 31 34
 face east
 talk
 buy rflc_mail 2
-buy rflcshield
+leave
+walk 25 28
+face north
+talk
+buy thundrclaw 2
 leave
 menu
 equip chaz rflc_mail
 equip rika rflc_mail
-equip chaz rflcshield
+equip rika thundrclaw
+equip rika thundrclaw
 close
 walk 23 40
 # Telepipes and Dimates (what the bag holds) from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
