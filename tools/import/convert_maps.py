@@ -1693,6 +1693,20 @@ def main() -> int:
 		]
 
 	door_spots, door_events = shut_doors(areas, flags, report)
+	# A chest under an interaction area that runs an event with the chest's own flag (the four skills the party
+	# finds: Event_Phonon, Event_Hijammer, Event_Burstroc, Event_PosiBolt) is never opened as a chest: the area
+	# answers first, plays the chest's sound and sets its flag. Its talk point takes the cell.
+	report["chests_under_events"] = []
+	for a in areas.values():
+		for it in a.interactions:
+			if it["type"] != "event" or it["flag_type"] != "chest":
+				continue
+			w, h = RANGE_BOXES.get(it["range"], (1, 1))
+			box = {(it["at"][0] + dx, it["at"][1] + dy) for dy in range(h) for dx in range(w)}
+			under = [c for c in a.chests if c["flag"] == f"chest.{it['flag']:02x}" and tuple(c["at"]) in box]
+			for c in under:
+				a.chests.remove(c)
+				report["chests_under_events"].append(f"{c['id']} at {c['at']}: the interaction area's event {it['index']:#x} runs there instead")
 
 	# Hooks: a talk point per object (event npc.<area>.<n>) and per interaction area (spot.<area>.<n>), the
 	# names convert_events.py gives their events; the map variants' load hooks (map.variant.<area>).
