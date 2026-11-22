@@ -41,6 +41,7 @@ def main():
 	ap.add_argument("--compare-only", action="store_true")
 	ap.add_argument("--snap", help="the snapshot directory to play (default: OUT/snap)")
 	ap.add_argument("--no-report", action="store_true")
+	ap.add_argument("--classic", action="store_true", help="the remake's scripted keys through the sample's classic field input (default: as a pressed key, `fieldinput realtime`)")
 	args = ap.parse_args()
 	out = Path(args.out).resolve()
 	snap = Path(args.snap) if args.snap else out / "snap"
@@ -52,7 +53,7 @@ def main():
 			if not (args.skip_orig and (out / "runs" / name / "orig.json").exists()):
 				# the core is one per process
 				subprocess.run([sys.executable, "-I", str(HERE / "orig.py"), name, "--out", str(out / "runs")], check=True)
-			remake.play(name, out / "runs", snap, args.window)
+			remake.play(name, out / "runs", snap, args.window, classic=args.classic)
 		cmp = compare.Compare(name, out / "runs")
 		found = cmp.run()
 		print(f"{name}: {len(found)} differences")

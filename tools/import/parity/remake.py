@@ -37,6 +37,7 @@ KEYS = {"U": "Up", "D": "Down", "L": "Left", "R": "Right", "A": "M", "B": "X", "
 DIRS = {"U": "Up", "D": "Down", "L": "Left", "R": "Right"}
 TRACE = ["leader", "leaderpos", "pagetext", "dialoguepage", "reveal", "speaker", "lineportrait", "windows", "music", "party",
 	"panels", "pictures", "dialogue", "camera", "walk", "battlephase", "battlemenu", "shown", "battlelog", "selected", "tab"]
+ALL_PROBES = list(TRACE)
 SCREENS = {"Title": "title", "Battle": "battle", "Field": "field"}
 PARTY_IDS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "raja", "kyra", "seth"]
 
@@ -48,14 +49,16 @@ def frames(n) -> int:
 class Build:
 	"""The sample script for one pass, and what each marker stands for."""
 
-	def __init__(self, sc: scenario.Scenario, orig: dict | None, learned: dict | None, areas: Path, enc: dict | None = None):
+	def __init__(self, sc: scenario.Scenario, orig: dict | None, learned: dict | None, areas: Path, enc: dict | None = None, classic: bool = False):
 		self.sc, self.orig, self.learned, self.areas, self.enc = sc, orig, learned, areas, enc or {}
 		self.enc_loops = {}
-		self.lines = list(sc.setup)
+		# Scripted keys go the way a key pressed in the window does, so a walk starts on the press as it does for a
+		# player; the script player's own default is the classic path, kept for `input: classic` and --classic.
+		self.lines = ([] if classic or sc.classic else ["fieldinput realtime"]) + list(sc.setup)
 		self.loops = {}         # loop id -> iterations written
 		self.shots = []
 		self.n = 0
-		self.lines.append("trace " + ",".join(TRACE))
+		self.lines.append("trace " + ",".join(self.probes()))
 		self.lines += ["audio mark", "wait 2"]
 		for step in sc.steps:
 			if step.side in ("both", "remake"):
@@ -63,6 +66,9 @@ class Build:
 				self.step(step)
 		self.marker("end")
 		self.lines += ["trace off", "wait 2"]
+
+	def probes(self):
+		return TRACE
 
 	def marker(self, name):
 		self.lines.append(f"expect statehas language @@{name}")
@@ -253,7 +259,7 @@ def parse(log_text: str, tracks: dict[str, str]):
 			m = TRACE_RE.match(body[7:])
 			if not m:
 				continue
-			s = m.groupdict()
+			s = dict.fromkeys(ALL_PROBES, "-") | m.groupdict()
 			state = s
 			at_marker = None
 			if s["leader"] != "-":
@@ -371,7 +377,29 @@ def status(lines: list[str]):
 	return out
 
 
-def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
+def supported(snap: Path):
+	"""Newer samples list their script verbs and probes (`--capabilities`) and refuse the rest: trace only what is listed."""
+	global TRACE, TRACE_RE
+	dll = snap / "bin/Psiv.Sample.dll"
+	if "--capabilities".encode("utf-16-le") not in dll.read_bytes():
+		return
+	env = dict(os.environ, PATH=f"{Path.home() / '.dotnet'}:{os.environ['PATH']}", DOTNET_ROOT=str(Path.home() / ".dotnet"))
+	try:
+		listed = subprocess.run(["dotnet", str(dll), "--capabilities"], capture_output=True, text=True, env=env, timeout=60).stdout
+	except subprocess.TimeoutExpired:
+		return
+	words = set(re.findall(r"[A-Za-z_][\w.]*", listed))
+	if len(words) < 20:
+		return
+	dropped = [k for k in TRACE if k not in words]
+	if dropped:
+		print(f"  this sample does not list the probes {', '.join(dropped)}: not traced", file=sys.stderr)
+		TRACE = [k for k in TRACE if k in words]
+		TRACE_RE = re.compile(r"^" + "  ".join(f"{k}=(?P<{k}>.*?)" for k in TRACE) + r"$", re.S)
+
+
+def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, classic: bool = False):
+	supported(snap)
 	sc = scenario.load(name)
 	out = out / sc.name
 	(out / "shots/pages").mkdir(parents=True, exist_ok=True)
@@ -387,7 +415,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 			old.unlink()
 	enc, events, markers, shots = {}, [], {"end": 0}, {}
 	for _ in range(0 if reparse else 6):
-		first = Build(sc, orig, None, areas, enc)
+		first = Build(sc, orig, None, areas, enc, classic)
 		(out / "pass1.txt").write_text("\n".join(first.lines) + "\n")
 		run_sample(snap, out / "pass1.txt", out / "pass1.log", out / "saves", sc.seed, cost(first.lines) + 50, False, out, sc.dev)
 		events, markers, shots, *_ = parse((out / "pass1.log").read_text(errors="replace"), tracks)
@@ -422,7 +450,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False):
 
 	# pass 2: the presses that happened, and nothing else that waits on the game except walks
 	if not reparse:
-		final = Build(sc, orig, learned, areas, enc)
+		final = Build(sc, orig, learned, areas, enc, classic)
 		(out / "remake.txt").write_text("\n".join(final.lines) + "\n")
 		run_sample(snap, out / "remake.txt", out / "remake.log", out / "saves", sc.seed, cost(final.lines) + 50, False, out, sc.dev)
 	if window:
@@ -472,9 +500,10 @@ def main():
 	ap.add_argument("--out", default=str(ROOT / "source-material/import/parity/runs"))
 	ap.add_argument("--snap", default=str(ROOT / "source-material/import/parity/snap"))
 	ap.add_argument("--window", action="store_true", help="play the final script in a window as well, for the screenshots")
+	ap.add_argument("--classic", action="store_true", help="scripted keys through the sample's classic field input")
 	ap.add_argument("--reparse", action="store_true", help="read the last run's remake.log again (and with --window, only play the window pass)")
 	args = ap.parse_args()
-	play(args.scenario, Path(args.out), Path(args.snap), args.window, args.reparse)
+	play(args.scenario, Path(args.out), Path(args.snap), args.window, args.reparse, args.classic)
 
 
 if __name__ == "__main__":

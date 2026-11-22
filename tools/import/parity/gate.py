@@ -1,7 +1,7 @@
 """The parity gate: every scenario against one build, results by difference id, a ratchet against a baseline.
 
     ~/tools/venv/bin/python -I tools/import/parity/gate.py [SCENARIO ...] [--build DIR] [--data DIR] [--assets DIR] [--label NAME]
-        [--window] [--jobs N] [--accept] [--baseline FILE] [--out DIR]
+        [--window] [--classic] [--jobs N] [--accept] [--baseline FILE] [--out DIR]
 
 `--build` is a worktree (its bindings/monogame/Psiv.Sample/bin/Debug/net10.0 is taken) or a directory that holds
 Psiv.Sample.dll; default this tree. Build it first: `make -C bindings build/libpsiv_session.dylib && dotnet build
@@ -60,9 +60,10 @@ def snapshot(build: Path, data: Path, assets: Path, snap: Path) -> dict:
 		"data": str(data), "data_written": time.strftime("%Y-%m-%d %H:%M", time.localtime((data / "game.json").stat().st_mtime))}
 
 
-def play(name: str, base: Path, window: bool, compare_only: bool = False) -> tuple[str, int, str]:
+def play(name: str, base: Path, window: bool, compare_only: bool = False, classic: bool = False) -> tuple[str, int, str]:
 	cmd = [sys.executable, "-I", str(HERE / "run.py"), name, "--out", str(base), "--snap", str(base / "snap"), "--no-report"]
 	cmd += ["--compare-only"] if compare_only else ["--window"] if window else []
+	cmd += ["--classic"] if classic else []
 	done = subprocess.run(cmd, capture_output=True, text=True)
 	(base / "runs").mkdir(parents=True, exist_ok=True)
 	(base / "runs" / f"{name}.gate.log").write_text(done.stdout + done.stderr)
@@ -82,11 +83,12 @@ def main():
 	ap.add_argument("--jobs", type=int, default=4)
 	ap.add_argument("--accept", action="store_true", help="write this run as the label's baseline")
 	ap.add_argument("--keep-snapshot", action="store_true", help="play the label's snapshot as it is")
+	ap.add_argument("--classic", action="store_true", help="scripted keys through the sample's classic field input (its own baseline line)")
 	ap.add_argument("--compare-only", action="store_true", help="play nothing: compare the label's last runs again (after a change to the checks)")
 	args = ap.parse_args()
 	out, build = Path(args.out).resolve(), Path(args.build).resolve()
 	label = args.label or (build.name if build != ROOT else "import")
-	line = label + ("+window" if args.window else "")       # checkpoints read pixels with screenshots and probes without: two baselines
+	line = label + ("+window" if args.window else "") + ("+classic" if args.classic else "")       # checkpoints read pixels with screenshots and probes without: two baselines
 	base = out / "builds" / label
 	if args.keep_snapshot and (base / "snap/build.json").exists():
 		info = json.loads((base / "snap/build.json").read_text())
@@ -96,7 +98,7 @@ def main():
 	names = args.scenarios or sorted(p.stem for p in (HERE / "scenarios").glob("*.txt"))
 	started = time.time()
 	with ThreadPoolExecutor(max_workers=2 if args.window else args.jobs) as pool:
-		played = list(pool.map(lambda n: play(n, base, args.window, args.compare_only), names))
+		played = list(pool.map(lambda n: play(n, base, args.window, args.compare_only, args.classic), names))
 	scenarios, checks = {}, {}
 	for name, rc, _ in played:
 		path = base / "runs" / name / "checks.json"

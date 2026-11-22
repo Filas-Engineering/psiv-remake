@@ -9,6 +9,8 @@ A scenario file (tools/import/parity/scenarios/NAME.txt):
     ignore: CHECK ...          checks not reported for this scenario (say why in a comment: a start the two runs do not share)
     dev: on                    the remake runs with the developer tools, for `dev` lines in its setup (a warp, encounters off);
                                such a game is marked and shows the DEV badge, which the screenshot check masks
+    input: classic             the remake's scripted keys take the sample's classic field input (a step starts some 14 frames after
+                               the press); without it they go the way a key pressed in the window does (`fieldinput realtime`)
     setup:                     sample script lines that bring the remake to the same point, to `end` (not compared)
         press Enter
     end
@@ -63,6 +65,7 @@ class Scenario:
 	seed: int = 7
 	ignore: list[str] = field(default_factory=list)
 	dev: bool = False
+	classic: bool = False
 
 
 def load(name: str) -> Scenario:
@@ -87,6 +90,8 @@ def load(name: str) -> Scenario:
 			sc.resume = line[7:].strip()
 		elif line.startswith("ignore:"):
 			sc.ignore += line[7:].split()
+		elif line.startswith("input:"):
+			sc.classic = line[6:].strip() == "classic"
 		elif line.startswith("dev:"):
 			sc.dev = line[4:].strip() == "on"
 		elif line.startswith("seed:"):
