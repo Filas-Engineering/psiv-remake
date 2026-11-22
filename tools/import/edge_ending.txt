@@ -1234,11 +1234,7 @@ item trimate hahn
 close
 status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
-dev level chaz 52  # SCAFFOLD: balance
-dev level rika 55  # SCAFFOLD: balance
-dev level rune 47  # SCAFFOLD: balance
-dev level wren 47  # SCAFFOLD: balance
-dev level hahn 50  # SCAFFOLD: balance
+dev rest  # SCAFFOLD: balance
 # Barrier, Deban, Chaz's Crosscut, Rune's Efess and Hahn's Nawat first; while the first two forms last, Flare,
 # Double Slash, Chaz's attacks, Efess and Nawat, with a Star Dew and Rever, or Wren's Recover and Gisar, every other
 # round; then Megid, Flare, Double Slash, Efess and Nawat, with Nasar, Rever, Nares and Barrier and Deban again (the
