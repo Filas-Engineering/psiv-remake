@@ -726,9 +726,10 @@ UI_WORDS = {
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
-	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD); the sample has no discard.
+	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD).
 	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
 	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
+	"ui.items.action.discard": ("WinTiles_ItemAction", 2, "{}"),
 	"ui.menu.tab.techniques": ("WinTiles_MainOptions", 1, "{}"),
 	"ui.menu.tab.skills": ("WinTiles_MainOptions", 2, "{}"),
 	"ui.menu.tab.state": ("WinTiles_MainOptions", 4, "{}"),
@@ -936,6 +937,13 @@ def ui_words(disasm, rom=None, charset=None):
 			words[key] = template.format(found[index].strip(" :"))
 	if "ui.inn.offer" in words:
 		words["ui.inn.cost"] = words["ui.inn.offer"]
+	# DSCD's lines (the item's name, then the code's string after it on the next line): the question, the outcome and
+	# the refusal, in the sample's parameters (the name `{0}` of the question and refusal, `{1}` of the notice).
+	for key, label, name in (("ui.items.discard_confirm", "loc_2AA132", "{0}"), ("game.discarded", "loc_2AA14C", "{1}"),
+			("game.refuse.not_discardable", "loc_2AA162", "{0}")):
+		parts = [p.strip() for p in strings.get(label, [])]
+		if parts:
+			words[key] = name + (" " + parts[0] + "\n" + parts[1] if len(parts) > 1 else "\n" + parts[0])
 	# The sample's shop kind word is the welcome's `{0}`: the store words the cartridge's welcome prints.
 	for kind in ("weapon", "armor", "tool"):
 		if f"ui.shop.store.{kind}" in words:
@@ -951,11 +959,10 @@ def ui_words(disasm, rom=None, charset=None):
 
 # The game's own notices where the cartridge has the words: a chest's money (the chest window prints the amount
 # before loc_2AAACA's "00 meseta procured!", Found_Item being hundreds) and the inn's price and refusal.
-# Discarding as the item window's Discard puts it (Win_ItemActionDiscard and Win_ItemActionCannotDiscard).
-GAME_WORDS = {"game.found_money": "{0} meseta procured!", "game.discarded": "Discarded {0} {1}.",
+# Discarding as the item window's Discard puts it; its outcome and refusal are the cartridge's (ui_words, DSCD).
+GAME_WORDS = {"game.found_money": "{0} meseta procured!",
 	"game.refuse.discard_menu_only": "Items are discarded from the menu.", "game.refuse.discard_one": "Discard at least one.",
-	"game.refuse.discard_not_held": "You do not have that many {0}. Equipped items cannot be discarded.",
-	"game.refuse.not_discardable": "{0} cannot be discarded."}
+	"game.refuse.discard_not_held": "You do not have that many {0}. Equipped items cannot be discarded."}
 GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui.inn.no_money"}
 
 # Messages RunText2 writes straight into plane A, one line each, shown together: each group becomes its first message's
@@ -1247,6 +1254,7 @@ def main():
 	table = {k: v for k, v in base.items() if k.startswith("game.")}
 	table.update(GAME_WORDS)
 	table.update({k: words[w] for k, w in GAME_KEEPER_WORDS.items() if w in words})
+	table.update({k: v for k, v in words.items() if k.startswith("game.")})
 	credits = None
 	if args.disasm:
 		credit_keys, credit_entries = staff_roll(args.disasm)
