@@ -23,7 +23,7 @@ python3 -I tools/import/convert_events.py \
 
 | Output | What |
 |---|---|
-| `events/*.ev` | The scripts: `msg_tNN.ev` and `talk_tNN.ev` (one per dialogue tree), `handlers.ev`, `cutscenes.ev`, `run_events.ev`, `fragments.ev`, `npcs.ev`, `spots.ev`, `party_talk.ev`, `music_rules.ev` (see [Music rules](#music-rules)) |
+| `events/*.ev` | The scripts: `msg_tNN.ev` and `talk_tNN.ev` (one per dialogue tree), `handlers.ev`, `cutscenes.ev`, `run_events.ev`, `fragments.ev`, `npcs.ev`, `spots.ev`, `party_talk.ev`, the area music rules in `game.json` (see [Music rules](#music-rules)) |
 | `game_events.json` | `events` (paths for `game.json`, as `events/import/<file>.ev`), `flags`, `actors`, `audio` (for `presentation.audio`), `portraits` (for `presentation.portraits`: the shop window's keepers, `ShopPortrGroup_Innkeepers` and `ShopPortrGroup_Shopkeepers`, which no line names), `music` (for `presentation.music`: each event battle's track from `EventBattleMusicData`, by `boss_NN`, and Cybernetic Carnival for every vehicle encounter), `vehicles` (field rules for the vehicles the scripts give), `blank_area` (the black scenes' area, see [Black scenes](#black-scenes)) |
 | `hooks.json` | `run_hooks`: per area, the hooks that start the run-event triggers, the music rules and, in the start area, the new game's opening (see [Run-event triggers](#run-event-triggers)). `hooks`: interact hooks per area that start the NPC and interaction events, a proposal the maps import replaces with its own (same ids). `not_placed`: the ones with no valid cell. `markers_needed`: markers the warps need. `run_events`: for each run-event trigger, the events it starts and the areas that poll it. `exit_sounds`: per area, the exits that play the stairs sound (see [Exit sounds](#exit-sounds)). `pictures_needed`: the panels the handlers draw from code that no text tag names, so the asset import has no picture for them. `music_waiting`: the music rules that wait for the engine |
 | `entries.txt` | Events that no event calls, for `event_cli lint --entries` |
@@ -173,7 +173,7 @@ The original shows some lines over cleared planes: a black screen with the dialo
 
 ## Music rules
 
-`AdjustMusicIDs` picks a map's track by the story when the map loads. Each rule is a load hook (`run_hooks`) in the areas of its maps that runs a `mus.*` event with `music area`:
+`AdjustMusicIDs` picks a map's track by the story when the map loads. Each rule is an entry of `game.json` `presentation.music.areas` for the areas of its maps (a plain track, or `{flag, track}` entries in order; a rule that ends at a flag gives the area's own track back first):
 
 | Maps | Flags | Track |
 |---|---|---|
@@ -182,7 +182,7 @@ The original shows some lines over cleared planes: a black screen with the dialo
 | Krup's inn | `story.zio`, until `story.after_alys_death2` | Pain |
 | Ladea Tower, the Air Castle | always | Dungeon Arrange 2 |
 
-A battle that starts aboard a vehicle plays Cybernetic Carnival (`FieldRoutine_Battle`): `presentation.music.encounters` names it for every vehicle encounter (`vehicle_encounters` of the maps import). Waiting for the engine's music by vehicle: Land Master while the party rides a vehicle (`Vehicle_Index`). When the engine's music by flag and by vehicle land, `MUSIC_BY_FLAG` and `MUSIC_WAITING` become those entries.
+A battle that starts aboard a vehicle plays Cybernetic Carnival (`FieldRoutine_Battle`): `presentation.music.vehicles` names it for each vehicle. Still waiting for the engine: Land Master in a field area while a vehicle is out (`AdjustMusicIDs`, INTEGRATION.md 68).
 
 ## Exit sounds
 
