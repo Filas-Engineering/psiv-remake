@@ -354,6 +354,14 @@ def main():
 	left = placeholder_left(FULL, battle_game)
 	if left:
 		fail(f"placeholder content left in {FULL}: {', '.join(left)}")
+	# Every game.* and ui.* key of the engine's own table, so a key a newer engine asks for never stops the start.
+	engine = {k: v for k, v in load(REPO / "game" / "data" / "text" / "en.json")["text"].items()
+		if k.startswith(("game.", "ui.")) and not k.startswith("ui.track.")}
+	table = load(FULL / "text" / "en.json")["text"]
+	missing = sorted(set(engine) - set(table))
+	if missing:
+		fail(f"engine text keys missing from {FULL / 'text' / 'en.json'}: {', '.join(missing)}")
+	print(f"engine text keys: {len(engine)}, {sum(table[k] == v for k, v in engine.items())} in the engine's wording")
 	config = load(FULL / "game.json")
 	print(f"wrote {FULL}: {len(config['areas'])} areas, {len(config['events'])} script files, {len(config['flags'])} flags, "
 		f"{len(config['actors'])} actors, {len(config['vehicles'])} vehicles, {added} run-event and new-game hooks, "
