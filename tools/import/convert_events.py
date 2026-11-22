@@ -40,6 +40,11 @@ ANSWER_FLAG = "ui.answered_yes"
 # Never set: a branch on a condition scripts cannot test stays in the script, behind this flag, so it reads
 # as "not taken" while its target code stays for a person to finish.
 UNKNOWN_FLAG = "import.unknown_condition"
+# Variables of the converter: the party's size counted for a slot test, and the map id the areas set on entry for
+# events that test the map they run on.
+PARTY_SIZE_VAR = "import.party_size"
+MAP_VAR = "import.map"
+MAP_ID_EVENTS = "map_ids.ev"
 
 # The vehicles the events give as items (ItemID_ name -> the battle import's vehicle id), and the world each one
 # runs on (TileCollLandRoverPtrs and the rest: the Land Rover and the Hydrofoil on Motavia, the Ice Digger on
@@ -540,6 +545,7 @@ class Names:
 		self.audio = set()
 		self.actors = set()
 		self.vehicles = set()
+		self.vars = set()
 		self.abilities = {}
 
 	def flag(self, prefix, value):
@@ -747,6 +753,7 @@ class Translator:
 		self.fragments = {}  # label -> (event name, tree)
 		self.queue = []
 		self.scripts = {}
+		self.map_tests = set()  # events that test the map they run on with MAP_VAR
 
 	def body(self, label):
 		start = self.asm.labels[label]
@@ -1125,6 +1132,22 @@ class Translator:
 			return
 		if op == "tst" and args and "Yes_No_Option" in args[0]:
 			st["cc"] = ("answer", ANSWER_FLAG)
+			return
+		slot = re.fullmatch(r"\(Current_Party_Slot_([2-5])\)(?:\.w)?", args[0]) if op == "tst" and args else None
+		if slot:
+			# An empty party slot holds $FF: the test is whether the party has fewer members than that slot's number.
+			st["cc"], st["cc_text"] = ("slot", int(slot.group(1))), ln.text
+			return
+		if op == "tst" and args and re.fullmatch(r"\(Vehicle_Index\)(?:\.w)?", args[0]):
+			st["cc"], st["cc_text"] = ("vehicle", None), ln.text
+			return
+		if op == "move" and len(args) == 2 and re.fullmatch(r"\(Field_Map_Index\)(?:\.w)?", args[0]) and re.fullmatch(r"d[0-7]", dest):
+			st["map_in"] = dest
+			regs.pop(dest, None)
+			st["cc"] = None
+			return
+		if op == "cmpi" and len(args) == 2 and args[1] == st.get("map_in") and args[0].startswith("#MapID_"):
+			st["cc"], st["cc_text"] = ("map", self.names.const.num(args[0].lstrip("#"))), ln.text
 			return
 		if op == "bset" and len(args) == 2 and "Routine_Exit_Flags" in args[1] and args[0] == "#3":
 			self.battle(sc, st)
@@ -1578,6 +1601,11 @@ class Translator:
 			elif ref in PRESENTATION:
 				self.present(sc, st, ref, regs)
 				done = True
+			elif ref == "FindCharacterSlot":
+				# d1 = the party slot of character d0, negative when the character is not in the party.
+				char = self.names.character(d0) if d0 is not None else None
+				st["cc"], st["cc_text"] = (("member", char) if char else None), f"FindCharacterSlot {d0}"
+				done = True
 			elif ref == "Event_GetCharacter":
 				# a4 = the party slot of character d0 (FindCharacterSlot); a character not in the party leaves a4 as it was.
 				char = self.names.character(d0) if d0 is not None else None
@@ -1651,6 +1679,36 @@ class Translator:
 				# GetItem clears d0 (Z set) when the inventory holds the item.
 				cond = f"item {item}" if op == "beq" else f"not item {item}"
 				self.stats["item tests"] += 1
+			elif cc and cc[0] == "member" and op in ("bmi", "bpl"):
+				cond = f"not party {cc[1]}" if op == "bmi" else f"party {cc[1]}"
+				self.stats["party tests"] += 1
+			elif cc and cc[0] == "slot" and op in ("bmi", "bpl"):
+				# The party's size, counted into a variable: the slot is empty (bmi) when fewer members are in it.
+				sc.add("block", [f"var {PARTY_SIZE_VAR} = 0"] + [line for c in CHARACTERS for line in (f"if party {c}", f"\tvar {PARTY_SIZE_VAR} += 1", "end")])
+				self.names.vars.add(PARTY_SIZE_VAR)
+				cond = f"{PARTY_SIZE_VAR} {'<' if op == 'bmi' else '>='} {cc[1]}"
+				self.stats["party size tests"] += 1
+			elif cc and cc[0] == "vehicle" and op in ("beq", "bne"):
+				# Vehicle_Index is 0 on foot and the vehicle's id aboard.
+				aboard = [f"aboard {v}" for v in VEHICLES.values()]
+				cond = " or ".join(aboard) if op == "bne" else " and ".join(f"not {t}" for t in aboard)
+				self.stats["vehicle tests"] += 1
+			elif cc and cc[0] == "map" and cc[1] is not None and op in ("beq", "bne"):
+				area = self.names.areas.by_map.get(cc[1])
+				if st["area"] and st["area"] != BLANK_AREA["id"]:
+					# The event runs in one known area: the test is decided here.
+					holds = (st["area"] == area) == (op == "beq")
+					self.stats["map tests decided by the event's area"] += 1
+					if not holds:
+						return
+					cond = None
+					op = "bra"
+				else:
+					# The map the party is on, as a variable each area that starts the event sets on entry.
+					self.map_tests.add(sc.name)
+					self.names.vars.add(MAP_VAR)
+					cond = f"{MAP_VAR} {'==' if op == 'beq' else '!='} {cc[1]}"
+					self.stats["map tests"] += 1
 			else:
 				why = st["cc_text"] or "an earlier instruction"
 				if cc and cc[0] == "item":
@@ -2815,6 +2873,36 @@ def main():
 		path.write_text(header + "\n".join(text), encoding="utf-8")
 		paths.append("events/import/field_objects.ev")
 
+	# Events that test the map they run on (Field_Map_Index): every area that starts them, or starts an event that
+	# calls them, sets MAP_VAR to its map id on entry.
+	callers = defaultdict(set)
+	for sc in tr.scripts.values():
+		for callee in sc.calls():
+			callers[callee].add(sc.name)
+	map_areas = set()
+	for name in tr.map_tests:
+		seen, todo = set(), [name]
+		while todo:
+			ev = todo.pop()
+			if ev in seen:
+				continue
+			seen.add(ev)
+			map_areas |= start_areas.get(ev, set())
+			todo += callers.get(ev, ())
+	text = []
+	for area in sorted(map_areas):
+		map_id = next((m for m, a in areas.by_map.items() if a == area), None)
+		if map_id is None:
+			continue
+		run_hooks[area].insert(0, {"id": "map_id", "trigger": "load", "event": f"map.id.{area}"})
+		text.append(f"event map.id.{area} unskippable\n\tvar {MAP_VAR} = {map_id}\nend\n")
+	if text:
+		header = ("# Converted from Phantasy Star IV (USA) by tools/import/convert_events.py. Do not edit; rerun the converter.\n"
+			f"# The map id ({MAP_VAR}) of each area whose events test the map they run on (Field_Map_Index).\n\n")
+		(args.out / "events" / MAP_ID_EVENTS).write_text(header + "\n".join(text), encoding="utf-8")
+		paths.append(f"events/import/{MAP_ID_EVENTS}")
+		stats["areas that set the map id"] = len(text)
+
 	area_music = music_rules(areas, names, const)
 	stats["areas with music by flag"] = len(area_music)
 	exit_sounds = stairs_exits(args.dump, args.rom, areas, asm, const) if args.rom and areas.extras else {}
@@ -2855,7 +2943,7 @@ def main():
 	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
 		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
-		"pictures": pictures,
+		"pictures": pictures, "vars": {v: 0 for v in sorted(names.vars)},
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
@@ -2967,6 +3055,7 @@ def build_scratch(args, fragment, hooks, run_hooks):
 		shutil.copyfile(ev, args.scratch / "events" / "import" / ev.name)
 	config["events"] += fragment["events"]
 	config["flags"] = sorted(set(config["flags"]) | set(fragment["flags"]))
+	config["vars"] = dict(config.get("vars", {}), **fragment["vars"])
 	config["actors"] = sorted(set(config["actors"]) | set(fragment["actors"]))
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | set(fragment["audio"]))
 	config["presentation"]["portraits"] = sorted(set(config["presentation"].get("portraits", [])) | set(fragment["portraits"]))
