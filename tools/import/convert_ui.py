@@ -291,25 +291,28 @@ class Builder:
 		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
 		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible="has_choice")
-		# convert_assets.py's story panels are whole-screen pictures with the panels at their cells: drawn at the
-		# origin under the windows, as the original's planes are.
-		picture = {"name": "picture", "visible": "picture >= 0", "x": 0, "y": 0, "w": "W", "h": "H", "frame": "none", "elements": [
-			{"type": "image", "name": "picture", "image": "picture", "w": "picture_w", "h": "picture_h"}]}
-		# The box always sits at the bottom (Dialogue.$1): `top` and the inn and the panels' room follow it.
-		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by)}
+		# convert_assets.py's story panels are whole-screen pictures, each clear but for its own cells: the stack of
+		# those up, bottom first, at the origin under the windows, as the original's planes are.
+		picture = {"name": "picture", "visible": "len(pictures) > 0", "x": 0, "y": 0, "w": "W", "h": "H", "frame": "none", "elements": [
+			{"type": "repeater", "items": "pictures", "dx": 0, "template": [
+				{"type": "image", "image": "picture", "w": "picture_w", "h": "picture_h"}]}]}
+		# The box always sits at the bottom (Dialogue.$1): `top` and the inn and the panels' room follow it. The panels
+		# stack (Panel_Create draws over those up, Panel_Destroy puts back what the last one covered).
+		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by), "picture_stack": 1}
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice]}
 
 	def dialogue_tags(self) -> dict:
-		# The text import's staging codes (TEXT.md). `{sound:N}` and `{sound_alt:N}` carry the ROM's sound number:
-		# the effects the audio import gives a cue for map to it (music numbers and the driver's stop commands have
-		# no cue: they are logged as problems). `{panel:N}` shows convert_assets.py's picture of the panels up then;
-		# the sample shows one picture at a time, so hiding the last panel takes the picture away. The palette,
-		# effect and music pause codes have no action.
+		# The text import's staging codes (TEXT.md). `{sound:N}` and `{sound_alt:N}` carry the ROM's sound number: a
+		# music number ($81 on) plays that track as the scene's music, the driver's Sound_StopMusic ($FB) and
+		# Sound_StopAll ($FE) stop it, its effect stops ($FC, $FD) do nothing here, and the effects the audio import
+		# gives a cue for play it. `{panel:N}` puts convert_assets.py's picture of panel N on the stack and
+		# `{panel_hide:N}` takes it off. The palette, effect and music pause codes have no action.
+		sound = {"action": "cue", "values": self.sound_values["cues"], "cases": self.sound_cases()}
 		return {
-			"sound": {"action": "cue", "values": self.sound_values},
-			"sound_alt": {"action": "cue", "values": self.sound_values},
+			"sound": sound,
+			"sound_alt": sound,
 			"panel": {"action": "picture", "values": self.panel_values},
-			"panel_hide": {"action": "picture_clear"},
+			"panel_hide": {"action": "picture_hide", "values": self.panel_values},
 			"panel_clear": {"action": "picture_clear"},
 			"panels_clear": {"action": "picture_clear"},
 			"portrait_off": {"action": "portrait_off"},
@@ -320,6 +323,18 @@ class Builder:
 			"music": {"action": "music"},
 			"music_stop": {"action": "music_stop"},
 		}
+
+	def sound_cases(self) -> list[dict]:
+		cases = []
+		music = sorted((int(n), track) for n, track in self.sound_values["music"].items())
+		for n, track in music:
+			if cases and cases[-1]["to"] == n - 1:
+				cases[-1]["to"] = n
+				cases[-1]["ids"].append(track)
+			else:
+				cases.append({"from": n, "to": n, "action": "music", "ids": [track]})
+		return cases + [{"value": "251", "action": "music_stop"}, {"value": "252", "action": "log"},
+			{"value": "253", "action": "log"}, {"value": "254", "action": "music_stop"}]
 
 	def place_name_window(self) -> dict:
 		"""PlaceName.$0-$8: a 3-cell-tall window at y 56 as wide as the name and a cell each side, centered by whole
@@ -1021,14 +1036,16 @@ class Builder:
 		return {"version": 1, "params": params, "statuses": statuses, "windows": windows}
 
 
-def sound_values(audio: Path) -> dict[str, str]:
-	"""The ROM's sound numbers ({sound:N}) to the cue ids the audio import gives a file: the effects the game data
-	plays (catalog.json's rom_id, assets.json's cue entries)."""
+def sound_values(audio: Path) -> dict[str, dict[str, str]]:
+	"""The ROM's sound numbers ({sound:N}) to the ids the audio import gives a file (catalog.json's rom_id): `cues`
+	the effects the game data plays (assets.json's cue entries), `music` the tracks (its music entries)."""
 	if not (audio / "catalog.json").exists():
-		return {}
-	cues = {e["id"] for e in json.loads((audio / "assets.json").read_text())["audio"] if e["kind"] == "cue"}
-	sounds = json.loads((audio / "catalog.json").read_text())["sounds"].values()
-	return {str(v["rom_id"]): v["id"] for v in sorted(sounds, key=lambda v: v["rom_id"]) if v["id"] in cues}
+		return {"cues": {}, "music": {}}
+	entries = json.loads((audio / "assets.json").read_text())["audio"]
+	sounds = sorted(json.loads((audio / "catalog.json").read_text())["sounds"].values(), key=lambda v: v["rom_id"])
+	ids = {kind: {e["id"] for e in entries if e["kind"] == kind} for kind in ("cue", "music")}
+	return {"cues": {str(v["rom_id"]): v["id"] for v in sounds if v["id"] in ids["cue"]},
+		"music": {str(v["rom_id"]): v["id"] for v in sounds if v["id"] in ids["music"]}}
 
 
 def main() -> int:
@@ -1093,7 +1110,7 @@ def main() -> int:
 	for name, data in files.items():
 		(out / f"{name}.json").write_text(json.dumps(data, indent="\t", ensure_ascii=False) + "\n")
 	print(f"convert_ui: {len(files) - 1} screen files and styles.json in {out} at {320 * args.scale}x{224 * args.scale}, "
-		f"{len(panel_values)} panel and {len(b.sound_values)} sound values")
+		f"{len(panel_values)} panel, {len(b.sound_values['cues'])} sound and {len(b.sound_values['music'])} music values")
 	return 0
 
 
