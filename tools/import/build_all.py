@@ -74,8 +74,9 @@ GAME_RULES = {
 	# MapTransTile_MapChange: a door takes the leader only on a step from a cell that is no door (R161); the maps
 	# import marks the edge exits `always`.
 	"exit_fires": "from_floor",
-	# Map_Start_Char_Align: the members stand a cell behind the leader after a door (R164).
-	"followers_arrive": "behind",
+	# Map_Start_Char_Align (byte 9 of each transition record) puts the members on the leader's cell after most exits
+	# and behind it after north-facing doors; one rule for all is `stacked`, the rule of most (INTEGRATION.md, 71).
+	"followers_arrive": "stacked",
 	# loc_5797E: Demi and Wren regain 1 HP a step; a fallen one keeps its death bit.
 	"machine_step_heal": 1,
 	"machine_step_heal_fallen": "off",
