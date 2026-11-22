@@ -8,7 +8,7 @@
 #
 # Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
 # X-Burst while their uses last, then core's automatic choice for the vehicle.
-set auto -
+autobattle on
 # Zelan's ship to the Dezolis spaceport, its recovery floor, and the Ice Digger to Reshel.
 walk 30 50
 face north

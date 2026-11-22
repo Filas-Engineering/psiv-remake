@@ -563,7 +563,7 @@ macro step df2 3 rune ability gifoi e0
 macro step df2 3 rune ability nawat e0
 macro step df2 4 chaz ability githu e0
 close
-set auto kuran
+autobattle on kuran
 walk 30 20
 face north
 talk
@@ -625,13 +625,13 @@ tech raja gires rune
 tech raja gires raja
 close
 status
-autobattle random
+autobattle random kuran
 walk 25 14
 macro df
 round
 fight df2
+autobattle on kuran
 autobattle on
-set auto -
 menu
 macro delete kuran
 macro delete df

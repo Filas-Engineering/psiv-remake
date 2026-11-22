@@ -15,22 +15,24 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 ## Chapters
 
-| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors |
-|---|---|---|---|---|---|
-| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 |
-| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 |
-| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 |
-| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 |
-| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 |
-| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 |
-| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 |
-| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 |
-| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 |
-| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 |
+| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros |
+|---|---|---|---|---|---|---|
+| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 |
+| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 |
+| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 |
+| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 |
+| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 |
+| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 |
+| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 |
+| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 |
+| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 |
+| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 |
 
 Before: the branch's converters before the rules push, on the scaffold runner (`dev vehicle_wins`, `dev party add`), seeds 1 to 16 (the older table, on an earlier build, had 16, 16, 16, 16, 16, 14, 10, 8, 8 and 5). Rules push: the converters on the rules push and `origin/main`'s `game_cli`, with the scripts tuned to the easier numbers. Retuned: the same data with the scripts played like the original asks for now (no scaffold): the battle drops sold for ceramic mail at Aiedo, rounds of battles in Ladea's first hall (Rune reaches Rever), the Dezolis spaceport's snowfield, Garuberk Tower's first hall and the island cave; towers climbed with attacks (an auto macro) so techniques and skills are left for the boss; Moon Dews, Dimates and status cures carried and used between walks; boss macros on each boss's weakness (Githu and Giwat on Gy-Laguiah, Githu and Gifoi on Zio, St. Fire and Githu on Dark Force, Nathu, Nafoi and Efess on Lashiec, Telele, Nathu and Nawat on the second Dark Force, Nathu and Nawat on the third). Where seeds stop now: Kuran's Dark Force (3, close fights), Garuberk Tower and the second Dark Force (5), Lashiec (3), the third Dark Force (2), Sa-Lews in the Courage Tower (2), the Bio-plant (1) and the Nurvus Zio (1).
 
 Shut doors: the integrated converters with the doors shut as the original keeps them (`build_all.py` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1`, `origin/main` a0656b0's `game_cli`). The scripts talk to each sliding door (the elevators of the Bio-plant, the Climate Center, Kuran, Nurvus, Garuberk Tower) and walk one cell on to its exit; they walk the extra cell into Zema's four doors, which open with `story.igglanova_zema`, and skip Zema's inn on the way to Molcum, locked until then. Meese's shop with Moon Dews stays closed until the second Dark Force, so `kyra_df2.txt` buys none. Every seed that beats the second Dark Force stops at the Gumbious crater: after `story.dark_force2` all eight of its door cells close on Dezolis and the middle of the door is plain floor, so the crater cannot be entered (converter request below). Where the others stop: Garuberk Tower's climb (5) and its second Dark Force (3), the Air Castle's halls (2) and Lashiec (2), Kuran's Dark Force (1), the Bio-plant (1).
+
+Named macros: `origin/main` 7d5abd3 (an auto macro named on `autobattle on|random NAME` is kept every round, each step falling back to core's choice, a fallen member's included; saves with vehicle steps load) and the Gumbious entrance fixed (c63c8f4). Every `set auto NAME` became `autobattle on NAME` and every unnamed `autobattle on|random` while a macro is active names it, so the climbs keep their macro for the whole battle. Before, the save's own auto macro stopped when a member fell and core's choice (techniques, heals) finished that battle; that rescue is gone, and the attack-only climb macros (the Air Castle's inner castle, Garuberk Tower, Nurvus) now lose whole battles: seeds stop at the inner castle's Spectors and Frostsabers (5), Garuberk Tower's climb (4), Lashiec (3), the third Dark Force (1), the second Dark Force (1), Nurvus (1) and the Bio-plant (1). Tried and dropped: core's choice on the climbs (every seed then reaches the bosses with too few technique points: 8 of 8 lose to the second Dark Force), Kyra's Medice and Rika's Gires in the climb macros (the bosses then lack them), a macro naming only some members (the others attack).
 
 Levels after the retune: 16 to 17 at Gy-Laguiah (Rune 20 to 21 after Ladea's first hall), 19 to 22 at the Nurvus Zio, 25 to 30 at Kuran's Dark Force, 33 to 38 at Lashiec, 37 to 41 at the second Dark Force, 43 to 47 at the third, 44 to 52 at Sa-Lews.
 
@@ -83,7 +85,7 @@ Earlier rounds: the vehicles' battles and their physical property; the ROM's nor
 * 66: `walk X Y` around wanderers and with solid actors (the walking townspeople are off for the chapter runs).
 * 65: an enemy's strength byte apart from its attack word.
 * 55: doors that shrink on the world map (`closed_tile` not adopted yet).
-* Found with the shut doors (`convert_maps.py`): the Gumbious entrance on Dezolis is a ring of eight exit cells around floor, and with `story.dark_force2` every one of them closes (`block_flag`), so after the second Dark Force the crater, and `AdjustGumbiousMap`'s way to B2, cannot be reached; the middle cells the shrunken door keeps need exits (or the ring's inner cells stay open).
-* Found by the retune (engine): a save holding a macro with a vehicle step (`aboard`, `ice_digger ability vehicle_n_spher`) does not load (`bad step in macro 'aboard'`), so every save after `dezolis_kyra.txt` is unreadable (a hotfix is on its way upstream).
-* Found by the retune (engine): an auto macro stops for the rest of the battle when a member falls or a step cannot be paid, and core's policy then spends the techniques and skill uses the climb was saving for the boss; a per-step fallback like `fight`'s (`MacroFallback::Automatic`) would keep the plan (on its way upstream; the scripts' `set auto` macros will then be the real fallback).
+* ~~Found with the shut doors~~ (fixed in c63c8f4): the Gumbious entrance on Dezolis is a ring of eight exit cells around floor, and with `story.dark_force2` every one of them closes (`block_flag`), so after the second Dark Force the crater, and `AdjustGumbiousMap`'s way to B2, cannot be reached; the middle cells the shrunken door keeps need exits (or the ring's inner cells stay open).
+* ~~Found by the retune (engine): a save holding a macro with a vehicle step does not load~~: fixed in 7d5abd3.
+* Found by the retune (engine): a named auto macro now keeps every step every round (7d5abd3). The plan a player of the original follows on a climb is attacks until the battle turns, then techniques and heals; a named macro with a switch to core's choice once a member falls (the save's auto macro's own stop rule, kept on the named path) or core's choice for members the macro does not name would let the climbs keep both the boss's resources and the party alive.
 * Found by the retune (to check against the original): Demi's Medic Pw has a `revive` effect on `all_allies`, which reaches only living members, so it never revives; a Rever whose default target is a fallen android turns to a living member and is lost ("has no target").

@@ -100,7 +100,7 @@ macro step air 0 chaz ability githu
 macro step air 1 rune ability gigra
 macro step air 2 kyra ability gra
 close
-set auto air
+autobattle on air
 status
 walk 63 37
 walk 31 28
@@ -1467,7 +1467,7 @@ macro step xe2 3 rune ability nafoi e0
 macro step xe2 4 kyra ability medice
 close
 status
-set auto -
+autobattle on
 walk 64 53
 menu
 tech rune rever chaz
@@ -1517,7 +1517,7 @@ walk 63 37
 walk 31 28
 walk 48 39
 walk 31 29
-set auto inner
+autobattle on inner
 walk 31 22
 menu
 tech rune rever chaz
@@ -1827,7 +1827,7 @@ item monomate kyra
 tech wren recover_2 wren
 close
 # The fake chest's Spector, then Lashiec: Barrier, Deban, Efess and Nafoi first, then Flare, Nathu, Nafoi and Gisar.
-set auto -
+autobattle on
 menu
 macro delete inner
 macro create lash1
@@ -1995,7 +1995,7 @@ walk 31 40
 walk 28 50
 walk 184 14
 walk 186 7
-set auto tower
+autobattle on tower
 status
 walk 34 20
 face north
@@ -2212,7 +2212,7 @@ macro step df2b 4 chaz ability githu e0
 macro step df2b 4 chaz ability nathu e0
 close
 status
-set auto -
+autobattle on
 autobattle random
 walk 33 16
 macro df2a

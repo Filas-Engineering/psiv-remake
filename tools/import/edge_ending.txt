@@ -1173,7 +1173,7 @@ macro step pdend 1 rika item moon_dew
 macro step pdend 2 chaz ability megid
 macro step pdend 3 rune ability rever
 macro step pdend 4 hahn ability nawat e0
-set auto edge
+autobattle on edge
 close
 # The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Monomates and Wren's Recover between them.
 walk 30 13
@@ -1268,7 +1268,7 @@ item trimate hahn
 close
 status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
-autobattle random
+autobattle random edge
 walk 30 23
 macro pdopen
 round
@@ -1313,6 +1313,6 @@ round
 macro pdlast
 round
 fight pdend
-autobattle on
+autobattle on edge
 status
 quests

@@ -272,7 +272,7 @@ macro step ladea 2 gryz attack
 macro step ladea 3 demi attack
 macro step ladea 4 rune ability gra
 close
-set auto ladea
+autobattle on ladea
 walk 46 48
 walk 56 62
 walk 60 61
@@ -331,7 +331,7 @@ macro step gy 4 rune ability giwat e0
 macro step gy2 4 rune ability giwat e0
 close
 status
-set auto -
+autobattle on
 autobattle random
 walk 30 28
 macro gy
@@ -1069,7 +1069,7 @@ macro step nurvus 2 rune attack
 macro step nurvus 3 gryz attack
 macro step nurvus 4 demi attack
 close
-set auto nurvus
+autobattle on nurvus
 walk 31 27
 walk 44 19
 menu
@@ -1381,7 +1381,7 @@ macro step zio1 2 gryz ability war_cry
 macro step zio1 3 rune ability gifoi e0
 macro step zio1 4 chaz ability githu e0
 close
-set auto -
+autobattle on
 walk 30 34
 menu
 tech rune rever chaz

@@ -1697,7 +1697,7 @@ macro step cave 0 chaz attack
 macro step cave 1 rika attack
 macro step cave 2 rune ability gigra
 close
-set auto cave
+autobattle on cave
 walk 44 14
 walk 40 66
 walk 34 17
@@ -1711,6 +1711,7 @@ face north
 talk
 menu
 macro delete cave
+autobattle on
 macro create df3a
 macro step df3a 0 wren ability barrier_2
 macro step df3a 1 rika ability deban
@@ -1746,7 +1747,7 @@ item dimate rune
 item dimate rune
 tech wren recover_2 wren
 close
-set auto -
+autobattle on
 autobattle random
 walk 31 34
 macro df3a
