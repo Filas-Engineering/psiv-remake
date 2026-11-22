@@ -108,7 +108,7 @@ def main():
 		(base / "snap/build.json").write_text(json.dumps(info))
 	names = args.scenarios or sorted(p.stem for p in (HERE / "scenarios").glob("*.txt"))
 	started = time.time()
-	with ThreadPoolExecutor(max_workers=2 if args.window else args.jobs) as pool:
+	with ThreadPoolExecutor(max_workers=min(args.jobs, 4) if args.window else args.jobs) as pool:
 		played = list(pool.map(lambda n: play(n, base, args.window, args.compare_only, args.classic), names))
 	scenarios, checks = {}, {}
 	for name, rc, _ in played:

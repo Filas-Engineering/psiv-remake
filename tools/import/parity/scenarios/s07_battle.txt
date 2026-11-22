@@ -105,6 +105,9 @@ end
 mark basement
 o: autofight off
 goto 40 19
+clear 600 30
+goto 40 19
+wait 20
 mark south_room
 samebattle
 wait 120
