@@ -1773,6 +1773,21 @@ def main() -> int:
 				taken = {tuple(h["at"]) for h in a.hooks if "at" in h} | {tuple(c) for h in a.hooks for c in h.get(HOOK_CELLS, [])}
 				for k, c in enumerate(c for c in door["cells"] if c != tuple(hook["at"]) and c not in taken):
 					a.hooks.append({key: hook[key] for key in ("trigger", "event", "block_flag", "solid")} | {"id": f"{hook['id']}_door_{k}", "at": list(c)})
+		if a.name in GATE_GUARDS:
+			# FieldObj_NPCType6 (loc_49C18): until the flag, the gate's guards step in front of the leader, so the party
+			# never passes and they answer where they stand: a talk point of the nearer guard on each gate cell
+			# between them, which stands aside once the flag is set.
+			kind, flag = GATE_GUARDS[a.name]
+			guards = [n for n, o in enumerate(a.npcs) if o["object"] == kind]
+			if len(guards) == 2 and a.npcs[guards[0]]["at"][1] == a.npcs[guards[1]]["at"][1]:
+				(x0, y), (x1, _) = sorted(tuple(a.npcs[n]["at"]) for n in guards)
+				held = set(a.markers.values()) | {tuple(e["at"]) for e in a.exits}
+				if any((x, y) in held for x in range(x0 + 1, x1)):
+					y -= 1  # the party lands on the gate's row: the guards block the row inside it
+				for x in range(x0 + 1, x1):
+					n = guards[0] if x - x0 <= x1 - x else guards[1]
+					a.hooks.append({"id": f"guard_{x}_{y}", "trigger": "interact", "event": f"npc.{a.id}.{n}", "at": [x, y],
+						"block_flag": flags[flag], "solid": "while_active"})
 	events = list(door_events)
 	for base, target, cell, flag in redirects:
 		event = f"map.redirect.{base.id}"
@@ -1910,6 +1925,8 @@ STORY_DOORS = {
 	# MapDataMan_InnerSanctuaryB1Chars: the cave's door is drawn open from the Elsydeon cave's flag until the Elsydeon.
 	("inner_sanctuary_b1", "elsydeon_cave"): ("story.elsydeon_cave", "story.elsydeon"),
 }
+# Guards (FieldObj_NPCType6, object $4C) that keep the party in until a flag: area name to (object, flag).
+GATE_GUARDS = {"Piata": ("$4C", "EventFlag_PrincipalConfession")}
 # Interaction_EventIndexes entries that slide a door open in the loaded layout only (Event_ElevatorDoorOpening $13,
 # Event_GaruberkTwDoorOpening1 and 2): open until the map loads again.
 SLIDING_DOOR_EVENTS = {0x13, 3, 4}
