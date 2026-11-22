@@ -309,12 +309,12 @@ class Builder:
 		# stack (Panel_Create draws over those up, Panel_Destroy puts back what the last one covered).
 		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by), "picture_stack": 1}
 		# The text import starts the lines the original writes without a box with `{narration}` (the prologue's screens,
-		# the ending's last four as one): RunText2 (d4 = 1) writes each line whole, Event_GameStart (rev 1) a second
-		# after the landscape is up (VInt_PrepareLoop $3B: 60 frames), and keeps each screen up without a button for the
+		# the ending's last four as one): RunText2 (d4 = 1) writes each line whole, as soon as it comes up (the events
+		# put the landscape up and wait Event_GameStart's 60 frames first), and keeps each screen up without a button for the
 		# 20 frames of GameStart_FadeToWhite's loop and the 900 of VInt_PrepareLoop $383, then fades it out (the
 		# window's close). The window takes a fifth row so a four-line screen does not fill it (a full window waits for a
 		# press); the next screen starts it afresh. The events must not wait those 920 frames again after the line.
-		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": round(60 * 1000 / 60),
+		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": 0,
 			"narration_wait": "auto", "narration_hold_ms": round(920 * 1000 / 59.92)})
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, self.narration_window()]}
 
@@ -443,8 +443,8 @@ class Builder:
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		press = self.spec["screens"]["title"]["facts"]["title.press_start.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
-		options = [{"id": "continue", "when": "has_save"}, "new_game", {"id": "load", "when": "has_save"}, "sound_test", {"id": "erase", "when": "has_save"}]
-		return {"version": 1, "start": True, "options": options, "windows": [
+		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
+		return {"version": 1, "start": True, "params": {"continue": "choose"}, "options": options, "windows": [
 			self.title_art(),
 			{"name": "logo", "visible": "start && logo >= 0", "elements": [
 				{"type": "image", "image": "logo", "x": f"(W - logo_w) / 2", "y": self.n(logo[1] * 8), "w": "logo_w", "h": "logo_h"},
@@ -477,12 +477,11 @@ class Builder:
 	def menu(self) -> dict:
 		x, y, w, _ = self.rect("field_menu.main", "Menu.$0")
 		mx, my, mw, mh = self.rect("field_menu.main", "Menu.$1")
-		# Menu.$0's seven entries (ITEM, TECH, SKILL, EQUIP, STATE, TALK, MACRO) with STATE's ORDER (Menu.$C4) after
-		# STATE, then the system menu, which the original opens with Start (System.$0). TECH and SKILL read the battle
-		# commands' words, the cartridge's same ones. The sample's labels run to six letters: the window is two cells wider
-		# and as tall as the entries.
-		entries = [{"page": "items"}, {"page": "techniques", "label": "ui.battle.command.technique"}, {"page": "skills", "label": "ui.battle.command.skill"},
-			{"page": "equip"}, {"page": "status"}, {"page": "order"}, {"page": "party_talk"}, {"page": "macros"}, {"page": "system"}]
+		# Menu.$0's seven entries (ITEM, TECH, SKILL, EQUIP, STATE, TALK, MACRO), STATE's STATUS and ORDER under it
+		# (Menu.$C4, `menu_children`); the system menu opens with its own action (System.$0, Start in the original). The
+		# window is two cells wider for the sample's labels.
+		entries = [{"page": "items"}, {"page": "techniques"}, {"page": "skills"}, {"page": "equip"},
+			{"page": "status", "label": "ui.menu.tab.state", "children": [{"page": "status"}, {"page": "order"}]}, {"page": "party_talk"}, {"page": "macros"}]
 		return {"version": 1, "entries": entries, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", x, y, w + 16, 16 * len(entries) + 8, elements=[self.options("tabs", "tab", 8, 8)]),
@@ -527,11 +526,17 @@ class Builder:
 		x, y, w, h = self.rect("field_menu.items", "Menu.$7")
 		# The sample stacks an item's copies on one row ("CURE-PARAL x20"): Menu.$7 is four cells wider than the original's.
 		w += 32
-		return {"version": 1, "windows": [
+		# An item opens USE / LOOK (Menu.$2F; the original's DSCD has no session call); LOOK's description and a use's
+		# outcome show in the message window (Menu.$35), as the original's.
+		ax, ay, aw, _ = self.rect("field_menu.items", "Menu.$2F")
+		return {"version": 1, "params": {"actions": 1}, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
-				self.list_rows("items", "list", 8, 8, w - 16, 128, active="!picking")]),
-			self.message_window("description", "description", "item_count > 0 && description != ''"),
+				self.list_rows("items", "list", 8, 8, w - 16, 128, active="!picking && !acting")]),
+			self.window("actions", ax, ay, aw, "{16} * len(actions) + {16}", visible="acting", elements=[
+				self.list_rows("actions", "action_list", 8, 8, aw - 16, 32, active="acting && !looking")]),
+			self.message_window("look", "look_text", "looking"),
+			self.message_window("result", "result_text", "!looking && result_text != ''"),
 			self.who("targets", "members", "member_list", self.rect("field_menu.items", "Menu.$30"), "picking"),
 		]}
 
@@ -596,7 +601,7 @@ class Builder:
 				self.text("'TP:'", 112 - cx, 96 - cy), *self.hp_number("tp", 160 - cx, 96 - cy, 3), self.text("'/'", 160 - cx, 96 - cy),
 				*self.hp_number("max_tp", 192 - cx, 96 - cy, 3)]),
 			self.window("experience", xx, xy, xw, xh, visible=detail, elements=[
-				self.text("'EX:'", 8, 8), self.number("experience", 288 - xx, 8, 7),
+				self.text("'EX:'", 8, 8), self.number("total_experience", 288 - xx, 8, 7),
 				self.text("'NX:'", 8, 24), self.number("experience_next", 288 - xx, 24, 7)]),
 			self.window("stats", ax, ay, aw, ah, visible="view == 'stats'", elements=[stat_list(aw - 16, (ah - 8) // 16, 0, probe=False)]),
 			self.window("equipment", ex, ey, ew, eh, visible="view == 'stats'", elements=[stat_list(ew - 16, (eh - 8) // 16, 1)]),
@@ -671,6 +676,11 @@ class Builder:
 				{"type": "text", "key": key, "x": self.n(24), "y": self.n(8 + 16 * i), "size": self.size}]
 		return self.window("state", x, y, w, h, elements=rows)
 
+	def menu_children(self) -> dict:
+		"""STATE's STATUS / ORDER (Menu.$C4), the list under the tab before a page opens."""
+		x, y, w, h = self.rect("field_menu.status", "Menu.$C4")
+		return {"version": 1, "windows": [self.window("list", x, y, w, h, elements=[self.list_rows("children", "list", 8, 8, w - 16, h - 8)])]}
+
 	def menu_order(self) -> dict:
 		# Menu.$D2 lists the members not yet placed and Menu.$D6 beside it those placed, both as tall as the party; the
 		# sample's page is the one lineup list, its rows the names (the first of a swap marked), so $D6 stands empty as
@@ -687,7 +697,7 @@ class Builder:
 	def menu_abilities(self) -> dict:
 		"""TECH and SKILL: WHO? (Menu.$4D, Menu.$7C), then the list (Menu.$51 for techniques, four cells wider for the
 		sample's "12 TP"; Menu.$80 for skills, 144 wide; the sample's both-kinds page as the skills') with the TP cost or
-		the uses at the right, the ones not usable here dim (the original lists only those), and TO? (Menu.$61) for an
+		the uses at the right, only those usable here (`unusable` "hide", as the original lists them), and TO? (Menu.$61) for an
 		ally target."""
 		who = self.rect("field_menu.tech", "Menu.$4D")
 		_, _, tw, th = self.rect("field_menu.tech", "Menu.$51")
@@ -700,7 +710,7 @@ class Builder:
 		# In a row `kind` is the ability's own: the rows measure the window by `cw`.
 		listing["w"] = self.e("cw - {8}")
 		listing["row"][2]["max_width"] = self.e("cw - {56}")
-		return {"version": 1, "windows": [
+		return {"version": 1, "params": {"unusable": "hide"}, "windows": [
 			self.who("members", "members", "list", who, "view == 'members'"),
 			self.window("abilities", lx, ly, width, f"{{16}} * clamp(len(abilities), 1, {rows}) + {{16}}", visible="view == 'list' && len(abilities) > 0",
 				elements=[listing]),
@@ -714,7 +724,7 @@ class Builder:
 		(the original sets a speed in System.$2's selector): the window runs to the screen's right side. The slots draw
 		through save_slots."""
 		x, y, _, _ = self.rect("system.menu", "System.$0")
-		return {"version": 1, "rows": ["save", "text_speed", "battle_speed", "quit"], "windows": [
+		return {"version": 1, "params": {"system_action": 1}, "rows": ["save", "text_speed", "battle_speed", "quit"], "windows": [
 			self.window("page", x, y, 320 - 2 * x, "{16} * len(rows) + {16}", elements=[
 				{"type": "list", "items": "rows", "state": "list", "x": self.n(8), "y": self.n(8), "w": self.n(320 - 2 * x - 8), "h": "len(rows) * " + str(self.n(16)),
 					"row_height": self.n(16), "row": [
@@ -858,8 +868,14 @@ class Builder:
 
 	def menu_options(self) -> dict:
 		# One row (the party talk's, the Extras entry's) beside the menu, as wide as the sample's "Talk with the party".
+		# TALK's lines stay on the page (the menu open, as the original's talk box over it, Menu.$DC at the dialogue
+		# box's place), grown two rows up for a speaker's name over each line.
 		x, y, _, _ = self.rect("system.menu", "System.$0")
-		return {"version": 1, "windows": [self.window("page", x + 96, y + 24, 184, 24, elements=[self.options("options", "0", 8, 8)])]}
+		tx, ty, tw, th = self.rect("field_menu.talk", "Menu.$DC")
+		return {"version": 1, "params": {"party_talk": "page"}, "windows": [
+			self.window("page", x + 96, y + 24, 184, 24, elements=[self.options("options", "0", 8, 8)]),
+			self.window("talk", tx, ty - 32, tw, th + 32, visible="talking", elements=[
+				{"type": "slot", "slot": "talk_box", "x": self.n(8), "y": self.n(8), "w": self.n(tw - 16), "h": self.n(th + 16)}])]}
 
 	# ------------------------------------------------------------------ shop, save prompt, overlays
 
@@ -1148,7 +1164,10 @@ class Builder:
 		# battle-in slide, which writes them after it with the panel. A lost battle's message waits 120 frames
 		# (Battle_DefeatedMsg, $78), then the game goes back without a button.
 		params.update({"command_axis": "row", "command_top": 1, "result_page_lines": 2, "enemy_statuses": 1,
-			"party_figures": "result_step || transition_playing ? 0 : 1", "game_over_confirm": 0})
+			"party_figures": "result_step || transition_playing ? 0 : 1", "game_over_confirm": 0,
+			# The number windows show the damage computed, not what the target had left (loc_29B4 prints the damage
+			# list); the Item list puts the four worn pieces first (loc_204E).
+			"damage_numbers": "rolled", "item_order": "equipment_then_items"})
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
@@ -1197,6 +1216,7 @@ def main() -> int:
 		"menu_status": b.menu_status(),
 		"menu_equip": b.menu_equip(),
 		"menu_order": b.menu_order(),
+		"menu_children": b.menu_children(),
 		"menu_abilities": b.menu_abilities(),
 		"menu_system": b.menu_system(),
 		"extras": b.extras(),
