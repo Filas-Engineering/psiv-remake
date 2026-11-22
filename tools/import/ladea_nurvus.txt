@@ -1088,7 +1088,7 @@ close
 walk 31 14
 face north
 talk
-walk 31 12
+walk 31 13
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1105,7 +1105,7 @@ close
 walk 23 12
 face north
 talk
-walk 23 10
+walk 23 11
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1122,7 +1122,7 @@ close
 walk 15 68
 face north
 talk
-walk 15 66
+walk 15 67
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1208,7 +1208,7 @@ close
 walk 31 14
 face north
 talk
-walk 31 12
+walk 31 13
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1225,7 +1225,7 @@ close
 walk 23 12
 face north
 talk
-walk 23 10
+walk 23 11
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1242,7 +1242,7 @@ close
 walk 15 68
 face north
 talk
-walk 15 66
+walk 15 67
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1287,7 +1287,7 @@ close
 walk 71 12
 face north
 talk
-walk 71 10
+walk 71 11
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1304,7 +1304,7 @@ close
 walk 78 12
 face north
 talk
-walk 78 10
+walk 78 11
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1335,7 +1335,7 @@ close
 walk 76 80
 face north
 talk
-walk 76 78
+walk 76 79
 menu
 tech rune rever chaz
 tech rune rever rika

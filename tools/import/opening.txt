@@ -136,7 +136,7 @@ close
 walk 41 38
 walk 31 48
 walk 98 83
-walk 31 11
+walk 30 11
 walk 32 15
 walk 22 17
 face north
@@ -705,7 +705,10 @@ walk 98 83
 wait 200
 status
 # The Zema weapon shop: a graphite suit and a carbon shield for Hahn, a carbon suit for Alys.
-walk 26 30
+walk 26 32
+face north
+talk
+walk 26 31
 walk 35 32
 face east
 talk
@@ -719,7 +722,10 @@ equip alys crbn_suit
 equip hahn crbnshield
 close
 walk 31 40
-walk 42 42
+walk 42 44
+face north
+talk
+walk 42 43
 walk 26 30
 face north
 talk
@@ -727,7 +733,10 @@ buy monomate 20
 leave
 walk 27 40
 # A night at Zema's inn, open since the cure.
-walk 36 30
+walk 36 32
+face north
+talk
+walk 36 31
 walk 33 34
 face north
 talk
@@ -737,23 +746,23 @@ walk 33 40
 # Birth Valley again and the Bio-plant, where Rika joins, with Monomates between walks on whoever the last
 # battles hurt (a member at full health keeps the Monomate).
 status
-walk 31 11
+walk 30 11
 walk 33 15
 walk 23 16
 face north
 talk
-walk 23 14
+walk 23 15
 walk 32 21
 wait 200
 walk 32 17
 walk 32 18
 face north
 talk
-walk 32 16
+walk 32 17
 walk 40 44
 face north
 talk
-walk 40 42
+walk 40 43
 menu
 item monomate chaz
 item monomate alys
@@ -763,7 +772,7 @@ close
 walk 70 12
 face north
 talk
-walk 70 10
+walk 70 11
 menu
 item monomate chaz
 item monomate alys
@@ -780,7 +789,7 @@ close
 walk 29 28
 face north
 talk
-walk 29 26
+walk 29 27
 menu
 item monomate chaz
 item monomate alys

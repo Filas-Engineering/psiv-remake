@@ -2330,7 +2330,7 @@ status
 walk 34 20
 face north
 talk
-walk 34 18
+walk 34 19
 walk 20 29
 face south
 talk
@@ -2352,7 +2352,7 @@ close
 walk 62 46
 face north
 talk
-walk 62 44
+walk 62 45
 menu
 tech rune rever chaz
 tech chaz rever chaz
@@ -2371,7 +2371,7 @@ close
 walk 46 40
 face north
 talk
-walk 46 38
+walk 46 39
 menu
 tech rune rever chaz
 tech chaz rever chaz
@@ -2390,7 +2390,7 @@ close
 walk 22 54
 face north
 talk
-walk 22 52
+walk 22 53
 menu
 tech rune rever chaz
 tech chaz rever chaz
@@ -2409,7 +2409,7 @@ close
 walk 26 46
 face north
 talk
-walk 26 44
+walk 26 45
 menu
 tech rune rever chaz
 tech chaz rever chaz
@@ -2428,7 +2428,7 @@ close
 walk 70 36
 face north
 talk
-walk 70 34
+walk 70 35
 walk 56 33
 face south
 talk
@@ -2450,7 +2450,7 @@ close
 walk 62 26
 face north
 talk
-walk 62 24
+walk 62 25
 menu
 tech rune rever chaz
 tech chaz rever chaz
@@ -2469,7 +2469,7 @@ close
 walk 70 48
 face north
 talk
-walk 70 46
+walk 70 47
 menu
 tech rune rever chaz
 tech chaz rever chaz
@@ -2488,11 +2488,11 @@ close
 walk 52 16
 face north
 talk
-walk 52 14
+walk 52 15
 walk 50 24
 face north
 talk
-walk 50 22
+walk 50 23
 status
 # The second Dark Force on the tower's top: Rever, Dimates and status cures first, then Barrier, Deban,
 # Telele (his strength down) and Nawat and Nathu, then Flare, Nawat, Nathu, Gisar and Kyra's Medice.
