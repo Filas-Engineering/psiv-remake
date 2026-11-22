@@ -2159,7 +2159,8 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 close
-# The fake chest's Spector, then Lashiec: Barrier, Deban, Efess and Nafoi first, then Flare, Nathu, Nafoi and Gisar.
+# The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
+# Gisar and Kyra's Medice.
 autobattle on
 menu
 macro delete inner
@@ -2167,16 +2168,16 @@ macro create lash1
 macro step lash1 0 wren ability barrier_2
 macro step lash1 1 rika ability deban
 macro step lash1 2 rune ability efess
-macro step lash1 3 kyra ability nafoi e0
-macro step lash1 4 chaz ability githu e0
-macro step lash1 4 chaz ability nathu e0
+macro step lash1 3 chaz ability githu e0
+macro step lash1 3 chaz ability nathu e0
+macro step lash1 4 kyra ability telele
 macro create lash2
 macro step lash2 0 wren ability flare e0
 macro step lash2 1 rika ability gisar
 macro step lash2 2 rune ability nafoi e0
-macro step lash2 3 kyra ability nafoi e0
-macro step lash2 4 chaz ability githu e0
-macro step lash2 4 chaz ability nathu e0
+macro step lash2 3 chaz ability githu e0
+macro step lash2 3 chaz ability nathu e0
+macro step lash2 4 kyra ability medice
 close
 status
 dev level chaz 33  # SCAFFOLD: balance
