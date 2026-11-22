@@ -6,61 +6,33 @@ Scripted runs of `game_full` (built by `build_all.py`), chapter by chapter in th
 cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt tools/import/zelan_dezolis.txt \
 	tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt tools/import/df2_df3.txt tools/import/df3_elsydeon.txt \
 	tools/import/reunion_anger.txt tools/import/edge_ending.txt > RUN.txt
-~/Code/psiv-scaffold-runner/game/build/game_cli --data source-material/import/game_full --seed 9 --auto-battle \
-	--script RUN.txt --saves EMPTY_DIR
+game/build/game_cli --data source-material/import/game_full --seed 9 --auto-battle --script RUN.txt --saves EMPTY_DIR
 ```
 
-`origin/main`'s own `game_cli` (ae44b48 and later) runs the first four scripts. From `dezolis_kyra.txt` on, the scripts carry scaffold lines for three engine commands that have not landed, so they need the scaffold runner (below). Random battles are auto-battle (core's policy, or an auto macro where a script sets one). The bosses are fought with macros the scripts build in the field menu, like a player of the original: a first-round macro for buffs (Barrier, Deban, War Cry, the Psyco-Wand), then `fight` rounds. A step that cannot be paid for, has no target or would be refused takes core's automatic choice for that member, so a step such as `rune ability rever` revives whoever falls and attacks otherwise. Between walks the scripts heal with items and techniques the field menu refuses on a member at full health or keeps unused (Dimates, Monomates, Gisar, Rever, Wren's Recover); those refusals make the run's exit code 3 and are not failures. No script uses a developer command except the scaffolds.
+`origin/main`'s own `game_cli` (f83e4d4 and later) runs every script; no developer command is left. Build `game_full` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` for these runs: with the walking townspeople, `game_cli`'s `walk X Y` takes minutes or spins (INTEGRATION.md, 66). Random battles are auto-battle (core's policy, or an auto macro where a script sets one); battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (N-Spher, X-Burst; `autobattle on aboard` around each drive). The bosses are fought with macros the scripts build in the field menu, like a player of the original: a first-round macro for buffs (Barrier, Deban, War Cry, the Psyco-Wand), then `fight` rounds. A step that cannot be paid for, has no target or would be refused takes core's automatic choice for that member. Between walks the scripts heal with items and techniques the field menu refuses on a member at full health or keeps unused; those refusals make the run's exit code 3 and are not failures. The party is saved and restored around the Elsydeon cave and the Anger Tower's top by the converted events (`party save`, `party restore`).
 
-Results below are for `origin/main` 787881e (rules version 14; its engine is ae44b48's) with the converters at this branch's head, Alys leading from the new game and after `Event_AlysFound` as in the original (EVENTS.md), and the scaffold runner.
-
-## Scaffolds
-
-Each scaffold line ends in `# SCAFFOLD: request NN` and stands in for an engine command that has not landed (INTEGRATION.md). When the command ships, only those lines change; the converted data has no workaround for them.
-
-The scaffold runner is `origin/main` with `tools/import/scaffold_runner.patch` applied, outside the repository (a detached worktree, so this checkout's `game/` stays as it is):
-
-```bash
-git worktree add --detach ~/Code/psiv-scaffold-runner HEAD
-cd ~/Code/psiv-scaffold-runner && git apply ../psiv-remake-import/tools/import/scaffold_runner.patch && make -C game
-```
-
-It adds developer commands to `game_cli` (each marks the game, so a run writes no clear-data record): `dev party add|remove MEMBER` (the lineup without the join and leave notices), `dev vehicle_wins on|off` (while on, a battle the field starts aboard a vehicle ends at once in victory with its rewards, through `Session::devEndBattle`), and `dev encounters on|off`, `dev event ID` and `dev win`, which no script uses.
-
-| Script | Lines | Request | Stands for |
-|---|---|---|---|
-| `dezolis_kyra.txt` | 6 pairs of `dev vehicle_wins on` / `off` around each Ice Digger drive | 56 | The player's N-Spher: the battle verification saw it fell 87 of 87 targets and win against three LW-Addmers in one round 4 of 4 times |
-| `kyra_df2.txt` | 5 pairs, the same | 56 | The same |
-| `df2_df3.txt` | 26 pairs around the Ice Digger and Hydrofoil drives | 56 | The vehicle's best command (N-Spher, X-Burst) |
-| `df3_elsydeon.txt` | 4 pairs, the same | 56 | The same |
-| `reunion_anger.txt` | `dev party add rika`, `rune`, `wren` after the Elsydeon | 53 | `Cutscene_Elsydeon` putting back the party `Cutscene_BeforeElsydeonCave` saved |
-| `reunion_anger.txt` | `dev party add rika`, `rune`, `wren`, `hahn` at the tower's stairs | 53 | `Event_AngerTowerExitTop` putting back the party `Event_AngerTowerTop` saved |
-| `edge_ending.txt` | none | | |
-
-Request 54 (the fifth member) needed no scaffold: the events import now converts `Event_PickingFifthCharacter` itself (EVENTS.md).
+A chapter counts as reached when its closing `status` shows the field in the area the chapter ends in.
 
 ## Chapters
 
-| Script | From, to | Seeds 1 to 16 that reach its end | Seeds 1 to 48 |
+| Script | From, to | Seeds 1 to 16 that reach its end: before | after |
 |---|---|---|---|
-| `opening.txt` | New game to Rika at the Bio-plant (Monomates in Tonoe's basement and the Bio-plant) | 16 | 48 |
-| `zio_fort.txt` | Zema's inn, Aiedo, Kadary (Dimates from its item shop, Monomates once they run out), Zio's Fort and Juza (macro), Krup, the Machine Center, the Land Rover to Ladea Tower | 16 | 47 |
-| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah with macros, the Psyco-Wand), Alys's death, rounds in Nurvus with nights at Krup and the last at Kadary, the Nurvus Zio (the wand as a piece step) | 16 | 44 |
-| `zelan_dezolis.txt` | Zelan, the Chaos Sorcerer, Ryuon, Tyler, five rounds outside the Dezolis spaceport, silver shields and mail from Tyler, Kuran's Dark Force | 16 | 43 |
-| `dezolis_kyra.txt` | Reshel, Jut (a Laconian sword), the Climate Center (Gy-Laguiah, D-Elm-Lars), Raja's fever, the carnivorous forest, Kyra | 16 | 42 |
-| `kyra_df2.txt` | The Esper Mansion and Lutz, Gumbious (the torch stolen), the Air Castle (rounds on its recovery floor, the Xe-A-Thouls, Spector, Lashiec), the Eclipse Torch, Garuberk Tower's eyeballs, the second Dark Force; Kyra leaves | 14 | 31 |
-| `df2_df3.txt` | The Gumbious crater, the bishop's Hydrofoil, Seth, rounds in the island cave with nights at Zema, the Soldiers' Temple's Aero Prism, Monomates and Recover, the third Dark Force | 10 | 24 |
-| `df3_elsydeon.txt` | Moon Dews from Meese, Rykros and Le Roof, rounds outside the Silence Temple, the Courage Tower (Sa-Lews) and the Strength Tower (De-Vars; Monomates between its floors so Rika keeps her Gisar) with their rings, Le Roof's story, the Elsydeon | 8 | 22 |
-| `reunion_anger.txt` | The party back (scaffold), the five rings on, the reunion at the Dezolis and Mota spaceports, Hahn as the fifth member, the Anger Tower: Chaz alone against Alys's illusion (Ryre), Re-Faze's offer refused (Megid), the party back (scaffold) | 8 | 22 |
-| `edge_ending.txt` | A hundred rounds on Rykros with nights on Le Roof's recovery floor, the Landale and the Land Rover to the hole north of Piata, The Edge with heals between its parts, The Profound Darkness (three forms), the ending and the staff roll | 5 | 9 |
+| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 |
+| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 |
+| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 |
+| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 |
+| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 |
+| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 |
+| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 |
+| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 |
+| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 |
+| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 |
 
-**Furthest point:** the staff roll after The Profound Darkness, on 9 of seeds 1 to 48 (7, 9, 10, 14, 16, 30, 35, 44 and 45), with the scaffolds above and no other developer command. 22 seeds reach the last room of The Edge and 9 of them win. The final boss verification (`source-material/import/verify/converter_fixes.md`, section 8) found the converted fight matches the original's; the earlier macros lost it in the original too (12 of 12), and a player's choices win 5 of 10 at the party's levels, 9 of 10 five levels higher. So the script fights like a player as far as a fixed macro can: attacks and Nawat while the first two forms only need to reach half health, Megid every round on the third form, Barrier and Deban again every fourth round (Canceling strips them, and a macro step cannot test for that), heals between, and Moon Dews and Rever only in the last macro, which `fight` replaces with core's automatic choice when nobody is down. A hundred rounds on Rykros bring the party from levels 50 to 54 to 58 to 63 first (fifty rounds won 1 of 22). The game has no command that rolls the credits or ends the game (INTEGRATION.md, 59), so after the staff roll's music the party stands in The Edge's last room. The Vahal Fort is the Hunters' Guild's job for Zema's old man ("Ah, you've come from the guild", `EventFlag_SilverSoldierFee`) and at the Weapon Plant Wren finds the Positron Bolt unit (dialogue tree 43); the chain plays neither, since Rykros opens without them (`loc_64C1E` tests `EventFlag_DarkForce3Defeated` alone).
+Before: the branch's converters before the rules push, on the scaffold runner (`dev vehicle_wins`, `dev party add`), seeds 1 to 16 (the older table, on an earlier build, had 16, 16, 16, 16, 16, 14, 10, 8, 8 and 5). After: the converters on the rules push and `origin/main`'s `game_cli`. The bosses got harder where the conversion got closer to the original: Barrier and War Cry raise by the caster's strength byte (Demi's Barrier at the Nurvus Zio raises magic defense by her strength, 28 at level 12, where it raised by her attack word, so his Corrsion hits for about 48 where it hit for 15), the battle rates are the measured 1 in 37 on foot (fewer battles, less money and experience on the way) and inns cost per member. Most seeds now stop at Gy-Laguiah (7) and the Nurvus Zio (6); the boss macros and the grinding rounds were tuned to the easier numbers and need tuning again. `auto_policy` `expected` gave the same counts (4, 2, 1 for the next chapters), so `power` stays.
 
-Per seed, where the chain stops (1 to 48): seeds 7, 9, 10, 14, 16, 30, 35, 44 and 45 at the staff roll; 2, 4, 11, 18 to 20, 22, 24, 25, 34, 40, 42 and 43 to The Profound Darkness; 3 and 5 in `df3_elsydeon.txt` (Cula-Bellrs on Rykros, De-Vars); 1, 6, 12, 15, 31, 33 and 36 to the third Dark Force; 8, 13, 17, 21, 26 to 28, 39, 41, 46 and 47 in `kyra_df2.txt` (Spectors, Frostsabers and Bladerights in the Air Castle, Radhins in Garuberk Tower); 29 to the carnivorous trees; 37 to Kuran's Dark Force; 23, 38 to Gy-Laguiah and 48 to the Nurvus Zio; 32 to Tech Users and Speards outside Kadary.
+**Furthest point, before the rules push:** the staff roll after The Profound Darkness, on 9 of seeds 1 to 48 (7, 9, 10, 14, 16, 30, 35, 44 and 45), on an earlier build with the scaffolds; after it, no seed of 1 to 16 passes Kuran's Dark Force but seed 8 (stopped in `kyra_df2.txt`). The final boss's converted fight was checked apart from the chain: its third form opens with MEGID on every seed (a copy of the data with the first two forms at 900 HP, `battle_cli --encounter boss_26 --opening enemy_first`, 8 of 8), as the original's 78 of 78.
 
-Without the scaffolds (the official `game_cli`, at the game's vehicle encounter rate) the chain stopped on Dezolis: 12 of 48 seeds past the Ice Digger, 3 past the second Dark Force, 40 falls to LW-Addmers aboard the Ice Digger (INTEGRATION.md, 56).
-
-Levels reached: 17 to 18 at Gy-Laguiah, 20 to 21 at the Nurvus Zio, 27 to 28 at Kuran's Dark Force, 32 to 39 at Lashiec, 36 to 40 at the second Dark Force, 42 to 44 at the third, 47 to 50 at the Rykros towers, 58 to 63 at The Profound Darkness.
+Levels reached before the rules push: 17 to 18 at Gy-Laguiah, 20 to 21 at the Nurvus Zio, 27 to 28 at Kuran's Dark Force, 32 to 39 at Lashiec, 36 to 40 at the second Dark Force, 42 to 44 at the third, 47 to 50 at the Rykros towers, 58 to 63 at The Profound Darkness.
 
 ## Boss tactics
 
@@ -104,12 +76,6 @@ Earlier rounds: the vehicles' battles and their physical property; the ROM's nor
 
 ## Blockers and requests (INTEGRATION.md change list)
 
-* 53: party save and restore; scaffolded after the Elsydeon and at the Anger Tower's stairs.
-* 56: a way to give the vehicle its command (or an automatic choice that weighs instant defeat); scaffolded around every Ice Digger and Hydrofoil drive.
-* 57: setting the party order without join and leave notices.
-* 58: the Escapipe's destination from the area (the Anger Tower's leads back to its top floor).
-* 59: a credits roll and an end of game after the ending.
-* 50: auto macros that fall back per member in random battles.
-* 51: macro revive steps that pick an android.
-* 52: a heal power of 0 and stats of 0.
-* 55: doors that shrink on the world map.
+* 66: `walk X Y` around wanderers and with solid actors (the walking townspeople are off for the chapter runs).
+* 65: an enemy's strength byte apart from its attack word.
+* 55: doors that shrink on the world map (`closed_tile` not adopted yet).
