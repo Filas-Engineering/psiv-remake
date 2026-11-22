@@ -108,6 +108,10 @@ HOOK_ACTOR_AT = "actor_at"
 POINT_KEEPER = "keeper"
 POINT_VOICE = "voice"
 REST_PER_MEMBER = "per_member"
+# A keeper behind its counter could be its talk point's actor on its own cell (actor_at), but any solid actor in the
+# data makes every walk's path search ask for the actors at each cell (Session::canEnter), which slows game_cli's
+# walks to minutes; so keepers are actors with a home that stand behind the counter, not solid (nothing walks there).
+KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
 AREA_ARRIVE_NOTICE = "arrive_notice"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
@@ -2038,9 +2042,13 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 				# party talks to the hook's.
 				npc = a.npcs[n]
 				counters = {tuple(x["at"]) for x in area.get("shops", []) + area.get("rests", [])}
-				h["id"] = f"obj.{a.id}.{n}"
-				h[HOOK_ACTOR_AT] = list(npc["at"])
-				actors.append(h["id"])
+				if KEEPERS_BY_ACTOR_AT:
+					h["id"] = f"obj.{a.id}.{n}"
+					h[HOOK_ACTOR_AT] = list(npc["at"])
+					actors.append(h["id"])
+				else:
+					homed.append({"id": f"obj.{a.id}.{n}", "area": a.id, "at": list(npc["at"]), "facing": npc["facing"]
+						if npc["facing"] in FACINGS.values() else "south", "solid": False})
 				keepers.append({"area": a.id, "object": n, "object_at": npc["at"], "hook": h["id"], "hook_at": h["at"],
 					"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"],
 					"counter": next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)})
@@ -2055,7 +2063,8 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 				"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"], "counter": counter})
 			# The keeper is an actor standing on its own cell; the shop or inn on its counter names it.
 			actor_id = f"obj.{a.id}.{n}"
-			homed.append({"id": actor_id, "area": a.id, "at": list(npc["at"]), "facing": npc["facing"] if npc["facing"] in FACINGS.values() else "south"})
+			homed.append({"id": actor_id, "area": a.id, "at": list(npc["at"]), "facing": npc["facing"] if npc["facing"] in FACINGS.values() else "south",
+				"solid": False})
 			for point in area.get("shops", []) + area.get("rests", []):
 				if counter and point.get("at") == counter:
 					point[POINT_KEEPER] = actor_id
