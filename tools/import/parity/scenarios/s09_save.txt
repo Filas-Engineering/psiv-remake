@@ -1,7 +1,5 @@
 title: Saving from the field in Piata's tool shop
 resume: after_shop
-# the remake's setup buys with the shop's own flow, which takes no confirmation (s05_shop): it ends with four Monomates, the capture with one
-ignore: mark.items mark.money
 setup:
 	wait 30
 	press Enter
@@ -85,21 +83,31 @@ setup:
 	cmd face north
 	wait 4
 	press Enter
-	wait 30
+	wait 94
 	press Enter
-	wait 20
+	wait 63
 	press Enter
-	wait 20
+	wait 63
 	press Enter
-	wait 20
+	wait 63
 	press Enter
-	wait 20
+	wait 63
+	press Enter
+	wait 125
+	press X
+	wait 94
+	press X
+	wait 125
+	press X
+	wait 125
+	press Enter
+	wait 63
 	pressuntil X Field 600
 	wait 10
 end
 mark field
 o: tap S
-r: press M
+r: press S
 wait 40
 mark system_menu
 tap C
@@ -108,5 +116,7 @@ mark save_slots
 tap C
 wait 90
 mark saved
-clear 2000 60
+o: clear 2000 60
+r: pressuntil X Field 300
+r: wait 20
 mark after_save

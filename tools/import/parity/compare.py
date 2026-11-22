@@ -359,7 +359,11 @@ class Compare:
 
 	# --- timelines ------------------------------------------------------------------
 	def sequences(self):
-		ma, mb = [e["v"] for e in self.o.of("map")], [e["v"] for e in self.r.of("map")]
+		# an area passed through in a frame or two is never drawn (the import's opening registers the start town that way)
+		def shown(side):
+			maps = side.of("map")
+			return [e["v"] for i, e in enumerate(maps) if i == 0 or i + 1 == len(maps) or maps[i + 1]["f"] - e["f"] > 2]
+		ma, mb = shown(self.o), shown(self.r)
 		if ma != mb:
 			self.add("order.areas", "", "The areas come in another order", " > ".join(ma), " > ".join(mb))
 		ua = self.o.music_list()
