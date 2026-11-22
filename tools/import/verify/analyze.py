@@ -147,10 +147,10 @@ def classify(term):
 		return "original bug"
 	if ": data" in t or "not converted" in t or "stat_percent rounds" in t or "per-enemy copy misses" in t:
 		return "converter"
-	if any(k in t for k in ("immune", "critical bonus", "Defend", "item heal", "item damage", "status roll", "target stat",
+	if any(k in t for k in ("immune", "critical bonus", "only weapons carry", "Defend", "item heal", "item damage", "status roll", "target stat",
 			"user stat", "property read", "wraps", "formula", "the original makes no roll", "loader requires", "before the defender's turn")):
 		return "engine"
-	if "pre-level-up" in t or "keeps the stats" in t or "changed in battle" in t:
+	if "pre-level-up" in t or "keeps the stats" in t or "changed in battle" in t or "result window keeps" in t:
 		return "original quirk / not compared"
 	return "other"
 
@@ -629,7 +629,12 @@ class Analysis:
 				"agility": fresh["agility"], "dexterity": fresh["dexterity"], "defense": fresh["defense"],
 				"magic_defense": fresh["magic_defense"]}
 			diff = {k: (v, remake.get(k)) for k, v in ram.items() if v != remake.get(k)}
-			props = {p: blk["props_low"][i] * 50 for i, p in enumerate(PROPERTIES)}
+			# UpdateCharElems: the innate byte, or 1 for the element of a worn shield, headgear or body armor (the
+			# hands' types 1 to 4 go to the weapon element bytes instead). A physical armor element is not compared:
+			# Battle_RestoreStatsAtTurnEnd puts the innate one back at the first round's end.
+			armor = {self.rom.items[i]["attack_element"] for n, i in enumerate(blk["equipment"])
+				if i and (n >= 2 or self.rom.items[i]["type"] == 5)}
+			props = {p: 50 if i + 1 in armor and i else blk["props_low"][i] * 50 for i, p in enumerate(PROPERTIES)}
 			diff.update({f"affinity.{p}": (v, remake["affinities"].get(p)) for p, v in props.items() if v != remake["affinities"].get(p)})
 			if remake.get("missing"):
 				diff["equipment"] = remake["missing"]
@@ -637,8 +642,14 @@ class Analysis:
 			if key in self.seen_members:
 				continue
 			self.seen_members.add(key)
+			terms = [f"{k}: data" for k in diff]
+			worn = [self.rom.items[i] for i in blk["equipment"] if i and self.rom.items[i]["type"] >= 5]
+			ring = sum(v - 256 if v > 127 else v for v in (i["attack"] for i in worn))
+			if ring and diff.get("strength") == (ram["strength"], ram["strength"] + ring):
+				# the converter folds a ring's attack bonus into its strength bonus (the attack word is right)
+				terms[list(diff).index("strength")] = "strength: engine, only weapons carry an attack bonus (the ring's joins strength)"
 			self.add("member stats (level table + equipment)", not diff, character=NAMES[cid], level=blk["level"], equipment=eq,
-				diff=diff, term=", ".join(f"{k}: data" for k in diff), scenario=b["scenario"])
+				diff=diff, term=", ".join(terms), scenario=b["scenario"])
 			stale = {k: (blk[self.UNMOD[k]], fresh[k]) for k in fresh if blk[self.UNMOD[k]] != fresh[k]}
 			self.add("battle stats current at battle start", not stale, character=NAMES[cid], level=blk["level"],
 				stale=stale, scenario=b["scenario"], term="the original keeps the stats from before the level-up until "
@@ -709,6 +720,7 @@ class Analysis:
 		party = [c for c in start["party"] if c < 11]
 		before = {c: block(start["chars"][str(c)]) for c in party}
 		after = {c: block(end["chars"][str(c)]) for c in party if str(c) in end["chars"]}
+		b["after_levels"] = {c: v["level"] for c, v in after.items()}
 		if not won or not end.get("field"):
 			return
 		self.stats["victories"] += 1
@@ -794,8 +806,26 @@ class Analysis:
 		want = {l["ability"] for l in ch.get("learns", []) if before["level"] < l["level"] <= after["level"]}
 		if got != want:
 			diff["learned"] = (sorted(got), sorted(want))
+		terms = {k: f"{k}: data" for k in diff}
+		_, row = self.rom.level_row(c, after["level"])
+		if "tp" in diff and after["level"] == before["level"] + 1 and row and after["max_tp"] == before["max_tp"] \
+				and not row["tech"] and not row["skill"] and not row["tp"] and row["hp"] != before["max_hp"]:
+			# loc_420C ends the result window after the HP line when the row teaches nothing and its TP is 0, so the
+			# maximum TP stays; from the join level on every row keeps it at the row's (convert_battle.py checks)
+			terms["tp"] = "tp: the result window keeps the old maximum TP (row TP 0, nothing taught, new HP)"
+		if "learned" in diff and not want and all(x.startswith("tech id ") and int(x[8:]) > 40 for x in got):
+			# SethLevelTable's level 99 row sits one byte late in the USA ROM (the retranslation removes the $00), so its
+			# technique byte is 99, no technique
+			terms["learned"] = "learned: original bug: the misaligned level 99 row teaches technique id 99"
+		party = [x for x in b["start"]["party"] if x < 11]
+		ninety_nine = [x for x in party if x < c and b["after_levels"].get(x) == 99]
+		if diff and ninety_nine:
+			# BattleResults_OutsidePartyExp (USA ROM) returns early for a level 99 character without stepping its table
+			# pointer, so every later character is checked and levelled with the previous character's table
+			terms = {k: f"{k}: original bug: {NAMES[ninety_nine[0]]} at level 99 shifts the later characters' level tables"
+				for k in diff}
 		self.add("level_up", not diff, scenario=b["scenario"], character=NAMES[c], level=(before["level"], after["level"]),
-			diff=diff, term=", ".join(f"{k}: data" for k in diff))
+			diff=diff, term=", ".join(terms.values()))
 
 	# --- one turn ------------------------------------------------------------
 	def turn(self, b, t, acted=()):
@@ -1168,6 +1198,9 @@ class Analysis:
 			o_target = romdata.STAT_NAMES.get(row["resist"])
 			if self.REMAKE_STAT.get(o_target, o_target) != t_name:
 				terms.append(f"status roll defense stat: original {o_target}, remake {t_name}")
+			elif r_target != d2 and o_target == "strength_byte" and T["fresh"] is None:
+				# an enemy's strength byte is no core stat: target_stat strength reads its attack word
+				terms.append(f"status roll target stat: original strength_byte {d2}, remake strength {r_target}")
 			elif r_target != d2:
 				terms.append(self.stat_term(T, o_target, r_target, "status roll defense stat") if o_target in self.UNMOD else "status roll defense stat: data")
 			if r_user != d1:

@@ -57,15 +57,42 @@ walk 28 36
 face north
 talk
 rest
+close
+# Gy-Laguiah at the door (weak to water and anti-evil): Barrier and Deban first, then Flare, Nawat, Githu, Sar and
+# Raja's Rever on whoever falls.
+menu
+macro create gyc
+macro step gyc 0 wren ability barrier_2
+macro step gyc 1 rika ability deban
+macro step gyc 2 raja ability gires
+macro step gyc 3 rune ability gifoi e0
+macro step gyc 3 rune ability nawat e0
+macro step gyc 4 chaz ability githu e0
+macro create gyc2
+macro step gyc2 0 wren ability flare e0
+macro step gyc2 1 raja ability rever
+macro step gyc2 2 rika ability sar
+macro step gyc2 2 rika ability gisar
+macro step gyc2 3 rune ability gifoi e0
+macro step gyc2 3 rune ability nawat e0
+macro step gyc2 4 chaz ability githu e0
+close
 walk 31 42
 walk 15 44
 menu
-autobattle on aboard
+autobattle random aboard
 item ice_digger
 walk 126 14
+macro gyc
+round
+fight gyc2
 autobattle on
+menu
+macro delete gyc
+macro delete gyc2
+close
 status
-# Gy-Laguiah waits at the door; out again for a night at Jut, then the route through F1 to D-Elm-Lars on F3.
+# Out again for a night at Jut, then the route through F1 to D-Elm-Lars on F3.
 walk 46 74
 menu
 travel town jut telepipe
@@ -74,6 +101,7 @@ walk 28 36
 face north
 talk
 rest
+close
 walk 31 42
 walk 15 44
 menu
@@ -115,6 +143,7 @@ walk 31 32
 face north
 talk
 rest
+close
 walk 31 40
 walk 28 50
 menu

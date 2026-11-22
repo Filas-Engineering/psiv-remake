@@ -4,8 +4,9 @@
 # then the Xe-A-Thouls with macros (Barrier, Deban, single-target techniques only: a group hit makes all three cast
 # Thndrblast); out with an Escapipe to the Dezolis spaceport and back for the inner castle with attacks (Kyra's
 # Gigra for the Dimensworms), the fake chest's Spector and Lashiec with macros; the Eclipse Torch back at Gumbious,
-# reflect mail from Meese, the torch at the carnivorous forest, Garuberk Tower through its two eyeballs, and the
-# second Dark Force with macros (Barrier, Ray Blade, Githu, Efess, Gisar, Dimates). Kyra leaves.
+# reflect mail, Moon Dews and Dimates from Meese, rounds of battles in Garuberk Tower's first hall with nights at
+# Meese, the climb through its two eyeballs with attacks (an auto macro) and heals between walks, and the second Dark
+# Force with macros (Barrier, Deban, Telele, Nathu, Nawat, Flare, Gisar, Medice). Kyra leaves.
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt > RUN.txt
@@ -33,7 +34,7 @@ walk 32 43
 walk 31 32
 status
 quests
-# Out to Dezolis, a night at the Meese inn with Escapipes and Dimates, and the Gumbious Temple, where the torch is
+# Out to Dezolis, a night at the Meese inn with Escapipes, Dimates and Moon Dews, and the Gumbious Temple, where the torch is
 # stolen.
 walk 30 39
 walk 31 40
@@ -51,6 +52,7 @@ walk 31 32
 face north
 talk
 rest
+close
 walk 31 40
 walk 28 23
 walk 35 32
@@ -60,6 +62,14 @@ buy escapipe 2
 buy dimate 30
 leave
 walk 35 40
+walk 44 27
+walk 31 32
+face north
+talk
+buy moon_dew
+buy moon_dew
+leave
+walk 31 40
 walk 28 50
 menu
 autobattle on aboard
@@ -1390,8 +1400,42 @@ walk 31 22
 walk 63 77
 walk 20 20
 walk 27 24
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 40 75
 walk 36 28
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 77 54
 walk 31 40
 menu
@@ -1426,7 +1470,7 @@ macro step xe1 0 wren ability barrier_2
 macro step xe1 1 rika ability deban
 macro step xe1 2 chaz ability githu e0
 macro step xe1 3 rune ability nafoi e0
-macro step xe1 4 kyra ability gires
+macro step xe1 4 kyra ability medice
 macro create xe2
 macro step xe2 0 wren ability flare e0
 macro step xe2 1 rika ability gisar
@@ -1437,6 +1481,23 @@ close
 status
 set auto -
 walk 64 53
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 status
 autobattle random
 walk 32 19
@@ -1779,22 +1840,24 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 close
-# The fake chest's Spector, then Lashiec: Barrier and Deban first, then Flare, Nathu, Efess, Nafoi and Gisar.
+# The fake chest's Spector, then Lashiec: Barrier, Deban, Efess and Nafoi first, then Flare, Nathu, Nafoi and Gisar.
 set auto -
 menu
 macro delete inner
 macro create lash1
 macro step lash1 0 wren ability barrier_2
 macro step lash1 1 rika ability deban
-macro step lash1 2 chaz ability githu e0
-macro step lash1 3 rune ability nafoi e0
-macro step lash1 4 kyra ability gires
+macro step lash1 2 rune ability efess
+macro step lash1 3 kyra ability nafoi e0
+macro step lash1 4 chaz ability githu e0
+macro step lash1 4 chaz ability nathu e0
 macro create lash2
 macro step lash2 0 wren ability flare e0
-macro step lash2 1 chaz ability nathu e0
-macro step lash2 2 rika ability gisar
-macro step lash2 3 rune ability efess
-macro step lash2 4 kyra ability nafoi e0
+macro step lash2 1 rika ability gisar
+macro step lash2 2 rune ability nafoi e0
+macro step lash2 3 kyra ability nafoi e0
+macro step lash2 4 chaz ability githu e0
+macro step lash2 4 chaz ability nathu e0
 close
 status
 autobattle random
@@ -1826,6 +1889,15 @@ walk 31 32
 face north
 talk
 rest
+close
+menu
+macro create tower
+macro step tower 0 chaz attack
+macro step tower 1 rika attack
+macro step tower 2 rune attack
+macro step tower 3 wren attack
+macro step tower 4 kyra attack
+close
 walk 31 40
 # Reflect mail for Chaz and Rika and a reflect shield for Chaz from Meese's armor counter.
 walk 22 31
@@ -1841,7 +1913,113 @@ equip rika rflc_mail
 equip chaz rflcshield
 close
 walk 23 40
+# Moon Dews and Dimates from the item shops for Garuberk Tower.
+walk 44 27
+walk 31 32
+face north
+talk
+buy moon_dew
+buy moon_dew
+buy moon_dew
+buy moon_dew
+leave
+walk 31 40
+walk 28 23
+walk 35 32
+face north
+talk
+buy dimate 40
+leave
+walk 35 40
+# Rounds of battles in the tower's first hall, each ended with the Telepipe to Meese and a night at its inn.
 walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+set auto tower
 walk 184 14
 status
 walk 186 7
@@ -1850,23 +2028,167 @@ walk 34 19
 walk 20 29
 face south
 talk
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 62 45
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 46 39
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 22 53
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 26 45
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 70 35
 walk 56 33
 face south
 talk
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 62 25
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 70 47
+menu
+item moon_dew rune
+item moon_dew chaz
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+close
 walk 52 15
 walk 50 23
 status
-# The second Dark Force on the tower's top: Rever and Dimates first, then Barrier, Ray Blade, Githu, Efess, Gisar
-# and Dimates.
+# The second Dark Force on the tower's top: Moon Dews, Rever, Dimates and status cures first, then Barrier, Deban,
+# Telele (his strength down) and Nawat and Nathu, then Flare, Nawat, Nathu, Gisar and Kyra's Medice.
 walk 33 18
 menu
+item cure_paral chaz
+item antidote chaz
+item cure_paral rika
+item antidote rika
+item cure_paral rune
+item antidote rune
+item cure_paral kyra
+item antidote kyra
 tech rune rever chaz
 tech chaz rever chaz
 tech rune rever rika
@@ -1890,18 +2212,20 @@ close
 menu
 macro create df2a
 macro step df2a 0 wren ability barrier_2
-macro step df2a 1 chaz ability rayblade e0
-macro step df2a 2 rika ability gisar
-macro step df2a 3 rune ability efess
-macro step df2a 4 kyra item dimate
+macro step df2a 1 rika ability deban
+macro step df2a 2 rune ability nawat e0
+macro step df2a 3 kyra ability telele
+macro step df2a 4 chaz ability nathu e0
 macro create df2b
 macro step df2b 0 wren ability flare e0
-macro step df2b 1 chaz ability githu e0
-macro step df2b 2 rika ability gisar
-macro step df2b 3 rune ability efess
-macro step df2b 4 kyra item dimate
+macro step df2b 1 rika ability gisar
+macro step df2b 2 rune ability nawat e0
+macro step df2b 3 kyra ability medice
+macro step df2b 4 chaz ability githu e0
+macro step df2b 4 chaz ability nathu e0
 close
 status
+set auto -
 autobattle random
 walk 33 16
 macro df2a
@@ -1910,6 +2234,7 @@ fight df2b
 autobattle on
 menu
 macro delete air
+macro delete tower
 macro delete df2a
 macro delete df2b
 close

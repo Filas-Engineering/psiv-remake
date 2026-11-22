@@ -88,6 +88,24 @@ SETUPS = {
 	"pd_player_plus5": {"party": levels_up(REMAKE_PD_PARTY, 5), "plan": "player", "items": PD_ITEMS, "event": 26, "battles": 10},
 	"pd_player_plus10": {"party": levels_up(REMAKE_PD_PARTY, 10), "plan": "player", "items": PD_ITEMS, "event": 26, "battles": 10},
 	"pd_strong": {"party": STRONG_PARTY, "plan": STRONG_PLAN, "items": PD_ITEMS, "event": 26, "battles": 8},
+	# The other late event battles against the same party with a player's choices: D-Elm-Lars, the Zombies,
+	# Xe-A-Thoul, Spector, Lashiec (Air Castle), Dark Force 1 to 3, the Servants, the Dominators, De-Vars, Sa-Lews and
+	# Ryre.
+	**{f"late_{n:02d}": {"party": REMAKE_PD_PARTY, "plan": "player", "items": PD_ITEMS, "event": n, "battles": 3}
+		for n in (9, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24)},
+	# Medic PW with a fallen and a poisoned human, a paralyzed one and a fallen android (`statuses`, logged setups
+	# after the equipment refresh): who it stands up, cures and heals.
+	"medic_pw_check": {"party": [{"char": "demi", "level": 50, "wear": [None, None, None, None]}] + [
+		m for m in REMAKE_PD_PARTY if m["char"] != "rune"], "items": PD_ITEMS, "event": 12, "battles": 2,
+		"plan": {"first": {"demi": ("skill", "medic_pw"), "chaz": ("defend", None), "rika": ("defend", None),
+			"wren": ("defend", None), "hahn": ("defend", None)}, "later": {n: [("attack", None)] for n in CHARS}},
+		"statuses": {"chaz": (0x04, 0), "rika": (0x01, 100), "hahn": (0x02, None), "wren": (0x40, 0)}},
+	# A form killed before its turn: the first form's HP set to 1 at round 2's command phase (round 1 is the enemies'
+	# opening), then the second form's after the first took it on its turn at half HP while the party defended in round 1.
+	"pd_kill_first_form": {"party": STRONG_PARTY, "plan": STRONG_PLAN, "items": PD_ITEMS, "event": 26, "battles": 3,
+		"enemy_hp": [(133, 1)]},
+	"pd_kill_second_form": {"party": STRONG_PARTY, "plan": dict(STRONG_PLAN, defend_rounds=(1,)), "items": PD_ITEMS,
+		"event": 26, "battles": 3, "enemy_hp": [(133, "half"), (134, 1)]},
 }
 
 
@@ -98,10 +116,12 @@ class BossDriver(Driver):
 		self.round = 0
 		self.target_presses = 0
 		self.prev_state = None
+		self.hp_writes = 0
 
 	def decide(self, br, br2):
 		if br == 0 and br2 == battlelog.WAIT_MAIN and self.prev_state != (br, br2):
 			self.round += 1
+			self.enemy_hp_setup()
 		self.prev_state = (br, br2)
 		if br == 0 and br2 == battlelog.WAIT_ALLY and self.plan and self.plan.get("ally") is not None:
 			# the ally cursor is Battle_Char_Index ($41B8); Battle_PickTargetChar reads the party slot from loc_D9A at
@@ -118,6 +138,19 @@ class BossDriver(Driver):
 			return
 		self.target_presses = 0
 		super().decide(br, br2)
+
+	def enemy_hp_setup(self):
+		"""At a command phase, the setup's next HP for the first enemy slot when it holds that form (a logged setup)."""
+		pending = self.sc.get("enemy_hp") or []
+		if self.hp_writes >= len(pending):
+			return
+		form, hp = pending[self.hp_writes]
+		if self.ram.r16(ENEMY_STATS + 0x68) != form:
+			return
+		if hp == "half":
+			hp = self.ram.r16(ENEMY_STATS + 0x10) // 2
+		self.setup(f"enemy slot 0 (form {form}) HP {hp} at round {self.round}'s command phase", ENEMY_STATS + 0x0E, hp, 2)
+		self.hp_writes += 1
 
 	def choose(self, slot):
 		r = self.ram
@@ -140,6 +173,8 @@ class BossDriver(Driver):
 		hurt = sorted(healable, key=lambda i: r.r16(CHAR_STATS + 0x80 * party[i] + 0x0E) / max(1, r.r16(CHAR_STATS + 0x80 * party[i] + 0x10)))
 		dead = [i for i in dead if r.r16(CHAR_STATS + 0x80 * party[i] + 0x06) != 5]
 		plan = self.sc["plan"]
+		if plan != "player" and self.round in plan.get("defend_rounds", ()):
+			return {"command": "defend", "char": cid, "enemy": None, "ally": None, "round": self.round}
 		if plan == "player":
 			steps = self.player_steps(name, party, living, healable, dead)
 		else:
@@ -162,6 +197,9 @@ class BossDriver(Driver):
 				if sid in skills and uses[2 * skill_slots.index(sid)]:
 					out.update(command="skill", index=skills.index(sid), id=sid, name=aid)
 					break
+			elif kind == "defend":
+				out["command"] = "defend"
+				break
 			else:
 				break
 		return out
@@ -284,7 +322,7 @@ def run_setup(emu, name, sc, args, rom):
 	for n in range(total):
 		emu.load_state(STATES / "motavia_trees.state")
 		drv.decide_reset()
-		drv.round, drv.prev_state = 0, None
+		drv.round, drv.prev_state, drv.hp_writes = 0, None, 0
 		log.write("load", emu, state="motavia_trees", restart=n)
 		emu.run(rng.randint(1, 400), "")
 		for i, m in enumerate(sc["party"]):
@@ -292,6 +330,11 @@ def run_setup(emu, name, sc, args, rom):
 		for m in sc["party"]:
 			level_setup(drv, rom, m)
 		refresh_equipment(drv)
+		for name_, (status, hp) in sc.get("statuses", {}).items():
+			base = CHAR_STATS + 0x80 * CHARS[name_]
+			drv.setup(f"{name_} status {status:02X}", base + 0x16, status)
+			if hp is not None:
+				drv.setup(f"{name_} HP {hp}", base + 0x0E, hp, 2)
 		before = {m["char"]: drv.ram.block(CHAR_STATS + 0x80 * CHARS[m["char"]], 0x80).hex() for m in sc["party"]}
 		log.write("party_ready", emu, chars=before)
 		items = [inv[i] for i in sc["items"]][:40]

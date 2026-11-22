@@ -143,6 +143,7 @@ ENEMY_DAMAGE_CODES = {0x01, 0x20, 0x23, 0x24}
 SUMMON_CODES = {0x1E}
 MERGE_CODE = 0x1F
 STRIP_CODE = 0x27
+FEEVE_CODE = 0x0D
 BLACK_WAVE_CODES = {0x2A, 0x2C}
 # Effect $2A is Zio's Black Wave and $2C the first Zio's (enemy 152, EnemyAttack_Zio3's fifth turn): instant defeat with
 # no roll.
@@ -173,13 +174,13 @@ REMOVE_BESIDE_SKILLS = {"DETONATION"}
 REINFORCE_CODE = 0x2B
 REINFORCE_POWER = 20
 REINFORCE_STATS = ["strength", "mental", "agility", "dexterity", "defense", "magic_defense"]
-# Profound Darkness 1 and 2 also take the next form if they fall before their turn.
-FORMS = {133: 134, 134: 135}
 # loc_7F22 refills Enemy_Stats on a form change and keeps the fighter object, so the ambush bit loc_B62A set at the
 # Enemy first opening ($EE87, EnemyInit_ProfoundDarkness1) stays until the third form's condition 0x0B (MEGID) fires
-# on its first turn; PD1's own first turn does nothing.
+# on its first turn.
 KEEP_AMBUSH = {133, 134}
-OPENING_WAITS = {133}
+# EnemyAttack_DarkForce1, _DarkForce2 and _ProfoundDarkness1 spend the turn the Enemy first round gives them ($EE87) on
+# an animation with no ability and no target (measured: no member changes on Dark Force's first turn).
+OPENING_WAITS = {130, 131, 133}
 # BattleObj_PsycoWand (loc_3CF60) turns the fortress Zio ($8B) into Zio 2 ($8C) when he is the first enemy, and
 # loc_7F22 refills him from Zio 2's record: the wand's use transforms him.
 PSYCO_WAND = "psyco_wand"
@@ -216,14 +217,15 @@ PLACEHOLDER_IDS = {
 	"hallow": "tsu", "gear_salve": "repair_kit", "sentinel": "boss_10", "hive": "formation_149",
 	"oozes": "formation_210", "crabs": "formation_291", "echoes": "formation_442",
 	"reed_skimmer": "hydrofoil", "dune_crawler": "land_rover", "rime_borer": "ice_digger",
-	"skimmer_reed": "aero_prism", "dune_horn": "eclpstorch", "rime_bell": "rykr_ring", "vault_key": "controlkey",
+	"skimmer_reed": "aero_prism", "dune_horn": "land_rover", "rime_bell": "rykr_ring", "vault_key": "controlkey",
 	"lancer": "raja", "harpooner": "kyra", "sunstone": "dynamite", "bulwark": "formation_002", "kites": "formation_003",
 	"gill_knife": "hunt_knife", "kelp_cleaver": "stel_sword", "driftwood_buckler": "crbnshield",
 	"reef_targe": "titnshield", "lantern_charm": "pennant", "storm_rod": "force_cane", "ward_mantle": "whitemantl",
 	"training": "formation_000", "marsh": "formation_001", "warden": "boss_00",
 	"tonic": "monomate", "clear_gel": "antidote", "wake_chime": "cure_paral", "second_wind": "moon_dew",
 	"spark_flask": "dynamite", "loosen_oil": "dimate", "jolt_pod": "trimate", "homing_shell": "telepipe",
-	"waymark_chalk": "escapipe",
+	"waymark_chalk": "escapipe", "sprites": "formation_004", "jelly": "formation_005", "beetles": "formation_006",
+	"pupa": "formation_007",
 	"copper_blade": "dagger", "ember_rod": "wood_cane", "volley_sling": "boomerang", "tin_cap": "lthr_helm",
 	"padded_coat": "lthr_cloth", "rivet_plate": "crbn_suit", "grip_bands": "lthrshield", "calm_charm": "circlet",
 	"spark_ring": "lthr_crown", "drift_feather": "lthr_band",
@@ -513,12 +515,19 @@ def convert_effect(row, source):
 			effect["element"] = element(row["element"])
 		return [effect]
 	if code == 0x17:
-		# Medic PW: every human ally loses every status but seal, the fallen stand up, then a heal of power 0.
-		return [{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")] + [
-			{"type": "revive", "power": 1}, {"type": "heal", "power": 0}]
+		# Medic PW (BattleObj_MedicPw): every human ally, fallen or not, loses every status but seal and the fallen stand
+		# up, then the heal of power 0 (measured: a fallen Chaz from 0 to 81, a poisoned Rika +79 and cured). The revive
+		# comes first: core applies nothing after an effect that does not reach a fallen target.
+		return [{"type": "revive", "power": 1}] + [{"type": "cure_status", "status": s} for s in ("poison", "paralysis", "sleep")] + [
+			{"type": "heal", "power": 0}]
 	if code == 0x0F and source == "skill":
 		# Ataraxia: wakes every party member, then a heal of power 0.
 		return [{"type": "cure_status", "status": "sleep"}, {"type": "heal", "power": 0}]
+	if code == FEEVE_CODE and source == "technique":
+		# AbilityEffect_ElementResistanceUp writes 1 at $2E + the value byte (11): the low byte of the water property,
+		# the innate one the battle never reads, so the cast spends its points and changes nothing in this battle. An
+		# effect for spirits only reaches no party member.
+		return [dict(NO_EFFECT, kinds=["spirit"])]
 	if code == STRIP_CODE:
 		return [{"type": "strip_modifiers"}]
 	if source == "enemy" and code in BLACK_WAVE_CODES:
@@ -858,6 +867,16 @@ class Converter:
 			r = character if level <= join else rows[level]
 			stats.append({"hp": max(1, r["hp"]), "tp": r["tp"], "strength": r["str"], "mental": r["men"],
 				"agility": r["agi"], "dexterity": r["dex"], "defense": r["agi"], "magic_defense": r["men"]})
+		# BattleResults_LevelUpStats (loc_420C) ends the window after the HP line when a row teaches nothing and its TP is
+		# 0, so maximum TP keeps its value when HP changed: the rows must not tell the two apart from the join level.
+		hp, tp = character["hp"], character["tp"]
+		for level in range(join + 1, 100):
+			r = rows[level]
+			if r["tech"] or r["skill"] or r["tp"] or r["hp"] == hp:
+				tp = r["tp"]
+			hp = r["hp"]
+			if tp != r["tp"]:
+				sys.exit(f"{name}: level {level} keeps maximum TP {tp}, not the row's {r['tp']}")
 		totals = [character["exp"] * (level - 1) // max(1, join - 1) for level in range(2, join + 1)]
 		totals += [rows[level]["exp"] for level in range(join + 1, 100)]
 		if any(t <= 0 for t in totals) or any(a >= b for a, b in zip(totals, totals[1:])):
@@ -1117,7 +1136,6 @@ class Converter:
 				if override not in overrides:
 					overrides.append(override)
 			if index in OPENING_WAITS:
-				# EnemyAttack_ProfoundDarkness1: the turn the Enemy first round gives it ($EE87) does nothing.
 				overrides.insert(0, {"when": FIRST_TURN, "ability": slot(WAITING)})
 			abilities = list(dict.fromkeys(a for a in slots + [o["ability"] for o in overrides] if a != attack))
 			entry = {"id": enemy_id, "name": name, "stats": {
@@ -1156,9 +1174,9 @@ class Converter:
 				entry["merges_into"] = self.enemy_ids[fusion["result"]]
 				if fusion["partner"] != index:
 					entry["merges_with"] = self.enemy_ids[fusion["partner"]]
-			if index in FORMS:
-				entry["next_form"] = self.enemy_ids[FORMS[index]]
-			if index in FORMS and index in KEEP_AMBUSH:
+			# A Profound Darkness form that falls before its turn ends the battle (Enemy_Dead gives PD1 and PD2 Dark
+			# Force's death object, loc_2D954; measured), so no form has a next_form: the next form comes from NOTHING.
+			if index in KEEP_AMBUSH:
 				entry[KEEPS_AMBUSH] = True
 			if index in PSYCO_WAND_FORMS:
 				entry["transforms_into"] = self.enemy_ids[PSYCO_WAND_FORMS[index]]

@@ -18,6 +18,7 @@ walk 31 32
 face north
 talk
 rest
+close
 walk 31 40
 walk 28 50
 menu
@@ -27,7 +28,7 @@ walk 127 69
 autobattle on
 walk 30 23
 walk 30 24
-# The Mota spaceport's recovery floor, then the last Telepipe to Zema for thirty more and a night at the inn.
+# The Mota spaceport's recovery floor, then the last Telepipe to Zema for fifty-four more and a night at the inn.
 walk 26 38
 walk 30 44
 menu
@@ -36,7 +37,7 @@ walk 42 43
 walk 26 30
 face north
 talk
-buy telepipe 30
+buy telepipe 54
 leave
 walk 27 40
 walk 36 31
@@ -44,6 +45,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 # The Hydrofoil to the island cave's mouth on Motavia, where Seth joins.
@@ -82,6 +84,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -115,6 +118,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -148,6 +152,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -181,6 +186,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -214,6 +220,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -247,6 +254,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -280,6 +288,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -313,6 +322,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -346,6 +356,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -379,6 +390,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -412,6 +424,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -445,6 +458,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -478,6 +492,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -511,6 +526,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -544,6 +560,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -577,6 +594,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -610,6 +628,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -643,6 +662,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -676,6 +696,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -709,6 +730,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -742,6 +764,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -775,6 +798,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -808,6 +832,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -841,6 +866,823 @@ walk 33 34
 face north
 talk
 rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 30 50
+menu
+autobattle on aboard
+item hydrofoil
+walk 119 155
+autobattle on
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
 walk 33 40
 walk 30 50
 menu
@@ -861,8 +1703,8 @@ walk 40 66
 walk 34 17
 status
 quests
-# The Aero Prism in the temple; outside, Seth turns out to be the third Dark Force: Barrier and Deban first, then
-# Flare, Gisar, Nathu and Efess.
+# The Aero Prism in the temple; Moon Dews, Rever, status cures and Dimates; outside, Seth turns out to be the third
+# Dark Force: Barrier, Deban, Nathu and Efess first, then Flare, Gisar, Nathu and Nawat.
 walk 25 13
 walk 32 27
 face north
@@ -878,18 +1720,30 @@ macro create df3b
 macro step df3b 0 wren ability flare e0
 macro step df3b 1 rika ability gisar
 macro step df3b 2 chaz ability nathu e0
-macro step df3b 3 rune ability efess
+macro step df3b 3 rune ability nawat e0
 close
 menu
-item monomate chaz
-item monomate chaz
-item monomate chaz
-item monomate rika
-item monomate rika
-item monomate rika
-item monomate rune
-item monomate rune
-item monomate rune
+item moon_dew chaz
+item moon_dew rika
+item moon_dew rune
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+item cure_paral chaz
+item antidote chaz
+item cure_paral rika
+item antidote rika
+item cure_paral rune
+item antidote rune
+item dimate chaz
+item dimate chaz
+item dimate rika
+item dimate rika
+item dimate rune
+item dimate rune
 tech wren recover_2 wren
 close
 set auto -

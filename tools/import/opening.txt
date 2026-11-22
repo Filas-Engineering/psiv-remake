@@ -32,6 +32,7 @@ walk 41 32
 face north
 talk
 rest
+close
 walk 41 38
 walk 31 7
 # Hahn guards the basement corridor and joins.
@@ -89,6 +90,7 @@ walk 41 32
 face north
 talk
 rest
+close
 walk 41 38
 walk 31 48
 walk 60 128
@@ -109,6 +111,7 @@ walk 41 32
 face north
 talk
 rest
+close
 walk 41 38
 walk 31 48
 walk 60 128
@@ -129,6 +132,7 @@ walk 41 32
 face north
 talk
 rest
+close
 walk 41 38
 walk 31 48
 walk 98 83
@@ -144,6 +148,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 walk 82 158
@@ -166,6 +171,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 # Battles in the valley outside Tonoe while Rune is along, each round ended with a night at the Tonoe inn.
 walk 10 48
@@ -191,6 +197,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -215,6 +222,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -239,6 +247,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -263,6 +272,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 # Tonoe's stalls: a titanium sword and slasher, carbon suits, a carbon shield and a circlet.
 walk 38 38
@@ -327,6 +337,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -351,6 +362,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -375,6 +387,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -399,6 +412,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -423,6 +437,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 42 44
 face north
@@ -483,6 +498,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -507,6 +523,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -531,6 +548,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -555,6 +573,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -579,6 +598,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -603,6 +623,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -627,6 +648,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -651,6 +673,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 10 48
 walk 146 84
@@ -675,6 +698,7 @@ walk 20 32
 face north
 talk
 rest
+close
 walk 22 40
 walk 46 6
 walk 149 93

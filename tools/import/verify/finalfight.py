@@ -35,6 +35,13 @@ def w16(b, o):
 	return v - 0x10000 if v & 0x8000 else v
 
 
+def unmodified(blk, code):
+	"""The unmodified copy of the battle stat a row's stat code reads: the byte before a byte stat, the word before a word."""
+	off = romdata.STAT_OFFSETS[code]
+	b = blk["raw"]
+	return b[off - 1] if off < 0x26 else (b[off - 2] << 8 | b[off - 1])
+
+
 class Fight:
 	def __init__(self, args):
 		self.rom = romdata.Rom(args.rom)
@@ -114,7 +121,9 @@ class Fight:
 					if after < e["hp"]:
 						dealt[form] += e["hp"] - max(after, 0) if after > -10000 else 0
 				continue
-			# an enemy turn
+			# an enemy turn: fighters 6 to 9 are the enemy slots, so a hit reads the actor's own block (the Servants)
+			me = block(rec["enemies"][actor - 6]) if 6 <= actor <= 9 else e
+			actor_form = self.rom.enemy_ids.get(me["enemy_index"])
 			fighters = bytes.fromhex(rec["fighters"])
 			ability = fighters[0x40 * (actor - 1) + 0x24] << 8 | fighters[0x40 * (actor - 1) + 0x25]
 			nxt = None
@@ -133,14 +142,14 @@ class Fight:
 				name = "attack"
 			else:
 				name = self.rom.enemy_skill_ids.get(ability, str(ability))
-			self.actions[form][name] += 1
-			if forms[-1]["turns"] == 1 and name != "opening (no action)":
+			self.actions[actor_form][name] += 1
+			if forms[-1]["turns"] == 1 and name != "opening (no action)" and actor_form == form:
 				self.first_actions[form][name] += 1
 			half = e["max_hp"] // 2
 			if took_form or (e["hp"] <= half and self.data.enemies.get(form, {}).get("next_form")):
 				self.transforms.append({"scenario": b["scenario"], "battle": start["battle"], "form": form, "round": rounds,
 					"hp": e["hp"], "max_hp": e["max_hp"], "half": half, "took_next_form": took_form})
-			self.enemy_hits(b, t, rec, e, form, ability, name, party, post, buffs)
+			self.enemy_hits(b, t, rec, me, actor_form, ability, name, party, post, buffs)
 		outcome = "victory" if b["end"]["field"] else b["end"]["outcome"]
 		lost = all(block(h)["hp"] <= 0 or block(h)["status"] & 0x44 for h in b["end"]["chars_last_frame"].values())
 		self.battles.append({"scenario": b["scenario"], "battle": start["battle"], "outcome": "defeat" if lost else outcome,
@@ -184,7 +193,7 @@ class Fight:
 					continue
 				# the basic attack: the attack word against defense, the target's physical property; no critical here
 				ram = {"attack": e["attack"], "defense": blk["defense"], "factor": blk["props"][0], "bonus": 0}
-				conv_attack = conv_enemy["stats"]["strength"]
+				conv_attack = conv_enemy["stats"]["strength"] + e["attack"] - e["atk"]
 				stat_name, element = "defense", conv_enemy.get("attack_element")
 				elem_index = PROPERTIES.index(element) if element in PROPERTIES else 0
 				ram["factor"] = blk["props"][elem_index]
@@ -204,6 +213,8 @@ class Fight:
 				# an enemy's attack stat is its strength (no weapons)
 				stat = "strength" if stat == "attack" else stat
 				conv_attack = conv_enemy["stats"].get(stat, 0) * eff.get("stat_permille", 1000) // 1000
+				# the enemy's own raise (Lashiec's Reinforce, +20 on both sides): the battle copy over the unmodified one
+				conv_attack += attack - unmodified(e, row["stat"]) if row["stat"] else 0
 				stat_name = RESIST_STAT.get(row["resist"], "defense")
 				if eff["type"] == "elemental_damage" and self.data.rules.get("magic_defense"):
 					stat_name = "magic_defense"

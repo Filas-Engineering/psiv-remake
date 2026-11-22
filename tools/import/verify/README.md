@@ -50,6 +50,19 @@ overrides a scenario's count. The same scenario and `--seed` give the same log o
   term at fault), `summary.json` (counts and observed against expected rates) and `mismatches.md` (the table), and
   copies the data it read to `core_snapshot/`.
 
+## Join points
+
+```bash
+~/tools/venv/bin/python -I tools/import/verify/joins.py   # a few seconds
+```
+
+* `joins.py`: every character's stat block in the `newgame` state (InitializeCharStats fills all eleven from
+  InitialCharStats, and nothing changes a character's level, experience, stats or abilities before it joins) against
+  the converted data at its join level: level against `join_levels`, total experience against the `experience_table`
+  total of that level, maximum HP and TP and the four stats against the `level_stats` row, equipment and abilities.
+  Core keeps the experience carried within a level, so a member joining with 0 there has the original's total and
+  the original's cost to its next level.
+
 ## Late-game event battles with a late-game party
 
 ```bash
@@ -65,6 +78,17 @@ overrides a scenario's count. The same scenario and `--seed` give the same log o
   UpdateCharModStats). Commands follow a setup's macro (the playthrough's) or `player_steps` (Barrier and Deban again
   after Canceling, heals for the hurt). The ally cursor follows Battle_PickTargetChar's order (4 2 1 3 5). Logs go to
   `source-material/import/verify/final/logs` in battlelog.py's format; `--list` prints the setups.
+* The `late_NN` setups fight the other late event battles NN (D-Elm-Lars 12, the Zombies 13, Xe-A-Thoul 14, Spector
+  15, Lashiec 16, Dark Force 1 to 3 9, 17 and 18, the Servants 20, the Dominators 21, De-Vars 22, Sa-Lews 23, Ryre 24)
+  with the same party and `player_steps`, three battles each (a minute or two per setup; four processes with their
+  own `--out` at once, then their logs in one directory for `analyze.py --logs` and `finalfight.py --logs`).
+* `pd_kill_first_form` and `pd_kill_second_form` set a Profound Darkness form's HP to 1 at a command phase (`enemy_hp`,
+  a logged setup; the second after the first form took its next form at half HP while the party defended), so the
+  first party hit kills it before its turn: the battle ends and the party is back on the field, in every battle.
+* `medic_pw_check` fights D-Elm-Lars with a fallen Chaz, a poisoned Rika, a paralyzed Hahn and a fallen Wren
+  (`statuses`, logged setups after the equipment refresh; the walk to the battle wears the paralysis off and gives the
+  fallen android 1 HP a step) and Demi's Medic PW in round 1.
 * `finalfight.py`: per battle the outcome, the rounds and each form's turns; the HP on each form change; each form's
   actions and first action against its converted slots and overrides; every enemy hit on a member with the
-  original's inputs against the remake's (its member stats and its own Barrier and Deban amounts); what Canceling did.
+  original's inputs against the remake's (its member stats, its own Barrier and Deban amounts, and the acting enemy's
+  own raises such as Lashiec's Reinforce); what Canceling did.

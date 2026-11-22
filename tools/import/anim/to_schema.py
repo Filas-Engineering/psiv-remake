@@ -809,6 +809,12 @@ class Converter:
 			if any(white[0] < k["t"] < white[-1] for k in line["keys"]):
 				self.gap(sid, "the white goes dark between two whites while it holds: a transition holds one colour")
 			ways = [{"type": "transition", "transition": white_id}] + ([] if slid else [{"type": "transition", "transition": "psiv.slide_in"}])
+			# The members come out after the slide (the panel and their bodies are written once it ends), so they do not
+			# rise with the enemies from below the panel.
+			appear = min((t for f in a["figures"] if f["side"] == "member" for t, p in f["frames"] if p is not None and p >= 0), default=None)
+			done = rstart + reveal
+			if appear is None or appear >= done:
+				ways.append({"type": "pose", "on": "party", "at": 0, "length": sum(phases.values()), "pose": "hidden"})
 			if event:
 				# An event battle: its own script when it times differently, on the boss encounters of its enemy.
 				if phases == scripts.get("psiv.transition_in", {}).get("phases"):
@@ -826,10 +832,9 @@ class Converter:
 			self.select["battle:transition_in" + (f"/opening:{opening}" if opening else "")] = sid
 			# The intro: from the reveal's end to the members coming out.
 			if opening is None:
-				appear = min((t for f in a["figures"] if f["side"] == "member" for t, p in f["frames"] if p is not None and p >= 0), default=None)
-				done = rstart + reveal
 				if appear and appear > done:
-					scripts["psiv.intro"] = {"phases": {"step": appear - done}, "tracks": []}
+					scripts["psiv.intro"] = {"phases": {"step": appear - done}, "tracks": [
+						{"type": "pose", "on": "party", "at": 0, "length": appear - done, "pose": "hidden"}]}
 					self.select["step:intro"] = "psiv.intro"
 		for name in ("system.victory", "system.defeat"):
 			a = self.anims.get(name)

@@ -4,14 +4,15 @@
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
 #
-# Gy-Laguiah is fought at the levels the party has (16 to 17, Rune 20) with the field menu's macros and the
-# battle commands (`autobattle random` leaves the event battle to the script; INTEGRATION.md, changes 44 to
-# 46), and so is the Nurvus Zio, whom the Psyco-Wand turns into Zio 2. Dimates between walks on Ladea's floors and
-# in Nurvus, Monomates from Krup's item shop with each night there, Rune's Rever on whoever has fallen, and the
-# last night before Zio at Kadary, whose item shop sells Dimates.
-# The Land Rover to Aiedo: ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath),
-# ceramic helms for Chaz and Gryz, an Escapipe, Telepipes and Dimates for Nurvus, and a night at the supermarket's inn;
-# then back over the sand to Ladea.
+# Gy-Laguiah is fought with the field menu's macros and the battle commands (`autobattle random` leaves the event
+# battle to the script), and so is the Nurvus Zio, whom the Psyco-Wand turns into Zio 2. Before Gy-Laguiah the party
+# levels in the tower's first hall with Rune (nights at Krup), then climbs with attacks and Rune's Gra (an auto macro)
+# so the techniques are left for him. Dimates between walks on Ladea's floors and in Nurvus, Monomates and Telepipes
+# from Krup's item shop with each night there, Demi's Medic Pw and Rune's Rever before the bosses, and the last night
+# before Zio at Kadary, whose item shop sells Dimates.
+# The Land Rover to Aiedo: Escapipes, Telepipes and Dimates, a night at the supermarket's inn, the battle drops sold,
+# then ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath) and ceramic helms for Chaz and
+# Gryz with what the money allows, the replaced pieces sold; then back over the sand to Ladea.
 walk 47 82
 menu
 item land_rover
@@ -20,7 +21,7 @@ walk 48 53
 walk 42 24
 face north
 talk
-buy escapipe
+buy escapipe 2
 buy telepipe 9
 leave
 walk 39 24
@@ -28,47 +29,83 @@ face north
 talk
 buy dimate 5
 leave
+walk 50 32
+face north
+talk
+rest
+close
 walk 31 32
 walk 46 35
 walk 39 34
 face north
 talk
-buy crmc_mail 3
-buy crmc_helm 2
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crbn_suit
+sell crbn_suit
+sell crbn_suit
+sell crbnshield
+sell crbnshield
+sell lthr_cloth
+sell lthr_cloth
+sell lthr_cloth
+sell lthr_band
+sell lthr_crown
+sell lthr_helm
+sell lthrshield
+sell hunt_knife
+sell hunt_knife
+sell dagger
+sell boomerang
+sell claw
+sell claw
+sell titn_axe
+sell titn_sword
+sell wood_cane
+buy crmc_mail
+buy crmc_mail
 leave
 menu
 equip chaz crmc_mail
 equip gryz crmc_mail
+close
+face north
+talk
+sell titn_mail
+sell titn_mail
+buy crmc_mail
+leave
+menu
 equip rika crmc_mail
+close
+face north
+talk
+sell grpt_suit
+buy crmc_helm
+buy crmc_helm
+leave
+menu
 equip chaz crmc_helm
 equip gryz crmc_helm
 close
-walk 39 40
-walk 48 53
-walk 50 32
 face north
 talk
-rest
-walk 31 32
+sell titn_helm
+sell titn_helm
+leave
+walk 39 40
 walk 13 14
 menu
 item land_rover
 walk 206 139
 status
-# Macros for Gy-Laguiah (weak to water and anti-evil, Firebreath halved by the ceramic mail): Deban and War
-# Cry in the first round, then Tsu, Giwat, Gires on whoever is hurt most, and attacks.
-menu
-macro create gy
-macro step gy 0 demi attack e0
-macro step gy 1 chaz ability tsu e0
-macro step gy 2 rika ability deban
-macro step gy 3 gryz ability war_cry
-macro create gy2
-macro step gy2 0 demi item dimate
-macro step gy2 1 chaz ability tsu e0
-macro step gy2 2 rika ability gires
-macro step gy2 3 gryz attack e0
-close
 walk 46 48
 walk 56 62
 menu
@@ -85,9 +122,160 @@ item dimate rika
 item dimate rune
 close
 menu
-macro step gy 4 rune ability giwat e0
-macro step gy2 4 rune ability giwat e0
 close
+status
+# Rounds of battles in the tower's first hall with Rune, each ended with the Telepipe to Krup and a night at its
+# inn, then the Land Rover back to the tower.
+menu
+travel dungeon_exit escapipe
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 206 139
+menu
+macro create ladea
+macro step ladea 0 chaz attack
+macro step ladea 1 rika attack
+macro step ladea 2 gryz attack
+macro step ladea 3 demi attack
+macro step ladea 4 rune ability gra
+close
+set auto ladea
+walk 46 48
+walk 56 62
+walk 60 61
 status
 walk 46 38
 menu
@@ -113,6 +301,7 @@ close
 # Before the Psyco-Wand's room: Gires and Dimates on whoever the floors hurt (a member at full health refuses).
 walk 30 31
 menu
+tech demi medic_pw
 tech rune rever chaz
 tech rune rever gryz
 tech rune rever rika
@@ -124,8 +313,25 @@ item dimate chaz
 item dimate gryz
 item dimate demi
 item dimate rika
+# Gy-Laguiah (weak to water and anti-evil, Firebreath halved by the ceramic mail): Barrier, Deban and War Cry
+# in the first round, then Githu (Tsu before Chaz learns it), Giwat, Gires on whoever is hurt most, and attacks.
+macro create gy
+macro step gy 0 demi ability barrier
+macro step gy 1 rika ability deban
+macro step gy 2 gryz ability war_cry
+macro step gy 3 chaz ability tsu e0
+macro step gy 3 chaz ability githu e0
+macro create gy2
+macro step gy2 0 demi attack e0
+macro step gy2 1 rika ability gires
+macro step gy2 2 gryz attack e0
+macro step gy2 3 chaz ability tsu e0
+macro step gy2 3 chaz ability githu e0
+macro step gy 4 rune ability giwat e0
+macro step gy2 4 rune ability giwat e0
 close
 status
+set auto -
 autobattle random
 walk 30 28
 macro gy
@@ -153,6 +359,7 @@ status
 menu
 macro delete gy
 macro delete gy2
+macro delete ladea
 close
 walk 47 49
 # Rounds of battles with the centaurs of Nurvus's first hall, each ended with the Telepipe to Krup and a night at
@@ -229,12 +436,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -314,12 +523,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -399,12 +610,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -484,12 +697,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -569,12 +784,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -654,12 +871,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -739,12 +958,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -824,12 +1045,14 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 40 29
 walk 31 34
 face north
 talk
 buy monomate 20
+buy telepipe
 leave
 walk 31 40
 walk 38 56
@@ -837,12 +1060,12 @@ menu
 item land_rover
 walk 56 94
 walk 47 49
-# Nurvus, down to B4 and Zio, with Chaz and Rika attacking, so their techniques are left for Zio.
+# Nurvus, down to B4 and Zio, with everyone attacking, so the techniques are left for Zio.
 menu
 macro create nurvus
 macro step nurvus 0 chaz attack
 macro step nurvus 1 rika attack
-macro step nurvus 2 rune ability gifoi
+macro step nurvus 2 rune attack
 macro step nurvus 3 gryz attack
 macro step nurvus 4 demi attack
 close
@@ -953,6 +1176,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 56 94
@@ -1114,20 +1338,21 @@ item monomate gryz
 close
 status
 # Zio: the Psyco-Wand from the bag strips his barrier and turns him into Zio 2 (BattleObj_PsycoWand) while Demi's
-# Barrier raises the magic defense his Hewn and Corrsion meet; then Githu (anti-evil), Gifoi, Gires on whoever is
-# hurt most, and attacks. Rika swings the wand from the bag in the first macro.
+# Barrier raises the magic defense his Hewn and Corrsion meet and Gryz cries; then Githu (anti-evil), Gifoi, Gires
+# and Demi's Dimates on whoever is hurt most, and attacks. Rika swings the wand from the bag in the first macro.
 menu
 macro create zio
 macro step zio 0 rune ability gifoi e0
-macro step zio 1 chaz ability githu e0
-macro step zio 2 rika ability gires
-macro step zio 3 gryz attack e0
-macro step zio 4 demi attack e0
+macro step zio 1 rika ability gires
+macro step zio 2 gryz attack e0
+macro step zio 3 demi item dimate
+macro step zio 4 chaz ability githu e0
 macro create zio1
 macro step zio1 0 demi ability barrier
-macro step zio1 1 chaz ability githu e0
-macro step zio1 2 rika piece psyco_wand
-macro step zio1 3 gryz attack e0
+macro step zio1 1 rika piece psyco_wand
+macro step zio1 2 gryz ability war_cry
+macro step zio1 3 rune ability gifoi e0
+macro step zio1 4 chaz ability githu e0
 close
 set auto -
 walk 30 34

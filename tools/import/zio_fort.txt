@@ -20,6 +20,7 @@ walk 33 34
 face north
 talk
 rest
+close
 walk 33 40
 walk 30 50
 # North over the bridge to Aiedo.
@@ -30,6 +31,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 18 34
 face west
 talk
@@ -67,6 +69,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -87,6 +90,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -107,6 +111,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -127,6 +132,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -147,6 +153,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -167,6 +174,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -187,6 +195,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -207,6 +216,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -227,6 +237,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -247,6 +258,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -267,6 +279,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 walk 56 55
@@ -287,6 +300,7 @@ walk 50 32
 face north
 talk
 rest
+close
 walk 31 32
 walk 13 14
 status
@@ -377,6 +391,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 # Battles on the plain outside Kadary, each round ended with a night at the Kadary inn.
@@ -434,6 +449,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -490,6 +506,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -546,6 +563,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -602,6 +620,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -658,6 +677,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -714,6 +734,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -770,6 +791,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -826,6 +848,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -882,6 +905,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -938,6 +962,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -994,6 +1019,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1050,6 +1076,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1106,6 +1133,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1162,6 +1190,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1218,6 +1247,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1274,6 +1304,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1330,6 +1361,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1386,6 +1418,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1442,6 +1475,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1498,6 +1532,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1554,6 +1589,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1610,6 +1646,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1666,6 +1703,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1722,6 +1760,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1778,6 +1817,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1834,6 +1874,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1890,6 +1931,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 walk 32 77
@@ -1946,6 +1988,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 status
@@ -1991,6 +2034,7 @@ walk 30 38
 face west
 talk
 rest
+close
 walk 33 44
 walk 37 52
 # Zio's Fort: the inner court, the west tower, the east tower, the east tunnel to Juza.
@@ -2098,6 +2142,7 @@ walk 23 36
 face north
 talk
 rest
+close
 walk 24 42
 walk 38 56
 walk 115 174
