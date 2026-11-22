@@ -1,0 +1,263 @@
+"""Battle and overworld steps for parity scenarios (loaded by scenario.extensions()).
+
+    samebattle [MAP]        the battle that is up, or the next random battle walked into (MAP: Field_Map_Index, hex,
+                            while it loads: the formation group, as tools/import/verify/battlelog.py does); the
+                            original's formation is named after it loads and the remake starts the same encounter
+                            with `dev battle` (needs `dev: on`), then both wait for COMD MACR RUN
+    top comd|macr|run       the top battle menu's entry
+    bar attack|tech|skill|item|defend
+                            the acting member's command bar entry
+    pick N [M]              entry N of the original's open list (techniques, skills, items), M of the remake's
+                            (default N)
+    target [N]              confirm the target cursor, N steps to the right first
+    round [end]             until the next COMD MACR RUN (the round played out), or with `end` until the battle is won
+    inn                     every member's HP and TP full, revived (logged writes, the way battlelog.py's inn is): an
+                            `o:` step, for a remake whose `dev level` refills
+    lateparty LEVEL NAME... the original's party slots, and each member's experience set to LEVEL's total, so the next
+                            win levels them up the game's way (an `o:` step: the remake's `dev level` sets a level
+                            outright)
+
+The original is driven from Battle_Routine_2 ($4108), the state its menus wait in, so a press lands in the window it
+is meant for; the remake's script cannot react, so it waits on the sample's `battlemenu` and `battlephase` probes.
+"""
+import json
+import sys
+from functools import cache
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+
+GAME_MODE, FIELD_MAP, ROUTINE = 0xEF00, 0xEC28, 0xEC20
+PARTY_SLOTS, CHAR_STATS = 0xF40A, 0xF500
+BATTLE_ROUTINE, BATTLE_ROUTINE_2, TOTAL_COMD = 0x4100, 0x4108, 0x4106
+MAIN_INDEX, BAR_INDEX = 0x41A0, 0x41A2
+FORMATION, ENEMY_STATS, EVENT_BATTLE = 0x41F0, 0x4200, 0xECFC
+MODE_FIELD, MODE_LOAD_BATTLE, MODE_BATTLE = 0x0C, 0x10, 0x14
+WAIT_MAIN, WAIT_BAR, WAIT_ENEMY, WAIT_ALLY = 2, 5, 0xC, 0xD
+LISTS = {8: 0x41AE, 0x11: 0x41BA, 0x17: 0x41C4}       # tech, skill and item lists: their cursor words, one per member
+TOP = {"comd": 0, "macr": 1, "run": 2}
+BAR = {"attack": 0, "tech": 1, "skill": 2, "item": 3, "defend": 4}
+REMAKE_BAR = {"attack": "ATTACK", "tech": "TECH", "skill": "SKILL", "item": "ITEM", "defend": "DEFENSE"}
+
+
+@cache
+def rom():
+	sys.path.insert(0, str(HERE.parent / "verify"))
+	import romdata
+	return romdata.Rom(ROOT / "source-material/import/rom/psiv-usa.bin")
+
+
+@cache
+def encounters():
+	return json.loads((ROOT / "source-material/import/core/enemies.json").read_text())["encounters"]
+
+
+def name_formation(e) -> dict:
+	"""The encounter the formation record at $41F0 is: it does not name itself in RAM, so the converted encounters with
+	the same enemies, awareness and escape rating (tools/import/verify/analyze.py's match); the same records under
+	several ids are the same battle."""
+	f = bytes(e.r8(FORMATION + i) for i in range(16))
+	event = e.r8(EVENT_BATTLE)
+	if event < 0x80:
+		return {"record": f.hex(), "encounter": f"boss_{event:02d}", "matches": [f"boss_{event:02d}"]}
+	enemies, i = [], 7
+	while i < 16 and f[i] != 0xFF:
+		enemies.append(rom().enemy_ids.get(f[i]))
+		i += 2
+	match = [x["id"] for x in encounters() if x["enemies"] == enemies and x.get("awareness") == f[0] and x.get("escape_rating") == f[1]]
+	return {"record": f.hex(), "enemies": enemies, "encounter": match[0] if match else None, "matches": match}
+
+
+def menus(e):
+	return e.r16(BATTLE_ROUTINE), e.r16(BATTLE_ROUTINE_2)
+
+
+def until_menu(e, states, limit) -> bool:
+	for _ in range(limit):
+		if e.r16(GAME_MODE) != MODE_BATTLE:
+			return False
+		br, br2 = menus(e)
+		if br == 0 and br2 in states:
+			return True
+		e.run(1, "")
+	return False
+
+
+def press(e, key, gap=12):
+	e.tap(key, 4, gap)
+
+
+# --- the original ---------------------------------------------------------------------------------------------------
+def o_samebattle(run, a):
+	e = run.emu
+	group = int(a[0], 16) if a else None
+	if e.r16(GAME_MODE) == MODE_FIELD:
+		for t in range(8000):
+			mode = e.r16(GAME_MODE)
+			# RunRandomBattles sets Game_Mode_Routine to FieldRoutine_Battle frames before the battle loads
+			if mode in (MODE_LOAD_BATTLE, MODE_BATTLE) or mode == MODE_FIELD and e.r16(ROUTINE) == 0x14:
+				break
+			if mode == MODE_FIELD and e.r16(0xEC98) > 0x6040:
+				press(e, "C", 16)
+				continue
+			e.run(1, "LR"[(t // 24) % 2])
+		e.set_pad("")
+	saved, loading = None, e.r16(GAME_MODE) != MODE_BATTLE
+	if group is not None and loading:
+		saved = e.r16(FIELD_MAP)
+		run.setup(FIELD_MAP, [group >> 8, group & 0xFF], "formation group: Field_Map_Index while the battle loads")
+	for _ in range(600):
+		if e.r16(GAME_MODE) == MODE_BATTLE:
+			break
+		e.run(1, "")
+	# the battle clears $41F0-$43FF on its first frame and fills the formation and enemy records a few frames later
+	for _ in range(40 if loading else 0):
+		if not e.r8(FORMATION + 4):
+			break
+		e.run(1, "")
+	for _ in range(160):
+		if e.r8(FORMATION + 4) and e.r16(ENEMY_STATS + 0x10):
+			break
+		e.run(1, "")
+	if saved is not None:
+		run.setup(FIELD_MAP, [saved >> 8, saved & 0xFF], "formation group: Field_Map_Index put back")
+	named = name_formation(e)
+	e.emit("formation", named)
+	print(f"  formation {named['encounter']} {named.get('enemies')} (matches {named['matches'][:4]})")
+	until_menu(e, {WAIT_MAIN}, 3000)
+
+
+def o_top(run, a):
+	e = run.emu
+	if not until_menu(e, {WAIT_MAIN}, 3000):
+		return
+	want = TOP[a[0]]
+	for _ in range(6):
+		cur = e.r16(MAIN_INDEX)
+		if cur == want:
+			break
+		press(e, "D" if want > cur else "U")
+	press(e, "C", 20)
+
+
+def o_bar(run, a):
+	e = run.emu
+	if not until_menu(e, {WAIT_BAR}, 600):
+		return
+	slot, want = e.r16(TOTAL_COMD), BAR[a[0]]
+	for _ in range(6):
+		cur = e.r16(BAR_INDEX + 2 * slot)
+		if cur == want:
+			break
+		press(e, "R" if (want - cur) % 5 <= 2 else "L")
+	press(e, "C", 20)
+
+
+def o_pick(run, a):
+	e = run.emu
+	if not until_menu(e, set(LISTS), 300):
+		return
+	addr = LISTS[menus(e)[1]]
+	slot, want = e.r16(TOTAL_COMD), int(a[0])
+	for _ in range(20):
+		cur = e.r16(addr + 2 * slot)
+		if cur == want:
+			break
+		# the lists show columns of four: Left and Right move a column, Up and Down within it
+		press(e, ("R" if want > cur else "L") if want // 4 != cur // 4 else ("D" if want > cur else "U"))
+	press(e, "C", 20)
+
+
+def o_target(run, a):
+	e = run.emu
+	if not until_menu(e, {WAIT_ENEMY, WAIT_ALLY}, 60):
+		return
+	for _ in range(int(a[0]) if a else 0):
+		press(e, "R")
+	press(e, "C", 20)
+
+
+def o_round(run, a):
+	e = run.emu
+	e.run(30, "")
+	if not a:
+		until_menu(e, {WAIT_MAIN}, 4000)
+		return
+	for _ in range(4000):
+		alive = [i for i in range(4) if e.r16(ENEMY_STATS + 0x80 * i + 0x10) and e.r16(ENEMY_STATS + 0x80 * i + 0x0E) - 1 < 0x7FFF]
+		if not alive or e.r16(GAME_MODE) != MODE_BATTLE:
+			break
+		e.run(1, "")
+	e.run(60, "")
+
+
+def o_lateparty(run, a):
+	rom()
+	import romdata
+	e, level, names = run.emu, int(a[0]), a[1:]
+	ids = [romdata.CHARACTERS.index(n) for n in names]
+	run.setup(PARTY_SLOTS, ids + [0xFF] * (5 - len(ids)), "party slots")
+	for name, c in zip(names, ids):
+		base = CHAR_STATS + 0x80 * c
+		if e.r16(base + 0x08) < level:
+			total = rom().level_row(c, level)[1]["exp"]
+			run.setup(base + 0x0A, list(total.to_bytes(4, "big")), f"{name}: experience of level {level}, so the next win levels up")
+
+
+def o_inn(run, a):
+	e = run.emu
+	for c in (e.r8(PARTY_SLOTS + i) for i in range(5)):
+		if c < 11:
+			base = CHAR_STATS + 0x80 * c
+			if e.r8(base + 0x16) & 0x44:
+				run.setup(base + 0x16, [e.r8(base + 0x16) & ~0x44 & 0xFF], f"{c} revived (inn)")
+			run.setup(base + 0x0E, [e.r8(base + 0x10), e.r8(base + 0x11)], f"{c} HP full (inn)")
+			run.setup(base + 0x12, [e.r8(base + 0x14), e.r8(base + 0x15)], f"{c} TP full (inn)")
+
+
+ORIG = {"inn": o_inn, "lateparty": o_lateparty, "samebattle": o_samebattle, "top": o_top, "bar": o_bar, "pick": o_pick, "target": o_target, "round": o_round}
+
+
+# --- the remake -----------------------------------------------------------------------------------------------------
+def r_samebattle(build, step):
+	named = next((ev["v"] for ev in (build.orig or {}).get("events", []) if ev["k"] == "formation"), None)
+	encounter = (named or {}).get("encounter") or "formation_000"
+	build.lines += [f"dev battle {encounter}", "waitstatehas 4000 battlemenu COMD", "wait 20"]
+
+
+def r_top(build, step):
+	build.lines.append("waitstatehas 3000 battlemenu [COMD]")
+	for _ in range(TOP[step.words[1]]):
+		build.lines += ["press Down", "wait 12"]
+	build.lines += ["press Enter", "wait 15"]
+
+
+def r_bar(build, step):
+	kind = step.words[1]
+	# each member's command row opens on ATTACK
+	build.lines.append("waitstatehas 600 battlemenu [ATTACK]")
+	for _ in range(BAR[kind]):
+		build.lines += ["press Right", "wait 12"]
+	build.lines += [f"waitstatehas 60 battlemenu [{REMAKE_BAR[kind]}]", "press Enter", "wait 15"]
+
+
+def r_pick(build, step):
+	build.lines.append("waitstatehas 300 battlephase Option")
+	for _ in range(int(step.words[-1])):
+		build.lines += ["press Down", "wait 12"]
+	build.lines += ["press Enter", "wait 15"]
+
+
+def r_target(build, step):
+	build.lines.append("waitstatehas 120 battlephase Target")
+	for _ in range(int(step.words[1]) if len(step.words) > 1 else 0):
+		build.lines += ["press Right", "wait 12"]
+	build.lines += ["press Enter", "wait 15"]
+
+
+def r_round(build, step):
+	build.lines += ["wait 30", "waitstatehas 4000 battlephase Ended" if len(step.words) > 1 else "waitstatehas 4000 battlemenu COMD", "wait 20"]
+
+
+REMAKE = {"samebattle": r_samebattle, "top": r_top, "bar": r_bar, "pick": r_pick, "target": r_target, "round": r_round}
