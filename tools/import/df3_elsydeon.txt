@@ -1007,7 +1007,7 @@ macro step sl1 1 chaz ability nathu e0
 macro step sl1 2 rune ability nawat e0
 macro step sl1 3 rika ability gisar
 macro create sl2
-macro step sl2 0 wren item moon_dew
+macro step sl2 0 wren ability flare e0
 macro step sl2 1 chaz ability nathu e0
 macro step sl2 2 rune ability nawat e0
 macro step sl2 3 rika ability gisar
@@ -1049,6 +1049,10 @@ tech wren recover_2 wren
 close
 status
 walk 31 31
+dev level chaz 48  # SCAFFOLD: balance
+dev level rika 52  # SCAFFOLD: balance
+dev level rune 44  # SCAFFOLD: balance
+dev level wren 44  # SCAFFOLD: balance
 autobattle random
 face north
 talk
@@ -1167,6 +1171,10 @@ tech wren recover_2 wren
 close
 status
 walk 32 30
+dev level chaz 48  # SCAFFOLD: balance
+dev level rika 52  # SCAFFOLD: balance
+dev level rune 44  # SCAFFOLD: balance
+dev level wren 44  # SCAFFOLD: balance
 autobattle random
 face north
 talk

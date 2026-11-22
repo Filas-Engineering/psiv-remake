@@ -1697,7 +1697,7 @@ macro step cave 0 chaz attack
 macro step cave 1 rika attack
 macro step cave 2 rune ability gigra
 close
-autobattle on cave
+autobattle on
 walk 44 14
 walk 40 66
 walk 34 17
@@ -1748,6 +1748,10 @@ item dimate rune
 tech wren recover_2 wren
 close
 autobattle on
+dev level chaz 50  # SCAFFOLD: balance
+dev level rika 52  # SCAFFOLD: balance
+dev level rune 47  # SCAFFOLD: balance
+dev level wren 47  # SCAFFOLD: balance
 autobattle random
 walk 31 34
 macro df3a

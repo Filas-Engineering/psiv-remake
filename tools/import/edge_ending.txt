@@ -1152,25 +1152,25 @@ macro step pdform 4 hahn ability nawat e0
 macro create pdlast
 macro step pdlast 0 wren attack
 macro step pdlast 1 rika attack
-macro step pdlast 2 chaz ability megid
+macro step pdlast 2 chaz attack
 macro step pdlast 3 rune ability nawat e0
 macro step pdlast 4 hahn ability nawat e0
 macro create pdheal
-macro step pdheal 0 wren attack
-macro step pdheal 1 rika ability gisar
-macro step pdheal 2 chaz ability megid
+macro step pdheal 0 wren item star_dew
+macro step pdheal 1 rika ability nasar
+macro step pdheal 2 chaz attack
 macro step pdheal 3 rune ability nawat e0
-macro step pdheal 4 hahn ability gires
+macro step pdheal 4 hahn ability nares
 macro create pdbuff
 macro step pdbuff 0 wren ability barrier_2
 macro step pdbuff 1 rika ability deban
-macro step pdbuff 2 chaz ability megid
+macro step pdbuff 2 chaz attack
 macro step pdbuff 3 rune ability nawat e0
-macro step pdbuff 4 hahn ability gires
+macro step pdbuff 4 hahn ability nares
 macro create pdend
 macro step pdend 0 wren attack
 macro step pdend 1 rika item moon_dew
-macro step pdend 2 chaz ability megid
+macro step pdend 2 chaz attack
 macro step pdend 3 rune ability rever
 macro step pdend 4 hahn ability nawat e0
 autobattle on edge
@@ -1268,47 +1268,69 @@ item trimate hahn
 close
 status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
+dev level chaz 70  # SCAFFOLD: balance
+dev level rika 72  # SCAFFOLD: balance
+dev level rune 66  # SCAFFOLD: balance
+dev level wren 66  # SCAFFOLD: balance
+dev level hahn 70  # SCAFFOLD: balance
 autobattle random edge
 walk 30 23
+# The opening round is his (opening enemy_first), so the buffs go again in the next.
+macro pdopen
+round
 macro pdopen
 round
 macro pdform
 round
 macro pdform
 round
-macro pdform
+macro pdheal
 round
 macro pdform
 round
 macro pdform
-round
-macro pdform
-round
-macro pdform
-round
-macro pdform
-round
-macro pdlast
 round
 macro pdheal
+round
+macro pdform
+round
+macro pdform
+round
+macro pdheal
+round
+macro pdheal
+round
+macro pdlast
 round
 macro pdbuff
 round
 macro pdlast
 round
-macro pdlast
-round
 macro pdheal
-round
-macro pdbuff
-round
-macro pdlast
 round
 macro pdlast
 round
 macro pdheal
 round
+macro pdlast
+round
 macro pdbuff
+round
+macro pdlast
+round
+macro pdheal
+round
+macro pdlast
+round
+macro pdheal
+round
+macro pdlast
+round
+macro pdbuff
+round
+macro pdlast
+round
+macro pdheal
 round
 macro pdlast
 round
