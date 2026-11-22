@@ -153,7 +153,7 @@ FACINGS = {0: "south", 4: "north", 8: "east", 0xC: "west"}
 TEXT_REVEAL = {"GameStart_FadeToWhite"}
 # The prologue's holds and text fade, kept as waits after its lines (parity: the original's two screens take 17.5 and
 # 18.3 s at any press rate); off, the lines wait for the player alone.
-PROLOGUE_HOLDS = True
+PROLOGUE_HOLDS = False
 PROLOGUE_TEXT_FADE_FRAMES = 20
 SHOW_FIRST = {"Event_GetAndRunDialogue", "Event_GetAndRunDialogue2", "Event_GetAndRunDialogue3",
 	"Event_GetAndRunDialogue4", "Event_GetAndRunDialogue5"}
