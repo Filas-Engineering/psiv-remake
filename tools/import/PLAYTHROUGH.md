@@ -30,6 +30,20 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 Scaffolds, rules 15: the same scripts after `origin/main` 92d233f (rules version 15: enemy attack stat, skill uses by level, revive options) and the rules 15 battle data (6e68c4a), the still-townspeople build of that tree. More seeds stop early: the Nurvus Zio (2), Nurvus's Balduel and Blauzen (2), Kuran's Dark Force (1); then the Air Castle (1), the third Dark Force (1), Le-Faw-Gans in the Courage Tower (2) and The Profound Darkness (4); seeds 5 and 11 reach the staff roll. The scaffold levels below were set on the rules 14 data and are not yet retuned.
 
+## Performance
+
+`opening.txt` (762 lines, seed 1, `--auto-battle` on, as every chapter run), timed per line by driving `game_cli` one line at a time (wall time to the next prompt), on `origin/main` 92d233f with the rules 15 data:
+
+| Build | Total | plain `walk` (count, s) | `walk` with battles | `walk` into another area | talk, face, rest, menus, shops (all) | autosaves |
+|---|---|---|---|---|---|---|
+| still townspeople, `step_timing` `exact`, saves on | 29 s | 393, 19.3 | 78, 7.9 | 56, 1.8 | under 0.3 s | 201 (every first entry of an area since the last one) |
+| the same, saves off (no `--saves`) | 29 s | 393, 19.4 | 78, 7.9 | 56, 1.8 | under 0.3 s | none |
+| the same, `step_timing` `ticks` | 30 s | 387, 19.2 | 81, 8.2 | 59, 2.5 | under 0.3 s | 197 |
+| wandering townspeople (the normal build) | stopped at 120 s on line 76 | 34, 78.9 | 12, 37.5 | 5, 3.8 | 0.03 s | 35 |
+| the earlier engine and data (the w1 build) | 1.5 s (script mode) | | | | | |
+
+Walking is the whole cost: about 50 ms a walk with still townspeople (2.3 s with walkers) against about 2 ms before; battles, events, saves and the menus cost nothing measurable. A `sample` of the still build during the opening puts 90% of the time in `Session::tickField` → `pathActors` → `actorsHere` → `actorHome` → `GameConfig::actorDef`, a lookup of every actor by name (string compares) on every tick of every step.
+
 ## Balance scaffolds
 
 The scripts cover the converted content to the credits; battle fidelity is verified apart against the real game. Where a static script cannot play a climb as a player would (heal when hurt, keep technique points for the boss), a marked scaffold stands in: `dev level MEMBER N  # SCAFFOLD: balance`, which sets the level and rests the member (hit and technique points, skill uses, statuses, revives). The climbs before these bosses use core's choice (plain `autobattle on`), and the boss fights keep their macros; no data is changed. The levels are the best levels the scripts' own grinding reaches at that point on seeds 1 to 16 (Lashiec, the Xe-A-Thouls, the second Dark Force), two to three above it (the third Dark Force, Sa-Lews), and 70 at The Profound Darkness (60 and 65 win on 0 and 1 of the seeds that reach him, 70 on 4). They are not yet checked against a real player's levels from the emulator harness (no recorded playthrough there).
