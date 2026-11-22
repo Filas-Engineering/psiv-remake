@@ -1032,9 +1032,8 @@ class Converter:
 				side, fid = key.split(":")
 				figure_plans.append({"side": side, "id": fid, "view": "back" if side == "party" else "side", "plan": plan, "animations": anims})
 		figures = {key: {"states": states} for key, states in sorted(self.states.items())}
-		# The original strobes the backdrop faster than the default limit of three flashes in 60 frames.
-		limit = {"count": max(3, self.flash_peak[0]), "frames": 60}
-		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release", "flash_limit": limit}, "weapon_classes": dict(sorted(weapon_classes.items())),
+		# The engine's default flash limit stays on: some original strobes are faster, and the reduced replacements damp them.
+		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release"}, "weapon_classes": dict(sorted(weapon_classes.items())),
 			"placements": placements, "select": dict(sorted(self.select.items())), "scripts": self.scripts, "figures": figures,
 			"numbers": numbers, "transitions": transitions}
 		(OUT / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
