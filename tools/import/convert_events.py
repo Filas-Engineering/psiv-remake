@@ -848,6 +848,8 @@ class Translator:
 			self.note(sc, "party", f"party slots {sorted(n for n, c in slots.items() if c is None)} emptied: who leaves is known only when all five slots are written")
 		if label in PARTY_SCANS:
 			self.party_scan(sc, *PARTY_SCANS[label])
+		if label == "Event_GameStart" and NEXT_PUSH:
+			self.prologue_picture(sc)
 		if label in ENDINGS:
 			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
 			# screen: the game rolls the credits, then ends.
@@ -863,6 +865,25 @@ class Translator:
 		if name.startswith("run."):
 			later_index_wins(sc)
 		return sc
+
+	def prologue_picture(self, sc):
+		"""The prologue's landscape (PlaneMapToRAM, then Pal_FadeIn and a 60-frame wait before its first screen) as a
+		story picture: shown before the wait ahead of the first prologue screen, taken down before the warp that ends
+		the prologue. The prologue's screens are the messages convert_text.py joined others into."""
+		heads = {m["joined_into"] for m in self.messages.msgs.values() if m.get("joined_into")}
+		calls = [k for k, it in enumerate(sc.items) if it[0] == "call" and any(it[1] == message_event(h) for h in heads)]
+		if not calls:
+			return
+		first = calls[0]
+		while first > 0 and sc.items[first - 1][0] == "cmd" and sc.items[first - 1][1].startswith("wait "):
+			first -= 1
+		end = next((k for k in range(calls[-1], len(sc.items)) if sc.items[k][0] == "cmd" and sc.items[k][1].startswith("warp ")), None)
+		# The landscape fades in (Pal_FadeIn) and the prologue fades out at its end (PalFadeOut_ClrSpriteTbl), which the
+		# black scene the opening is in at that point otherwise leaves out.
+		if end is not None:
+			sc.items[end:end] = [("cmd", f"fade out {FADE_SECONDS}"), ("cmd", ENGINE_NEXT["picture_hide"])]
+		sc.items[first:first] = [("cmd", ENGINE_NEXT["picture_show"].format(name=PROLOGUE_PICTURE)), ("cmd", f"fade in {FADE_SECONDS}")]
+		self.stats["prologue picture"] += 1
 
 	def party_scan(self, sc, seated, leave):
 		start = next(i for i, it in enumerate(sc.items) if it[0] == "note" and it[1] == "branch")
