@@ -1214,7 +1214,7 @@ def keepers_section(disasm: Path, out: Path, data: Path, game: dict, extras: dic
 	`keepers` must name a portrait the game data knows, and the data has no presentation.portraits: each keeper
 	portrait goes under a nameless actor's id (a keeper's own when it is an actor), which no line names as a speaker."""
 	groups = shop_portrait_groups(disasm)
-	actors = set(game.get("actors", []))
+	actors = {a if isinstance(a, str) else a.get("id") for a in game.get("actors", [])}
 	nameless = [a for a in game.get("nameless_actors", []) if a in actors and a not in manifest["portraits"]]
 	keepers_path = REPO / "source-material/import/areas/meta/keepers.json"
 	keeper_list = json.loads(keepers_path.read_text())["keepers"] if keepers_path.exists() else []
