@@ -120,9 +120,7 @@ wait 40
 r: pressuntil X Field 200
 tap A
 wait 40
-o: tap D
-r: press Right             # the remake's entries move with Left / Right
-r: wait 15
+tap D
 tap C                      # into TECH
 wait 40
 mark menu_tech_who
@@ -131,9 +129,7 @@ wait 40
 r: pressuntil X Field 200
 tap A
 wait 40
-o: tap D 4
-r: press Right 4
-r: wait 15
+tap D 4
 tap C                      # into STATE
 wait 40
 mark menu_state_who
