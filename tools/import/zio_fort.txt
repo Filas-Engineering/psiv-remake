@@ -325,7 +325,10 @@ leave
 walk 39 24
 face north
 talk
-buy dimate 20
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
 leave
 menu
 equip alys grptshield
@@ -386,7 +389,10 @@ walk 22 45
 walk 31 34
 face north
 talk
-buy dimate 20
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
 leave
 walk 31 40
 walk 44 45
@@ -2066,6 +2072,7 @@ item dimate hahn
 item dimate gryz
 item dimate rika
 close
+walk 30 35
 walk 29 35
 menu
 item dimate chaz
@@ -2140,6 +2147,7 @@ walk 31 24
 wait 200
 status
 # Krup: a night at the inn, then the Machine Center south of it opens.
+walk 35 36
 walk 35 35
 walk 23 36
 face north

@@ -29,6 +29,7 @@ talk
 status
 quests
 # The inner sanctuary: Lutz's revelation.
+walk 48 19
 walk 48 20
 walk 32 43
 walk 31 32

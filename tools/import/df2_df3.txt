@@ -61,6 +61,7 @@ item hydrofoil
 walk 119 156
 autobattle on
 status
+walk 119 156
 walk 119 155
 # Rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
 # its inn and the Hydrofoil back.

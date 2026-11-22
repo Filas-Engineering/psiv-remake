@@ -13,6 +13,7 @@
 # The Land Rover to Aiedo: Escapipes, Telepipes and Dimates, a night at the supermarket's inn, the battle drops sold,
 # then ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath) and ceramic helms for Chaz and
 # Gryz with what the money allows, the replaced pieces sold; then back over the sand to Ladea.
+walk 47 81
 walk 47 82
 menu
 item land_rover
@@ -426,92 +427,6 @@ item monomate rune
 item monomate gryz
 close
 walk 30 47
-walk 30 48
-walk 32 34
-walk 46 72
-menu
-travel town krup telepipe
-walk 38 43
-walk 23 36
-face north
-talk
-rest
-close
-walk 24 42
-walk 40 29
-walk 31 34
-face north
-talk
-buy monomate 20
-buy telepipe
-leave
-walk 31 40
-walk 38 56
-menu
-item land_rover
-walk 56 94
-walk 47 49
-walk 31 27
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
 walk 30 47
 walk 30 48
 walk 32 34
@@ -600,92 +515,6 @@ item monomate rune
 item monomate gryz
 close
 walk 30 47
-walk 30 48
-walk 32 34
-walk 46 72
-menu
-travel town krup telepipe
-walk 38 43
-walk 23 36
-face north
-talk
-rest
-close
-walk 24 42
-walk 40 29
-walk 31 34
-face north
-talk
-buy monomate 20
-buy telepipe
-leave
-walk 31 40
-walk 38 56
-menu
-item land_rover
-walk 56 94
-walk 47 49
-walk 31 27
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
 walk 30 47
 walk 30 48
 walk 32 34
@@ -774,92 +603,6 @@ item monomate rune
 item monomate gryz
 close
 walk 30 47
-walk 30 48
-walk 32 34
-walk 46 72
-menu
-travel town krup telepipe
-walk 38 43
-walk 23 36
-face north
-talk
-rest
-close
-walk 24 42
-walk 40 29
-walk 31 34
-face north
-talk
-buy monomate 20
-buy telepipe
-leave
-walk 31 40
-walk 38 56
-menu
-item land_rover
-walk 56 94
-walk 47 49
-walk 31 27
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
-walk 20 26
-walk 42 26
-menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate gryz
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate gryz
-close
 walk 30 47
 walk 30 48
 walk 32 34
@@ -948,6 +691,7 @@ item monomate rune
 item monomate gryz
 close
 walk 30 47
+walk 30 47
 walk 30 48
 walk 32 34
 walk 46 72
@@ -1034,6 +778,271 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy monomate 20
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy monomate 20
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy monomate 20
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+tech rune rever chaz
+tech rune rever rika
+tech rune rever gryz
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
 walk 30 47
 walk 30 48
 walk 32 34
