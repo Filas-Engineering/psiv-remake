@@ -726,6 +726,9 @@ UI_WORDS = {
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
+	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD); the sample has no discard.
+	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
+	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
 	"ui.menu.tab.techniques": ("WinTiles_MainOptions", 1, "{}"),
 	"ui.menu.tab.skills": ("WinTiles_MainOptions", 2, "{}"),
 	"ui.menu.tab.state": ("WinTiles_MainOptions", 4, "{}"),
