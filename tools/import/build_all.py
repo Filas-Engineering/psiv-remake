@@ -252,6 +252,7 @@ def write_journal(full):
 		jobs.append(entry)
 
 	dump(full / "journal.json", {"objectives": [], "jobs": jobs, "encyclopedia": [], "party_talk": talk})
+	dump(full / "flashing.json", {"default": "original"})
 	if added:
 		config["flags"] = sorted(flags)
 		dump(full / "game.json", config)
