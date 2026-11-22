@@ -17,7 +17,24 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 A return to a town now lands on the world map beside it, as the original's Telepipe and Ryuka do: each `travel town X telepipe` is followed by a walk in at the town's door (Krup (108,153), Zema (99,83), Meese (147,52), Jut (121,77), Kadary (49,83); the Dezolis spaceport has no return and still lands inside). The field menu's Confirm to open a page changes nothing for `game_cli`'s menu commands.
 
-Broken by the data: in the Air Castle's hall (`air_castle_part3`) the way to F1 Part9's door (47..48,39) is walled before the Xe-A-Thouls: `obj.air_castle_part3.0` (47,41, gated by `story.xe_a_thoul`), the talk point `npc_1` (48,41, not gated) and now `obj.air_castle_part3.4` standing on its own cell (49,40), where earlier builds put its talk point on the wall (49,39) and left (49,40) open. Every seed stops there (`kyra_df2.txt` 0 of 16). With `npc_1` taken out of a copy of the data (measurement only, not committed) the chain gives 16, 15, 15, 14, 13, 12, 7, 5, 5, 2 for seeds 1 to 16 and the structure test 12 of 13; the pair `obj.0`/`npc_1` likely wants one gate, which is the map import's to decide.
+The Air Castle (feat/integrate c3c1200a): the hall's door to F1 Part9 (47..48,39) stays walled until the Xe-A-Thouls, as in the original (their illusions and blocks share `story.xe_a_thoul`), so the chain's old way into F1 Part9 was never legal. `kyra_df2.txt` now goes through the castle's rooms (Part2, Part3, Part5, Part6, Part7, F1, F1 Part2, the landing hall, F1 Part5, F1 Part4, Part8) to Part6's door at (63,93) into F1 Part9, with Kyra's Gires, Rika's Gisar and Wren's Recover every third room; after the fight the hall's door is open and the later return through it stands.
+
+Seeds 1 to 16 on c3c1200a's data:
+
+| Script | Seeds 1 to 16 |
+|---|---|
+| `opening.txt` | 16 |
+| `zio_fort.txt` | 15 |
+| `ladea_nurvus.txt` | 15 |
+| `zelan_dezolis.txt` | 14 |
+| `dezolis_kyra.txt` | 14 |
+| `kyra_df2.txt` | 11 |
+| `df2_df3.txt` | 6 |
+| `df3_elsydeon.txt` | 3 |
+| `reunion_anger.txt` | 3 |
+| `edge_ending.txt` | 1 (seed 4) |
+
+Structure test: 12 of the 14 seeds that leave `dezolis_kyra.txt` reach the staff roll; the other two lose Hydrofoil battles on Motavia, which levels do not reach. Where seeds stop: the Hydrofoil (2), the third Dark Force (3), Garuberk Tower (2), the Air Castle's rooms (1), the Rykros towers (3), The Profound Darkness (2), the Passageway (1), and Ryuon's pub door in seed 12, where the townsperson below it stays through three tries.
 
 ## Chapters on engine 0.18 (normal build, natural levels)
 
