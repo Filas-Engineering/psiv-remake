@@ -42,10 +42,23 @@ OUTSIDE_EXPERIENCE_UNTIL = "story.reunion"
 # Cutscene_Ending runs once EventFlag_ProfoundDarkness is set.
 CLEAR_FLAG = "story.profound_darkness"
 # FieldObj_Move walks 2 pixels a frame (loc_47AA8 at speed 1, $FFFFECE0), a 16-pixel cell in 8 frames: 133.5 ms at
-# 59.92 Hz, in towns, dungeons and the world maps alike. The session takes a step only on a tick, so the step time
-# and the vehicles' (half and a quarter of it) are whole ticks: 132 ms in ticks of 11.
-STEP_MS = 132
+# 59.92 Hz, in towns, dungeons and the world maps alike; the vehicles take half and a quarter of it. Exact step timing
+# keeps the fraction over any distance.
+STEP_MS = 133.5
 TICK_MS = 11
+# game.json fields of the engine (game/README.md, "game.json"), as the original behaves; each a one-line switch.
+GAME_RULES = {
+	# Interaction_ChkObjects takes the object ahead of the leader; counters are marked in the areas (convert_maps.py).
+	"interact": "faced",
+	"interact_across": False,
+	# The original shows no banner on entering a map.
+	"arrive_notice": "never",
+	"step_timing": "exact",
+	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
+	"party_talk_ambient": False,
+}
+# presentation: a new profile starts at the original's flashing.
+PRESENTATION_RULES = {"flash_default": "original"}
 
 
 def fail(message):
@@ -179,6 +192,8 @@ def finish(full, events_out):
 		data["step_ms"] = STEP_MS
 		dump(path, data)
 	config["tick_ms"] = TICK_MS
+	config.update(GAME_RULES)
+	config["presentation"].update(PRESENTATION_RULES)
 	flags = set(config["flags"])
 	for flag in (OUTSIDE_EXPERIENCE_UNTIL, CLEAR_FLAG):
 		if flag not in flags:
@@ -252,7 +267,6 @@ def write_journal(full):
 		jobs.append(entry)
 
 	dump(full / "journal.json", {"objectives": [], "jobs": jobs, "encyclopedia": [], "party_talk": talk})
-	dump(full / "flashing.json", {"default": "original"})
 	if added:
 		config["flags"] = sorted(flags)
 		dump(full / "game.json", config)

@@ -98,8 +98,16 @@ FIRST_CONSUMABLE = 0x7D  # ItemID_Monomate; ids below are weapons and armor
 CODE_MAP_CHANGE = 1
 CODE_WATER = 9
 SOLID_CODES = {8, 9, 0xA, 0xB, 0xC}  # TileCollNormalPtrs entries that return "blocked" on foot
-# TileColl_Shop: a counter. Interaction_ChkObjsSpecial talks across it to the object on the cell behind.
+# TileColl_Shop: a counter. Interaction_ChkObjsSpecial talks across it to the object on the cell behind, which the
+# engine's counter tile does (game/README.md, "Interaction").
 CODE_COUNTER = 0xC
+COUNTER_TILE = "="
+# Engine names for the interaction and keeper fields (game/README.md, "Areas"); each a one-line switch.
+HOOK_CELLS = "cells"
+HOOK_ACTOR_AT = "actor_at"
+POINT_KEEPER = "keeper"
+POINT_VOICE = "voice"
+REST_PER_MEMBER = "per_member"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
 # (TileColl_IceBlock), and standing on a whole one turns its chunk to floor (MapTransTile_IceBlock): a barrier.
@@ -512,6 +520,8 @@ class Area:
 			return "~"
 		if self.map_id in FIELD_MAPS and code in FIELD_TERRAIN:
 			return FIELD_TERRAIN[code]
+		if code == CODE_COUNTER:
+			return COUNTER_TILE
 		return "#" if code in SOLID_CODES else "."
 
 	def inside(self, c: tuple[int, int]) -> bool:
@@ -610,6 +620,8 @@ def object_reach(a: Area, px: int, py: int) -> list[tuple[tuple[int, int], tuple
 
 
 GRACE_STEPS = 9
+STEP_CHANCE_FOOT = 37
+STEP_CHANCE_VEHICLE = 33
 # FieldObj_InvisibleBlock: an object nothing draws.
 INVISIBLE_OBJECTS = {"$74"}
 # Field objects load into $40-byte slots from Field_Obj_Secondary, in the map's object order.
@@ -991,6 +1003,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 	# The original's other ways to each hook: a copy on each other faced cell, in the order the hooks took cells.
 	copies: dict[str, list[tuple[int, int]]] = {}
 	missed: dict[str, list[str]] = {}
+	counts_across = [0]
 	for hook, ways, comes_and_goes in placed:
 		npc = hook["id"].startswith("npc_")
 		for f in dict.fromkeys(f for f, p, _ in ways if stand(p)):
@@ -1012,8 +1025,13 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 			if why:
 				missed.setdefault(hook["id"], []).append(f"{list(f)} {why}")
 				continue
-			copy = dict(hook, id=f"{hook['id']}_{len(copies.get(hook['id'], [])) + 1}", at=list(f))
-			a.hooks.append(copy)
+			across = [p for g, p, over in ways if g == f and over and stand(p)]
+			if across and a.inside(f) and a.rows[f[1]][f[0]] == COUNTER_TILE and any(
+					(2 * f[0] - p[0], 2 * f[1] - p[1]) == tuple(hook["at"]) for p in across):
+				# The counter passes interaction to the hook straight behind it.
+				counts_across[0] += 1
+				continue
+			hook.setdefault(HOOK_CELLS, []).append(list(f))
 			copies.setdefault(hook["id"], []).append(f)
 			taken.add(f)
 			if comes_and_goes:
@@ -1026,6 +1044,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 
 	# What the original reaches against what the hooks reach, the leader standing on reached floor facing the hook.
 	counts = talk["counts"]
+	counts["ways_by_marked_counter"] += counts_across[0]
 	for hook, ways, _ in placed:
 		kind = "objects" if hook["id"].startswith("npc_") else "spots"
 		pairs = {(f, p, across) for f, p, across in ways if stand(p)}
@@ -1376,12 +1395,14 @@ def main() -> int:
 			report["dropped"].append(f"{sid}: no counter with floor in front of the keeper at {list(keeper)}")
 			continue
 		a.rows[at[1]][at[0]] = "."
-		a.keepers.append(rom.keeper(sid, kind, number))
+		keeper = rom.keeper(sid, kind, number)
+		a.keepers.append(keeper)
 		if kind == 0:
-			a.rests.append({"id": sid, "at": list(at), "cost": rom.inn_price(number)})
+			# Win_ShopMessage multiplies the inn's price by Win_Char_Num, the party's size.
+			a.rests.append({"id": sid, "at": list(at), "cost": rom.inn_price(number), REST_PER_MEMBER: True, POINT_VOICE: keeper["lines"]})
 		else:
 			stocked[map_id].add(number)
-			a.shops.append({"id": sid, "at": list(at), "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
+			a.shops.append({"id": sid, "at": list(at), "stock": [ids.item(i)[1] for i in inventories.get(number, [])], POINT_VOICE: keeper["lines"]})
 	for a in areas.values():
 		for it in a.record["interactions"]:
 			number = it["interaction_index"]
@@ -1403,8 +1424,9 @@ def main() -> int:
 			a.shops.append({"id": sid, "at": list(at), "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
 	for a, kind, number in script_only:
 		if kind == 0:
-			a.keepers.append(rom.keeper(f"{a.id}_inn_{number}", kind, number))
-			a.rests.append({"id": f"{a.id}_inn_{number}", "cost": rom.inn_price(number)})
+			keeper = rom.keeper(f"{a.id}_inn_{number}", kind, number)
+			a.keepers.append(keeper)
+			a.rests.append({"id": f"{a.id}_inn_{number}", "cost": rom.inn_price(number), REST_PER_MEMBER: True, POINT_VOICE: keeper["lines"]})
 		elif number not in stocked[a.map_id]:
 			a.shops.append({"id": f"{a.id}_shop_{number}", "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
 
@@ -1450,12 +1472,13 @@ def main() -> int:
 	for a in areas.values():
 		if not a.record["random_battles"]:
 			continue
-		# RunRandomBattles: a battle on a 1 in 32 roll each step (1 in 128 aboard a vehicle), and no roll while
-		# any cell around the leader is an exit. The timer at $FFFFECE4, set to 10 on entering a map, counts the
-		# steps down and rolls once it reaches 0, so the first roll is on the 10th step: 9 steps of grace. loc_585C8 sets
-		# the timer to 10 again as every battle starts.
-		rules = {"min_steps": 10, "max_steps": 72, "grace_steps": GRACE_STEPS, "grace_after_battle": True, "step_chance": 32, "vehicle_step_chance": 32,
-			"safe_near_exits": True}
+		# RunRandomBattles: a battle on a roll each step, no step at which one must come, and no roll while any cell
+		# around the leader is an exit. The timer at $FFFFECE4, set to 10 on entering a map, counts the steps down and
+		# rolls once it reaches 0, so the first roll is on the 10th step: 9 steps of grace. loc_585C8 sets the timer to
+		# 10 again as every battle starts. The rates are the ones measured on the cartridge (verify/encounters.py:
+		# 1 in 37.3 per step on foot, 1 in 32.6 over the three vehicles).
+		rules = {"grace_steps": GRACE_STEPS, "grace_after_battle": True, "step_chance": STEP_CHANCE_FOOT,
+			"vehicle_step_chance": STEP_CHANCE_VEHICLE, "safe_near_exits": True}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
 			grid = rom.group_grid(a.map_id)
@@ -1768,7 +1791,8 @@ def main() -> int:
 		"zones": sum(len(a.zones) for a in ordered),
 		"hooks": sum(len(h) for h in hooks.values()),
 		"hooks_not_placed": len(report["hooks_not_placed"]),
-		"hook_copies": len(report["talk_reach"]["copies"]),
+		"hook_cells": len(report["talk_reach"]["copies"]),
+		"ways_by_marked_counter": report["talk_reach"]["counts"]["ways_by_marked_counter"],
 		"keepers_behind_their_counter": len(report["talk_reach"]["keepers"]),
 		"hooks_without_talk": report["hooks_without_talk"],
 		"unlisted_maps": len(report["unlisted"]),
@@ -1803,6 +1827,18 @@ def area_json(a: Area) -> dict:
 		if items:
 			area[key] = items
 	return area
+
+
+def keeper_cell(a: Area, area: dict, hook: dict, at) -> bool:
+	"""Whether an object whose talk point stands beside it is a keeper behind a counter: the talk point on a counter
+	next to the object, and the object's cell holding nothing else."""
+	x, y = hook["at"]
+	if abs(x - at[0]) + abs(y - at[1]) != 1 or not a.inside(tuple(at)) or a.codes[y][x] != CODE_COUNTER:
+		return False
+	held = {tuple(o["at"]) for key in ("exits", "hooks", "shops", "rests", "chests", "ports") for o in area.get(key, []) if "at" in o}
+	held |= {tuple(c) for h in area.get("hooks", []) for c in h.get(HOOK_CELLS, [])}
+	held |= {tuple(v) for v in area.get("markers", {}).values()}
+	return tuple(at) not in held and list(at) not in hook.get(HOOK_CELLS, [])
 
 
 def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, hooks: dict[str, list[dict]]) -> None:
@@ -1843,6 +1879,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 
 	kept = dropped = 0
 	actors: list[str] = []
+	homed: list[dict] = []
 	for a in ordered:
 		dest = args.scratch / "areas" / f"{a.id}.json"
 		rel = f"areas/{a.id}.json"
@@ -1869,10 +1906,14 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			if n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
 				actors.append(h["id"])
-			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at"):
-				# The object stands elsewhere (a keeper behind the counter): the asset import draws it on its own cell.
+			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") and keeper_cell(a, area, h, a.npcs[n]["at"]):
+				# The object stands elsewhere (a keeper behind the counter): its actor stands on its own cell while the
+				# party talks to the hook's.
 				npc = a.npcs[n]
 				counters = {tuple(x["at"]) for x in area.get("shops", []) + area.get("rests", [])}
+				h["id"] = f"obj.{a.id}.{n}"
+				h[HOOK_ACTOR_AT] = list(npc["at"])
+				actors.append(h["id"])
 				keepers.append({"area": a.id, "object": n, "object_at": npc["at"], "hook": h["id"], "hook_at": h["at"],
 					"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"],
 					"counter": next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)})
@@ -1882,9 +1923,15 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 			if npc["object"] in INVISIBLE_OBJECTS:
 				continue
 			counters = {tuple(x["at"]) for x in area.get("shops", []) + area.get("rests", [])}
+			counter = next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)
 			keepers.append({"area": a.id, "object": n, "object_at": npc["at"], "hook": None, "hook_at": None,
-				"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"],
-				"counter": next((list(c) for c in counters if abs(c[0] - npc["at"][0]) + abs(c[1] - npc["at"][1]) == 1), None)})
+				"type": npc["object"], "routine": npc["routine"], "facing": npc["facing"], "counter": counter})
+			# The keeper is an actor standing on its own cell; the shop or inn on its counter names it.
+			actor_id = f"obj.{a.id}.{n}"
+			homed.append({"id": actor_id, "area": a.id, "at": list(npc["at"]), "facing": npc["facing"] if npc["facing"] in FACINGS.values() else "south"})
+			for point in area.get("shops", []) + area.get("rests", []):
+				if counter and point.get("at") == counter:
+					point[POINT_KEEPER] = actor_id
 		kept += len(mine)
 		dropped += len(hooks.get(a.id, [])) - len(mine)
 		if mine:
@@ -1893,8 +1940,8 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 		if rel not in config["areas"]:
 			config["areas"].append(rel)
 	config["flags"] = sorted(set(config["flags"]) | set(game["flags"]))
-	config["actors"] = sorted(set(config.get("actors", [])) | set(actors))
-	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(actors))
+	config["actors"] = sorted(set(config.get("actors", [])) | set(actors), key=str) + homed
+	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(actors) | {h["id"] for h in homed})
 	# Objects whose talk point the placement put beside them (keepers behind counters): where to draw them.
 	(args.out / "meta" / "keepers.json").write_text(json.dumps({"keepers": keepers}, indent="\t") + "\n")
 	config["start"].update(game["start"])
