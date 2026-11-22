@@ -1171,10 +1171,6 @@ tech wren recover_2 wren
 close
 status
 walk 32 30
-dev level chaz 50  # SCAFFOLD: balance
-dev level rika 54  # SCAFFOLD: balance
-dev level rune 46  # SCAFFOLD: balance
-dev level wren 46  # SCAFFOLD: balance
 autobattle random
 face north
 talk
