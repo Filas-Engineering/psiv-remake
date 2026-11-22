@@ -31,7 +31,10 @@ enemy and vehicle stats). `status_resist` is no longer written: every roll names
 | `BATTLE_OPENING_ENEMY_FIRST` | `opening enemy_first` | `ENEMY_FIRST_BATTLES` (event battle 26) |
 | `ENDINGS`, `END_GAME` | `Cutscene_Ending` -> `credits staff_roll`, `end game` | the last story event |
 | `MUSIC_VEHICLES`, `MUSIC_AREAS` | `vehicles`, `areas` | `presentation.music` (battle track by vehicle, area track by flag) |
-| `NEXT_PUSH` | `False` | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`) and `presentation.pictures` (`PRESENTATION_PICTURES`, with `PROLOGUE_PICTURE`) |
+| `NEXT_PUSH` | `True` (f5ec424) | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`, then `camera reset` at the event's end) and `presentation.pictures` (`PRESENTATION_PICTURES`: every `panel_N` the scripts and the text name, with `PROLOGUE_PICTURE`) |
+| `PARTY_ADD_SILENT` | `party add {member} silent` | Alys in the new game's party before its first line |
+| `PARTY_SIZE_VAR`, `MAP_VAR`, `MAP_ID_EVENTS` | `import.party_size`, `import.map`, `map_ids.ev` | the party's size counted for a slot test; the map id that the areas starting a map-testing event set on entry (load hook `map_id`) |
+| `MAP_CONVEYORS` | the two belt run-events | left to convert_maps.py's conveyors |
 
 Follower walks (`follow_leader`) write `together` blocks with `sequence`; a cleared object slot (`loc_5B0C0`) writes
 `remove <actor> until reload` or `hide <character>`.
@@ -47,6 +50,10 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `STEP_CHANCE_FOOT`, `STEP_CHANCE_VEHICLE` | 37, 33 | random zones' `step_chance`, `vehicle_step_chance` (no `min_steps`/`max_steps`) |
 | `ACTOR_WANDER`, `TOUCH_TRIGGER` | `wander`, `touch` | walking townspeople (`object_walkers`, `WALK_PAUSE_MS`, `WALK_SPEED_PERCENT`); `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` in the environment leaves them on their talk points (`WANDERING_TOWNSPEOPLE`), which the chapter scripts need while `game_cli`'s `walk` spins on a wanderer in its way |
 | `AREA_ARRIVE_NOTICE` | `arrive_notice` (false) | areas `FieldRoutine_PlaceName`'s table does not name |
+| `EXIT_CLOSED_TILE` | `closed_tile` (`normal`) | shut doors and the world maps' doors while their flags do not hold |
+| `OPEN_DOORS`, `STORY_DOORS`, `SLIDING_DOOR_EVENTS`, `DOOR_FLAG` | `PSIV_IMPORT_OPEN_DOORS=1`; table; `$13`, 3, 4; `import.door.{area}.{k}` | the doors the static layout keeps shut (MAPS.md, "Doors that open"); the switch leaves them open from the start for the chapter scripts |
+| `GATE_GUARDS` | Piata: object `$4C`, `EventFlag_PrincipalConfession` | talk points on the gate cells between the two guards |
+| `CONVEYORS`, `CONVEYOR_STEP_MS`, `REVERSIBLE_BELTS` | `conveyors`, 133, `False` | the belts; the reversed belt (a second conveyor on the same cells) waits for the sample, which loads one per cell and whole-number step times |
 
 ## build_all.py
 
@@ -55,8 +62,9 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `STEP_MS` | 133.5 | every area's `step_ms` |
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
+| engine keys | every `game.*` and `ui.*` key of `game/data/text/en.json` | the merged table; the build fails when one is missing |
 | `STAFF_ROLL_MUSIC` | `music.staff_roll` | `game.json` `credits.staff_roll.music` |
-| `NEXT_PUSH` | `False` | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |
+| `NEXT_PUSH` | `True` (f5ec424) | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |
 
 ## convert_text.py
 
