@@ -1,0 +1,118 @@
+title: A save and load round trip: saved in slot 1 from the tool shop, the console reset (the remake back to its title), CONTINUE; area, cell, party, money and items before and after
+resume: after_shop
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 18 39
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 33 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 30
+	press Enter
+	wait 20
+	pressuntil X Field 600
+	wait 10
+end
+mark before_save
+o: tap S
+r: press M
+wait 40
+r: press Right 3
+r: wait 10
+tap C
+wait 60
+mark save_slots
+tap C
+wait 90
+mark saved
+o: clear 2000 60
+r: press X
+r: wait 30
+r: press X
+r: wait 30
+mark after_save
+reset_title
+mark title_menu
+tap C
+wait 60
+mark continue_slots
+o: tap C
+settle
+wait 60
+mark loaded

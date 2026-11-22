@@ -1,0 +1,103 @@
+title: Telepipe and Escapipe from the field menu: the Escapipe refused in the principal's office, the Telepipe's destinations and the trip, the Escapipe out of the Academy basement
+resume: principal
+dev: on
+# the pipes are given (the original by logged Inventory writes, the remake by `dev give`, which marks it) and the basement is reached by a warp
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+give_item 85 escapipe
+give_item 84 telepipe
+wait 20
+mark given
+o: tap A
+r: press M
+wait 40
+o: tap C
+r: press Right
+r: wait 20
+r: press Enter
+wait 40
+mark item_list
+tap C
+wait 40
+o: tap C                   # USE (the remake uses an item at once)
+o: wait 60
+mark escapipe_refused
+o: tap C
+o: wait 40
+tap B 3
+wait 40
+mark menu_closed
+o: tap A
+r: press M
+wait 40
+o: tap C
+r: press Right
+r: wait 20
+r: press Enter
+wait 40
+tap D
+wait 20
+tap C
+wait 60
+o: tap C
+o: wait 60
+mark telepipe_places
+tap C
+wait 60
+mark telepipe_chosen
+o: until r16 EF00 == 0008 max 900 keys C every 30     # the message read through, then the map loads
+settle
+wait 60
+mark telepipe_arrival
+clear 3000 60              # the original lands by Piata's south gate, where its guards speak
+mark after_arrival
+warp_to academy_basement 48 11
+settle
+mark basement
+o: tap A
+r: press M
+wait 40
+o: tap C
+r: press Right
+r: wait 20
+r: press Enter
+wait 40
+mark item_list_basement
+tap C
+wait 40
+o: tap C
+o: wait 60
+mark escapipe_used
+o: until r16 EF00 == 0008 max 900 keys C every 30
+settle
+wait 60
+mark escapipe_arrival

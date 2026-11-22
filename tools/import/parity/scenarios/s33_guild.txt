@@ -1,0 +1,66 @@
+title: The Hunters' Guild in Aiedo: in at its door, the receptionist, the job list, the Ranch owner's request declined, then taken
+resume: principal
+dev: on
+# both games are warped to Aiedo from the principal's office (the original by logged RAM writes, the remake by `dev warp`, which marks it)
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+warp_to aiedo 32 27 U
+settle
+goto 32 25
+settle
+mark guild
+goto 29 26
+face U
+mark at_counter
+confirm 19 13              # the welcome, then the job list
+mark job_list
+confirm 1 1                # The Ranch owner
+wait 20
+mark job_chosen
+confirm 11 0               # the original reads out the request and the fee before it asks
+mark take_prompt
+tap D
+wait 20
+tap C
+wait 40
+mark declined
+confirm 4 2                # back to the list
+mark list_again
+confirm 12 1
+mark take_prompt_again
+tap C                      # YES
+wait 40
+mark accepted
+clear 2000 60
+mark after_job
+talk 2000 60
+mark talk_again
