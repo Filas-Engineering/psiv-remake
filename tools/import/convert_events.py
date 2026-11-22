@@ -108,12 +108,18 @@ PRESENTATION = {
 }
 # Script commands the engine has announced but not shipped. Each is None until it lands; then the value is the
 # command's template and the converter emits it in place of the NOTE it writes today.
+# The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them.
+NEXT_PUSH = False
+NEXT_PUSH_COMMANDS = {
+	"picture_show": "picture show {name}",  # Panel_Create
+	"picture_hide": "picture hide",  # Panel_Destroy: the top picture
+	"picture_clear": "picture clear",  # Panel_DestroyAll
+	"camera_to": "camera to {x} {y}",  # Event_MoveCamera
+}
 ENGINE_NEXT = {
 	"face_direction": "face {actor} {direction}",  # Event_UpdateObjFacing
 	"place": "place {actor} {x} 0 {y}",  # writes of curr_x_pos/curr_y_pos (an object put on a cell at once)
-	"picture_show": None,  # Panel_Create: "picture show {name}"
-	"picture_hide": None,  # Panel_Destroy, Panel_DestroyAll: "picture clear"
-	"camera_to": None,  # Event_MoveCamera: "camera to {x} 0 {y}"
+	**{k: (v if NEXT_PUSH else None) for k, v in NEXT_PUSH_COMMANDS.items()},
 }
 # Party commands of the engine (events/FORMAT.md, "Game state"); each is the template the converter writes.
 PARTY_SAVE = "party save"
@@ -893,10 +899,15 @@ class Translator:
 		if ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") and actor and d0 is not None and d1 is not None:
 			to = (d0 // 16, d1 // 16 + 1)
 			here = self.position(st, actor)
+			legs = []
 			# Char_Move_Flags bit 1: the walk goes along y first; a move here goes along x first.
 			if st["move_flags"] & 2 and here and here[0] != to[0] and here[1] != to[1]:
-				sc.add("cmd", f"move {actor} to {here[0]} 0 {to[1]}")
-			sc.add("cmd", f"move {actor} to {to[0]} 0 {to[1]}")
+				legs.append((here[0], to[1]))
+			legs.append(to)
+			for leg in legs:
+				if not self.follow_leader(sc, st, actor, here, leg):
+					sc.add("cmd", f"move {actor} to {leg[0]} 0 {leg[1]}")
+				here = leg
 			st["pos"][actor] = to
 			self.stats["moves"] += 1
 			return
@@ -923,7 +934,7 @@ class Translator:
 			self.note(sc, kind, f"{ref} panel {regs.get('d0')}" + (f": picture {name} (needs a picture command)" if name else ""))
 			return
 		if ref in ("Panel_Destroy", "Panel_DestroyAll") and ENGINE_NEXT["picture_hide"]:
-			sc.add("cmd", ENGINE_NEXT["picture_hide"])
+			sc.add("cmd", ENGINE_NEXT["picture_hide" if ref == "Panel_Destroy" else "picture_clear"])
 			return
 		if ref == "Event_MoveCamera" and d0 is not None and d1 is not None:
 			cell = (d0 // 16, d1 // 16 + 1)
@@ -940,6 +951,44 @@ class Translator:
 		elif what:
 			why = ": a target computed at run time"
 		self.note(sc, kind, f"{ref}{why}")
+
+	def follow_leader(self, sc, st, actor, here, to):
+		"""A walk of the party's leader with the members behind it: the original's followers trail the leader's path a
+		cell apart (they stand on the leader's cell after a warp and step out behind it). Each follower walks the trail
+		from its place to the cell its turn behind the leader, at the same time as the leader's walk."""
+		lineup = st["lineup"]
+		if not lineup or len(lineup) < 2 or actor != lineup[0] or here is None or here == to:
+			return False
+		trail = st.setdefault("trail", [])
+		if not trail or trail[-1] != here:
+			# Members a scene put somewhere stand there; the rest on the leader's cell.
+			trail[:] = [st["pos"].get(m, here) for m in reversed(lineup[1:])] + [here]
+		start = len(trail)
+		cell = here
+		while cell != to:
+			cell = (cell[0] + (to[0] > cell[0]) - (to[0] < cell[0]), cell[1]) if cell[0] != to[0] else \
+				(cell[0], cell[1] + (to[1] > cell[1]) - (to[1] < cell[1]))
+			trail.append(cell)
+		lines = ["together", f"\tmove {actor} to {to[0]} 0 {to[1]}"]
+		# A member the scene walks on its own at the same time (a destination set before this walk) does not trail.
+		scripted, st["scripted"] = st.get("scripted", set()), set()
+		for k, member in enumerate(lineup[1:], 1):
+			if member in scripted:
+				continue
+			a, b = max(0, start - 1 - k), max(0, len(trail) - 1 - k)
+			if b <= a:
+				continue
+			path = trail[a:b + 1]
+			corners = [path[i] for i in range(1, len(path) - 1)
+				if (path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) != (path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1])]
+			moves = [f"move {member} to {c[0]} 0 {c[1]}" for c in corners + [path[-1]]]
+			lines += [f"\t{moves[0]}"] if len(moves) == 1 else ["\tsequence"] + [f"\t\t{m}" for m in moves] + ["\tend"]
+			st["pos"][member] = path[-1]
+		if len(lines) == 2:
+			return False
+		sc.add("block", lines + ["end"])
+		self.stats["follower walks"] += 1
+		return True
 
 	def face_target(self, st, actor, direction):
 		"""A marker, an actor or (for a character) a party member the actor faces in that direction, by the game's
@@ -1089,8 +1138,11 @@ class Translator:
 						return  # a destination set to where it stands, so it stays
 					if key == "dest":
 						sc.add("cmd", f"move {actor} to {cell[0]} 0 {cell[1]} nowait")
+						st["pos"][actor] = cell
+						st.setdefault("scripted", set()).add(actor)
 					elif ENGINE_NEXT["place"]:
 						sc.add("cmd", ENGINE_NEXT["place"].format(actor=actor, x=cell[0], y=cell[1]))
+						st["pos"][actor] = cell
 					else:
 						# Put there at once: a fast walk stands in for a placement.
 						sc.add("cmd", f"move {actor} to {cell[0]} 0 {cell[1]} speed 16")
@@ -1308,6 +1360,7 @@ class Translator:
 		marker = self.names.areas.marker_near(area, cell)
 		st["area"] = area
 		st["pos"] = {c: self.names.areas.markers_by_name[area][marker] for c in st["lineup"] or []} if marker else {}
+		st["trail"] = []
 		if marker:
 			sc.add("cmd", f"warp {area} {marker}")
 			st["last_warp"] = (area, marker)
