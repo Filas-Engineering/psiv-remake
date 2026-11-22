@@ -66,7 +66,7 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `STEP_MS` | 133.5 | every area's `step_ms` |
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
-| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; template values kept and not the original's: `item_cap` 99 (the original has 40 inventory slots and no stacks), `manual_slots` 10 and `autosave_slots` 3 (the original saves to 3 slots, no autosave), `machine_step_heal` 1 (not traced), `round_ms` 4000 (headless play time only) |
+| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; `item_cap` 40 (the original's bag is 40 slots of one item each; a cap on the total needs the engine), `manual_slots` 3 (the original's 3 files); template values kept: `autosave_slots` 3 (the engine needs 1 to 9; the original has no autosave), `machine_step_heal` 1 (not traced), `round_ms` 4000 (headless play time only) |
 | engine keys | every `game.*` and `ui.*` key of `game/data/text/en.json` | the merged table; the build fails when one is missing |
 | `STAFF_ROLL_MUSIC` | `music.staff_roll` | `game.json` `credits.staff_roll.music` |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |

@@ -63,6 +63,10 @@ GAME_RULES = {
 	# RunRandomBattles' only grace is its 10-step countdown after a map load or a battle (the zones' grace_steps 9 and
 	# grace_after_battle); the template's 3,000 ms on top blocked about 22 more steps on foot.
 	"grace_ms": 0,
+	# The original's bag (Inventory, $F410 to $F437) is 40 slots of one item each, no stacks: no item more than 40 here;
+	# a cap on the bag's total waits for the engine. The original saves to 3 files (no autosave, which the engine keeps).
+	"item_cap": 40,
+	"manual_slots": 3,
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
 VICTORY_MUSIC = "music.winners"

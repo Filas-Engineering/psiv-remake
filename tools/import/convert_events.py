@@ -151,6 +151,10 @@ FACINGS = {0: "south", 4: "north", 8: "east", 0xC: "west"}
 # A routine that brings in text drawn on a plane (the opening's prologue, revealed by turning one colour white).
 # The original holds the text with a wait after it; a line here waits for the player, so that wait is dropped.
 TEXT_REVEAL = {"GameStart_FadeToWhite"}
+# The prologue's holds and text fade, kept as waits after its lines (parity: the original's two screens take 17.5 and
+# 18.3 s at any press rate); off, the lines wait for the player alone.
+PROLOGUE_HOLDS = True
+PROLOGUE_TEXT_FADE_FRAMES = 20
 SHOW_FIRST = {"Event_GetAndRunDialogue", "Event_GetAndRunDialogue2", "Event_GetAndRunDialogue3",
 	"Event_GetAndRunDialogue4", "Event_GetAndRunDialogue5"}
 SHOW_NEXT = {"Event_RunDialogue", "Event_RunDialogue2", "Event_RunDialogue3", "Event_RunDialogue4",
@@ -1616,18 +1620,26 @@ class Translator:
 				done = True
 			elif ref in WAITS:
 				n = self.names.const.num(d0) if d0 is not None else None
-				if st.get("text_hold"):
+				if st.get("text_hold") and not PROLOGUE_HOLDS:
 					# The hold of text drawn on a plane: the lines here wait for the player instead.
 					st["text_hold"] = False
 					self.stats["text holds dropped"] += 1
 				elif n is not None and n >= 0:
+					if st.get("text_hold"):
+						# The prologue's screen held for 15 s whatever is pressed (VInt_PrepareLoop reads no button): the
+						# remake waits as long once its line is read.
+						st["text_hold"] = False
+						self.stats["text holds kept"] += 1
 					sc.add("cmd", f"wait {round((n + 1) / 60, 2)}")
 				done = True
 			elif ref in TEXT_REVEAL:
 				st["text_hold"] = True
 				done = True
 			elif ref == "GameStart_PlaneAFadeOut":
-				done = True  # the prologue's text fades out; its lines are already gone
+				# The prologue's text fades out over 20 frames (the dbf loop around it); its lines are already gone.
+				if PROLOGUE_HOLDS:
+					sc.add("cmd", f"wait {round(PROLOGUE_TEXT_FADE_FRAMES / 60, 2)}")
+				done = True
 			elif ref in PRESENTATION:
 				self.present(sc, st, ref, regs)
 				done = True
@@ -2329,7 +2341,8 @@ VEHICLE_BATTLE_MUSIC = "MusicID_CyberneticCarnival"
 
 GUILD = "Event_HuntersGuild"
 GUILD_TREES = (26, 27)  # a message index under $1F is in tree 26, else tree 27
-GUILD_NEVER = "EventFlag_GuildPlaceholder"  # the "withdrawn" flag of jobs that are never withdrawn
+GUILD_NEVER = "EventFlag_GuildPlaceholder"
+GUILD_PENDING = "job.listing_pending"  # the text import's GuildText_ListingPending, when it writes one  # the "withdrawn" flag of jobs that are never withdrawn
 
 
 def guild_script(asm, const, names, messages, sc):
@@ -2389,16 +2402,31 @@ def guild_script(asm, const, names, messages, sc):
 	lines += [f"if {' and '.join(j['paid'] for j in jobs)}", f"\tcall {msg(0x12)}", "\treturn", "end",
 		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list",
 		# The list's prompt has two pages, which a choice prompt cannot hold: it is said, then the list comes up.
-		f"call {msg(0x10)}", "choice"]
-	for k, j in enumerate(jobs):
-		lines += [f"option @{titles[k]}", "\tsound sfx_selection nowait",
-			f"\tif {j['paid']}", f"\t\tcall {msg(0x11)}", "\t\tgoto guild_list", "\tend",
-			f"\tif not {j['listed']}", f"\t\tcall {msg(0x12)}", "\t\tgoto guild_list", "\tend"]
-		if j["withdrawn"]:
-			lines += [f"\tif {j['withdrawn']}", f"\t\tcall {msg(0x19) if k == 0 else message_event(messages.ref(GUILD_TREES[1], 0x3A))}",
-				"\t\tgoto guild_list", "\tend"]
-		lines += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}"]
-	lines += ["option @choice.no", f"\tcall {msg(0x13)}", "end"]
+		f"call {msg(0x10)}"]
+
+	def options(open_jobs):
+		out = []
+		for k, j in enumerate(jobs):
+			# The board draws every row: a job not listed yet reads "Listing Pending" (GuildText_ListingPending).
+			title = titles[k] if k in open_jobs or GUILD_PENDING not in messages.strings else GUILD_PENDING
+			out += [f"option @{title}", "\tsound sfx_selection nowait",
+				f"\tif {j['paid']}", f"\t\tcall {msg(0x11)}", "\t\tgoto guild_list", "\tend",
+				f"\tif not {j['listed']}", f"\t\tcall {msg(0x12)}", "\t\tgoto guild_list", "\tend"]
+			if j["withdrawn"]:
+				out += [f"\tif {j['withdrawn']}", f"\t\tcall {msg(0x19) if k == 0 else message_event(messages.ref(GUILD_TREES[1], 0x3A))}",
+					"\t\tgoto guild_list", "\tend"]
+			out += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}"]
+		return ["choice"] + out + ["option @choice.no", f"\tcall {msg(0x13)}", "end"]
+
+	# The flags that list jobs come in story order, so the board's rows follow the last one set.
+	stages = list(dict.fromkeys(j["listed"] for j in jobs))
+	if GUILD_PENDING in messages.strings and len(stages) > 1:
+		for n in reversed(range(len(stages))):
+			head = f"if {stages[n]}" if n == len(stages) - 1 else ("else" if n == 0 else f"else if {stages[n]}")
+			lines += [head] + [f"\t{x}" for x in options({k for k, j in enumerate(jobs) if j["listed"] in stages[:n + 1]})]
+		lines += ["end"]
+	else:
+		lines += options(set(range(len(jobs))))
 	sc.items = [("block", lines)]
 
 
