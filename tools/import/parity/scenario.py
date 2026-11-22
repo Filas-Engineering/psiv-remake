@@ -85,6 +85,8 @@ class Scenario:
 
 def load(name: str) -> Scenario:
 	path = Path(name) if name.endswith(".txt") else HERE / "scenarios" / f"{name}.txt"
+	if not path.exists():
+		path = HERE / "scenarios/wip" / f"{name}.txt"       # being written: played by name, not by the gate's full run
 	sc = Scenario(path.stem)
 	in_setup = False
 	for n, raw in enumerate(path.read_text().splitlines(), 1):
