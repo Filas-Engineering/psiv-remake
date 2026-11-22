@@ -139,7 +139,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `GetItem` + `clr.b (a0)` | `take x` |
 | `move.w #MapID_X, (Field_Map_Index)` + `Map_Start_X_Pos` / `Map_Start_Y_Pos` | `warp <area> <marker>`. The cell is (x / 2, y / 2 + 1), as `convert_maps.py` computes cells. The marker is the area's marker on that cell or a cell next to it |
 | `RecoverStats` | `rest` (a free heal) |
-| `Pal_FadeIn` / `PalFadeOut_ClrSpriteTbl` | `fade in` / `fade out` |
+| `Pal_FadeIn` / `PalFadeOut_ClrSpriteTbl` | `fade in` / `fade out`. After `InitVRAMAndCRAM` or `ClearPlanes_A_B_Buf` and before the next map load, the original fades in a black scene: the opening's first line, the narration after Aiedo and the comic cutscenes. There `Pal_FadeIn` is `fade out 0` (nothing when the scene is already out), the fade-outs over it are dropped, and the scene fades in at the next `RefreshMap` (unless a `Pal_FadeIn` follows it before any line), or before the `return` to the caller that reloads the map. The sample still draws its dialogue box under a fade, so until it draws the box over one these lines show on a black screen with no box |
 | `DoMainUpdatesLoop`, `DoMapUpdateLoop`, `VInt_PrepareLoop` and the other frame loops with `d0` = *n* | `wait` (*n* + 1) / 60 s |
 | `rts` | `return` |
 | `jsr`, `bsr` to a `loc_` label in the event code | `call frag.loc_…`; the fragment is converted too |

@@ -88,7 +88,7 @@ WAITS = {"DoMainUpdatesLoop", "DoMapUpdateLoop", "DoMapUpdate_DMAPlane_A_Loop", 
 PRESENTATION = {
 	"Event_UpdateObjFacing": "face", "Event_MoveCharacter": "move", "Event_MoveObject": "move",
 	"Event_MoveObjectStatic": "move", "Event_MoveCamera": "camera", "Event_OverlapCharacters": "move",
-	"Panel_Create": "panel", "Panel_Destroy": "panel", "Panel_DestroyAll": "panel", "RefreshMap": "map",
+	"Panel_Create": "panel", "Panel_Destroy": "panel", "Panel_DestroyAll": "panel",
 	# Unnamed helpers of the disassembly.
 	"loc_5A97C": "move", "loc_5A99E": "move", "loc_5B0C0": "hide",
 	"loc_58666": "palette", "loc_5B168": "palette", "loc_5B1B8": "palette", "loc_5B222": "palette",
@@ -837,6 +837,9 @@ class Translator:
 			self.call(sc, st, args[0], i, target_of, label_name, tail=op == "jmp")
 			return
 		if op == "rts":
+			# A cutscene over cleared planes returns to a caller that reloads the map and fades it in.
+			if st.get("blank_dark"):
+				sc.add("cmd", "fade in")
 			sc.add("return")
 			return
 		if op in ("pushdlg", "popdlg"):
@@ -1020,9 +1023,25 @@ class Translator:
 			sc.add("block", [f"battle {encounter}", "win", "end"])
 		self.stats["battle"] += 1
 
+	def map_loaded(self, sc, st, i):
+		# A map drawn under a palette faded in over cleared planes shows at once (Cutscene_Alshline's Zema), unless
+		# a Pal_FadeIn comes before anything else happens (Cutscene_ProfHolt).
+		st["blank"] = False
+		if not (st.get("blank_dark") and st.get("palette")):
+			return
+		for ln in self.current_lines[i + 1:]:
+			if ln.op == "rts" or (ln.op in ("jsr", "jmp", "bsr.w", "bsr.s", "bsr") and ln.args
+					and re.sub(r"[()]|\.[lw]$", "", ln.args[0]) in SHOW_FIRST | SHOW_NEXT | {"PalFadeOut_ClrSpriteTbl", "Pal_FadeOut", "Pal_FadeIn"}):
+				if ln.args and re.sub(r"[()]|\.[lw]$", "", ln.args[0]) == "Pal_FadeIn":
+					return
+				break
+		sc.add("cmd", "fade in")
+		st["dark"] = st["blank_dark"] = False
+
 	def warp(self, sc, st):
 		w = st["warp"]
 		st["warp"] = {}
+		st["blank"] = False
 		area = self.names.areas.by_map.get(w["map"])
 		if area is None:
 			self.note(sc, "warp", f"warp to {w['sym']}: no area for that map")
@@ -1137,11 +1156,31 @@ class Translator:
 				sc.add("cmd", "rest")
 				self.stats["rest"] += 1
 				done = True
+			elif ref in ("InitVRAMAndCRAM", "ClearPlanes_A_B_Buf"):
+				st["blank"] = True
+				done = True
 			elif ref in ("Pal_FadeIn",):
-				sc.add("cmd", "fade in")
+				# Planes cleared and no map loaded since: the original fades in a black scene (Event_GameStart's
+				# first line, the narration after Aiedo), so the scene stays faded out under the text.
+				st["palette"] = True
+				if st.get("blank"):
+					if not st.get("dark"):
+						sc.add("cmd", "fade out 0")
+					st["dark"] = st["blank_dark"] = True
+					self.stats["fade in over cleared planes"] += 1
+				else:
+					sc.add("cmd", "fade in")
+					st["dark"] = st["blank_dark"] = False
 				done = True
 			elif ref in ("PalFadeOut_ClrSpriteTbl", "Pal_FadeOut"):
-				sc.add("cmd", "fade out")
+				if not st.get("blank_dark"):
+					sc.add("cmd", "fade out")
+				st["dark"] = True
+				st["palette"] = False
+				done = True
+			elif ref == "RefreshMap":
+				self.note(sc, "map", ref)
+				self.map_loaded(sc, st, i)
 				done = True
 			elif ref in WAITS:
 				n = self.names.const.num(d0) if d0 is not None else None
@@ -1181,6 +1220,8 @@ class Translator:
 		for r in ("d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"):
 			regs.pop(r, None)
 		if tail:
+			if st.get("blank_dark"):
+				sc.add("cmd", "fade in")
 			sc.add("return")
 
 	def in_sections(self, label):
