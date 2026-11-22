@@ -42,6 +42,12 @@ MOTAVIA_BACKDROP = 0  # desert, the most common Motavian ground
 WORLD_MAPS = (0, 1)
 MOTAVIA_BG_BANDS = 0x10BE02  # loc_10BE02: 16 pointers to uncompressed 128x8 chunk bands (convert_maps.py)
 DEZOLIS_BG_BANDS = 0x1175C4
+# loc_107DC2, loc_115584: the same for plane A, the trees, palms and rocks drawn over the walk layer (loc_53B0A).
+MOTAVIA_FG_BANDS = 0x107DC2
+DEZOLIS_FG_BANDS = 0x115584
+# The band routines after each plane's copy (loc_53BB6, loc_53CAE): plane A's write only plane A, the walk layer's
+# write plane A $1000 below their chunk (Map_Layout_FG).
+WORLD_FG_PATCH_TABLES = {0: "loc_53BDC", 1: "loc_53BFC"}
 
 # LoadTreasureChests: Nemesis chest art at tile $4DC, mappings loc_51462 (closed) and loc_5146A (open), palette line 0.
 CHEST_ART = 0x2975AE
@@ -322,8 +328,8 @@ def tile_anim_frames(rom: bytes, map_id: int, anims: list[dict]) -> list[tuple[i
 
 def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_patch: list | None = None) -> tuple[Image, Image]:
 	"""The map's two planes drawn as the original draws them (Plane B, then Plane A), and its high-priority pixels.
-	`vram_patch` replaces tiles (a tile animation's frame), `chunk_patch` writes chunks into a world map's walk layer
-	((chunk x, chunk y, chunk), a flag's band patch)."""
+	`vram_patch` replaces tiles (a tile animation's frame), `chunk_patch` writes chunks into a world map's planes
+	((plane, chunk x, chunk y, chunk), a flag's band patch)."""
 	import map_vram
 	from layout_export import iter_layout_cells, load_layout_layer
 	from map_chunks import load_chunk_table
@@ -340,13 +346,13 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 	pm = parse_map(rom, map_id)
 	layers = []
 	if map_id in WORLD_MAPS:
-		bands = MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS
-		ptrs = [struct.unpack_from(">I", rom, bands + 4 * i)[0] for i in range(16)]
-		layout = bytearray(b"".join(rom[p : p + 1024] for p in ptrs))
-		for cx, cy, chunk in chunk_patch or []:
-			if 0 <= cx < 128 and 0 <= cy < 128:
-				layout[cy * 128 + cx] = chunk
-		layers.append(("bg", bytes(layout), 128, 128))
+		for name, bands in (("bg", MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS), ("fg", MOTAVIA_FG_BANDS if map_id == 0 else DEZOLIS_FG_BANDS)):
+			ptrs = [struct.unpack_from(">I", rom, bands + 4 * i)[0] for i in range(16)]
+			layout = bytearray(b"".join(rom[p : p + 1024] for p in ptrs))
+			for plane, cx, cy, chunk in chunk_patch or []:
+				if plane == name and 0 <= cx < 128 and 0 <= cy < 128:
+					layout[cy * 128 + cx] = chunk
+			layers.append((name, bytes(layout), 128, 128))
 	else:
 		for name in ("bg", "fg"):
 			loaded = load_layout_layer(rom, map_id, name)
@@ -673,6 +679,9 @@ def main() -> int:
 		for key in ("characters", "portraits", "vehicles", "vehicle_overlays", "keepers"):
 			manifest[key] = previous.get(key, {} if key in ("portraits", "keepers") else [])
 		manifest["figures"] = [f for f in previous.get("figures", []) if f["side"] == "party"]
+		# The keepers behind their counters are the people section's objects.
+		manifest["objects"] = [o for o in manifest["objects"] if not o.get("image", "").startswith("objects/keepers/")] + \
+			[o for o in previous.get("objects", []) if o.get("image", "").startswith("objects/keepers/")]
 
 	# ---- enemy figures
 	if want("figures"):
@@ -729,7 +738,8 @@ def main() -> int:
 
 
 def flag_patches(disasm: Path) -> dict[int, dict[str, list]]:
-	"""The world maps' band patches (convert_maps.py's reading of them), by map and by the flag's script name."""
+	"""The world maps' band patches by map and by the flag's script name, as (plane, chunk x, chunk y, chunk): the
+	walk layer's as convert_maps.py reads them, plane A's from both tables."""
 	import convert_maps
 
 	asm = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
@@ -737,7 +747,58 @@ def flag_patches(disasm: Path) -> dict[int, dict[str, list]]:
 	out: dict[int, dict[str, list]] = {}
 	for map_id, label in convert_maps.WORLD_PATCH_TABLES.items():
 		for flag, writes in convert_maps.world_patches(asm, label):
-			out.setdefault(map_id, {}).setdefault(names[flag], []).extend(writes)
+			out.setdefault(map_id, {}).setdefault(names[flag], []).extend(("bg", x, y, c) for x, y, c in writes)
+		for table, below in ((label, 0x1000), (WORLD_FG_PATCH_TABLES[map_id], 0)):
+			for flag, writes in plane_a_patches(asm, table, below):
+				out.setdefault(map_id, {}).setdefault(names[flag], []).extend(("fg", x, y, c) for x, y, c in writes)
+	return out
+
+
+def plane_a_patches(asm: list[str], table: str, below: int) -> list[tuple[str, list[tuple[int, int, int]]]]:
+	"""Plane A's chunk writes of a world map's band routines: (EventFlag_ name, [(chunk x, chunk y, chunk)]). A routine
+	addresses a chunk (`move.w #X, d0`, `#Y, d1`, GetMapLayoutChunkFG or BG) and writes bytes at offsets from it; plane
+	A lies `below` bytes under the chunk a walk layer routine addresses."""
+	from convert_maps import asm_number
+
+	start = next(i for i, line in enumerate(asm) if line.startswith(f"{table}:"))
+	routines = []
+	for line in asm[start + 1 : start + 17]:
+		m = re.match(rf"\s*dc\.w\s+(\w+)-{table}\s*$", line)
+		if not m:
+			raise SystemExit(f"{table}: expected 16 band routines, found {line.strip()!r}")
+		if m.group(1) not in routines:
+			routines.append(m.group(1))
+	out = []
+	for label in routines:
+		i = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+		flag = x = y = d0 = None
+		writes: list[tuple[int, int, int]] = []
+		for line in asm[i + 1 :]:
+			op = line.split(";")[0].strip()
+			if op == "rts":
+				break
+			if m := re.match(r"move\.w\s+#EventFlag_(\w+),\s*d0$", op):
+				if flag and writes:
+					out.append((flag, writes))
+				flag, x, y, d0, writes = f"EventFlag_{m.group(1)}", None, None, None, []
+			elif m := re.match(r"move\.w\s+#(\$?[0-9A-Fa-f]+),\s*(d0|d1)$", op):
+				x, y = (asm_number(m.group(1)), y) if m.group(2) == "d0" else (x, asm_number(m.group(1)))
+			elif m := re.match(r"moveq\s+#(\$?[0-9A-Fa-f]+),\s*d0$", op):
+				d0 = asm_number(m.group(1))
+			elif m := re.match(r"move\.([bl])\s+(#\$?[0-9A-Fa-f]+|d0),\s*(-?\$?[0-9A-Fa-f]*)\(a1\)$", op):
+				if flag is None or x is None or y is None or m.group(2) == "d0" and d0 is None:
+					raise SystemExit(f"{label}: a write without its flag, chunk or value: {op}")
+				value = d0 if m.group(2) == "d0" else asm_number(m.group(2))
+				text = m.group(3)
+				offset = (0 if not text else -asm_number(text[1:]) if text.startswith("-") else asm_number(text)) + below
+				if below and offset > 0x800 or not below and offset < -0x800:
+					continue
+				size = 4 if m.group(1) == "l" else 1
+				for k in range(size):
+					dy, dx = divmod(offset + k, 0x80)
+					writes.append((x + dx, y + dy, (value >> (8 * (size - 1 - k))) & 0xFF))
+		if flag and writes:
+			out.append((flag, writes))
 	return out
 
 

@@ -653,7 +653,8 @@ class Builder:
 			"stage_bottom": 224 * k,
 			"party_x": 160 * k, "party_dx": 56 * k, "party_foot": 168 * k, "party_dy": 0, "party_size": 48 * k,
 			"vehicle_x": 160 * k, "vehicle_foot": 200 * k, "vehicle_size": 64 * k,
-			"step_gap": 0, "step_margin": 0,
+			# While a command is chosen the members step past the window in their slots' order left to right.
+			"step_gap": 0, "step_margin": 0, "step_aside": 1,
 			# The original's four enemy layouts: centres 160; 112, 208; 72, 160, 248; 64 ... 256 (96 apart at most,
 			# 264 shared out), art bottom at y 120.
 			"enemy_x": 160 * k, "enemy_row_max": 4, "enemy_row_span": 264 * k, "enemy_row_spacing_max": 96 * k, "enemy_row_foot": 120 * k,
@@ -669,6 +670,8 @@ class Builder:
 			"pointer_size": 16 * k, "pointer_y": 16 * k, "pointer_member_y": 8 * k, "pointer_bob": 2 * k,
 			"number_size": self.size, "number_critical_size": self.size, "number_tp_size": self.size, "number_word_size": self.size,
 			"number_y": 8 * k, "number_member_y": 12 * k, "number_rise": 10 * k, "number_gap": 2 * k,
+			# The number windows show the plain number: no weak, resisted, critical or miss words.
+			"effectiveness_marks": 0, "critical_marks": 0, "miss_marks": 0,
 			"effect_scale": k, "effect_scale_large": k, "motion_percent": 25,
 			"dev_badge_y": "H - " + str(10 * k),
 		}
