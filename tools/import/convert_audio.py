@@ -133,6 +133,24 @@ def game_ids(game_dir):
 	return music, cues, ambient, areas, misfiled, text_sounds
 
 
+def anim_cues(path):
+	"""The cues of the battle animation scripts' sound tracks (anim/to_schema.py); the sample plays a cue the
+	manifest lacks as a synthesized beep."""
+	if not path.exists():
+		return set()
+	cues = set()
+	stack = [json.loads(path.read_text(encoding="utf-8"))]
+	while stack:
+		node = stack.pop()
+		if isinstance(node, dict):
+			if node.get("type") == "sound" and "cue" in node:
+				cues.add(node["cue"])
+			stack += node.values()
+		elif isinstance(node, list):
+			stack += node
+	return cues
+
+
 def build_helper(out):
 	exe = out / "build" / "psiv_sound"
 	src = TOOLS / "psiv_sound.c"
@@ -251,6 +269,7 @@ def main():
 	ap.add_argument("--disasm", type=Path, required=True, help="community disassembly (ps4disasm), for the sound names")
 	ap.add_argument("--rom", type=Path, default=Path(os.environ["PSIV_ROM"]) if os.environ.get("PSIV_ROM") else REPO / "source-material" / "usa" / "psiv-usa.md")
 	ap.add_argument("--game", type=Path, default=REPO / "source-material" / "import" / "game_full", help="game data whose audio ids the manifest covers")
+	ap.add_argument("--anim", type=Path, default=REPO / "source-material" / "import" / "anim" / "battle_animation.json", help="anim/to_schema.py's battle animation scripts, whose sound cues the manifest also covers")
 	ap.add_argument("--extras", type=Path, default=REPO / "source-material" / "import" / "areas" / "meta" / "extras.json", help="convert_maps.py's per-area music")
 	ap.add_argument("--out", type=Path, default=REPO / "source-material" / "import" / "audio")
 	ap.add_argument("--rate", type=int, default=44100)
@@ -315,6 +334,7 @@ def main():
 	playable = lambda c: c in by_const and not by_const[c].get("error") and by_const[c].get("samples", 0) > 0
 	music_ids, cue_ids, ambient_ids, areas, misfiled, text_sounds = game_ids(args.game)
 	cue_ids |= {j["id"] for j in by_const.values() if j["rom_id"] in text_sounds and j["group"] == "cue"}
+	cue_ids |= anim_cues(args.anim)
 	extras = json.loads(args.extras.read_text()) if args.extras.exists() else {}
 	by_id = {j["id"]: c for c, j in by_const.items()}
 
