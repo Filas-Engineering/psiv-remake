@@ -58,6 +58,11 @@ GAME_RULES = {
 	"party_talk_ambient": False,
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
+# The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them:
+# an exit's cue on leaving (the events import's stairs exits) and hard music cuts (the original cuts).
+NEXT_PUSH = False
+EXIT_SOUND = "sound"
+MUSIC_FADE_MS = ("fade_ms", 0)
 # presentation: a new profile starts at the original's flashing.
 PRESENTATION_RULES = {"flash_default": "original"}
 
@@ -188,13 +193,20 @@ def finish(full, events_out):
 		data["hooks"] = data.get("hooks", []) + extra
 		added += len(extra)
 		dump(path, data)
+	sounds = load(events_out / "hooks.json").get("exit_sounds", {}) if NEXT_PUSH else {}
 	for path in (full / "areas").glob("*.json"):
 		data = load(path)
 		data["step_ms"] = STEP_MS
+		for found in sounds.get(path.stem, []):
+			for e in data.get("exits", []):
+				if e["at"] == found["at"] and e["to"] == found["to"]:
+					e[EXIT_SOUND] = found["sound"]
 		dump(path, data)
 	config["tick_ms"] = TICK_MS
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)
+	if NEXT_PUSH:
+		config["presentation"].setdefault("music", {})[MUSIC_FADE_MS[0]] = MUSIC_FADE_MS[1]
 	# The staff roll the ending plays (convert_text.py's credits), to its music (Cutscene_Ending).
 	credits = load(OUT / "text" / "keymap.json").get("credits")
 	if credits:

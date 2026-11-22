@@ -110,6 +110,8 @@ PRESENTATION = {
 # command's template and the converter emits it in place of the NOTE it writes today.
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them.
 NEXT_PUSH = False
+PRESENTATION_PICTURES = "pictures"
+PROLOGUE_PICTURE = "prologue_bg"
 NEXT_PUSH_COMMANDS = {
 	"picture_show": "picture show {name}",  # Panel_Create
 	"picture_hide": "picture hide",  # Panel_Destroy: the top picture
@@ -923,6 +925,11 @@ class Translator:
 				self.stats["turns"] += 1
 				return
 			self.note(sc, kind, f"{ref}: {actor} turns {direction}; nothing to face that way (needs a face by direction)")
+			return
+		if ref == "loc_5B0C0" and actor:
+			# The object's slot is cleared: a map object is gone until the map loads again, a character is hidden.
+			sc.add("cmd", f"remove {actor} until reload" if actor.startswith("obj.") else f"hide {actor}")
+			self.stats["objects cleared"] += 1
 			return
 		if ref == "Panel_Create":
 			name = f"panel_{d0}" if d0 is not None else None
@@ -2794,7 +2801,10 @@ def main():
 	vehicle_music = {v: f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}" for v in sorted(names.vehicles)
 		if v in vehicle_battles}
 	names.audio |= set(battle_music.values()) | set(vehicle_music.values())
+	# The story panels the scripts show and the opening's prologue background, as the asset import names them.
+	pictures = sorted({f"panel_{n}" for n in tr.panels_used} | {PROLOGUE_PICTURE}) if NEXT_PUSH else []
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
+		"pictures": pictures,
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
@@ -2913,6 +2923,8 @@ def build_scratch(args, fragment, hooks, run_hooks):
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | set(fragment["audio"]))
 	config["presentation"]["portraits"] = sorted(set(config["presentation"].get("portraits", [])) | set(fragment["portraits"]))
 	config["presentation"]["music"] = fragment["music"]
+	if fragment["pictures"]:
+		config["presentation"][PRESENTATION_PICTURES] = fragment["pictures"]
 	listed = {v["id"] for v in config.get("vehicles", [])}
 	config["vehicles"] = config.get("vehicles", []) + [v for v in fragment["vehicles"] if v["id"] not in listed]
 	(args.scratch / "game.json").write_text(json.dumps(config, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
