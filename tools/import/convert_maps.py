@@ -113,6 +113,7 @@ REST_PER_MEMBER = "per_member"
 # walks to minutes; so keepers are actors with a home that stand behind the counter, not solid (nothing walks there).
 KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
+EXIT_CLOSED_TILE = "closed_tile"
 AREA_ARRIVE_NOTICE = "arrive_notice"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
@@ -554,6 +555,8 @@ class Area:
 		# Exit cells a world patch makes or unmakes with a flag: cell to (require_flag or block_flag, flag).
 		self.exit_gates: dict[tuple[int, int], tuple[str, str]] = {}
 		self.kept_doors: list[tuple[tuple[int, int], str]] = []
+		# Further fields of an exit by cell: flags of a door that opens later and how it is drawn while shut.
+		self.exit_fields: dict[tuple[int, int], dict] = {}
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
 		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
@@ -1270,6 +1273,8 @@ def main() -> int:
 				appears = a.codes[doors[0][1]][doors[0][0]] != CODE_MAP_CHANGE
 				for x, y in doors:
 					a.exit_gates[(x, y)] = ("require_flag" if appears else "block_flag", flags[flag])
+					# Before it appears or after it goes, the cell is the floor the patch leaves: drawn as the map has it.
+					a.exit_fields[(x, y)] = {EXIT_CLOSED_TILE: "normal"}
 
 	# Layouts a map data manager swaps in while a flag holds (Garuberk Tower's eyeballs), as changes by flag on the
 	# layer the party walks on.
@@ -1636,14 +1641,13 @@ def main() -> int:
 		for e in a.edge_exits:
 			if not e["cells"] and e["all_cells"]:
 				report["dropped"].append(f"{a.id} edge exit to {e['to'].id}: none of its {len(e['all_cells'])} cells can be walked to")
-		# A door the patch shrinks to the cells it keeps stays a way in (its gates dropped); where the loader then
-		# sends the party elsewhere, the destination gets a load hook that warps there.
+		# A door the patch shrinks keeps the cells it leaves a door, and its other cells close with the flag (Gumbious's
+		# entrance after Dark Force 2); where the loader then sends the party elsewhere, the destination gets a load hook
+		# that warps there.
 		for c, flag in a.kept_doors:
 			door = next((e for e in a.door_exits if c in e["all_cells"]), None)
 			if door is None:
 				continue
-			for cell in door["all_cells"]:
-				a.exit_gates.pop(cell, None)
 			if (door["to"].id, flag) in LOADER_REDIRECTS and (door["to"], flag) not in {(r[0], r[3]) for r in redirects}:
 				target, (x8, y8) = LOADER_REDIRECTS[(door["to"].id, flag)]
 				redirects.append((door["to"], next(t for t in areas.values() if t.id == target), (x8 // 2, y8 // 2 + 2), flag))
@@ -1687,6 +1691,8 @@ def main() -> int:
 			for i in r["interactions"]
 			if i["interaction_type"] != 5
 		]
+
+	door_spots, door_events = shut_doors(areas, flags, report)
 
 	# Hooks: a talk point per object (event npc.<area>.<n>) and per interaction area (spot.<area>.<n>), the
 	# names convert_events.py gives their events; the map variants' load hooks (map.variant.<area>).
@@ -1741,6 +1747,9 @@ def main() -> int:
 		spots = []
 		for n, it in enumerate(a.interactions):
 			hook = {"id": f"spot_{n}", "trigger": "interact", "event": f"spot.{a.id}.{n}"}
+			door = door_spots.get((a.id, n))
+			if door:
+				hook.update(door["hook"])
 			if it["flag"] or it["flag_type"] != "story":
 				flag = (f"chest.{it['flag']:02x}" if it["flag_type"] == "chest"
 					else flags.get(("EventFlag" if it["flag_type"] == "story" else "TempEveFlag", it["flag"])) if it["flag_type"] in ("story", "temp") else None)
@@ -1756,7 +1765,15 @@ def main() -> int:
 			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
 		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"])
-	events = []
+		for hook in list(a.hooks):
+			door = door_spots.get((a.id, int(hook["id"].removeprefix("spot_")))) if re.fullmatch(r"spot_\d+", hook["id"]) else None
+			if door:
+				# The rest of the shut door answers as the same talk point: a talk point of its own on each other cell (a
+				# hook's further cells stay solid for the data check, so they would wall the exit behind off).
+				taken = {tuple(h["at"]) for h in a.hooks if "at" in h} | {tuple(c) for h in a.hooks for c in h.get(HOOK_CELLS, [])}
+				for k, c in enumerate(c for c in door["cells"] if c != tuple(hook["at"]) and c not in taken):
+					a.hooks.append({key: hook[key] for key in ("trigger", "event", "block_flag", "solid")} | {"id": f"{hook['id']}_door_{k}", "at": list(c)})
+	events = list(door_events)
 	for base, target, cell, flag in redirects:
 		event = f"map.redirect.{base.id}"
 		base.hooks.append({"id": f"redirect_{target.id}", "trigger": "load", "event": event, "require_flag": flags[flag]})
@@ -1840,7 +1857,8 @@ def main() -> int:
 	events_path.parent.mkdir(parents=True, exist_ok=True)
 	events_path.write_text("# Converted from Phantasy Star IV (USA) by tools/import/convert_maps.py. Do not edit; rerun the converter.\n\n" + "\n".join(events))
 	used_flags = sorted({p[k] for a in ordered for p in a.ports + a.changes for k in ("flag", "block_flag") if k in p} |
-		{g[1] for a in ordered for g in a.exit_gates.values()} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
+		{g[1] for a in ordered for g in a.exit_gates.values()} |
+		{f[k] for a in ordered for f in a.exit_fields.values() for k in ("require_flag", "block_flag") if k in f} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags, "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
@@ -1877,6 +1895,101 @@ def main() -> int:
 	return 0
 
 
+# Doors the static layout keeps shut and something opens later (MAPS.md, "Doors that open"). A story door opens with
+# its flags: (area, destination) to (require_flag, block_flag), from the map data managers that redraw it open.
+STORY_DOORS = {
+	# MapDataMan_ChkZemaNormal: the four locked doors (Zema_LockedDoorsOffs) open once Zema is cured.
+	("zema", "zema_house1"): ("story.igglanova_zema", None),
+	("zema", "zema_weapon_shop"): ("story.igglanova_zema", None),
+	("zema", "zema_inn"): ("story.igglanova_zema", None),
+	("zema", "zema_item_shop"): ("story.igglanova_zema", None),
+	# MapDataMan_BioPlantDoor: drawn open while the flag Event_BioPlantDoorOpening sets holds.
+	("birth_valley_b1", "bio_plant"): ("temp.bio_plant_door", None),
+	# The notice on the shop's door (message $51 of tree 30) says it is open once the flag is set.
+	("meese", "meese_item_shop2"): ("story.dark_force2", None),
+	# MapDataMan_InnerSanctuaryB1Chars: the cave's door is drawn open from the Elsydeon cave's flag until the Elsydeon.
+	("inner_sanctuary_b1", "elsydeon_cave"): ("story.elsydeon_cave", "story.elsydeon"),
+}
+# Interaction_EventIndexes entries that slide a door open in the loaded layout only (Event_ElevatorDoorOpening $13,
+# Event_GaruberkTwDoorOpening1 and 2): open until the map loads again.
+SLIDING_DOOR_EVENTS = {0x13, 3, 4}
+# PSIV_IMPORT_OPEN_DOORS=1 leaves these doors open from the start, as before (the chapter scripts walk through them).
+OPEN_DOORS = os.environ.get("PSIV_IMPORT_OPEN_DOORS") == "1"
+DOOR_FLAG = "import.door.{area}.{k}"
+
+
+def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]:
+	"""Each door the exits opened to floor (Area.opened_doors) closes until what opens it in the original: a story
+	door until its flags hold, a sliding door until the party talks to it, and then until the area loads again.
+
+	The talk point that opens it (or shows its "locked" notice) stays on the door's cells, which the area format cannot
+	share with an exit, so the exit moves one cell on, onto the wall behind the door (opened to floor): the talk point
+	stands aside once the door is open, and the party walks through it onto the exit. A door with no such wall keeps
+	its exit cells, closed, and its talk point is not placed. Returns the hook fields per (area, interaction area) and
+	the events of the sliding doors."""
+	spots_out: dict[tuple[str, int], dict] = {}
+	events: list[str] = []
+	report["doors"] = {"shut_by_story": 0, "shut_until_talked_to": 0, "exit_moved_behind": 0, "left_open": []}
+	if OPEN_DOORS:
+		report["doors"]["left_open"] = ["PSIV_IMPORT_OPEN_DOORS=1"]
+		return spots_out, events
+	for a in areas.values():
+		cleared = []
+		for k, door in enumerate(a.opened_doors):
+			cells = [tuple(c) for c in door["cells"]]
+			spots = [n for n, it in enumerate(a.interactions) if set(cells) & {(it["at"][0] + dx, it["at"][1] + dy)
+				for dx in range(RANGE_BOXES.get(it["range"], (1, 1))[0]) for dy in range(RANGE_BOXES.get(it["range"], (1, 1))[1])}]
+			sliding = [n for n in spots if a.interactions[n]["type"] == "event" and a.interactions[n]["index"] in SLIDING_DOOR_EVENTS]
+			story = STORY_DOORS.get((a.id, door["to"]))
+			if story:
+				require, block = story
+				report["doors"]["shut_by_story"] += 1
+			elif sliding:
+				require, block = DOOR_FLAG.format(area=a.id, k=k), None
+				cleared.append(require)
+				report["doors"]["shut_until_talked_to"] += 1
+			else:
+				report["doors"]["left_open"].append(f"{a.id} door to {door['to']} at {door['cells']}: nothing opens it")
+				continue
+			exits = [e for e in a.exits if tuple(e["at"]) in cells]
+			# The wall behind the door, on the side away from the floor the party comes from, with nothing else beside it.
+			behind = None
+			for dx, dy in ((0, -1), (0, 1), (1, 0), (-1, 0)):
+				near = [(x - dx, y - dy) for x, y in cells]
+				far = [(x + dx, y + dy) for x, y in cells]
+				walled = all(a.inside(c) and not a.floor(c) and a.codes[c[1]][c[0]] != CODE_WATER for c in far)
+				alone = walled and not any(a.inside(n) and a.floor(n) for c in far for n in neighbours(c) if n not in cells and n not in far)
+				if all(a.inside(c) and a.floor(c) for c in near) and alone:
+					behind = (dx, dy)
+					break
+			gate = {"require_flag": require} | ({"block_flag": block} if block else {}) | {EXIT_CLOSED_TILE: "normal"}
+			if spots and behind:
+				moved = {(x, y): (x + behind[0], y + behind[1]) for x, y in cells}
+				for e in exits:
+					e["at"] = list(moved[tuple(e["at"])])
+				for c in moved.values():
+					a.rows[c[1]][c[0]] = "."
+					a.exit_fields[c] = dict(gate)
+				report["doors"]["exit_moved_behind"] += 1
+				for n in spots:
+					hook = {"solid": "while_active", "block_flag": require}
+					if require in cleared:
+						# The door stays open from the talk until the area loads again.
+						event = f"map.door.{a.id}.{n}"
+						hook["event"] = event
+						events.append(f"# Talking to the shut door slides it open until {a.name} loads again (Interaction_EventIndexes ${a.interactions[n]['index']:X}).\n"
+							f"event {event} unskippable\n\tcall spot.{a.id}.{n}\n\tset {require}\nend\n")
+					spots_out[(a.id, n)] = {"hook": hook, "cells": cells}
+			else:
+				for e in exits:
+					a.exit_fields[tuple(e["at"])] = dict(gate)
+		if cleared:
+			event = f"map.doors.{a.id}"
+			a.hooks.append({"id": "doors_shut", "trigger": "load", "event": event})
+			events.append(f"# {a.name}'s sliding doors are shut whenever it loads.\nevent {event} unskippable\n" + "".join(f"\tclear {f}\n" for f in cleared) + "end\n")
+	return spots_out, events
+
+
 def area_json(a: Area) -> dict:
 	area: dict = {"id": a.id, "kind": a.kind, "encounter_mode": "random"}
 	if a.region:
@@ -1893,6 +2006,7 @@ def area_json(a: Area) -> dict:
 		gate = a.exit_gates.get(tuple(e["at"]))
 		if gate:
 			e[gate[0]] = gate[1]
+		e.update(a.exit_fields.get(tuple(e["at"]), {}))
 	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes)):
 		if items:
 			area[key] = items
