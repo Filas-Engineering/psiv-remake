@@ -33,14 +33,13 @@ RATE = 59.92            # NTSC Genesis frames a second: the recordings' frame
 GROUND = 120            # the enemies' ground row on the 320x224 screen
 MIDDLE = 160            # the acting member's column centre
 PARTY_FOOT = 168
-HIDE = [0, 120]         # how far below its place a member not drawn this turn is put
 MAX_KEYS = 64
 MAX_OFFSETS = 600
 PHASES = ["forward", "banner", "animate", "effect", "result", "back"]
 GENERATED = {"slash", "burst", "nova", "ring_status", "ring_stat", "ring_cure", "motes_heal", "motes_revive", "motes_item", "shield",
 	"motes_join", "ring_merge", "nova_transform", "mark_defeat"}
-SOLID = "psiv_solid"    # a white sheet the size of the stage, drawn additively to brighten the backdrop
 ASSET = 100000          # a recovered picture: the art import's frame ASSET + N
+DAMP = 0.25             # the reduced flash damping the built-in policy gives figures
 NUMBER_KINDS = ["damage", "critical", "weak", "resisted", "immune", "heal", "tp", "revive", "felled"]
 
 
@@ -101,18 +100,14 @@ class Converter:
 		self.manifest["figures"] = [base.get(f"{f['side']}:{f.get('view', 'side')}:{f['id']}", f) for f in self.manifest.get("figures", [])]
 		self.cache = SheetCache(OUT, self.sheets, assets)
 		self.entries = {}
-		characters = {c["id"] for c in json.loads((core / "party.json").read_text())["characters"]}
+		self.characters = json.loads((core / "party.json").read_text())["characters"]
+		characters = {c["id"] for c in self.characters}
 		for f in self.manifest.get("figures", []):
 			if f["side"] == "party" and f["id"] not in characters or "frame" not in f:
 				continue
 			key = f"party:{f['id']}" if f["side"] == "party" and f.get("view") == "back" else f"enemy:{f['id']}" if f["side"] == "enemy" else None
 			if key:
 				self.entries[key] = f
-		# The sample scales every pixel distance by the battle layout's motion_percent (25 at 320x224), so the scripts
-		# give screen pixels divided by it.
-		front = assets / "ui/battle_front.json"
-		motion = json.loads(front.read_text()).get("params", {}).get("motion_percent", 100) if front.exists() else 100
-		self.motion = motion / 100
 		self.fig: dict[str, FigureSheet] = {}
 		self.poses = defaultdict(dict)          # figure key -> pose name -> [(frames, index or -2)]
 		self.scripts, self.select, self.states = {}, {}, defaultdict(dict)
@@ -121,11 +116,12 @@ class Converter:
 		self.gaps = defaultdict(list)
 		self.gap_count = Counter()
 		self.used = set()
+		self.flash_peak = (0, None)
 
-	def px(self, xy):
-		"""Screen pixels as the sample's pixel distances (whole when the layout's motion divides them)."""
-		out = [v / self.motion for v in xy]
-		return [int(v) if v == int(v) else round(v, 3) for v in out]
+	@staticmethod
+	def px(xy):
+		"""Screen pixels as logical pixel distances, which motion_percent does not scale."""
+		return [f"{int(v) if v == int(v) else round(v, 3)}px" for v in xy]
 
 	def gap(self, script, kind, detail=None):
 		self.gap_count[kind] += 1
@@ -302,7 +298,8 @@ class Converter:
 			tracks.append({"type": "release", "at": ats if len(ats) > 1 else ats[0], "unit": "target"})
 		elif rel:
 			tracks.append({"type": "release", "at": at(min(x["open"] for x in rel)), "unit": "all"})
-		self.scripts[sid] = {"phases": phases, "tracks": tracks}
+		# The recorded sounds are the original's: a release adds no cue of its own.
+		self.scripts[sid] = {"phases": phases, "event_cues_off": True, "tracks": tracks}
 		return sid
 
 	def one_target_first(self, sid, a):
@@ -354,8 +351,12 @@ class Converter:
 		members = [f for f in a["figures"] if f["side"] == "member" and f["fighter"] <= 4]
 		if a["source"].get("kind") == "combo":
 			members = [self.recovered(a, f, start, end) for f in members]
+		# A member is hidden while the recording does not draw it; slots the recording has no member in for the whole turn.
 		if not vehicle and members:
-			tracks.append({"id": "hide", "type": "pose", "on": "party", "at": at(start), "length": end - start, "place_of": "slot:0", "offset": self.px(HIDE)})
+			recorded = {f["fighter"] for f in members}
+			for n in range(5):
+				if n not in recorded:
+					tracks.append({"type": "pose", "on": f"slot:{n}", "at": at(start), "length": end - start, "pose": "hidden"})
 		action = (a["source"].get("actions") or [{}])[0]
 		user_x = runs_at(user["x"], start) if user and user["side"] == "enemy" else None
 		for f in members:
@@ -379,6 +380,11 @@ class Converter:
 					cur = None
 			if cur:
 				spans.append((cur[0], end, cur[2]))
+			if not vehicle:
+				edges = [start] + [e for s0, s1, _ in spans for e in (s0, s1)] + [end]
+				for g0, g1 in zip(edges[::2], edges[1::2]):
+					if g1 > g0:
+						tracks.append({"type": "pose", "on": subject, "at": at(g0), "length": g1 - g0, "pose": "hidden"})
 			if not spans:
 				continue
 			slot_x = runs_at(f["x"], a["length"] - 1)
@@ -573,7 +579,7 @@ class Converter:
 				t += d
 			# A few recorded objects sit at nonsense coordinates while hidden: kept off the screen, inside the schema's range.
 			clamp = lambda v: max(-999, min(999, v))  # noqa: E731
-			keys = [(f, *self.px([clamp(x - ox - bx), clamp(y - oy - by)])) for f, x, y in s["path"]]
+			keys = [(f, clamp(x - ox - bx), clamp(y - oy - by)) for f, x, y in s["path"]]
 			t0, t1 = max(s["start"], start), min(s["start"] + s["length"], end)
 			# Split into windows of at most 64 path keys and 256 frames.
 			cuts = [t0]
@@ -601,6 +607,7 @@ class Converter:
 				path = [k for i, k in enumerate(path) if i == 0 or k[1:] != path[i - 1][1:] or i == len(path) - 1]
 				if all(k[1:] == path[0][1:] for k in path):
 					path = [path[0]]
+				path = [[k[0], *self.px(k[1:])] for k in path]
 				track = {"type": "sprite", "at": at(w0), "length": w1 - w0, "effect": s["sheet"], "spawn": spawn, "frames": frames,
 					"durations": durations, "origin": [0, 0], "path": path}
 				if layer != "effects":
@@ -702,10 +709,10 @@ class Converter:
 		return m, add
 
 	def backdrop_tracks(self, sid, line, start, end, at):
-		"""A backdrop palette change as a multiply on the backdrop and, for what brightens, an additive white sheet
-		over the backdrop and under the figures (a backdrop color track draws only its multiply)."""
+		"""A backdrop palette change as the backdrop's multiply and added light. With reduced flash a brightening plays
+		at a quarter of its light, as the built-in policy damps figures."""
 		rest = [hex_level(c) for c in line["keys"][0]["colors"]]
-		keys, adds = [], []
+		keys = []
 		for k in line["keys"]:
 			if not start <= k["t"] < end:
 				continue
@@ -713,17 +720,27 @@ class Converter:
 				m, a = [1.0] * 3, [0] * 3
 			else:
 				m, a = self.fit(rest, [hex_level(c) for c in k["colors"]])
-			keys.append([k["t"] - start, {"multiply": m} if any(v < 0.999 for v in m) else {}])
-			adds.append((k["t"] - start, a))
+			ct = {"multiply": m} if any(v < 0.999 for v in m) else {}
+			if any(v > 2 for v in a):
+				ct["add"] = "#" + "".join(f"{v:02x}" for v in a)
+			keys.append([k["t"] - start, ct])
 		if not keys:
 			return []
+		# Screen-wide flashes: added light above the flash limit's 64 starting.
+		onsets, was = [], False
+		for t0, ct in keys:
+			bright = "add" in ct and max(int(ct["add"][i:i + 2], 16) for i in (1, 3, 5)) > 64
+			if bright and not was:
+				onsets.append(t0)
+			was = bright
+		peak = max((sum(1 for o in onsets if t0 <= o < t0 + 60) for t0 in onsets), default=0)
+		if peak > self.flash_peak[0]:
+			self.flash_peak = (peak, sid)
 		tracks = self.segments("backdrop", keys, start, end, at)
-		for i, (t0, a) in enumerate(adds):
-			t1 = adds[i + 1][0] if i + 1 < len(adds) else end - start
-			if any(v > 2 for v in a) and t1 > t0:
-				self.effects_used.add(SOLID)
-				tracks.append({"type": "sprite", "at": at(start + t0), "length": t1 - t0, "effect": SOLID, "spawn": "screen:0,0", "origin": [0, 0],
-					"layer": "under_figures", "blend": "additive", "color": {"multiply": [round(v / 255, 3) for v in a]}, "reduced": "damp"})
+		for tr in tracks:
+			if "add" in tr["to"]:
+				calm = dict(tr["to"], add="#" + "".join(f"{round(int(tr['to']['add'][i:i + 2], 16) * DAMP):02x}" for i in (1, 3, 5)))
+				tr["reduced"] = {k: v for k, v in tr.items() if k != "at"} | {"to": calm}
 		return tracks
 
 	def shake_tracks(self, sid, a, start, end, at):
@@ -750,7 +767,8 @@ class Converter:
 	# --- the battle's own moments ------------------------------------------
 	def transitions(self):
 		trans, scripts = {}, {}
-		trans["psiv.slide_in"] = {"kind": "split", "color": "#ffffff00", "speed": 16, "frames": 14}
+		# The reveal scrolls the figures' plane up from below and the backdrop's down from above, 16 pixels a frame.
+		trans["psiv.slide_in"] = {"kind": "split", "color": "#ffffff00", "axis": "vertical", "speed": 16, "frames": 14}
 		events = [(k, None) for k in sorted(self.anims) if k.startswith("system.encounter_event_")]
 		for name, opening in [("system.encounter_normal", None), ("system.encounter_surprise", "party_first"), ("system.encounter_ambush", "enemy_first")] + events:
 			a = self.anims.get(name)
@@ -763,21 +781,34 @@ class Converter:
 				continue
 			cover = white[0]
 			cover_keys = [k["t"] for k in line["keys"] if 0 < k["t"] <= cover]
-			# The reveal: the run of steps right after the white, each a few frames after the one before.
-			reveal_keys, prev = [], white[-1]
-			for k in line["keys"]:
-				if k["t"] > white[-1]:
-					if k["t"] - prev > 4:
-						break
-					reveal_keys.append(k["t"])
-					prev = k["t"]
-			reveal = (reveal_keys[-1] - white[-1] + 1) if reveal_keys else 14
+			# The reveal: the run of steps from the first change after the last white, each a few frames after the one
+			# before. The planes scroll in from the last white on, under the white when the reveal starts later.
+			after = [k["t"] for k in line["keys"] if k["t"] > white[-1]]
+			rstart = after[0] - 1 if after else white[-1]
+			reveal_keys, prev = [], rstart
+			for k in after:
+				if k - prev > 4:
+					break
+				reveal_keys.append(k)
+				prev = k
+			reveal = (reveal_keys[-1] - rstart + 1) if reveal_keys else 14
+			slid = white[-1] + trans["psiv.slide_in"]["frames"] <= rstart
 			steps = max(2, len(reveal_keys))
-			step_frames = max(1, round(reveal / steps))
-			trans["psiv.white"] = {"kind": "fade", "color": "#ffffff", "steps": steps, "step_frames": step_frames}
+			reveal_step = max(1, round(reveal / steps))
+			gaps = [b - a2 for a2, b in zip(cover_keys, cover_keys[1:])]
+			cover_step = Counter(gaps).most_common(1)[0][0] if gaps else reveal_step
 			event = name.startswith("system.encounter_event_")
-			sid = "psiv.transition_in" + ("." + opening if opening else "." + name.rsplit("_event_", 1)[1] if event else "")
-			phases = {"cover": cover, "hold": white[-1] - cover, "reveal": reveal}
+			suffix = opening or (name.rsplit("_event_", 1)[1] if event else "")
+			sid = "psiv.transition_in" + ("." + suffix if suffix else "")
+			# The normal battle's whiteout, and its own for a battle that steps differently.
+			white_def = {"kind": "fade", "color": "#ffffff", "steps": steps, "cover_step_frames": cover_step, "reveal_step_frames": reveal_step}
+			trans.setdefault("psiv.white", white_def)
+			white_id = "psiv.white" if trans["psiv.white"] == white_def else f"psiv.white.{suffix}"
+			trans[white_id] = white_def
+			phases = {"cover": cover, "hold": rstart - cover, "reveal": reveal}
+			if any(white[0] < k["t"] < white[-1] for k in line["keys"]):
+				self.gap(sid, "the white goes dark between two whites while it holds: a transition holds one colour")
+			ways = [{"type": "transition", "transition": white_id}] + ([] if slid else [{"type": "transition", "transition": "psiv.slide_in"}])
 			if event:
 				# An event battle: its own script when it times differently, on the boss encounters of its enemy.
 				if phases == scripts.get("psiv.transition_in", {}).get("phases"):
@@ -785,22 +816,18 @@ class Converter:
 				squash = lambda v: re.sub(r"[^a-z0-9]", "", v)  # noqa: E731
 				foes = {squash(k.split(":", 1)[1]) for k in (self.figure_key(f) for f in a["figures"] if f["side"] == "enemy" and f.get("sheet")) if k}
 				encs = [e for e, d in self.encounters.items() if e.startswith("boss_") and foes & {squash(x) for x in d.get("enemies", []) if x}]
-				scripts[sid] = {"phases": phases, "tracks": [{"type": "transition", "transition": "psiv.white"}, {"type": "transition", "transition": "psiv.slide_in"}]}
+				scripts[sid] = {"phases": phases, "tracks": ways}
 				for e in encs:
 					self.select[f"battle:transition_in/encounter:{e}"] = sid
 				continue
 			if opening and phases == scripts.get("psiv.transition_in", {}).get("phases"):
 				continue
-			scripts[sid] = {"phases": phases,
-				"tracks": [{"type": "transition", "transition": "psiv.white"}, {"type": "transition", "transition": "psiv.slide_in"}]}
+			scripts[sid] = {"phases": phases, "tracks": ways}
 			self.select["battle:transition_in" + (f"/opening:{opening}" if opening else "")] = sid
-			if len(cover_keys) and abs(len(cover_keys) * step_frames - cover) > 2:
-				self.gap(sid, "the cover rises one level every 4 frames and the reveal falls one every 2: a fade has one step_frames for both")
-			self.gap(sid, "the reveal slides the figures' plane up and the backdrop down (vertical): the split transition slides sideways")
 			# The intro: from the reveal's end to the members coming out.
 			if opening is None:
 				appear = min((t for f in a["figures"] if f["side"] == "member" for t, p in f["frames"] if p is not None and p >= 0), default=None)
-				done = white[-1] + reveal
+				done = rstart + reveal
 				if appear and appear > done:
 					scripts["psiv.intro"] = {"phases": {"step": appear - done}, "tracks": []}
 					self.select["step:intro"] = "psiv.intro"
@@ -871,7 +898,7 @@ class Converter:
 				continue
 			name = self.enemy_pose("defeat", "fall", f, dead, gone)
 			self.poses[key]["defeat"] = self.poses[key].pop(name)
-			self.states[key]["defeat"] = {"kind": "frames", "pose": "defeat", "length": gone - dead}
+			self.states[key]["defeat"] = {"kind": "frames", "pose": "defeat", "length": gone - dead, "outlast": gone - dead}
 		for k, a in self.anims.items():
 			if not k.startswith("reaction.") or not k.endswith("_felled"):
 				continue
@@ -920,6 +947,10 @@ class Converter:
 			self.used.add(k)
 			sid = self.turn(sid_of(k), self.anims[k])
 			self.select[f"ability:{aid}"] = sid
+		# A worn piece cast through the Item command plays its use ability's recording (the check knows weapons only).
+		for e in self.equipment:
+			if e.get("slot") == "weapon" and f"ability:{e.get('use')}" in self.select:
+				self.select[f"item:{e['id']}"] = self.select[f"ability:{e['use']}"]
 		for iid, k in self.amap["items"].items():
 			if k:
 				self.used.add(k)
@@ -948,8 +979,7 @@ class Converter:
 				if k:
 					self.used.add(k)
 					sid = self.turn(sid_of(k), self.anims[k], vehicle=True)
-					if f"ability:{aid}" in self.select:
-						self.gap(sid, "a vehicle's action has no /vehicle:ID qualifier: the first vehicle's script plays for every vehicle")
+					self.select[f"ability:{aid}/vehicle:{veh}"] = sid
 					self.select.setdefault(f"ability:{aid}", sid)
 		# Basic attacks: one class per battle weapon index of the original.
 		weapon_classes, variants = {}, []
@@ -971,11 +1001,15 @@ class Converter:
 			self.select.setdefault(f"weapon:{cls}", sid)
 			variants.append({"character": at["character"], "class": cls, "hands": hands, "script": sid})
 		# Defend: a member's own Defend turn, one standing at its own place (not the middle one's, which hides that).
-		d = self.anims.get("reaction.alys_defend")
-		if d:
-			self.used.add("reaction.alys_defend")
-			self.select["shape:defend"] = self.turn("psiv.defend", d, until=d["marks"]["turns"][1])
-			self.gap("psiv.defend", "Defend has no /character: qualifier: one member's recording plays for all")
+		characters = {c["id"] for c in self.characters}
+		for k in sorted(self.anims):
+			char = k[9:-7] if k.startswith("reaction.") and k.endswith("_defend") else None
+			if char in characters:
+				self.used.add(k)
+				d = self.anims[k]
+				self.select[f"shape:defend/character:{char}"] = self.turn(f"psiv.defend.{char}", d, until=d["marks"]["turns"][1])
+		if "shape:defend/character:alys" in self.select:
+			self.select["shape:defend"] = self.select["shape:defend/character:alys"]
 		self.escape()
 		self.defeat_states()
 		# The table's own reactions draw what the original does not: a shake and a red tint at the release.
@@ -998,23 +1032,23 @@ class Converter:
 				side, fid = key.split(":")
 				figure_plans.append({"side": side, "id": fid, "view": "back" if side == "party" else "side", "plan": plan, "animations": anims})
 		figures = {key: {"states": states} for key, states in sorted(self.states.items())}
-		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release"}, "weapon_classes": dict(sorted(weapon_classes.items())),
+		# The original strobes the backdrop faster than the default limit of three flashes in 60 frames.
+		limit = {"count": max(3, self.flash_peak[0]), "frames": 60}
+		doc = {"version": 1, "settings": {"rate": RATE, "log_timing": "release", "flash_limit": limit}, "weapon_classes": dict(sorted(weapon_classes.items())),
 			"placements": placements, "select": dict(sorted(self.select.items())), "scripts": self.scripts, "figures": figures,
 			"numbers": numbers, "transitions": transitions}
 		(OUT / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
 		effects = []
-		for name in sorted(self.effects_used - {SOLID}):
+		for name in sorted(self.effects_used):
 			sh = self.sheets[name]
 			if name in GENERATED or any(name.startswith(g + "_") for g in ("slash", "burst", "nova")):
 				raise SystemExit(f"sheet '{name}' collides with a generated effect id")
 			effects.append({"id": name, "image": f"effects/anim/{name}.png", "frame": sh["cell"], "frames": list(range(sh["frames"] + 1)), "ms": 17, "scale": 1,
 				"source": sh["image"]})
-		if SOLID in self.effects_used:
-			effects.append({"id": SOLID, "image": f"effects/anim/{SOLID}.png", "frame": [320, 232], "frames": [0], "ms": 1000, "scale": 1, "solid": True})
 		(OUT / "battle_animation.assets.json").write_text(json.dumps({"effects": effects, "figures": figure_plans}, separators=(",", ":")))
 		unused = sorted(set(self.anims) - self.used)
 		report = {"scripts": len(self.scripts), "select_keys": len(self.select), "effects": len(effects), "figures_changed": len(figure_plans),
-			"recordings": len(self.anims), "recordings_used": len(self.used & set(self.anims)), "recordings_unused": unused,
+			"recordings": len(self.anims), "flash_peak": {"count": self.flash_peak[0], "script": self.flash_peak[1]}, "recordings_used": len(self.used & set(self.anims)), "recordings_unused": unused,
 			"keys_by_kind": dict(Counter(k.split(":")[0] for k in self.select)), "not_expressible": dict(self.gap_count.most_common()),
 			"attack_variants": variants, "target_fighters": self.target_map, "by_script": dict(sorted(self.gaps.items()))}
 		(OUT / "battle_animation.report.json").write_text(json.dumps(report, indent="\t"))

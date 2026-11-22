@@ -58,13 +58,11 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 	effects_dir.mkdir(parents=True, exist_ok=True)
 	ids = set()
 	for fx in plan["effects"]:
-		if fx.get("solid"):
-			Image.new("RGBA", tuple(fx["frame"]), (255, 255, 255, 255)).save(effects_dir / f"{fx['id']}.png")
-		else:
-			converted(Image.open(anim / fx["source"])).save(effects_dir / f"{fx['id']}.png")
+		converted(Image.open(anim / fx["source"])).save(effects_dir / f"{fx['id']}.png")
 		ids.add(fx["id"])
-	manifest["effects"] = [e for e in manifest.get("effects", []) if e.get("id") not in ids] + \
-		[{k: v for k, v in fx.items() if k not in ("source", "solid")} for fx in plan["effects"]]
+	# Sheets a previous install added and this plan no longer has go too.
+	manifest["effects"] = [e for e in manifest.get("effects", []) if e.get("id") not in ids and not e.get("image", "").startswith("effects/anim/")] + \
+		[{k: v for k, v in fx.items() if k != "source"} for fx in plan["effects"]]
 
 	by_key = {figure_key(e): e for e in figures}
 	changed, skipped = 0, []
