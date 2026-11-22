@@ -114,6 +114,10 @@ REST_PER_MEMBER = "per_member"
 KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
 EXIT_CLOSED_TILE = "closed_tile"
+# Arrivals land on the door cell they came through, as in the original (the engine's arrival does not fire the exit
+# it lands on), with PSIV_IMPORT_SPAWN_ON_DOOR=1. Off by default: the data check walks from no way in that stands on
+# an exit, so 400 landings on doors leave the rooms behind them unreached (473 problems); they move to the floor beside.
+SPAWN_ON_DOOR = os.environ.get("PSIV_IMPORT_SPAWN_ON_DOOR") == "1"
 AREA_ARRIVE_NOTICE = "arrive_notice"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
@@ -1272,7 +1276,7 @@ def main() -> int:
 		taken.add(area_id)
 		areas[map_id] = Area(map_id, area_id, name, rom.walk_codes(map_id), record)
 
-	report: dict = {"skipped_maps": skipped, "dropped": [], "approximated": [], "spawn_moved_off_exit": []}
+	report: dict = {"skipped_maps": skipped, "dropped": [], "approximated": [], "spawn_moved_off_exit": [], "spawn_on_door": []}
 
 	# The world maps' chunk patches, as changes by flag. A door that appears or goes (a cell turning into or
 	# out of a map-change cell on floor) cannot follow a flag: the static door stays.
@@ -1433,6 +1437,13 @@ def main() -> int:
 			taken_cells = exit_cells[dest.map_id]
 			free = lambda c: dest.floor(c) and c not in taken_cells and c not in dest.solids()  # noqa: E731
 			target = spawn if free(spawn) else None
+			if (target is None and SPAWN_ON_DOOR and spawn in taken_cells and dest.floor(spawn) and spawn not in dest.solids()
+					and spawn not in {tuple(c) for d in dest.opened_doors for c in d["cells"]}):
+				# The original lands the party on the door it came through, which fires only once the leader steps off
+				# and back on (the engine's arrival does not fire the exit it lands on either). A door shut until a talk
+				# or a flag gets a talk point on that cell, so its spawn moves off as before.
+				target = spawn
+				report["spawn_on_door"].append(f"{e['where']}: lands on its door cell {list(spawn)} in {dest.id}")
 			if target is None and spawn in taken_cells:
 				target = dest.landing_beside(spawn, taken_cells, steps.get(e["facing"], (0, 1)))
 			if target is None:
@@ -1664,10 +1675,12 @@ def main() -> int:
 				}
 			else:
 				reached = set(ins[a.map_id])
+			seeds = set(reached)
 			queue = deque(reached)
 			while queue:
 				c = queue.popleft()
-				if c in terminal:
+				# A way in standing on a door's cell (the party lands on the door it came through) leads on.
+				if c in terminal and c not in seeds:
 					continue
 				for n in ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1])):
 					if n not in reached and a.floor(n) and n not in blocked:
@@ -1695,13 +1708,17 @@ def main() -> int:
 		for e in a.edge_exits:
 			if not e["cells"] and e["all_cells"]:
 				report["dropped"].append(f"{a.id} edge exit to {e['to'].id}: none of its {len(e['all_cells'])} cells can be walked to")
-		# A door the patch shrinks keeps the cells it leaves a door, and its other cells close with the flag (Gumbious's
-		# entrance after Dark Force 2); where the loader then sends the party elsewhere, the destination gets a load hook
-		# that warps there.
+		# A door the patch shrinks (Gumbious's entrance after Dark Force 2) stays a way in, its gates dropped: the cells
+		# it stops being a door on stay floor in the original, which a closed exit cannot be, and they ring the cells it
+		# keeps, so closing them would wall the door off. Where the loader then sends the party elsewhere, the
+		# destination gets a load hook that warps there.
 		for c, flag in a.kept_doors:
 			door = next((e for e in a.door_exits if c in e["all_cells"]), None)
 			if door is None:
 				continue
+			for cell in door["all_cells"]:
+				a.exit_gates.pop(cell, None)
+				a.exit_fields.pop(cell, None)
 			if (door["to"].id, flag) in LOADER_REDIRECTS and (door["to"], flag) not in {(r[0], r[3]) for r in redirects}:
 				target, (x8, y8) = LOADER_REDIRECTS[(door["to"].id, flag)]
 				redirects.append((door["to"], next(t for t in areas.values() if t.id == target), (x8 // 2, y8 // 2 + 2), flag))
@@ -1968,6 +1985,7 @@ def main() -> int:
 		"dropped": len(report["dropped"]),
 		"approximated": len(report["approximated"]),
 		"spawn_moved_off_exit": len(report["spawn_moved_off_exit"]),
+		"spawn_on_door": len(report["spawn_on_door"]),
 	}
 	report["talk_reach"]["counts"] = dict(sorted(report["talk_reach"]["counts"].items()))
 	report = {"counts": counts, **report}

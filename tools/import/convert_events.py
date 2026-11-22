@@ -754,6 +754,7 @@ class Translator:
 		self.queue = []
 		self.scripts = {}
 		self.map_tests = set()  # events that test the map they run on with MAP_VAR
+		self.music_rule_areas = set()  # areas whose track game.json's music rules choose by flag
 
 	def body(self, label):
 		start = self.asm.labels[label]
@@ -1063,6 +1064,20 @@ class Translator:
 				regs[dest] = self.names.areas.extras[m.group(1)]["npcs"][int(m.group(2))]["dialogue"]
 			else:
 				regs.pop(dest, None)
+			st["cc"] = None
+			return
+		if op == "clr" and args and re.fullmatch(r"\(Saved_Sound_Index\)(?:\.w)?", args[0]):
+			# No track saved for the map: the map's own plays when the caller reloads it (Cutscene_PiataPrincipal). The
+			# remake reloads no map after the event, so where the area is known its map's track is played here.
+			sc.add("cmd", "music area default")
+			where = {st["area"]} if st["area"] else self.start_area_sets.get(sc.name, set())
+			tracks = {self.names.areas.extras.get(w, {}).get("music") for w in where}
+			track = next(iter(tracks)) if len(tracks) == 1 else None
+			kind, audio = self.names.music(self.names.const.num(f"MusicID_{track}")) if track else (None, None)
+			if kind == "music" and where and not where & self.music_rule_areas:
+				# Every area the event can run in has that track.
+				sc.add("cmd", f"music play {audio}")
+			self.stats["area music back to the area's own"] += 1
 			st["cc"] = None
 			return
 		if op == "clr" and ln.size == "w" and args and args[0] in ("(a3)", "(a4)"):
@@ -2561,6 +2576,8 @@ def main():
 	# object with a message and its talk point on its own cell, as convert_maps.py makes them).
 	tr.start_areas = {ev: next(iter(s)) for ev, s in start_areas.items() if len(s) == 1}
 	tr.start_areas["evt.game_start"] = None
+	tr.start_area_sets = dict(start_areas)
+	tr.music_rule_areas = {area for area, e in areas.extras.items() if any(e.get("map_label") in maps for maps, *_ in MUSIC_BY_FLAG)}
 	tr.object_actors = set()
 	for area, extra in areas.extras.items():
 		tree = areas.tree(area)
