@@ -338,6 +338,11 @@ def main():
 			kind, _, area = aid.partition("_")
 			if area in areas and areas[area] == kind and area in extras:
 				const = "MusicID_" + extras[area]["music"]
+			elif area in areas and areas[area] == kind:
+				# An area no map of the original has (the events import's black scene area): silence.
+				entries.append({"kind": "music", "id": aid, "file": f"audio/cue/{SILENCE}.wav"})
+				mapping[aid] = None
+				continue
 		if const and playable(const):
 			music_entry(aid, const)
 		else:
