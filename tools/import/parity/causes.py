@@ -75,6 +75,7 @@ RULES = {
 	"battle.reward": [("", "major", "converter/data", "convert_battle.py's experience and money per enemy against the original's result window.")],
 	"battle.order": [("", "cosmetic", "converter/data", "Not a rule difference on this evidence: both games roll for a surprise round. Listed so the two orders can be read side by side; run the scenario with other seeds (`seed:` in the scenario) to compare the rate.")],
 	"battle.missing": [("", "major", "converter/data", "An encounter or event battle that only one side starts on this route.")],
+	"encounter.rate": [("", "major", "sample/engine", "The original's RunRandomBattles counts finished steps: the counter at $ECE4 is 10 after a map load or a battle, and once it is down to 1 every finished step rolls UpdateRNGSeed, a battle when the seed's high word & $1F is 0 (1 in 32; tools/import/verify/encounters.py measured 1 in 37, and no roll on a step next to an exit tile); aboard a vehicle it means & $7F but tests the wrong byte of Vehicle_Index, so the rate is the same. Compare the remake's encounter rule (per step or per time, its grace after a battle, game.json's `grace_ms` and the area's zones) with that.")],
 }
 
 

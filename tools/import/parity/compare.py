@@ -648,6 +648,46 @@ class Compare:
 			if int(exp.group(1)) != int(out.group(1)) // size or int(money.group(1)) != int(out.group(2)):
 				self.add("battle.reward", "", "The battle's reward differs", f"each got {exp.group(1)} EXP, {money.group(1)} meseta", f"{out.group(1)} experience for {size}, {out.group(2)} money")
 
+	def encounter_rate(self) -> list[str]:
+		"""Random battles per step over the scenario's `rollwalk` stretches (ext_battle.py): the cells the leader entered
+		on the field and the battles that started from it, on each side. The rolls are random on both, so the rates are
+		compared with a tolerance of three standard errors of their difference. Returns the ids it checks."""
+		walks = {s.index for s in scenario.load(self.name).steps if s.words[0] == "rollwalk"}
+		if not walks:
+			return []
+
+		def count(side: Side):
+			inside, mode, cell, steps, gaps, since = False, None, None, 0, [], 0
+			for e in side.events:
+				if e["k"] == "step":
+					inside = e["v"] in walks
+				elif e["k"] == "mode":
+					if inside and mode == "field" and e["v"] in ("load_battle", "battle"):
+						gaps.append(since)
+						since = 0
+					mode = e["v"]
+				elif e["k"] == "pos":
+					# the original's are pixels, the remake's pixels then the cell
+					v = e["v"]
+					now = (int(v[0]) // 16, int(v[1]) // 16) if len(v) == 3 else (v[2], v[3])
+					if inside and mode == "field" and cell is not None and now != cell:
+						steps += 1
+						since += 1
+					cell = now
+			return steps, gaps
+
+		(sa, ga), (sb, gb) = count(self.o), count(self.r)
+		if not sa or not sb:
+			return []
+		pa, pb = len(ga) / sa, len(gb) / sb
+		pooled = (len(ga) + len(gb)) / (sa + sb)
+		if abs(pa - pb) > 3 * (pooled * (1 - pooled) * (1 / sa + 1 / sb)) ** 0.5:
+			def show(steps, gaps):
+				rate = f"1 in {steps / len(gaps):.0f}" if gaps else "none"
+				return f"{len(gaps)} battles in {steps} steps ({rate}); steps to each: {gaps}"
+			self.add("encounter.rate", "", "Random battles come at another rate per step", show(sa, ga), show(sb, gb), key="rate")
+		return [self.ident("encounter.rate", "rate")]
+
 	def run(self):
 		if not self.r.d.get("reached_end", True):
 			crash = self.r.d.get("crash")
@@ -662,6 +702,7 @@ class Compare:
 		self.watches()
 		self.scene_followers()
 		self.battles()
+		self.rate_ids = self.encounter_rate()
 		self.shift_findings()
 		if self.notices:
 			self.add("notices", "", "The remake shows notices and banners the original does not", "none",
@@ -700,6 +741,7 @@ class Compare:
 			ids += [self.ident("camera", "view"), self.ident("shot", "pages")]
 		if self.o.of("battle"):
 			ids += [self.ident("battle.missing", "all"), self.ident("battle.damage", "battle"), self.ident("battle.reward", "all")]
+		ids += getattr(self, "rate_ids", [])
 		by_id = {f["id"]: f for f in self.findings}
 		out = {}
 		for i in dict.fromkeys(ids + [f["id"] for f in self.findings]):
