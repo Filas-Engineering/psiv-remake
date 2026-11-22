@@ -2102,8 +2102,11 @@ MUSIC_BY_FLAG = [
 	(["MapID_LadeaTower"], None, None, "MusicID_DungeonArrange2"),
 	(["MapID_AirCastle"], None, None, "MusicID_DungeonArrange2"),
 ]
-# Rules that wait for the engine's music by vehicle: AdjustMusicIDs's Land Master while a vehicle is out
-# (Vehicle_Index), which comes before the map's own track and after the Dezolis rule.
+# presentation.music keys of the engine (game/README.md, "game.json"); each a one-line switch.
+MUSIC_VEHICLES = "vehicles"
+MUSIC_AREAS = "areas"
+# Rules that wait for field music by vehicle: AdjustMusicIDs's Land Master while a vehicle is out (Vehicle_Index),
+# which comes before the map's own track and after the Dezolis rule.
 MUSIC_WAITING = ["music.land_master while the party rides a vehicle in a field area (AdjustMusicIDs: Vehicle_Index set)"]
 # FieldRoutine_Battle: a battle that starts aboard a vehicle plays Cybernetic Carnival, on foot Meet Them Head-On.
 VEHICLE_BATTLE_MUSIC = "MusicID_CyberneticCarnival"
@@ -2184,28 +2187,30 @@ def guild_script(asm, const, names, messages, sc):
 
 
 def music_rules(areas, names, const):
-	"""Load hooks and events for MUSIC_BY_FLAG, by the areas whose map is one of the rule's."""
-	hooks, text = defaultdict(list), []
+	"""presentation.music.areas for MUSIC_BY_FLAG, by the areas whose map is one of the rule's: a plain track for a
+	rule without a flag, else entries in order, first match wins (a rule that ends at a flag gives the area's own track
+	back once that flag is set)."""
+	out = {}
 	for maps, need, until, track in MUSIC_BY_FLAG:
 		audio = f"music.{snake(track.removeprefix('MusicID_'))}"
 		need_flag = names.flag("EventFlag_", const.num(need)) if need else None
 		until_flag = names.flag("EventFlag_", const.num(until)) if until else None
-		event = f"mus.{snake(maps[0].removeprefix('MapID_'))}" + (f"_after_{snake(need.removeprefix('EventFlag_'))}" if need else "")
-		users = sorted(a for a, e in areas.extras.items() if e.get("map_label") in maps
-			and (need or f"music.{snake(e.get('music') or '')}" != audio))
-		if not users:
-			continue
-		names.audio.add(audio)
-		text.append(f"# AdjustMusicIDs: {', '.join(maps)}" + (f" once {need} is set" if need else "") + (f", until {until}" if until else "")
-			+ f": {track}\nevent {event} unskippable\n\tmusic area {audio}\nend\n")
-		for area in users:
-			hook = {"id": event.replace(".", "_"), "trigger": "load", "event": event}
-			if need_flag:
-				hook["require_flag"] = need_flag
-			if until_flag:
-				hook["block_flag"] = until_flag
-			hooks[area].append(hook)
-	return hooks, text
+		for area, e in sorted(areas.extras.items()):
+			if e.get("map_label") not in maps:
+				continue
+			own = f"music.{snake(e.get('music') or '')}" if e.get("music") else None
+			if not need and own == audio:
+				continue
+			names.audio.add(audio)
+			if not need:
+				out[area] = audio
+				continue
+			entries = out.setdefault(area, [])
+			if until_flag and own:
+				names.audio.add(own)
+				entries.append({"flag": until_flag, "track": own})
+			entries.append({"flag": need_flag, "track": audio})
+	return out
 
 
 def stairs_exits(dump, rom_path, areas, asm, const):
@@ -2695,14 +2700,8 @@ def main():
 		path.write_text(header + "\n".join(text), encoding="utf-8")
 		paths.append("events/import/field_objects.ev")
 
-	music_hooks, text = music_rules(areas, names, const)
-	for area, hs in music_hooks.items():
-		run_hooks[area] += hs
-	stats["music rule hooks"] = sum(len(v) for v in music_hooks.values())
-	if text:
-		header = "# Converted from Phantasy Star IV (USA) by tools/import/convert_events.py. Do not edit; rerun the converter.\n\n"
-		(args.out / "events" / "music_rules.ev").write_text(header + "\n".join(text), encoding="utf-8")
-		paths.append("events/import/music_rules.ev")
+	area_music = music_rules(areas, names, const)
+	stats["areas with music by flag"] = len(area_music)
 	exit_sounds = stairs_exits(args.dump, args.rom, areas, asm, const) if args.rom and areas.extras else {}
 	stats["exits with the stairs sound"] = sum(len(v) for v in exit_sounds.values())
 	if exit_sounds:
@@ -2731,12 +2730,11 @@ def main():
 			battle_music[f"boss_{i:02d}"] = f"music.{snake(ln.args[0].removeprefix('MusicID_'))}"
 	vehicle_battles = load_json(args.areas / "meta" / "game_areas.json").get("vehicle_encounters", {}) \
 		if (args.areas / "meta" / "game_areas.json").exists() else {}
-	for table in vehicle_battles.values():
-		for e in table:
-			battle_music.setdefault(e["encounter"], f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}")
-	names.audio |= set(battle_music.values())
+	vehicle_music = {v: f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}" for v in sorted(names.vehicles)
+		if v in vehicle_battles}
+	names.audio |= set(battle_music.values()) | set(vehicle_music.values())
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
-		"music": {"encounters": battle_music}, "blank_area": BLANK_AREA if uses_blank else None,
+		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
@@ -2744,9 +2742,6 @@ def main():
 	for line in (args.text / "en.strings").read_text(encoding="utf-8").splitlines():
 		text_panels |= {int(n) for n in re.findall(r"\{panel:(\d+)\}", line)}
 	pictures_needed = [f"panel_{n}" for n in sorted(tr.panels_used - text_panels)]
-	if music_hooks:
-		with (args.out / "entries.txt").open("a", encoding="utf-8") as f:
-			f.write("".join(f"{h['event']}\n" for h in sorted({h["event"]: h for hs in music_hooks.values() for h in hs}.values(), key=lambda h: h["event"])))
 	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "run_hooks": dict(sorted(run_hooks.items())), "not_placed": unplaced,
 		"exit_sounds": exit_sounds, "pictures_needed": pictures_needed, "music_waiting": MUSIC_WAITING,
 		"markers_needed": {a: sorted(f"{m} {c[0]} {c[1]}" for m, c in ms) for a, ms in sorted(areas.needed.items())},
