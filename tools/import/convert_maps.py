@@ -109,6 +109,7 @@ POINT_KEEPER = "keeper"
 POINT_VOICE = "voice"
 REST_PER_MEMBER = "per_member"
 DUNGEON_EXIT = "dungeon_exit"
+AREA_ARRIVE_NOTICE = "arrive_notice"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
 # (TileColl_IceBlock), and standing on a whole one turns its chunk to floor (MapTransTile_IceBlock): a barrier.
@@ -265,6 +266,26 @@ def dungeon_teleports(asm: list[str], map_ids: dict[str, int]) -> list[tuple[int
 		name, x, y, facing = words[k], words[k + 1], words[k + 2], words[k + 3]
 		place = name.removeprefix("MapID_")
 		out.append((map_ids[place], asm_number(x), asm_number(y), asm_number(facing)) if place in map_ids else None)
+	return out
+
+
+def place_name_maps(asm: list[str], map_ids: dict[str, int]) -> set[int]:
+	"""The maps FieldRoutine_PlaceName names on arrival: its table (6 bytes: the map, the map the party came from,
+	the name, the town or Escapipe byte), found from the routine's first lea, ends at $FFFF."""
+	start = next(i for i, line in enumerate(asm) if line.startswith("FieldRoutine_PlaceName:"))
+	label = next(m.group(1) for line in asm[start:start + 12] if (m := re.search(r"lea\s+\((\w+)\)\.l,\s*a0", line)))
+	table = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
+	out, words = set(), []
+	for line in asm[table + 1:]:
+		if re.match(r"^\w+:", line):
+			break
+		m = re.match(r"\s*dc\.w\s+(\S+)", line)
+		if m:
+			words.append(m.group(1))
+	for k in range(0, len(words) - 1, 2):
+		name = words[k].removeprefix("MapID_")
+		if name in map_ids:
+			out.add(map_ids[name])
 	return out
 
 
@@ -521,6 +542,7 @@ class Area:
 		self.region: str | None = None
 		self.arrival: str | None = None
 		self.dungeon_exit: dict | None = None
+		self.named = True
 		self.ship_landing: tuple[int, int] | None = None
 		self.warp_targets: set[tuple[int, int]] = set()
 		self.entries: set[tuple[int, int]] = set()
@@ -1307,6 +1329,11 @@ def main() -> int:
 
 	# The spaceship's ports, on the boarding row, landing on loc_64B5A's cell.
 	landings = {m: (x // 2, y // 2 + 1) for m, x, y in asm_table(asm, SHIP_LANDINGS, map_ids)}
+	# FieldRoutine_PlaceName shows the name window on arrival at these maps (from the map its table pairs with each);
+	# elsewhere the original names nothing.
+	named = place_name_maps(asm, map_ids)
+	for a in areas.values():
+		a.named = a.map_id in named
 	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index).
 	teleports = dungeon_teleports(asm, map_ids)
 	for a in areas.values():
@@ -1854,6 +1881,8 @@ def area_json(a: Area) -> dict:
 		area["arrival"] = a.arrival
 	if a.dungeon_exit:
 		area[DUNGEON_EXIT] = a.dungeon_exit
+	if not a.named:
+		area[AREA_ARRIVE_NOTICE] = False
 	area["map"] = ["".join(r) for r in a.rows]
 	area["markers"] = {k: list(v) for k, v in a.markers.items()}
 	for e in a.exits:

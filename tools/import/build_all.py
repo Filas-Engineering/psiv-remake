@@ -51,8 +51,9 @@ GAME_RULES = {
 	# Interaction_ChkObjects takes the object ahead of the leader; counters are marked in the areas (convert_maps.py).
 	"interact": "faced",
 	"interact_across": False,
-	# The original shows no banner on entering a map.
-	"arrive_notice": "never",
+	# FieldRoutine_PlaceName names a map the party walks into from the map its table pairs it with; the maps import
+	# turns the notice off in the areas the table does not name.
+	"arrive_notice": "walked",
 	"step_timing": "exact",
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,

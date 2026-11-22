@@ -357,7 +357,8 @@ class Builder:
 		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
 		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
 			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
-		# The original says nothing on arriving in an area.
+		# On arrival the original shows Win_PlaceName (the banner above, for the arrivals FieldRoutine_PlaceName names:
+		# game.json arrive_notice and the areas' own) and no notice besides it.
 		return {"version": 1, "params": {"arrive_toast": 0}, "windows": [placename, prompt, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
