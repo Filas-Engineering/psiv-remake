@@ -11,11 +11,11 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt > RUN.txt
 #
-# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
-# X-Burst while their uses last, then core's automatic choice for the vehicle.
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice (the chapter runs set `auto_policy`
+# `expected` in their data copy, PLAYTHROUGH.md, so N-Spher and X-Burst go where they pay).
 # The Ice Digger to the Esper Mansion; the guards let Kyra and Rune pass.
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 230 54
 autobattle on
@@ -44,7 +44,7 @@ walk 66 56
 walk 47 66
 walk 29 40
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 147 53
 autobattle on
@@ -65,7 +65,7 @@ leave
 walk 35 40
 walk 28 50
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 127 69
 autobattle on
@@ -82,7 +82,7 @@ walk 19 47
 walk 47 66
 walk 31 40
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 13 73
 autobattle on
@@ -2204,7 +2204,7 @@ walk 19 47
 walk 47 66
 walk 31 40
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 147 53
 autobattle on

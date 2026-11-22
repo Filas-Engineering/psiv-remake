@@ -11,8 +11,8 @@
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt \
 #       tools/import/df2_df3.txt tools/import/df3_elsydeon.txt > RUN.txt
 #
-# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
-# X-Burst while their uses last, then core's automatic choice for the vehicle.
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice (the chapter runs set `auto_policy`
+# `expected` in their data copy, PLAYTHROUGH.md, so N-Spher and X-Burst go where they pay).
 # A Telepipe to Zema: a night at the inn and Escapipes from its item shop.
 menu
 travel town zema telepipe
@@ -38,7 +38,7 @@ leave
 walk 27 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 52 90
 autobattle on
@@ -52,7 +52,7 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 147 53
 autobattle on
@@ -76,7 +76,7 @@ leave
 walk 31 40
 walk 28 50
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 13 73
 autobattle on
@@ -1249,7 +1249,7 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 230 54
 autobattle on

@@ -9,8 +9,8 @@
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt \
 #       tools/import/df2_df3.txt > RUN.txt
 #
-# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
-# X-Burst while their uses last, then core's automatic choice for the vehicle.
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice (the chapter runs set `auto_policy`
+# `expected` in their data copy, PLAYTHROUGH.md, so N-Spher and X-Burst go where they pay).
 # A night at Meese; the Gumbious crater leads to B2, where the bishop waits.
 walk 146 52
 walk 28 41
@@ -22,7 +22,7 @@ close
 walk 31 40
 walk 28 50
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 127 69
 autobattle on
@@ -56,7 +56,7 @@ walk 33 40
 walk 30 50
 # The Hydrofoil to the island cave's mouth on Motavia, where Seth joins.
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 156
 autobattle on
@@ -98,7 +98,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -135,7 +135,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -172,7 +172,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -209,7 +209,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -246,7 +246,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -283,7 +283,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -320,7 +320,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -357,7 +357,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -394,7 +394,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -431,7 +431,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -468,7 +468,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -505,7 +505,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -542,7 +542,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -579,7 +579,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -616,7 +616,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -653,7 +653,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -690,7 +690,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -727,7 +727,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -764,7 +764,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -801,7 +801,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -838,7 +838,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -875,7 +875,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -912,7 +912,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -949,7 +949,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -986,7 +986,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1023,7 +1023,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1060,7 +1060,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1097,7 +1097,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1134,7 +1134,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1171,7 +1171,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1208,7 +1208,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1245,7 +1245,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1282,7 +1282,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1319,7 +1319,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1356,7 +1356,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1393,7 +1393,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1430,7 +1430,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1467,7 +1467,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1504,7 +1504,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1541,7 +1541,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1578,7 +1578,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1615,7 +1615,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1652,7 +1652,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1689,7 +1689,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1726,7 +1726,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1763,7 +1763,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1800,7 +1800,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on
@@ -1837,7 +1837,7 @@ close
 walk 33 40
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item hydrofoil
 walk 119 155
 autobattle on

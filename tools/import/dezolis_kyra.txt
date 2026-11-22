@@ -6,8 +6,8 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt > RUN.txt
 #
-# Battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (dezolis_kyra.txt makes it): N-Spher and
-# X-Burst while their uses last, then core's automatic choice for the vehicle.
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice (the chapter runs set `auto_policy`
+# `expected` in their data copy, PLAYTHROUGH.md, so N-Spher and X-Burst go where they pay).
 autobattle on
 # Zelan's ship to the Dezolis spaceport, its recovery floor, and the Ice Digger to Reshel.
 walk 30 50
@@ -21,10 +21,7 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-macro create aboard
-macro step aboard 0 ice_digger ability vehicle_n_spher
-macro step aboard 1 hydrofoil ability vehicle_x_burst
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 126 44
 autobattle on
@@ -34,7 +31,7 @@ status
 walk 30 49
 walk 30 50
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 121 74
 autobattle on
@@ -84,7 +81,7 @@ close
 walk 31 42
 walk 15 44
 menu
-autobattle random aboard
+autobattle random
 item ice_digger
 walk 126 14
 macro gyc
@@ -110,7 +107,7 @@ close
 walk 31 42
 walk 15 44
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 126 14
 autobattle on
@@ -160,7 +157,7 @@ talk
 walk 47 49
 walk 46 74
 menu
-autobattle on aboard
+autobattle on
 item ice_digger
 walk 146 52
 autobattle on
