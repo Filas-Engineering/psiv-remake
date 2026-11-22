@@ -201,9 +201,6 @@ class Builder:
 				"title": {"size": "size_title"},
 				# The boxless text (the prologue's, the ending's): palette line 2's colour 15 at $EEE.
 				"narration": {"size": "size_body", "color": "white"},
-				# The party talk's lines and names, in the talk box (the dialogue box's 8x16 text).
-				"talk": {"size": "size_body"},
-				"talk_name": {"size": "size_body"},
 			},
 			"frames": {
 				"panel": {"type": "nine_slice", "image": "ui/frame.png", "border": 8, "scale": k},
@@ -875,22 +872,33 @@ class Builder:
 		]}
 
 	def menu_options(self) -> dict:
-		# One row (the party talk's, the Extras entry's) beside the menu, as wide as the sample's "Talk with the party".
-		# TALK's lines stay on the page (the menu open, as the original's talk box over it, Menu.$DC at the dialogue
-		# box's place), grown two rows up for a speaker's name over each line.
+		"""One row (the party talk's, the Extras entry's) beside the menu, as wide as the sample's "Talk with the party".
+		TALK (MenuOptions_Talk) closes the menu's windows, opens its label (Menu.$DB) and talks in the dialogue box
+		(Menu.$DC, Dialogue.$1's place) with each speaker's portrait above it, one speaker a box, two
+		8x16 lines, the page arrow when more follows; the menu comes back when the talk ends."""
 		x, y, _, _ = self.rect("system.menu", "System.$0")
-		tx, ty, tw, th = self.rect("field_menu.talk", "Menu.$DC")
-		# TALK talks as it opens (`immediate` on the entry), as the original's does, so the row shows only before the talk.
-		params = {"party_talk": "page", "talk_size": self.size, "talk_name_size": self.size, "talk_row_h": self.n(16), "talk_pad": 0, "talk_rows": 4}
-		return {"version": 1, "params": params, "windows": [
-			self.window("page", x + 96, y + 24, 184, 24, visible="!talking", elements=[self.options("options", "0", 8, 8)]),
-			# TALK's label (Menu.$DB) over the talk.
-			self.window("label", *self.rect("field_menu.talk", "Menu.$DB"), visible="talking", elements=[
-				{"type": "text", "key": "ui.menu.tab.party_talk", "x": self.n(8), "y": self.n(8), "size": self.size}]),
-			self.window("talk", tx, ty - 32, tw, th + 32, visible="talking", elements=[
-				{"type": "role", "role": "dialogue"},
-				{"type": "slot", "slot": "talk_box", "x": self.n(8), "y": self.n(8), "w": self.n(tw - 16), "h": self.n(th + 16)},
-				{"type": "role", "role": "menu"}])]}
+		lx, ly, lw, lh = self.rect("field_menu.talk", "Menu.$DB")
+		bx, by, bw, bh = self.rect("field_menu.talk", "Menu.$DC")
+		px, py, pw, ph = self.rect("dialogue", "Dialogue.$2")
+		arrow = self.spec["screens"]["dialogue"]["more_arrow"]["position"]["rel_window1_frame_px"]
+		top = min(ly, py)
+		at = lambda v, origin: self.n(v - origin)  # noqa: E731
+		speaker = {"name": "talk_speaker", "visible": "talk_count > 0", "x": self.n(bx), "y": self.n(top), "w": self.n(bw), "h": self.n(by + bh - top),
+			"frame": "none", "elements": [
+			{"type": "box", "frame": "panel", "x": at(lx, bx), "y": at(ly, top), "w": self.n(lw), "h": self.n(lh)},
+			{"type": "text", "key": "ui.menu.tab.party_talk", "x": at(lx + 8, bx), "y": at(ly + 8, top), "size": self.size},
+			# The menu's talk portraits (Menu.$DD-$DF) stand 12 cells apart from cell 5 by the line's slot, the speakers'
+			# order here.
+			{"type": "image", "name": "portrait", "image": "talk_portrait", "visible": "talk_portrait >= 0",
+				"x": self.e(f"{{{px - bx}}} + ((talk_index - 1) % 3) * {{96}}"), "y": at(py, top), "w": self.n(pw), "h": self.n(ph)},
+			{"type": "box", "frame": "panel", "x": 0, "y": at(by, top), "w": self.n(bw), "h": self.n(bh)},
+			{"type": "role", "role": "dialogue"},
+			{**self.text("talk_text", 8, by - top + 8, wrap=True, max_width=256, lines=2, line_height=16), "name": "talk_text", "reveal": "talk_shown"},
+			{"type": "role", "role": "menu"},
+			{"type": "image", "visible": "talk_more", "image": "page_arrow", "x": self.n(arrow["x"]), "y": at(by + arrow["y"], top), "w": self.n(16), "h": self.n(8)}]}
+		return {"version": 1, "params": {"party_talk": "speakers", "talk_hide_menu": 1}, "windows": [
+			self.window("page", x + 96, y + 24, 184, 24, visible="talk_count == 0", elements=[self.options("options", "0", 8, 8)]),
+			speaker]}
 
 	# ------------------------------------------------------------------ shop, save prompt, overlays
 
