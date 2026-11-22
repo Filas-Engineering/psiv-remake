@@ -467,7 +467,8 @@ class Builder:
 		]}
 
 	def load_game(self) -> dict:
-		return {"version": 1, "windows": [
+		# The slot cursor starts on the last save (SRAM $200027), as the original's CONTINUE.
+		return {"version": 1, "params": {"select_newest": 1}, "windows": [
 			self.title_art(),
 			{"name": "box", "x": 0, "y": 0, "elements": [
 				{"type": "text", "visible": "!has_saves", "key": "ui.saves.none", "x": self.n(112), "y": self.n(104), "size": self.size},
@@ -529,17 +530,19 @@ class Builder:
 		x, y, w, h = self.rect("field_menu.items", "Menu.$7")
 		# The sample stacks an item's copies on one row ("CURE-PARAL x20"): Menu.$7 is four cells wider than the original's.
 		w += 32
-		# An item opens USE / LOOK (Menu.$2F; the original's DSCD has no session call); LOOK's description and a use's
-		# outcome show in the message window (Menu.$35), as the original's.
+		# An item opens USE / LOOK / DSCD (Menu.$2F); LOOK's description, DSCD's question ("Do You want to discard?",
+		# the count first for the sample's stacks) and every outcome show in the message window (Menu.$35), as the
+		# original's.
 		ax, ay, aw, _ = self.rect("field_menu.items", "Menu.$2F")
-		return {"version": 1, "params": {"actions": 1}, "windows": [
+		return {"version": 1, "params": {"actions": 1, "discard": 1}, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
 				self.list_rows("items", "list", 8, 8, w - 16, 128, active="!picking && !acting")]),
 			self.window("actions", ax, ay, aw, "{16} * len(actions) + {16}", visible="acting", elements=[
-				self.list_rows("actions", "action_list", 8, 8, aw - 16, 32, active="acting && !looking")]),
+				self.list_rows("actions", "action_list", 8, 8, aw - 16, 48, active="acting && !looking && !discarding")]),
 			self.message_window("look", "look_text", "looking"),
-			self.message_window("result", "result_text", "!looking && result_text != ''"),
+			self.message_window("discard", "discard_text", "discarding"),
+			self.message_window("result", "result_text", "!looking && !discarding && result_text != ''"),
 			self.who("targets", "members", "member_list", self.rect("field_menu.items", "Menu.$30"), "picking"),
 		]}
 
@@ -881,6 +884,9 @@ class Builder:
 		params = {"party_talk": "page", "talk_size": self.size, "talk_name_size": self.size, "talk_row_h": self.n(16), "talk_pad": 0, "talk_rows": 4}
 		return {"version": 1, "params": params, "windows": [
 			self.window("page", x + 96, y + 24, 184, 24, visible="!talking", elements=[self.options("options", "0", 8, 8)]),
+			# TALK's label (Menu.$DB) over the talk.
+			self.window("label", *self.rect("field_menu.talk", "Menu.$DB"), visible="talking", elements=[
+				{"type": "text", "key": "ui.menu.tab.party_talk", "x": self.n(8), "y": self.n(8), "size": self.size}]),
 			self.window("talk", tx, ty - 32, tw, th + 32, visible="talking", elements=[
 				{"type": "role", "role": "dialogue"},
 				{"type": "slot", "slot": "talk_box", "x": self.n(8), "y": self.n(8), "w": self.n(tw - 16), "h": self.n(th + 16)},
