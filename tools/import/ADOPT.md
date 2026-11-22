@@ -41,7 +41,7 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | Constant | Value | Where it goes |
 | --- | --- | --- |
 | `COUNTER_TILE` | `=` | every collision $C cell in the map rows |
-| `HOOK_CELLS`, `HOOK_ACTOR_AT` | `cells`, `actor_at` | a talk point's other faced cells; a keeper's own cell behind its counter |
+| `HOOK_CELLS`, `HOOK_ACTOR_AT` | `cells`, `actor_at` | a talk point's other faced cells; a keeper's own cell behind its counter only with `KEEPERS_BY_ACTOR_AT` (off: keepers are homed actors with `solid` false, since any solid actor slows `game_cli`'s walks, INTEGRATION.md 66) |
 | `POINT_KEEPER`, `POINT_VOICE`, `REST_PER_MEMBER` | `keeper`, `voice`, `per_member` | shops and rest points |
 | `DUNGEON_EXIT` | `dungeon_exit` | each dungeon area's Escapipe place |
 | `STEP_CHANCE_FOOT`, `STEP_CHANCE_VEHICLE` | 37, 33 | random zones' `step_chance`, `vehicle_step_chance` (no `min_steps`/`max_steps`) |
