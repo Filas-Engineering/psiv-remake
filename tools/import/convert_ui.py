@@ -30,10 +30,6 @@ DAC = (0, 52, 87, 116, 144, 172, 206, 255)
 # fonts draw one file pixel a pixel at scale 1.
 TEXT = 8
 
-# The screens whose built-in file is rewritten onto a fixed window rather than drawn from the original (it has no
-# such screen): their `area_*` names become the window's content rectangle.
-AREA_PAGES = ("menu_macros", "menu_combos", "menu_quests", "menu_codex", "menu_log")
-
 # convert_assets.py's ui/battle_NAME.png: loc_771C's icons in the command byte's order. The sample's command menu starts
 # with the command window's five (attack, technique, skill, item, defend), then escape, macro and auto.
 BATTLE_ICONS = ("none", "attack", "technique", "skill", "item", "defend", "paralyzed", "asleep", "fallen", "empty")
@@ -133,18 +129,23 @@ class Builder:
 		return {"type": "repeater", "items": items, "x": self.n(x), "y": self.n(y), "layout": "column", "dy": 0 if shown else self.n(step), "template": template}
 
 	def list_rows(self, items: str, state: str, x: int, y: int, w: int, h: int, text: str = "text", active: str | None = None, battle: bool = False,
-			enabled: str | None = None, right: str | None = None, right_x: int | str = 0, extra_row: list | None = None, **more) -> dict:
-		"""A scrolling list in the original's look: slot box, label two cells right, the red box on the cursor's row."""
+			enabled: str | None = None, right: str | None = None, right_x: int | str = 0, extra_row: list | None = None, text_width: int | None = None,
+			two_lines: bool = False, **more) -> dict:
+		"""A scrolling list in the original's look: slot box, label two cells right, the red box on the cursor's row. The
+		list reaches 8 pixels past `w`, under the window frame's right edge, so the scroll bar stands clear of the rows."""
 		colour = f"({enabled}) ? 'text' : 'dim'" if enabled else "text"
 		row = [
 			self.slot(0, 0, battle),
 			self.red(0, 0, visible="selected" if active is None else f"selected && ({active})"),
-			{"type": "text", "value": text, "x": self.n(16), "size": self.size, "color": colour, "max_width": self.n(w - 16), "ellipsis": False},
+			{"type": "text", "value": text, "x": self.n(16), "size": self.size, "color": colour, "max_width": self.n(text_width or w - 16), "ellipsis": False},
 		]
+		# A row longer than the list wraps over two 8-pixel lines in its 16.
+		if two_lines:
+			row[-1].update({"wrap": True, "lines": 2, "line_height": self.n(8)})
 		if right:
 			row.append({"type": "text", "value": right, "x": 0, "w": self.n(right_x) if isinstance(right_x, int) else self.e(right_x), "align": "right", "size": self.size, "color": colour})
 		row += extra_row or []
-		out = {"type": "list", "items": items, "state": state, "x": self.n(x), "y": self.n(y), "w": self.n(w), "h": self.n(h), "row_height": self.n(16), "row": row}
+		out = {"type": "list", "items": items, "state": state, "x": self.n(x), "y": self.n(y), "w": self.n(w + 8), "h": self.n(h), "row_height": self.n(16), "row": row}
 		if active is not None:
 			out["active"] = active
 		out.update(more)
@@ -232,9 +233,11 @@ class Builder:
 				"list_repeat_delay_ms": 0,
 				"list_repeat_ms": 0,
 			},
-			# The field's cell is the original's 16 pixels; a shake moves it 3 (the sample's 10 at 48). The original has
-			# no notices: the sample's are a window-framed line, as tall as one.
-			"params": {"field_cell": 16 * k, "field_shake": 3 * k, "toast_h": 24 * k, "toast_gap": 0, "toast_pad": 8 * k, "toast_text_y": 8 * k},
+			# The field's cell is the original's 16 pixels; a shake moves it 3 (the sample's 10 at 48). The notices the
+			# code draws (the menus', shop's, travel's and Load screen's `toasts` slots) are one-row windows at the 26x5
+			# message window's place (chests, saves and purchases speak in it in the original), stacked up to four.
+			# The developer tools at half their 1280x720 sizes: the badge's 8-pixel letters leave the windows under it readable.
+			"params": {"field_cell": 16 * k, "field_shake": 3 * k, "toast_h": 24 * k, "toast_gap": 0, "toast_pad": 8 * k, "toast_text_y": 8 * k, "dev_scale": 50},
 		}
 
 	# ------------------------------------------------------------------ dialogue, inn, confirm
@@ -255,8 +258,10 @@ class Builder:
 
 	def yes_no(self, name: str, items: str, selected: str, rect: tuple[int, int, int, int], visible: str | None = None, battle: bool = False,
 			letters: int = 3) -> dict:
-		"""A YES / NO window: `letters` wide labels (the original's three; wider for the sample's longer words)."""
+		"""A YES / NO window: `letters` wide labels (the original's three; wider for the sample's longer words, growing
+		leftward from the original's right edge)."""
 		x, y, w, h = rect
+		x -= 8 * (letters - 3)
 		w += 8 * (letters - 3)
 		out = self.window(name, x, y, w, f"{{16}} * len({items}) + {{8}}", frame="battle" if battle else "panel",
 			elements=[self.options(items, selected, 8, 8, battle=battle)])
@@ -274,7 +279,9 @@ class Builder:
 			{"type": "role", "role": "dialogue"},
 			{"type": "group", "visible": "has_line", "elements": [
 				self.text("line", 8, 8, name="line", wrap=True, max_width=256, lines=2, line_height=16, reveal="revealed"),
-				{"type": "image", "name": "arrow", "visible": "all_shown && clock_ms / next_arrow_ms % 2 == 0", "image": "arrow",
+				# The arrow shows as soon as the box is all shown (the original's first 26 frames); no field tells how long it
+				# has been shown, so a blink on the clock would start it hidden half the time.
+				{"type": "image", "name": "arrow", "visible": "all_shown", "image": "arrow",
 					"x": self.n(arrow["x"]), "y": self.n(arrow["y"]), "w": self.n(16), "h": self.n(8)},
 			]},
 			{"type": "group", "visible": "has_choice", "elements": [self.text("prompt", 8, 8, wrap=True, max_width=256, lines=2, line_height=16)]},
@@ -324,9 +331,29 @@ class Builder:
 	def field(self) -> dict:
 		placename = self.place_name_window()
 		placename["visible"] = "banner_visible"
-		return {"version": 1, "windows": [
-			placename,
-		]}
+		# A chest's find, a save or a purchase shows in the 26x5 message window at the bottom (TreasureChest.$0,
+		# System.$6): the newest notice over its two rows.
+		x, y, w, h = self.rect("chest", "TreasureChest.$0")
+		toasts = self.window("toasts", x, y, w, h, visible="len(toasts) > 0", elements=[
+			{"type": "repeater", "items": "toasts", "count": "min(1, len(toasts))", "x": self.n(8), "y": self.n(8), "template": [
+				self.text("text", 0, 0, wrap=True, max_width=w - 16, lines=2, line_height=16, alpha="alpha", scaled=False)]}])
+		# The original has no interaction prompt: the real-time input's is a one-row window over the message window's
+		# place, centered by whole cells as the place name is.
+		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
+		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
+			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
+		# The original says nothing on arriving in an area.
+		return {"version": 1, "params": {"arrive_toast": 0}, "windows": [placename, prompt, toasts]}
+
+	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
+		"""The shop's and travel screen's `toasts` slot, whose `x` is the margin from the screen's right edge and `y` the
+		bottom the notices stack up from: right-aligned to the window `x, y, w, h`'s right edge, up from its bottom."""
+		return {"name": "toasts", "elements": [{"type": "slot", "slot": "toasts", "x": self.n(320 - x - w), "y": self.n(y + h), "w": 0, "h": 0}]}
+
+	def toasts_slot(self, x: int, y: int, w: int, h: int) -> dict:
+		"""The code's notices as the 26x5 message window: a `toasts` slot whose right edge and bottom the boxes take
+		(the menu's, Load screen's and options' slots stack them up from `y + h`, right-aligned to `x + w`)."""
+		return {"name": "toasts", "elements": [{"type": "slot", "slot": "toasts", "x": self.n(x), "y": self.n(y), "w": self.n(w), "h": self.n(h)}]}
 
 	def keeper(self) -> dict:
 		"""Shop.$1: the keeper's portrait (Win_ShopMain draws it at cell (6, 7), its own art holding the frame)."""
@@ -339,15 +366,15 @@ class Builder:
 		return {"version": 1, "windows": [
 			self.window("money", mx, my, mw, mh, elements=[self.number("money", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			self.keeper(),
-			self.message_box("box", "", key="ui.inn.cost", args=["cost", "money"]),
-			self.yes_no("choice", "options", "cursor", self.rect("inn.rest", "Shop.$4"), letters=5),
+			self.message_box("box", "", key="ui.inn.offer", args=["cost"]),
+			self.yes_no("choice", "options", "cursor", self.rect("inn.rest", "Shop.$4")),
 		]}
 
 	def confirm(self) -> dict:
 		x, y, w, h = self.rect("dialogue", "Dialogue.$0")
 		return {"version": 1, "windows": [
 			self.window("box", x, y, w, h, elements=[self.text("question", 8, 8, wrap=True, max_width=w - 16, lines=2, line_height=16)]),
-			self.yes_no("choice", "options", "on_yes ? 0 : 1", self.rect("dialogue", "Dialogue.$3")),
+			self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), letters=12),
 		]}
 
 	# ------------------------------------------------------------------ title and the screens from it
@@ -358,13 +385,22 @@ class Builder:
 		return {"name": name, "elements": [{"type": "slot", "slot": "scene"}]}
 
 	def title(self) -> dict:
-		# Other.$4 (START alone, 14x3 at 13,12) and Other.$3 (three options, 14x7 at 13,10): the window grows a row of
-		# two cells up per option; option text from cell (14, y + 1).
-		x, y, w, h = self.rect("title", "Other.$3")
-		rows = (h - 8) // 16
-		return {"version": 1, "windows": [
+		# The start screen first ("start": the logo at cell (11, 3) and PRESS START BUTTON at cell (11, 22)), then the
+		# menu: Other.$4 (START alone, 14x3 at 13,12) grows a row of two cells up per option to Other.$3 (three options,
+		# 14x7 at 13,10); option text from cell (14, y + 1). CONTINUE, START and ERASE DATA are the original's entries
+		# (the sample shows erase once the session can delete a save); Load picks a slot as the original's CONTINUE does,
+		# and the sound test follows a finished story as in the original.
+		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
+		press = self.spec["screens"]["title"]["facts"]["title.press_start.placement"]["value"]["cell"]
+		x, _, w, _ = self.rect("title", "Other.$4")
+		return {"version": 1, "start": True, "options": ["continue", "new_game", "load", "sound_test", "erase"], "windows": [
 			self.title_art(),
-			self.window("box", x, y, w, h, elements=[self.options("options", "cursor", 8, 8, first=f"clamp(cursor - {rows - 1}, 0, max(0, len(options) - {rows}))", most=rows)]),
+			{"name": "logo", "visible": "start && logo >= 0", "elements": [
+				{"type": "image", "image": "logo", "x": f"(W - logo_w) / 2", "y": self.n(logo[1] * 8), "w": "logo_w", "h": "logo_h"},
+				self.text("start_hint", press[0] * 8, press[1] * 8)]},
+			self.window("box", x, "{104} - {8} * len(options)", w, "{16} * len(options) + {8}", visible="!start",
+				elements=[self.options("options", "cursor", 8, 8)]),
+			{"name": "toasts", "elements": [{"type": "slot", "slot": "toasts"}]},
 		]}
 
 	def sound_test(self) -> dict:
@@ -381,7 +417,8 @@ class Builder:
 			self.title_art(),
 			{"name": "box", "x": 0, "y": 0, "elements": [
 				{"type": "text", "visible": "!has_saves", "key": "ui.saves.none", "x": self.n(112), "y": self.n(104), "size": self.size},
-				{"type": "slot", "slot": "slot_list", "x": self.n(32), "y": self.n(48), "w": self.n(256), "h": self.n(128)}]},
+				{"type": "slot", "slot": "slot_list", "x": self.n(16), "y": self.n(48), "w": self.n(288), "h": self.n(128)}]},
+			self.toasts_slot(*self.rect("system.save", "System.$6")),
 		]}
 
 	# ------------------------------------------------------------------ the field menu
@@ -397,6 +434,7 @@ class Builder:
 			self.window("money", mx, my, mw, mh, elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			self.party_panel(),
 			{"name": "page", "elements": [{"type": "slot", "slot": "page", "x": 0, "y": 0, "w": self.n(320), "h": self.n(224)}]},
+			self.toasts_slot(*self.rect("system.save", "System.$6")),
 		]}
 
 	def party_panel(self) -> dict:
@@ -432,6 +470,8 @@ class Builder:
 
 	def menu_items(self) -> dict:
 		x, y, w, h = self.rect("field_menu.items", "Menu.$7")
+		# The sample stacks an item's copies on one row ("CURE-PARAL x20"): Menu.$7 is four cells wider than the original's.
+		w += 32
 		return {"version": 1, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
@@ -447,29 +487,53 @@ class Builder:
 		ax, ay, aw, ah = self.rect("field_menu.status", "Menu.$CB")
 		ex, ey, ew, eh = self.rect("field_menu.status", "Menu.$CC")
 		xx, xy, xw, xh = self.rect("field_menu.status", "Menu.$CD")
-		kx, ky, kw, kh = self.rect("field_menu.skill", "Menu.$80")
+		kx, ky, kw, _ = self.rect("field_menu.status", "Menu.$D0")
 		tx, ty, tw, th = self.rect("field_menu.tech", "Menu.$61")
 		detail = "view == 'stats' || view == 'abilities'"
+		size = self.size
 
-		def cells(index: int, x0: int, right: int) -> dict:
+		def cells(index: int, width: int) -> dict:
+			"""One column's cell of a stat row, `width` pixels: a heading (no value) dim, a bonus line (no label), a
+			label and value on one line where both fit, else the label over the value; what is longer wraps over two
+			8-pixel lines."""
+			fits = self.e(f"measure(label, {size}) + measure(value, {size}) + {{8}} <= {{{width}}}")
+			two = {"wrap": True, "lines": 2, "line_height": 8}
 			return {"type": "repeater", "items": "cells", "count": index + 1, "template": [
 				{"type": "group", "visible": f"i == {index} && shown", "elements": [
-					# A heading (no value) dim, a bonus line (no label) indented, else the value at the right.
-					self.text("label", x0, 0, visible="value == ''", max_width=right - x0, ellipsis=False, color="dim"),
-					self.text("label", x0, 0, visible="value != '' && label != ''", max_width=f"{{{right - x0}}} - measure(value, {self.size}) - {{8}}", ellipsis=False),
-					self.text("value", x0, 0, visible="value != '' && label != ''", w=right - x0, align="right"),
-					self.text("value", x0 + 16, 0, visible="label == ''", max_width=right - x0 - 16, ellipsis=False)]}]}
+					self.text("label", 0, 0, visible="value == ''", max_width=width, color="dim", **two),
+					self.text("value", 8, 0, visible="label == ''", max_width=width - 8, **two),
+					self.text("label", 0, 0, visible=f"value != '' && label != '' && {fits}"),
+					self.text("value", 0, 0, visible=f"value != '' && label != '' && {fits}", w=width, align="right"),
+					self.text("label", 0, 0, visible=f"value != '' && label != '' && !({fits})", max_width=width, ellipsis=False, color="dim"),
+					self.text("value", 0, 8, visible=f"value != '' && label != '' && !({fits})", w=width, align="right")]}]}
 
-		# STATE's window and the WHOSE? list stay open under the status pages, as the original leaves them.
-		return {"version": 1, "windows": [
+		def stat_list(width: int, rows: int, index: int, **more) -> dict:
+			# The list runs under the frame's right edge, where the scroll bar then stands clear of the values, and its
+			# last row's text down to the bottom border, as the original's rows two cells apart do.
+			return {"type": "list", "items": "stat_rows", "state": "sub_list", "view": True, "x": self.n(8), "y": self.n(8), "w": self.n(width + 8),
+				"h": self.n(16 * rows), "row_height": self.n(16), "row": [cells(index, width)], **more}
+
+		# The original's status page: Menu.$C9 (portrait), $CA (name, profession, level, HP, TP), $CB (attributes, six
+		# rows: the sample's stat rows without the equipment's bonus), $CC (equipment, four rows), $CD (experience). The two
+		# columns scroll together; the equipment draws last, so the scroll's page is its four rows and the longer column
+		# reaches its end.
+		# The abilities open over the page in Menu.$D0's place (the original's camp skills, $CE its techniques): the name
+		# and either the TP cost or the uses left (a technique costs TP, a skill has uses), field abilities in the text
+		# colour, the rest dim; four cells wider for the cost, six rows to stay clear of the message window.
+		kw += 32
+		kh = 16 * 6 + 16
+		ability_right = "cost != '-' ? cost : uses != '-' ? uses : ''"
+		# STATE's window and the WHOSE? list stay open under the status pages, as the original leaves them; the member
+		# rows start with the name, which is all the original's list shows.
+		return {"version": 1, "params": {"stat_bonus": 0}, "windows": [
 			self.state_window(0),
 			self.window("members", mx, my, mw, "{16} * len(members) + {16}",
-				elements=[self.list_rows("members", "list", 8, 8, mw - 16, 80)]),
-			# Menu.$C9 (portrait), $CA (name, level, HP, TP), $CD (experience), the original's status page.
+				elements=[self.list_rows("members", "list", 8, 8, mw - 16, 80, text_width=48)]),
 			self.window("portrait", ix, iy, iw, ih, visible=detail, elements=[
 				{"type": "image", "image": "portrait", "x": self.n(16), "y": self.n(16), "w": self.n(48), "h": self.n(48)}]),
 			self.window("header", cx, cy, cw, ch, visible=detail, elements=[
-				# The name from cell (15, 3), " LV  :" from cell (14, 7), the level's three digits from cell 20.
+				# The name from cell (15, 3), " LV  :" from cell (14, 7), the level's three digits from cell 20; the profession
+				# (row 5) and age (row 9) are no member detail the session gives.
 				self.text("name", 120 - cx, 24 - cy, max_width=72),
 				self.text("'LV'", 120 - cx, 56 - cy), self.text("':'", 152 - cx, 56 - cy), self.number("level", 184 - cx, 56 - cy, 3),
 				self.text("'HP:'", 112 - cx, 88 - cy), *self.hp_number("hp", 160 - cx, 88 - cy, 3), self.text("'/'", 160 - cx, 88 - cy),
@@ -479,16 +543,11 @@ class Builder:
 			self.window("experience", xx, xy, xw, xh, visible=detail, elements=[
 				self.text("'EX:'", 8, 8), self.number("experience", 288 - xx, 8, 7),
 				self.text("'NX:'", 8, 24), self.number("experience_next", 288 - xx, 24, 7)]),
-			# Menu.$CB (attributes) and $CC (equipment): the two columns of the sample's stat rows, scrolled together.
-			self.window("stats", ax, ay, aw, ah, visible="view == 'stats'", elements=[
-				{"type": "list", "items": "stat_rows", "state": "sub_list", "view": True, "x": self.n(8), "y": self.n(8), "w": self.n(aw - 16), "h": self.n(ah - 16),
-					"row_height": self.n(16), "row": [cells(0, 0, aw - 16)]}]),
+			self.window("stats", ax, ay, aw, ah, visible="view == 'stats'", elements=[stat_list(aw - 16, (ah - 8) // 16, 0, probe=False)]),
+			self.window("equipment", ex, ey, ew, eh, visible="view == 'stats'", elements=[stat_list(ew - 16, (eh - 8) // 16, 1)]),
 			self.window("abilities", kx, ky, kw, kh, visible="view == 'abilities'", elements=[
 				{"type": "text", "visible": "len(abilities) == 0", "key": "ui.status.no_abilities", "x": self.n(8), "y": self.n(8), "size": self.size},
-				self.list_rows("abilities", "sub_list", 8, 8, kw - 16, kh - 16, text="label", active="!picking", enabled="usable", right="uses", right_x=kw - 16)]),
-			self.window("equipment", ex, ey, ew, eh, visible="view == 'stats'", elements=[
-				{"type": "list", "items": "stat_rows", "state": "sub_list", "view": True, "probe": False, "x": self.n(8), "y": self.n(8), "w": self.n(ew - 16), "h": self.n(eh - 16),
-					"row_height": self.n(16), "row": [cells(1, 0, ew - 16)]}]),
+				self.list_rows("abilities", "sub_list", 8, 8, kw - 16, kh - 16, active="!picking", enabled="usable", right=ability_right, right_x=kw - 16)]),
 			self.message_window("description", "description", "view == 'abilities' && description != ''"),
 			self.who("targets", "targets", "target_list", (tx, ty, tw, th), "view == 'abilities' && picking"),
 		]}
@@ -496,42 +555,60 @@ class Builder:
 	def menu_equip(self) -> dict:
 		wx, wy, ww, _ = self.rect("field_menu.equip", "Menu.$93")
 		sx, sy, sw, _ = self.rect("field_menu.equip", "Menu.$C0")
-		px, py, pw, _ = self.rect("field_menu.equip", "Menu.$98")
 		cx, cy, cw, ch = self.rect("field_menu.equip", "Menu.$97")
+		px, py, pw, _ = self.rect("field_menu.equip", "Menu.$98")
+		# The original's four places in Menu.$C0's order (head, right hand, left hand, body), each the piece worn there
+		# (the place's name, dim, when none is). Its pieces' list (Menu.$98) is three cells wider for the sample's count
+		# ("CRMC-SWORD x1"). Menu.$97 shows the stats only while a piece is browsed (ATK POW 13 > 15), four rows; a piece
+		# the member cannot wear says why in Menu.$C1, as the original's "No equippable item." does.
+		pw += 24
 		compare = {"type": "repeater", "items": "compare_rows", "x": self.n(8), "y": self.n(8), "dy": self.n(16), "count": "min(4, len(compare_rows))", "template": [
 			self.text("label", 0, 0, max_width=64, ellipsis=False),
 			self.number("before", 88, 0, 3),
 			{"type": "pointer", "cursor": "mark", "x": self.n(88), "y": 0, "size": self.n(8)},
 			self.number("after", 120, 0, 3)]}
-		return {"version": 1, "windows": [
+		places = [{"slot": "head"}, {"slot": "weapon"}, {"slot": "left_hand"}, {"slot": "body"}]
+		return {"version": 1, "params": {"members_first": 0, "stats_preview_only": 1}, "places": places, "windows": [
 			self.window("page", wx, wy, ww, "{16} * len(members) + {16}", visible="view == 'members'",
-				elements=[self.list_rows("members", "list", 8, 8, ww - 16, 80)]),
-			self.window("slots", sx, sy, sw, "{16} * len(slot_rows) + {16}", visible="view != 'members'",
-				elements=[self.list_rows("slot_rows", "slot_list", 8, 8, sw - 16, 96, active="view == 'slots'")]),
+				elements=[self.list_rows("members", "list", 8, 8, ww - 16, 80, text_width=32)]),
+			self.window("slots", sx, sy, sw, f"{{16}} * {len(places)} + {{16}}", visible="view != 'members'",
+				elements=[self.list_rows("places", "slot_list", 8, 8, sw - 16, 16 * len(places), text="worn ? piece : label", enabled="worn",
+					active="view == 'slots'")]),
 			self.window("pieces", px, py, pw, "{16} * clamp(len(choices), 1, 8) + {16}", visible="view == 'pieces'",
-				elements=[self.list_rows("choices", "choice_list", 8, 8, pw - 16, 128, enabled="enabled")]),
-			self.window("worn", cx, cy, cw, ch, visible="right == 'worn' && has_change", elements=[
-				self.text("change_text", 8, 8, wrap=True, max_width=cw - 16, lines=3, line_height=16)]),
+				elements=[self.list_rows("choices", "choice_list", 8, 8, pw - 16, 128, enabled="enabled", text_width=104)]),
 			# The code measures `effects` against this window's width.
-			self.window("piece", cx, cy, cw, ch, visible="right == 'piece' && has_preview", elements=[compare]),
-			self.message_window("description", "description", "right == 'piece' && has_preview && description != ''"),
+			self.window("piece", cx, cy, cw, ch, visible="right == 'piece' && has_preview && can_wear", elements=[compare]),
+			self.message_window("description", "description", "right == 'piece' && has_preview && can_wear && description != ''"),
 			self.message_window("refusal", "refusal", "right == 'piece' && has_preview && !can_wear"),
 		]}
 
 	def save_slots(self) -> dict:
-		# System.$1's rows two cells apart with the slot box one cell in; the field menu's page gives the whole screen,
-		# so the list then takes the save window's place, widened for the sample's slot lines.
+		# The field menu's Save page opens on the system menu (System.$0: SAVE, then the sample's quit), then the slots in
+		# System.$1's place, rows two cells apart: the slot's number, the box, the leader's level ("1 [] LV 3"), a cell
+		# wider for two digits, three rows high as the original's three slots (the list scrolls through the sample's
+		# eight), clear of the message window under it. The Load screen and the save prompt give their own rectangle: there a row also names the
+		# leader, the area and the play time.
+		sx, sy, sw, _ = self.rect("system.menu", "System.$0")
+		x, y, w, _ = self.rect("system.save", "System.$1")
+		w += 16
 		full = "area_w >= W"
-		x = f"{full} ? {{24}} : area_x"
-		y = f"{full} ? {{24}} : area_y"
-		w = f"{full} ? {{272}} : area_w"
-		h = f"{full} ? {{16}} * min(len(slots), 8) + {{16}} : area_h"
-		return {"version": 1, "windows": [self.window("slots", x, y, w, h, elements=[
-			{"type": "list", "items": "slots", "state": "list", "active": "active", "x": self.n(8), "y": self.n(8), "w": "cw - " + str(self.n(16)),
-				"h": "ch - " + str(self.n(16)), "row_height": self.n(16), "row": [
-				self.slot(0, 0),
-				self.red(0, 0, visible="selected && active"),
-				{"type": "text", "value": "head", "x": self.n(16), "size": self.size, "max_width": "cw - " + str(self.n(32)), "ellipsis": False, "color": "enabled ? 'text' : 'dim'"}]}])]}
+		wide = self.e("!(area_w >= W)")
+		return {"version": 1, "params": {"system_menu": 1}, "windows": [
+			self.window("system", sx, sy, sw, "{16} * len(system_rows) + {16}", visible=f"{full} && system", elements=[self.options("system_rows", "system_cursor", 8, 8)]),
+			self.window("slots", f"{full} ? {{{x}}} : area_x", f"{full} ? {{{y}}} : area_y", f"{full} ? {{{w}}} : area_w",
+				f"{full} ? {{16}} * min(len(slots), 3) + {{8}} : area_h", visible=f"!({full}) || !system", elements=[
+				{"type": "list", "items": "slots", "state": "list", "active": "active", "x": self.n(8), "y": self.n(8), "w": "cw - " + str(self.n(8)),
+					"h": "ch - " + str(self.n(8)), "row_height": self.n(16), "row": [
+					self.text("number", 0, 0, color="damaged ? 'bad' : 'text'"),
+					self.slot(16, 0),
+					self.red(16, 0, visible="selected && active"),
+					self.text("'LV'", 32, 0, visible="!empty && !damaged"),
+					self.text("level", 56, 0, visible="!empty && !damaged"),
+					self.text("leader + '  ' + area + '  ' + play_time", 88, 0, visible=f"{wide} && !empty && !damaged", wrap=True, max_width="cw - {96}", lines=2,
+						line_height=8),
+					{"type": "text", "visible": f"{wide} && empty", "key": "ui.saves.empty", "x": self.n(32), "size": self.size, "color": "dim"},
+					{"type": "text", "visible": f"{wide} && damaged", "key": "ui.saves.damaged", "x": self.n(32), "size": self.size, "color": "bad"}]}]),
+		]}
 
 	def state_window(self, chosen: int) -> dict:
 		"""Menu.$C4, STATE's STATUS / ORDER window (two rows from cell (3, 6)), the red box on the page shown."""
@@ -544,31 +621,134 @@ class Builder:
 
 	def menu_order(self) -> dict:
 		# Menu.$D2 lists the members not yet placed and Menu.$D6 beside it those placed, both as tall as the party; the
-		# sample's page is the one lineup list, so $D6 stands empty as the original's does when ORDER opens. The sample's
-		# rows carry their place ("1. Chaz"): $D2 is two cells wider and $D6 stands beside it.
+		# sample's page is the one lineup list, its rows the names (the first of a swap marked), so $D6 stands empty as
+		# the original's does when ORDER opens.
 		x, y, w, _ = self.rect("field_menu.order", "Menu.$D2")
-		_, ny, nw, _ = self.rect("field_menu.order", "Menu.$D6")
-		height = "{16} * len(rows) + {16}"
+		nx, ny, nw, _ = self.rect("field_menu.order", "Menu.$D6")
+		height = "{16} * len(lineup) + {16}"
 		return {"version": 1, "windows": [
 			self.state_window(1),
-			self.window("page", x, y, w + 16, height, elements=[self.list_rows("rows", "list", 8, 8, w, 80)]),
-			self.window("placed", x + w + 16, ny, nw, height),
+			self.window("page", x, y, w, height, elements=[self.list_rows("lineup", "list", 8, 8, w - 16, 80, text="(picked ? '>' : '') + name")]),
+			self.window("placed", nx, ny, nw, height),
+		]}
+
+	def page_window(self, name: str, elements: list, rect: tuple[int, int, int, int] = (16, 16, 288, 192), **extra) -> dict:
+		full = "area_w >= W"
+		x, y, w, h = rect
+		return self.window(name, f"{full} ? {{{x}}} : area_x", f"{full} ? {{{y}}} : area_y", f"{full} ? {{{w}}} : area_w", f"{full} ? {{{h}}} : area_h",
+			elements=elements, **extra)
+
+	def menu_quests(self) -> dict:
+		# A heading on one row, an entry indented over two 8-pixel lines.
+		return {"version": 1, "windows": [self.page_window("page", [
+			{"type": "list", "items": "rows", "state": "list", "view": True, "x": self.n(8), "y": self.n(8), "w": "cw - " + str(self.n(8)),
+				"h": "ch - " + str(self.n(16)), "row_height": self.n(16), "row": [
+				self.text("text", 0, 0, visible="text != '' && heading", max_width="cw - {24}", ellipsis=False),
+				self.text("text", 16, 0, visible="text != '' && !heading", wrap=True, max_width="cw - {40}", lines=2, line_height=8)]}])]}
+
+	def menu_codex(self) -> dict:
+		# The titles' list at the left, ten letters wide; the entry's title and its text (12-pixel lines) at the right.
+		body_x = 136
+		return {"version": 1, "windows": [self.page_window("page", [
+			{"type": "text", "visible": "len(titles) == 0", "key": "ui.codex.none", "x": self.n(8), "y": self.n(8), "size": self.size, "color": "dim"},
+			{"type": "group", "visible": "len(titles) > 0", "elements": [
+				self.list_rows("titles", "list", 8, 8, body_x - 24, 160),
+				self.text("title", body_x, 8, max_width="cw - {" + str(body_x + 8) + "}", ellipsis=False),
+				self.text("body", body_x, 24, wrap=True, max_width="cw - {" + str(body_x + 8) + "}", lines=self.e("(ch - {32}) / {12}"), line_height=12)]}])]}
+
+	def menu_log(self) -> dict:
+		# The text log's lines 12 pixels apart in the window less its frame and the scroll bar's room.
+		full = "area_w >= W"
+		return {"version": 1, "params": {"wrap_width": self.e(f"({full} ? {{288}} : area_w) - {{24}}"), "rows": self.e(f"max(1, (({full} ? {{192}} : area_h) - {{16}}) / {{12}})")},
+			"windows": [self.page_window("page", [
+				{"type": "repeater", "items": "lines", "x": self.n(8), "y": self.n(8), "dy": self.n(12), "template": [self.text("text", 0, 0)]},
+				{"type": "scroll_bar", "visible": "total > rows", "x": "cw - " + str(self.n(6)), "y": self.n(8), "h": "rows * " + str(self.n(12)) + " - " + str(self.n(4)),
+					"top": "first", "rows": "rows", "count": "total"}])]}
+
+	def menu_combos(self) -> dict:
+		# "Discovered 2 of 9", five rows of combinations, then the highlighted one's members, abilities and when it was
+		# first found, each over two 8-pixel lines.
+		lines = {"wrap": True, "max_width": "cw - {16}", "lines": 2, "line_height": 8}
+		return {"version": 1, "windows": [self.page_window("page", [
+			{"type": "text", "key": "ui.combos.discovered", "args": ["discovered", "log_total"], "x": self.n(8), "y": self.n(8), "size": self.size},
+			self.list_rows("rows", "list", 8, 24, 272, 80, enabled="enabled", two_lines=True),
+			{"type": "group", "visible": "has_entry", "elements": [
+				self.text("members_text", 8, 112, **lines),
+				self.text("abilities_text", 8, 132, **lines),
+				{"type": "text", "key": "ui.combos.first_found", "args": ["found_time", "make_key"], "x": self.n(8), "y": self.n(152), "size": self.size, "color": "dim",
+					"wrap": True, "max_width": self.e(lines["max_width"]), "lines": 2, "line_height": self.n(8)}]},
+			{"type": "text", "visible": "!has_entry && total > 0", "key": "ui.combos.not_discovered", "x": self.n(8), "y": self.n(112), "size": self.size, "color": "dim",
+				"wrap": True, "max_width": self.e(lines["max_width"]), "lines": 3, "line_height": self.n(16)}])]}
+
+	def menu_macros(self) -> dict:
+		# The macro list in a window of its own (the count, nine rows of names), what the macro does in another: its
+		# actions, steps and the step being built, each list as many rows as the room under what is above it leaves.
+		lx, ly, lw, lh = 16, 16, 96, 192
+		dx, dy, dw, dh = lx + lw, ly, 304 - (lx + lw), lh
+		inner = dw - 16
+		steps_h = "{16} * min(4, len(steps))"
+		return {"version": 1, "windows": [
+			self.window("macros", lx, ly, lw, lh, elements=[
+				{"type": "text", "key": "ui.macros.count", "args": ["macro_count"], "x": self.n(8), "y": self.n(8), "size": self.size},
+				self.list_rows("macro_rows", "list", 8, 24, lw - 16, lh - 32, active="stage == 'list'", two_lines=True)]),
+			self.window("detail", dx, dy, dw, dh, elements=[
+				{"type": "text", "visible": "!has_macro && stage != 'name'", "key": "ui.macros.new_help", "x": self.n(8), "y": self.n(8), "size": self.size, "color": "dim",
+					"wrap": True, "max_width": self.n(inner), "lines": 6, "line_height": self.n(16)},
+				self.text("title", 8, 8, visible="has_macro", max_width=inner, ellipsis=False),
+				{"type": "group", "visible": "stage == 'name'", "elements": [
+					self.text("name_prompt", 8, 24, wrap=True, max_width=inner, lines=2, line_height=16),
+					{"type": "slot", "slot": "name_pad", "x": self.n(8), "y": self.n(56), "w": self.n(inner)}]},
+				{"type": "group", "visible": "has_macro && stage == 'actions'", "elements": [
+					self.list_rows("actions", "sub_list", 8, 24, inner, 112, two_lines=True),
+					{"type": "repeater", "items": "step_notes", "x": self.n(8), "y": self.n(144), "dy": self.n(12), "count": "min(2, len(step_notes))", "template": [
+						self.text("text", 0, 0, max_width=inner, ellipsis=False, color="ok ? 'dim' : 'bad'")]}]},
+				{**self.list_rows("steps", "sub_list", 8, 24, inner, 160, active="stage == 'steps'", enabled="enabled", two_lines=True),
+					"visible": "has_macro && stage != 'name' && stage != 'actions'", "h": f"stage == 'list' ? {self.n(160)} : {self.e(steps_h)}"},
+				{"type": "group", "visible": "has_macro && building", "y": self.e(f"{{24}} + {steps_h} + {{8}}"), "elements": [
+					self.text("what", 8, 0, max_width=inner, ellipsis=False),
+					{**self.list_rows("stage_rows", "stage_list", 8, 16, inner, 64, two_lines=True), "h": self.e(f"{{152}} - ({steps_h}) - {{16}}")}]}]),
+		]}
+
+	def options_screen(self) -> dict:
+		# The settings in one window over the field (or the title's art): a row's label from two cells in, its value from
+		# cell 21 (`< value >` while it can be changed), three 12-pixel lines of help under the rows; the Controls page in
+		# the rows' place.
+		return {"version": 1, "params": {"backdrop_dim": 0}, "windows": [
+			{"name": "scene", "visible": "title_mode", "elements": [{"type": "slot", "slot": "scene"}]},
+			{"name": "backdrop", "visible": "!title_mode", "elements": [{"type": "slot", "slot": "backdrop"}]},
+			self.window("box", 16, 16, 288, 192, elements=[
+				self.text("title", 8, 8),
+				{"type": "group", "visible": "!on_controls", "elements": [
+					{"type": "list", "items": "rows", "state": "list", "x": self.n(8), "y": self.n(24), "w": self.n(280), "h": self.n(112), "row_height": self.n(16), "row": [
+						self.slot(0, 0), self.red(0, 0, visible="selected"),
+						self.text("label", 16, 0, max_width=144, ellipsis=False, color="enabled ? 'text' : 'dim'"),
+						self.text("value == '' ? '' : selected && changeable ? '< ' + value + ' >' : value", 168, 0, max_width=104, ellipsis=False,
+							color="enabled ? 'text' : 'dim'")]},
+					self.text("description", 8, 140, wrap=True, max_width=272, lines=3, line_height=12, color="dim")]},
+				{"type": "slot", "visible": "on_controls", "slot": "controls", "x": self.n(8), "y": self.n(24), "w": self.n(272), "h": self.n(152)}]),
+			self.toasts_slot(16, 168, 280, 40),
+		]}
+
+	def controls(self) -> dict:
+		# Inside the options window: the action, its keys and its buttons in three columns, a row each.
+		return {"version": 1, "windows": [
+			{"name": "page", "x": "area_x", "y": "area_y", "w": "area_w", "h": "area_h", "elements": [
+				{"type": "text", "key": "ui.options.keys", "x": self.n(112), "size": self.size, "color": "dim"},
+				{"type": "text", "key": "ui.options.gamepad", "x": self.n(200), "size": self.size, "color": "dim"},
+				{"type": "list", "items": "actions", "state": "list", "active": "active", "probe": False, "y": self.n(16), "w": "cw + " + str(self.n(8)),
+					"h": "ch - " + str(self.n(16)), "row_height": self.n(16), "row": [
+					self.slot(0, 0), self.red(0, 0, visible="selected && active"),
+					self.text("label", 16, 0, max_width=88, ellipsis=False),
+					self.text("keys", 112, 0, visible="!reset", max_width=80, ellipsis=False),
+					self.text("buttons", 200, 0, visible="!reset", max_width="cw - {200}", ellipsis=False)]}]},
+			self.window("action", "area_x + area_w - {112}", "area_y + {16}", 112, "{16} * len(choices) + {16}", visible="picking",
+				elements=[self.options("choices", "choice", 8, 8)]),
+			self.window("capture", 16, 88, 288, 48, visible="capturing", elements=[self.text("ask", 8, 8, wrap=True, max_width=272, lines=2, line_height=16)]),
 		]}
 
 	def menu_options(self) -> dict:
 		x, y, w, _ = self.rect("system.menu", "System.$0")
 		return {"version": 1, "windows": [self.window("page", x + 96, y + 24, w + 32, 24, elements=[self.options("options", "0", 8, 8)])]}
-
-	def area_page(self, builtin: dict, rect: tuple[int, int, int, int]) -> dict:
-		"""A built-in page drawn into a fixed original-style window instead of the parent's area."""
-		x, y, w, h = rect
-		inner = {"area_x": str(self.n(x + 8)), "area_y": str(self.n(y + 8)), "area_w": str(self.n(w - 16)), "area_h": str(self.n(h - 16))}
-		text = json.dumps(builtin)
-		for name, value in inner.items():
-			text = re.sub(rf"\b{name}\b", value, text)
-		out = json.loads(text)
-		out["windows"].insert(0, self.window("frame", x, y, w, h))
-		return out
 
 	# ------------------------------------------------------------------ shop, save prompt, overlays
 
@@ -589,6 +769,8 @@ class Builder:
 				{"type": "text", "visible": "len(rows) == 0 && tab != 0", "key": "ui.shop.nothing_to_sell", "x": self.n(8), "y": self.n(8), "size": self.size},
 				self.list_rows("rows", "list", 8, 8, bw - 16, 128, right="price", right_x=f"tab == 0 ? {{{bw - 16}}} : {{{sw - 16}}}", probe=False)]),
 			self.message_box("description", "description", visible="open && len(rows) > 0"),
+			# A purchase's or sale's notice in the shop message window's place (Shop.$2): `x` the margin from the right.
+			self.margin_toasts(*self.rect("shop.main", "Shop.$2")),
 		]}
 
 	def save_prompt(self) -> dict:
@@ -602,10 +784,10 @@ class Builder:
 		]}
 
 	def pause(self) -> dict:
-		x, y, w, _ = self.rect("system.menu", "System.$0")
+		# The sample's pause (the original has none): its rows in a window at the middle of the screen, by whole cells.
 		return {"version": 1, "windows": [
 			{"name": "scene", "elements": [{"type": "slot", "slot": "scene"}]},
-			self.window("box", x, y, w + 16, "{16} * len(rows) + {16}", elements=[self.options("rows", "cursor", 8, 8)]),
+			self.window("box", 88, "({224} - h) / {16} * {8}", 144, "{16} * len(rows) + {16}", elements=[self.options("rows", "cursor", 8, 8)]),
 		]}
 
 	def travel(self) -> dict:
@@ -614,20 +796,25 @@ class Builder:
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", x - 32, y - 64, w + 64, "{16} * clamp(len(labels), 1, 8) + {16}", elements=[self.list_rows("labels", "list", 8, 8, w + 48, 128)]),
 			self.message_window("question", "question", "true"),
+			self.margin_toasts(*self.rect("system.save", "System.$6")),
 		]}
 
 	def overlay(self, slot: str) -> dict:
+		# The page the slot draws (menu_quests, menu_log) frames its own window on the slot's rectangle.
 		return {"version": 1, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
-			self.window("box", 16, 16, 288, 192, elements=[{"type": "slot", "slot": slot, "x": self.n(-8), "y": self.n(-8), "w": self.n(288), "h": self.n(192)}]),
+			{"name": "box", "elements": [{"type": "slot", "slot": slot, "x": self.n(16), "y": self.n(16), "w": self.n(288), "h": self.n(192)}]},
 		]}
 
 	def name_entry(self) -> dict:
+		# The member's portrait and the question at the top of one window; the code draws the letter grid (slot `entry`)
+		# at its own sizes under them.
 		return {"version": 1, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", 16, 16, 288, 192, elements=[
 				{"type": "image", "image": "portrait", "x": self.n(8), "y": self.n(8), "w": self.n(48), "h": self.n(48)},
-				{"type": "text", "key": "ui.name_entry.prompt", "args": ["member_name"], "x": self.n(64), "y": self.n(8), "size": self.size},
+				{"type": "text", "key": "ui.name_entry.prompt", "args": ["member_name"], "x": self.n(64), "y": self.n(8), "size": self.size,
+					"wrap": True, "max_width": self.n(208), "lines": 3, "line_height": self.n(16)},
 				{"type": "slot", "slot": "entry", "x": self.n(8), "y": self.n(64), "w": self.n(272), "h": "entry_h"}]),
 		]}
 
@@ -685,7 +872,7 @@ class Builder:
 		# Battle_DrawCommandIcons: a member's name, labels and numbers take its status's palette line (poisoned, then
 		# paralyzed or asleep, then fallen); the command slot shows the command chosen, "?" before, or the paralyzed,
 		# asleep and fallen marks. The statuses table names the colours, so `status_color` tells the marks apart.
-		ink = "!alive ? 'fallen' : status_color != '' ? status_color : 'text'"
+		ink = "fallen ? 'fallen' : status_color != '' ? status_color : 'text'"
 		still = "status_color == 'paralyzed' || status_color == 'asleep'"
 		icon = lambda name, visible: {"type": "box", "frame": f"icon_{name}", "visible": visible, "x": self.n(icon_x), "y": self.n(name_y),  # noqa: E731
 			"w": self.n(16), "h": self.n(16)}
@@ -709,28 +896,42 @@ class Builder:
 		strip = self.window("strip", px, py, pw, ph, frame="battle", grow=False, elements=dividers + [
 			{"type": "repeater", "items": "members", "count": 5, "layout": "slots", "slots": slots, "template": member, "empty": empty}])
 
-		# Choosing a command, the original's command window (Battle_OpenCharComd) by the chooser's party slot: its five
-		# icons three cells apart from cell (1, 1), the command cursor (Battle_ComdCursorInitPos, 24 px a step) over the
-		# chosen one's bottom edge. The sample's escape, macro and auto take COMD / MACR / RUN's window
-		# (Battle_OpenMainOptions). A vehicle's menu is its skills, so it keeps the list.
-		icons = "phase == 'command' && len(vehicle) == 0"
+		# Each round opens on COMD / MACR / RUN (Battle_OpenMainOptions, `command_top`); COMD opens the original's command
+		# window (Battle_OpenCharComd) by the chooser's party slot (`actor_slot`): its five icons three cells apart from
+		# cell (1, 1), Left and Right moving the command cursor (Battle_ComdCursorInitPos, 24 px a step) over the chosen
+		# one's bottom edge. The sample's command rows go on past the five with escape, macro and auto: on those the
+		# main options' window shows them. A vehicle's menu is its skills, so it keeps a list.
 		comd = win["battle.command"]
-		comd_places = [[self.n(v["rect"]["x"] * 8), self.n(v["rect"]["y"] * 8)] for v in sorted(comd["variants"], key=lambda v: v["slot"])]
+		by_slot = lambda values: " : ".join(f"actor_slot == {i} ? {v}" for i, v in enumerate(values[:-1])) + f" : {values[-1]}"  # noqa: E731
+		comd_rects = sorted(comd["variants"], key=lambda v: v["slot"])
 		kw, kh = comd["rect"]["px"]["w"], comd["rect"]["px"]["h"]
 		ox, oy, ow, oh = (win["battle.main_options"]["rect"]["px"][k] for k in ("x", "y", "w", "h"))
-		# A technique, skill or item list opens in its own window by the chooser's party slot (the three share the
-		# place, 4 rows two cells apart): a technique shows its TP cost at the right, a skill its uses. The rows tell
-		# the kind (a technique costs TP, a skill has uses), so the first row shown draws the window.
+		icons = "list_kind == 'command' && len(vehicle) == 0"
+		top = {"type": "group", "visible": "list_kind == 'top'", "x": self.n(ox), "y": self.n(oy), "elements": [
+			{"type": "box", "frame": "battle", "w": self.n(ow), "h": self.n(oh)},
+			self.options("menu_items", "cursor", 8, 8, battle=True)]}
+		command_icons = {"type": "group", "visible": f"{icons} && cursor < {len(COMMAND_ICONS)}",
+			"x": by_slot([self.n(v["rect"]["x"] * 8) for v in comd_rects]), "y": self.n(comd_rects[0]["rect"]["y"] * 8), "elements": [
+			{"type": "box", "frame": "battle", "w": self.n(kw), "h": self.n(kh)},
+			{"type": "repeater", "items": "menu_items", "count": f"min({len(COMMAND_ICONS)}, len(menu_items))", "x": self.n(8), "y": self.n(8), "layout": "row",
+				"dx": self.n(24), "template": [{"type": "image", "image": "icon", "visible": "usable", "w": self.n(16), "h": self.n(16)}]},
+			{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}]}
+		more = {"type": "group", "visible": f"{icons} && cursor >= {len(COMMAND_ICONS)}", "x": self.n(ox), "y": self.n(oy), "elements": [
+			{"type": "box", "frame": "battle", "w": self.n(ow), "h": self.n(oh)},
+			self.options("menu_items", "cursor", 8, 8, battle=True, first=str(len(COMMAND_ICONS)), most=3)]}
+		# A technique, skill or item list opens in its own window by the chooser's party slot (the three share the place,
+		# four rows two cells apart, each its own width: 96, 120, 112): a technique shows its TP cost at the right, a skill
+		# its uses. The macro list stands in the main options' place, as wide as the item list.
 		tech, skill, item = (win[f"battle.{n}"] for n in ("tech", "skill", "item"))
 		ch = tech["rect"]["px"]["h"]
-		places = [[self.n(v["rect"]["x"] * 8), self.n(v["rect"]["y"] * 8)] for v in sorted(tech["variants"], key=lambda v: v["slot"])]
-		width = f"cost > 0 ? {self.n(tech['rect']['px']['w'])} : uses >= 0 ? {self.n(skill['rect']['px']['w'])} : {self.n(item['rect']['px']['w'])}"
+		tech_rects = sorted(tech["variants"], key=lambda v: v["slot"])
+		width = (f"list_kind == 'technique' ? {self.n(tech['rect']['px']['w'])} : list_kind == 'skill' ? {self.n(skill['rect']['px']['w'])} : "
+			f"{self.n(item['rect']['px']['w'])}")
 		first = "cursor / 4 * 4"
 		shown = f"i >= {first} && i < {first} + 4"
 		row_y = f"(i - ({first})) * {self.n(16)}"
 		right = f"({width}) - {self.n(16)}"
 		rows = {"type": "repeater", "items": "menu_items", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": 0, "template": [
-			{"type": "box", "frame": "battle", "visible": f"i == {first}", "x": -self.n(8), "y": -self.n(8), "w": width, "h": self.n(ch)},
 			*({**self.slot(0, 16 * r, True), "visible": f"i == {first}"} for r in range(4)),
 			{**self.slot(0, 0, True), "visible": shown, "y": row_y},
 			{**self.red(0, 0), "visible": f"{shown} && i == cursor", "y": row_y},
@@ -739,29 +940,35 @@ class Builder:
 			{"type": "text", "value": "cost", "visible": f"{shown} && cost > 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 			{"type": "text", "value": "uses", "visible": f"{shown} && cost == 0 && uses >= 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 		]}
+		lists = "list_kind == 'technique' || list_kind == 'skill' || list_kind == 'item' || (list_kind == 'command' && len(vehicle) > 0)"
+		ability_list = {"type": "group", "visible": lists, "x": f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
+			"y": self.n(tech_rects[0]["rect"]["y"] * 8), "elements": [{"type": "box", "frame": "battle", "w": width, "h": self.n(ch)}, rows]}
+		mw_ = item["rect"]["px"]["w"]
+		macro_list = {"type": "group", "visible": "list_kind == 'macro'", "x": self.n(ox), "y": self.n(oy), "elements": [
+			{"type": "box", "frame": "battle", "w": self.n(mw_), "h": self.e("{16} * min(4, len(menu_items)) + {16}")},
+			{**self.list_rows("menu_items", "list", 8, 8, mw_ - 16, 64), "type": "repeater", "layout": "column", "dy": self.n(16), "count": "min(4, len(menu_items))",
+				"template": [self.slot(0, 0, True), self.red(0, 0, visible="i == cursor"), self.text("text", 16, 0, max_width=mw_ - 32, ellipsis=False)]}]}
+		for k_ in ("state", "w", "h", "row_height", "row"):
+			macro_list["elements"][1].pop(k_, None)
 		command = self.window("command", 0, 0, 1, ch, frame="none", visible="menu_shown", elements=[
-			{"type": "repeater", "items": "members", "count": "len(members)", "layout": "slots", "slots": places, "template": [
-				{"type": "group", "visible": f"acting && !({icons}) && phase != 'target'", "elements": [rows]}]},
-			{"type": "repeater", "items": "members", "count": "len(members)", "layout": "slots", "slots": comd_places, "template": [
-				{"type": "group", "visible": f"acting && cursor < {len(COMMAND_ICONS)} && {icons}", "elements": [
-					{"type": "box", "frame": "battle", "w": self.n(kw), "h": self.n(kh)},
-					*({"type": "box", "frame": f"icon_{name}", "x": self.n(8 + 24 * j), "y": self.n(8), "w": self.n(16), "h": self.n(16)}
-						for j, name in enumerate(COMMAND_ICONS)),
-					{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}]}]},
-			{"type": "group", "visible": f"cursor >= {len(COMMAND_ICONS)} && {icons}", "x": self.n(ox), "y": self.n(oy), "elements": [
-				{"type": "box", "frame": "battle", "w": self.n(ow), "h": self.n(oh)},
-				self.options("menu_items", "cursor", 8, 8, battle=True, first=str(len(COMMAND_ICONS)), most=3)]},
-			{"type": "slot", "slot": "target_pointer"}])
+			top, command_icons, more, ability_list, macro_list, {"type": "slot", "slot": "target_pointer"}])
+		# A one-line message (loc_4928's 18x3 window on row 18) as wide as its words need, 38 letters at most, centered by
+		# whole cells: the sample's outcome and notices are longer than the original's 16 letters.
 		mx, my, mw, mh = win["battle.message"]["rect"]["px"].values()
-		message = lambda name, visible: self.window(name, mx, my, mw, mh, frame="battle", visible=visible, elements=[  # noqa: E731
-			{"type": "group", "alpha": "banner_alpha", "elements": [self.text("banner", 8, 8, max_width=mw - 16, ellipsis=False, color="banner_cancel ? 'bad' : 'text'")]}])
-		# loc_4624's results window shows two lines a page (rows 17 and 19): the sample gives every line at once, so the
-		# page is the outcome and the first line.
+		message_w = self.e(f"min({{304}}, max({{{mw}}}, measure(banner, {self.size}) + {{16}})) / {{16}} * {{16}}")
+		message = self.window("banner", f"{{160}} - ({message_w}) / 2", my, message_w, mh, frame="battle", visible="banner != '' && !banner_plate", elements=[
+			{"type": "group", "alpha": "banner_alpha", "elements": [self.text("banner", 8, 8, max_width="cw - {16}", ellipsis=False, color="banner_cancel ? 'bad' : 'text'")]}])
+		# loc_4624's results window shows two lines a page (rows 17 and 19), waiting for a button (`result_page_lines`); the
+		# first page has the outcome over them, the window growing a row of two cells up. Two cells wider than the
+		# original's 18 letters for the sample's "Rika reached level 11!".
 		rx, ry, rw, rh = win["battle.results"]["rect"]["px"].values()
-		result = self.window("result", rx, ry, rw, rh, frame="battle", visible="phase == 'ended'", elements=[
-			self.text("outcome", 8, 8, max_width=rw - 16, ellipsis=False),
-			{"type": "repeater", "items": "result_lines", "count": "min(len(result_lines), 1)", "x": self.n(8), "y": self.n(24), "template": [
-				self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]}])
+		rx, rw = rx - 16, rw + 32
+		first_page = "result_page <= 1"
+		result = self.window("result", rx, f"{first_page} ? {{{ry - 16}}} : {{{ry}}}", rw, f"{first_page} ? {{{rh + 16}}} : {{{rh}}}", frame="battle", visible="phase == 'ended'",
+			elements=[
+				self.text("outcome", 8, 8, visible=first_page, max_width=rw - 16, ellipsis=False),
+				{"type": "repeater", "items": "result_lines", "x": self.n(8), "y": f"{first_page} ? {self.n(24)} : {self.n(8)}", "dy": self.n(16), "template": [
+					self.text("text", 0, 0, max_width=rw - 16, ellipsis=False, color="kind == 'fallen' ? 'bad' : 'text'")]}])
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
 		group_names = {"type": "repeater", "items": "enemy_groups", "count": "min(2, len(enemy_groups))", "layout": "slots",
@@ -769,23 +976,20 @@ class Builder:
 			{"type": "box", "frame": "battle", "w": self.n(groups[0]["w"]), "h": self.n(groups[0]["h"])},
 			self.text("name", 8, 8, max_width=groups[0]["w"] - 16, ellipsis=False)]}
 		enemies = {"name": "enemies", "visible": "len(enemy_groups) > 0 && phase != 'ended'", "elements": [group_names]}
-		# loc_4A94: a member's technique, skill, item or combination name opens in a 12x3-cell window on row 18 placed by
-		# its party slot (x 40, 136, 88, 88, 136), the name at cell (1, 1); a plain attack opens none. An enemy's ability
-		# name takes the first enemy group's window instead (the recordings). The fields name no acting enemy, so the
-		# enemy's plate draws whenever the name shows, and an acting member draws the group names over it again.
+		# loc_4A94: a member's technique, skill, item, combination or DEFENSE opens a 12x3-cell window on row 18 placed by its
+		# party slot (x 40, 136, 88, 88, 136), the name at cell (1, 1); a plain attack opens none (`action_chosen`). An
+		# enemy's ability name takes the first enemy group's window (the recordings).
 		act = win["battle.action_name"]
 		aw, ah, ay = act["rect"]["px"]["w"], act["rect"]["px"]["h"], act["rect"]["px"]["y"]
 		act_x = {v["slot"]: v["rect"]["x"] * 8 for v in act["variants"]}
-		plate_x = " : ".join(f"i == {i} ? {self.n(act_x[i])}" for i in range(4)) + f" : {self.n(act_x[4])}"
 		plate = lambda w, h: [  # noqa: E731
 			{"type": "box", "frame": "battle", "w": self.n(w), "h": self.n(h)},
 			self.text("banner", 8, 8, max_width=w - 16, ellipsis=False, color="banner_cancel ? 'bad' : 'text'")]
 		name_plate = {"name": "name_plate", "visible": "banner != '' && banner_plate", "elements": [
-			{"type": "group", "x": self.n(groups[0]["x"]), "y": self.n(groups[0]["y"]), "alpha": "banner_alpha", "elements": plate(groups[0]["w"], groups[0]["h"])},
-			{"type": "repeater", "items": "members", "count": "len(members)", "layout": "slots", "slots": [[0, 0]] * 5, "template": [
-				{"type": "group", "visible": "acting", "elements": [
-					{"type": "group", "visible": "len(enemy_groups) > 0", "elements": [group_names]},
-					{"type": "group", "visible": "command != 'attack'", "x": plate_x, "y": self.n(ay), "alpha": "banner_alpha", "elements": plate(aw, ah)}]}]}]}
+			{"type": "group", "visible": "actor_slot < 0", "x": self.n(groups[0]["x"]), "y": self.n(groups[0]["y"]), "alpha": "banner_alpha",
+				"elements": plate(groups[0]["w"], groups[0]["h"])},
+			{"type": "group", "visible": "actor_slot >= 0 && action_chosen", "x": by_slot([self.n(act_x[i]) for i in range(5)]), "y": self.n(ay), "alpha": "banner_alpha",
+				"elements": plate(aw, ah)}]}
 		windows = [
 			{"name": "stage", "elements": [{"type": "slot", "slot": "stage"}]},
 			strip,
@@ -796,10 +1000,12 @@ class Builder:
 			{"name": "effects", "elements": [{"type": "slot", "slot": "effects"}]},
 			self.window("log", 16, 8, 288, 4 * 16 + 16, frame="battle", visible="log_shown", elements=[
 				{"type": "repeater", "items": "log_lines", "x": self.n(8), "y": self.n(8), "dy": self.n(16), "template": [self.text("text", 0, 0, color="newest ? 'text' : 'dim'")]}]),
-			message("banner", "banner != '' && !banner_plate"),
+			message,
 			command,
-			# The original shows neither a description strip nor a keys line; the code places by both.
-			self.window("description", 16, 8, 288, 40, frame="battle", visible="false"),
+			# The original shows no description strip: only the sample's MACR without macros says so there, in the message
+			# window's place. The code places by the strip and the keys line.
+			self.window("description", mx - 32, my, mw + 64, mh, frame="battle", visible="list_kind == 'top' && description_shown && description != ''", elements=[
+				self.text("description", 8, 8, max_width=mw + 48, ellipsis=False)]),
 			self.window("keys", 0, 224, 320, 0, frame="none", visible="false"),
 			result,
 		]
@@ -809,6 +1015,9 @@ class Builder:
 			"paralysis": {"color": "paralyzed", "icon": "none", "priority": 3},
 			"seal": {"icon": "none"},
 		}
+		# Left and Right walk the command icons, each round opens on COMD / MACR / RUN, the results go two lines a page, and the
+		# enemies' status icons follow the statuses table (none, as the original shows).
+		params.update({"command_axis": "row", "command_top": 1, "result_page_lines": 2, "enemy_statuses": 1})
 		return {"version": 1, "params": params, "statuses": statuses, "windows": windows}
 
 
@@ -861,7 +1070,17 @@ def main() -> int:
 		"quest_log": b.overlay("quests"),
 		"text_log": b.overlay("log"),
 		"name_entry": b.name_entry(),
+		"menu_macros": b.menu_macros(),
+		"menu_combos": b.menu_combos(),
+		"menu_quests": b.menu_quests(),
+		"menu_codex": b.menu_codex(),
+		"menu_log": b.menu_log(),
+		"options": b.options_screen(),
+		"controls": b.controls(),
 	}
+	# The comic panels keep the built-in windows (every rectangle comes from the screen) inside a cell's margins.
+	panels = json.loads((builtin / "panels.json").read_text())
+	files["panels"] = {**panels, "params": {"margin": 8 * args.scale, "gutter": 8 * args.scale, "slide": 16 * args.scale}}
 	front = b.battle()
 	files["battle_front"] = front
 	files["battle_side"] = json.loads(json.dumps(front))
@@ -869,8 +1088,6 @@ def main() -> int:
 	for data in files.values():
 		if any(e.get("slot") == "backdrop" for w in data.get("windows", []) for e in w.get("elements", [])):
 			data["params"] = {**data.get("params", {}), "backdrop_dim": 0}
-	for screen in AREA_PAGES:
-		files[screen] = b.area_page(json.loads((builtin / f"{screen}.json").read_text()), (16, 16, 288, 192))
 	out = args.out / "ui"
 	out.mkdir(parents=True, exist_ok=True)
 	for name, data in files.items():
