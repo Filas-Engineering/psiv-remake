@@ -56,8 +56,11 @@ def extensions() -> tuple[dict, dict]:
 	sys.path.insert(0, str(HERE))
 	for path in sorted(HERE.glob("ext_*.py")):
 		module = importlib.import_module(path.stem)
-		orig.update(getattr(module, "ORIG", {}))
-		remake.update(getattr(module, "REMAKE", {}))
+		for table, mine in ((orig, getattr(module, "ORIG", {})), (remake, getattr(module, "REMAKE", {}))):
+			twice = sorted(set(table) & set(mine))
+			if twice:
+				raise SystemExit(f"{path.name}: step {', '.join(twice)} is already defined by another ext module")
+			table.update(mine)
 	return orig, remake
 
 

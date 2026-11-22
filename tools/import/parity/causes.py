@@ -79,6 +79,44 @@ RULES = {
 }
 
 
+# Rules for one scenario or one piece of evidence, tried before the check's general ones (check, pattern, severity, owner, cause).
+SPECIFIC = [
+	("mark.text", "s11_chest", "minor", "text", "The chest's lines: the original says `Chest has been opened!` / `ITEM is procured!` and `It is already open.`; the remake says `Found 1 ITEM.` and `The chest is empty.` (the sample's own chest notices, not the cartridge's lines from the text table)."),
+	("text", "s11_chest", "minor", "text", "The chest's lines are the sample's own notices, not the cartridge's (`Chest has been opened!`, `... is procured!`, `It is already open.`)."),
+	("mark.leader", "s13_route|s30_exits|s32_aiedo|s35_gate_open|s03_piata", "minor", "converter/data", "Arrival cells: coming out of a building or off stairs the remake puts the party one cell lower than the original (Piata 31,8 against 31,7; the basement 48,10 against 48,9). convert_maps.py's exit markers (`spawn_X_Y`) are the cell in front of the door; the original arrives on the door's own cell (Map_Start_Y_Pos of the transition record)."),
+	("mark.followers", "", "major", "sample/engine", "After a door, a warp or a load the sample stacks the party on the leader's cell and draws followers only once the leader has walked (FieldRenderer's trail); the original places each member by Map_Start_Char_Align (16 px below the leader after most doors; on the leader after a load)."),
+	("mark.music", "s02_academy.*principal_done|s02_academy.*office", "major", "converter/data", "The principal's office after his request: the original is back on the town track (motabia_town), the remake stays on `suspicion`, the scene's track: the event's `music play` has no return to the area's music (convert_events.py, the handler's Sound_Index writes after the dialogue)."),
+	("mark.npcs", "s02_academy.*office|s02_academy.*principal_done", "major", "converter/data", "A person of the principal's office the original has at [15, 14] is not drawn in the remake's newer data (the office's object list in convert_maps.py / the events that place people)."),
+	("mark.mode", "s14_gameover", "major", "sample/engine", "Defeat: the original shows its defeat window for 120 frames and resets to the SEGA logo and the title by itself; the sample stays on a result screen (`Defeated... The party has fallen.`) until a confirm, then a game over step, then the title. Needs a timed return in the engine's game over for the converted game."),
+	("mark.text", "s14_gameover", "major", "sample/engine", "Defeat: the sample's result and game over screens wait for a confirm where the original returns to the title by itself (see the mode entry of this scenario)."),
+	("mark.music", "s14_gameover", "minor", "sample/engine", "Follows from the defeat flow: the original is already back on the title (its music), the remake still in the battle's result."),
+	("mark.mode", "s31_save_load", "major", "sample/engine", "CONTINUE: the original asks which of the saved files to load; the sample's CONTINUE loads the newest save at once (its LOAD entry is the list)."),
+	("mark.text", "s31_save_load.*title", "minor", "sample/engine", "Title menu with a save: the original lists CONTINUE, START and ERASE DATA; the sample lists CONTINUE, START and LOAD."),
+	("mark.text", "s31_save_load", "major", "sample/engine", "Saving: the original saves from the system menu (Start: SYS, `Save in number- ?`, `1-File has been saved.`); the sample from a SAVE tab of its field menu, and its CONTINUE loads without asking the file."),
+	("mark.windows", "s31_save_load", "major", "sample/engine", "The save and load windows are the sample's own (a SAVE tab, no file prompt on CONTINUE); see the text entry of this scenario."),
+	("mark.text", "s33_guild", "major", "converter/data", "The Hunters' Guild: the remake's board lists jobs the original does not offer yet (the original shows only what the story has opened: here the Ranch owner), shows a raw `{page}` tag, and asks Yes / No without the request's text and its fee. convert_events.py's guild jobs (the job table and the flags that open each) and the board's text."),
+	("mark.windows", "s33_guild", "major", "sample/engine", "The guild's job window is a plain choice box in the remake; the original has its own job list window."),
+	("mark.area", "s34_pipes", "major", "converter/data", "Telepipe: the original lists the towns whose Town_Flags bit is set (only PIATA here); the remake lists Aiedo. The destinations and what opens each (convert_maps.py / the town flags at a new game: the import starts with Aiedo known and Piata not)."),
+	("mark.text", "s34_pipes", "major", "sample/engine", "Using an item from the menu: the original goes through USE / LOOK / DSCD and says `Somehow the body has become lighter.` or `Cannot be used here!`; the sample uses the item at once with its own notice (`ESCAPIPE works only inside a dungeon.`)."),
+	("mark.windows", "s34_pipes", "major", "sample/engine", "The item's action window (USE / LOOK / DSCD) and the Telepipe's town list are not the original's windows; see the text entry of this scenario."),
+	("mark.music", "s22_vehicle.*vehicle_battle", "major", "converter/data", "The vehicle battle asks for `music.cybernetic_carnival`, a track id the asset manifest does not have (convert_audio.py's ids against the events' `music play` names)."),
+	("mark.music", "s22_vehicle", "major", "converter/data", "Aboard the Land Rover the original plays Land Master; the remake keeps the field's track (the music rule for riding a vehicle, convert_events.py's music rules by vehicle)."),
+	("order.music", "s22_vehicle", "major", "converter/data", "No Land Master while riding, and the vehicle battle's track id is not in the manifest; see the music entries of this scenario."),
+	("walk.followers", "s22_vehicle", "major", "sample/engine", "Aboard a vehicle the sample leaves the other members drawn where the party boarded; the original draws only the vehicle."),
+	("mark.text", "s22_vehicle", "major", "sample/engine", "The vehicle battle's commands: the original shows the vehicle's own row (ATTAC, OPTIN, RUN, SP); the remake shows the party strip and the party's COMD row."),
+	("mark.windows", "s22_vehicle", "major", "sample/engine", "The vehicle battle's windows are the party battle's in the remake; see the text entry of this scenario."),
+	("battle.damage", "s20_battle_skill_item", "major", "converter/data", "Alys's Vortex hits for about 60 on the original and 16 on the remake: the skill's power or formula in convert_battle.py (abilities.json). The other fighters' numbers are in the lists."),
+	("mark.items", "s20_battle_skill_item", "major", "converter/data", "A Monomate used in battle on a member at full HP is used up on the original; the remake says it has no effect and keeps it (the item's rule in the session, or its data)."),
+	("mark.text", "s20_battle_skill_item|s12_battle_commands|s21_battle_late|s07_battle|s10_boss", "major", "sample/engine", "The battle's windows: the original shows the enemy's name and a strip of party names, its item list starts with the member's equipment, techniques are listed by id (the remake in learned order), and MACR runs a default `everyone ATTACK` macro where the remake says there are none. The layout import (UI.md battle pages) and the sample's battle flow."),
+	("mark.windows", "s20_battle_skill_item|s12_battle_commands|s21_battle_late|s07_battle|s10_boss", "major", "sample/engine", "Battle window rectangles and which are open at each step: the sample's battle layout against the original's; see the text entry of the scenario."),
+	("mark.music", "s21_battle_late|s07_battle|s20_battle", "major", "converter/data", "After a won battle the original plays the winners fanfare before the area's track comes back; the remake plays none."),
+	("npc.moving", "s32_aiedo", "major", "converter/data", "In Aiedo's square people walk in the original and stand in the remake: these objects were not written as walkers (convert_maps.py's walkers come from the wander routine's object id; check the ids of Aiedo's people)."),
+	("mark.leader", "s35_gate_open", "minor", "converter/data", "Piata's guards stand a cell higher in the remake (hooks at row 46 against the objects' row 47), so the party talks to them from another cell; the arrival on Motavia is one cell lower (see the arrival cells entry)."),
+]
+for _check, _pattern, _severity, _owner, _cause in reversed(SPECIFIC):
+	RULES.setdefault(_check, []).insert(0, (_pattern, _severity, _owner, _cause))
+
+
 def lookup(check: str, title: str, where: str, scenario: str, detail: str = "") -> dict:
 	text = f"{scenario} {where} | {title} | {detail[:400]}"
 	for pattern, severity, owner, cause in RULES.get(check, []):

@@ -52,9 +52,20 @@ def snapshot(build: Path, data: Path, assets: Path, snap: Path) -> dict:
 	if data.name != "game_full":
 		(snap / "data/game_full").unlink(missing_ok=True)
 		(snap / "data/game_full").symlink_to(data.name)
-	link = snap / "assets"       # the pictures and sounds are large and only read: linked, not copied
-	link.unlink(missing_ok=True)
-	link.symlink_to(assets)
+	# The pictures and sounds are large and only read: linked. The layout (ui/) and the manifests decide what the
+	# remake's screens are, so they are copied: a run must not change with a layout written meanwhile.
+	pinned = snap / "assets"
+	if pinned.is_symlink():
+		pinned.unlink()
+	pinned.mkdir(exist_ok=True)
+	for child in assets.iterdir():
+		target = pinned / child.name
+		if child.name == "ui" or child.is_file():
+			if target.is_symlink():
+				target.unlink()
+			subprocess.run(["rsync", "-a", "--delete", str(child) + ("/" if child.is_dir() else ""), str(target) + ("/" if child.is_dir() else "")], check=True)
+		elif not target.exists():
+			target.symlink_to(child)
 	dll = bin_dir / "Psiv.Sample.dll"
 	return {"path": str(bin_dir), "built": time.strftime("%Y-%m-%d %H:%M", time.localtime(dll.stat().st_mtime)), "head": git_head(build),
 		"data": str(data), "data_written": time.strftime("%Y-%m-%d %H:%M", time.localtime((data / "game.json").stat().st_mtime))}

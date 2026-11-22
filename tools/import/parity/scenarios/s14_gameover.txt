@@ -100,11 +100,9 @@ setup:
 	wait 4
 	pressuntil Enter Field 2000
 	wait 20
+	dev encounters off
 end
-encounter LR
-o: wait 30
-r: waitstatehas 4000 battlemenu COMD
-r: wait 20
+samebattle
 mark battle
 o: poke F50E 0
 o: poke F50F 1

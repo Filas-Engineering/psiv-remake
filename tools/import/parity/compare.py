@@ -211,7 +211,7 @@ class Compare:
 				continue
 			if a["mode"] != b["mode"]:
 				self.add("mark.mode", where, "Different game mode", a["mode"], f"{b['mode']} (screen {b['screen']})")
-			if a.get("area") != b.get("area"):
+			if a.get("area") != b.get("area") and not (a["mode"] == "title" and b["mode"] == "title"):       # at the title the sample still names the last area
 				self.add("mark.area", where, "Different area", a.get("area"), b.get("area"))
 			la, lb = a.get("leader"), b.get("leader")
 			if la and lb and a.get("area") == b.get("area") and la["cell"] != lb["cell"]:
@@ -252,7 +252,9 @@ class Compare:
 						continue
 					# after a random battle the two runs took different hits: only what a battle cannot roll is compared
 					fought = any(e["k"] == "mode" and e["v"] == "battle" and e["f"] < a["frame"] for e in self.o.events)
-					keys = ("level", "max_hp", "max_tp", "exp") if fought else ("level", "hp", "max_hp", "tp", "max_tp", "exp")
+					# Experience is not compared: the original's number is the total, the session's `status` gives what was
+					# earned within the level (Alys's 2,457 reads 0). To put back when the engine shows totals.
+					keys = ("level", "max_hp", "max_tp") if fought else ("level", "hp", "max_hp", "tp", "max_tp")
 					bad = {k: (sa[k], sb[k]) for k in keys if sa[k] != sb[k]}
 					if bad:
 						# a start value that is off shows at every checkpoint: reported once
@@ -611,7 +613,9 @@ class Compare:
 		the reward lines, and whether a battle happened at all."""
 		hits = [e for e in self.o.of("battle") if all(abs(v) < 1000 for v in e["v"]["change"].values())]
 		logs = [e["v"] for e in self.r.of("battlelog") if e["v"]]
-		lines = [x.strip() for x in logs[-1].split(" | ")] if logs else []
+		# the remake's log starts over with each battle: one final log a battle
+		fights = [v for v, nxt in zip(logs, logs[1:] + [""]) if not nxt.startswith(v[:60]) or len(nxt) < len(v)]
+		lines = [x.strip() for v in fights for x in v.split(" | ")]
 		if not hits and not lines:
 			return
 		if bool(hits) != bool(lines):
@@ -619,6 +623,11 @@ class Compare:
 			return
 		party = [e["v"] for e in self.o.of("party") if e["v"]]
 		names = party[-1] if party else []
+		# A random battle draws one of an area's formations on each side: what a hit does and what a win pays are only
+		# compared when both fought the same enemies (a scenario's `samebattle` step makes the remake fight the original's).
+		self.same_enemies = self.same_formations(fights)
+		if not self.same_enemies:
+			return
 		by_a, by_b, attacker = {}, {}, None
 		for h in hits:
 			who = names[h["v"]["actor"] - 1] if 1 <= h["v"]["actor"] <= len(names) else "enemy"
@@ -639,14 +648,29 @@ class Compare:
 		if bad:
 			self.add("battle.damage", ", ".join(r[0] for r in bad), "A fighter's hits land in another range",
 				"; ".join(f"{who}: {rng(a)}" for who, a, _ in rows), "; ".join(f"{who}: {rng(b)}" for who, _, b in rows), key="battle")
-		# rewards: the original's result window against the remake's outcome line
-		texts = " ".join(l for e in self.o.of("text") for l in e["v"])
-		exp, money = re.search(r"Each got (\d+) EXP", texts), re.search(r"(\d+) meseta!", texts)
-		out = re.search(r"(\d+) experience, (\d+) money", " ".join(lines))
-		if exp and money and out:
-			size = max(len(names), 1)
-			if int(exp.group(1)) != int(out.group(1)) // size or int(money.group(1)) != int(out.group(2)):
-				self.add("battle.reward", "", "The battle's reward differs", f"each got {exp.group(1)} EXP, {money.group(1)} meseta", f"{out.group(1)} experience for {size}, {out.group(2)} money")
+		# rewards, battle by battle in order: the original's result window against the remake's outcome line
+		won, last = [], None
+		for e in self.o.of("text"):
+			m = re.search(r"Each got (\d+) EXP.*?(\d+) meseta!", " ".join(e["v"]))
+			pair = (int(m.group(1)), int(m.group(2))) if m else None
+			if pair and pair != last:
+				won.append(pair)
+			last = pair
+		paid = [(int(m.group(1)), int(m.group(2))) for v in fights for m in [re.search(r"(\d+) experience, (\d+) money", v)] if m]
+		size = max(len(names), 1)
+		bad = [(i + 1, a, b) for i, (a, b) in enumerate(zip(won, paid)) if a[0] != b[0] // size or a[1] != b[1]]
+		if bad:
+			self.add("battle.reward", "", "A battle's reward differs", "; ".join(f"battle {i}: each got {a[0]} EXP, {a[1]} meseta" for i, a, _ in bad),
+				"; ".join(f"battle {i}: {b[0]} experience for {size}, {b[1]} money" for i, _, b in bad))
+
+	def same_formations(self, fights) -> bool:
+		mine = [sorted(re.sub(r" [A-Z]$", "", n).lower() for n in m.group(1).split(", ")) for v in fights for m in [re.match(r"Enemies: (.*?)\.( \||$)", v)] if m]
+		named = [sorted(n.replace("_", " ") for n in e["v"].get("enemies", [])) for e in self.o.of("formation")]
+		if named and len(named) == len(mine):
+			return named == [[n.replace("-", " ").replace("_", " ") for n in group] for group in mine] or all(set(a) == set(b) for a, b in zip(named, mine))
+		# no formation record: the enemy names the original's battle screens showed
+		shown = norm(" ".join(l for e in self.o.of("text") for l in e["v"]))
+		return bool(mine) and all(norm(n)[:8] in shown for group in mine for n in group)
 
 	def encounter_rate(self) -> list[str]:
 		"""Random battles per step over the scenario's `rollwalk` stretches (ext_battle.py): the cells the leader entered
@@ -740,7 +764,8 @@ class Compare:
 		if any(m.get("shot") for m in r["marks"].values()):
 			ids += [self.ident("camera", "view"), self.ident("shot", "pages")]
 		if self.o.of("battle"):
-			ids += [self.ident("battle.missing", "all"), self.ident("battle.damage", "battle"), self.ident("battle.reward", "all")]
+			ids += [self.ident("battle.missing", "all")]
+			ids += [self.ident("battle.damage", "battle"), self.ident("battle.reward", "all")] if getattr(self, "same_enemies", False) else []
 		ids += getattr(self, "rate_ids", [])
 		by_id = {f["id"]: f for f in self.findings}
 		out = {}

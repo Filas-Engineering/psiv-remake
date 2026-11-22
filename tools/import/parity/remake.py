@@ -388,7 +388,8 @@ def supported(snap: Path):
 		return
 	env = dict(os.environ, PATH=f"{Path.home() / '.dotnet'}:{os.environ['PATH']}", DOTNET_ROOT=str(Path.home() / ".dotnet"))
 	try:
-		listed = subprocess.run(["dotnet", str(dll), "--capabilities"], capture_output=True, text=True, env=env, timeout=60).stdout
+		listed = subprocess.run(["dotnet", str(dll), "--capabilities", "--data", str(snap / "data/game_full"), "--assets", str(snap / "assets")],
+			capture_output=True, text=True, env=env, timeout=60).stdout
 	except subprocess.TimeoutExpired:
 		return
 	words = set(re.findall(r"[A-Za-z_][\w.]*", listed))

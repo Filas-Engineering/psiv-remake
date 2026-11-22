@@ -1,7 +1,8 @@
 title: A random battle in the basement: the command windows, a round of DEFEND, the technique list, then RUN
 resume: battle1
+dev: on
 # the capture's route bought a Monomate on the way and paid the inn's other price (s04_inn, s05_shop)
-ignore: mark.items mark.money
+ignore: notices mark.items mark.money
 setup:
 	wait 30
 	press Enter
@@ -99,11 +100,9 @@ setup:
 	wait 4
 	pressuntil Enter Field 2000
 	wait 20
+	dev encounters off
 end
-encounter LR
-o: wait 30
-r: waitstatehas 4000 battlemenu COMD
-r: wait 20
+samebattle
 mark top_menu
 tap C
 wait 30

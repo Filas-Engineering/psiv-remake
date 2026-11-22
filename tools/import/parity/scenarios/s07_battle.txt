@@ -1,7 +1,8 @@
 title: Academy basement: the first random battle, everyone attacks until it ends
 resume: basement
+dev: on
 # the capture's route bought a Monomate on the way and the remake's setup does not; the inn's price differs (s04_inn)
-ignore: mark.items mark.money
+ignore: notices mark.items mark.money
 setup:
 	wait 30
 	press Enter
@@ -99,12 +100,13 @@ setup:
 	wait 4
 	pressuntil Enter Field 2000
 	wait 20
+	dev encounters off
 end
 mark basement
 o: autofight off
 goto 40 19
 mark south_room
-encounter LR
+samebattle
 wait 120
 mark battle_start
 fight
