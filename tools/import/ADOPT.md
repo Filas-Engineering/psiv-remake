@@ -34,6 +34,7 @@ enemy and vehicle stats). `status_resist` is no longer written: every roll names
 | `NEXT_PUSH` | `True` (f5ec424) | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`, then `camera reset` at the event's end) and `presentation.pictures` (`PRESENTATION_PICTURES`: every `panel_N` the scripts and the text name, with `PROLOGUE_PICTURE`) |
 | `PARTY_ADD_SILENT` | `party add {member} silent` | Alys in the new game's party before its first line |
 | `PARTY_SIZE_VAR`, `MAP_VAR`, `MAP_ID_EVENTS` | `import.party_size`, `import.map`, `map_ids.ev` | the party's size counted for a slot test; the map id that the areas starting a map-testing event set on entry (load hook `map_id`) |
+| `PARTY_SIZE_VAR`, `TILE_TERRAIN` | `import.party_size`; codes 0, 1 `floor`, 9 `water`, $A `soft`, $B `barrier`, $C `counter` | the party's size counted for a slot test; the `tile` condition by the collision code (R147: `leader`, `music`, `area` and `tile` tests) |
 | `MAP_CONVEYORS` | the two belt run-events | left to convert_maps.py's conveyors |
 
 Follower walks (`follow_leader`) write `together` blocks with `sequence`; a cleared object slot (`loc_5B0C0`) writes
@@ -52,6 +53,11 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `AREA_ARRIVE_NOTICE` | `arrive_notice` (false) | areas `FieldRoutine_PlaceName`'s table does not name |
 | `EXIT_CLOSED_TILE` | `closed_tile` (`normal`) | shut doors and the world maps' doors while their flags do not hold |
 | `OPEN_DOORS`, `STORY_DOORS`, `SLIDING_DOOR_EVENTS`, `DOOR_FLAG` | `PSIV_IMPORT_OPEN_DOORS=1`; table; `$13`, 3, 4; `import.door.{area}.{k}` | the doors the static layout keeps shut (MAPS.md, "Doors that open"); the switch leaves them open from the start for the chapter scripts |
+| `OPEN_DOORS`, `STORY_DOORS`, `SLIDING_DOOR_EVENTS`, `DOOR_FLAG` | `PSIV_IMPORT_OPEN_DOORS=1`; table; `$13`, 3, 4; `import.door.{area}.{k}` | the doors the static layout keeps shut: exits closed on the door's cells with the talk point on them (R145); with `AREA_RESET_FLAGS` (off until the sample reads flag objects) the sliding doors' flags in `game_areas.json` `reset_flags`, which `build_all.py` writes as `flags` entries with `FLAG_RESET` (`reset` `area`, R146); off, a load hook `doors_shut` per area clears them |
+| `SPAWN_ON_DOOR` | on (`PSIV_IMPORT_SPAWN_OFF_DOOR=1` turns it off) | arrivals on the door cell they came through (R150) |
+| `FIELD_STATUS` | `field_status` | the maps whose header sets `Field_Poison_Flag` (R141) |
+| `PLATFORMS`, `PLATFORM_STEP_MS`, `PLATFORM_PAUSE_MS` | `platforms`, 133, 1000 | the six moving platforms, `triggered` (R129) |
+| `WANDER_STAND`, `WANDER_AXIS`, `ACTOR_PATROL`, `--motion` | `stand_percent`, `axis`, `patrol`; `source-material/import/motion/motion.json` | walkers and courses from the field motion decode (R126, R127) |
 | `GATE_GUARDS` | Piata: object `$4C`, `EventFlag_PrincipalConfession` | talk points on the gate cells between the two guards |
 | `CONVEYORS`, `CONVEYOR_STEP_MS`, `REVERSIBLE_BELTS` | `conveyors`, 133, `False` | the belts; the reversed belt (a second conveyor on the same cells) waits for the sample, which loads one per cell and whole-number step times |
 

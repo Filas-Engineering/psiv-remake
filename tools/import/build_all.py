@@ -62,6 +62,8 @@ GAME_RULES = {
 	"leave_equipment": "keep",
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
+# A game.json flag entry's reset kind (R146): cleared whenever the party enters an area.
+FLAG_RESET = ("reset", "area")
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them:
 # an exit's cue on leaving (the events import's stairs exits) and hard music cuts (the original cuts).
 NEXT_PUSH = True
@@ -294,13 +296,25 @@ def write_journal(full):
 	return len(talk), len(jobs), added
 
 
+def reset_flags(full, areas):
+	"""The flags the maps import clears whenever the party enters an area (its sliding doors, MAPS.md): game.json
+	`flags` entries {"id", "reset": "area"}. Written last, since the steps before read the flags as names."""
+	resets = set(load(areas / "meta" / "game_areas.json").get("reset_flags", []))
+	if not resets:
+		return 0
+	config = load(full / "game.json")
+	config["flags"] = [{"id": f, FLAG_RESET[0]: FLAG_RESET[1]} if f in resets else f for f in config["flags"]]
+	dump(full / "game.json", config)
+	return len(resets)
+
+
 def placeholder_left(full, battle_game):
 	"""Names of the placeholder adventure still in the merged directory."""
 	old = load(battle_game / "game.json")
 	names = set(old["actors"]) | set(old["flags"]) | {Path(a).stem for a in old["areas"]}
 	names |= {Path(e).stem for e in old["events"]}
 	text = (full / "game.json").read_text(encoding="utf-8")
-	left = sorted(n for n in names if re.search(rf'"{re.escape(n)}"', text))
+	left = sorted(n for n in names if re.search(rf'"{re.escape(n)}"(?!\s*:)', text))
 	left += [str(p.relative_to(full)) for p in (full / "areas").glob("*.json") if p.stem in names]
 	left += [str(p.relative_to(full)) for p in (full / "events").glob("*.ev")]
 	return left
@@ -351,6 +365,7 @@ def main():
 		"--core", core, "--text", text, "-o", areas, "--game-data", BUILD / "game_ev", "--scratch", FULL], logs / "maps_scratch.log")
 	added = finish(FULL, events)
 	talk, jobs, journal_flags = write_journal(FULL)
+	resets = reset_flags(FULL, areas)
 	left = placeholder_left(FULL, battle_game)
 	if left:
 		fail(f"placeholder content left in {FULL}: {', '.join(left)}")

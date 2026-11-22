@@ -107,6 +107,7 @@ HOOK_CELLS = "cells"
 HOOK_ACTOR_AT = "actor_at"
 POINT_KEEPER = "keeper"
 POINT_VOICE = "voice"
+SHOP_KIND = "kind"
 REST_PER_MEMBER = "per_member"
 # A keeper behind its counter could be its talk point's actor on its own cell (actor_at), but any solid actor in the
 # data makes every walk's path search ask for the actors at each cell (Session::canEnter), which slows game_cli's
@@ -114,10 +115,11 @@ REST_PER_MEMBER = "per_member"
 KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
 EXIT_CLOSED_TILE = "closed_tile"
-# Arrivals land on the door cell they came through, as in the original (the engine's arrival does not fire the exit
-# it lands on), with PSIV_IMPORT_SPAWN_ON_DOOR=1. Off by default: the data check walks from no way in that stands on
-# an exit, so 400 landings on doors leave the rooms behind them unreached (473 problems); they move to the floor beside.
-SPAWN_ON_DOOR = os.environ.get("PSIV_IMPORT_SPAWN_ON_DOOR") == "1"
+FIELD_STATUS = "field_status"
+# Arrivals land on the door cell they came through, as in the original (the engine's arrival does not fire the exit it
+# lands on, and the data check walks out from such a way in, R150). PSIV_IMPORT_SPAWN_OFF_DOOR=1 moves them to the
+# floor beside, as before.
+SPAWN_ON_DOOR = os.environ.get("PSIV_IMPORT_SPAWN_OFF_DOOR") != "1"
 AREA_ARRIVE_NOTICE = "arrive_notice"
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
@@ -511,6 +513,11 @@ class Rom:
 		voice, store = self.data[SHOP_VOICES + number * 2], self.data[SHOP_VOICES + number * 2 + 1]
 		return {"id": sid, "lines": "ui.shop.alt" if voice else "ui.shop", "store": f"ui.shop.store.{SHOP_KINDS[store]}"}
 
+	def shop_kind(self, kind: int, number: int) -> str:
+		"""The engine's shop kind (R: shops' `kind`): the store word Win_ShopMessage names (weapon, armor, tool); the two
+		special shops (the cake shop and the gift store) are `gift`."""
+		return "gift" if kind == 2 else SHOP_KINDS[self.data[SHOP_VOICES + number * 2 + 1]]
+
 	def item_names(self) -> dict[int, str]:
 		"""The in-game item names, ended by $FE or $FF, in the window font; the first is item 1."""
 		names = {}
@@ -595,6 +602,8 @@ class Area:
 		# Further fields of an exit by cell: flags of a door that opens later and how it is drawn while shut.
 		self.exit_fields: dict[tuple[int, int], dict] = {}
 		self.conveyors: list[dict] = []
+		self.platforms: list[dict] = []
+		self.reset_flags: list[str] = []  # flags that clear whenever the party enters an area (game.json reset "area")
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
 		self.exit_takers: list[tuple[str, tuple[str, str]]] = []
 		self.hooks: list[dict] = []
@@ -995,7 +1004,8 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 
 	def stand(n) -> bool:
 		# The party talks from reached floor; it never stands on an exit cell, which leaves the area.
-		return n in seen and n not in solid and (n not in exits or n in markers)
+		# An arrival marker on a door's cell is a way in, not a place the data check lets the party stand to talk.
+		return n in seen and n not in solid and n not in exits
 
 	seen = reach(solid)
 	before = served(seen, solid)
@@ -1242,6 +1252,7 @@ def main() -> int:
 	ap.add_argument("--game-data", type=Path, default=REPO / "game" / "data", help="data directory --scratch starts from")
 	ap.add_argument("--core", type=Path, default=None, help="converted battle data: item ids by name, and --scratch's core_data")
 	ap.add_argument("--text", type=Path, default=REPO / "source-material" / "import" / "text", help="convert_text.py output: which objects have something to say")
+	ap.add_argument("--motion", type=Path, default=REPO / "source-material" / "import" / "motion" / "motion.json", help="the original's field motion (moving platforms, walkers)")
 	args = ap.parse_args()
 
 	handoff = args.dump / "out" / "handoff"
@@ -1315,6 +1326,8 @@ def main() -> int:
 					a.exit_fields[(x, y)] = {EXIT_CLOSED_TILE: "normal"}
 
 	conveyor_belts(asm, rom, areas, flags, map_ids, report)
+	motion = json.loads(args.motion.read_text()) if args.motion.is_file() else {}
+	moving_platforms(motion, areas, report)
 
 	# Layouts a map data manager swaps in while a flag holds (Garuberk Tower's eyeballs), as changes by flag on the
 	# layer the party walks on.
@@ -1538,7 +1551,7 @@ def main() -> int:
 			a.rests.append({"id": sid, "at": list(at), "cost": rom.inn_price(number), REST_PER_MEMBER: True, POINT_VOICE: keeper["lines"]})
 		else:
 			stocked[map_id].add(number)
-			a.shops.append({"id": sid, "at": list(at), "stock": [ids.item(i)[1] for i in inventories.get(number, [])], POINT_VOICE: keeper["lines"]})
+			a.shops.append({"id": sid, "at": list(at), SHOP_KIND: rom.shop_kind(kind, number), "stock": [ids.item(i)[1] for i in inventories.get(number, [])], POINT_VOICE: keeper["lines"]})
 	for a in areas.values():
 		for it in a.record["interactions"]:
 			number = it["interaction_index"]
@@ -1557,14 +1570,14 @@ def main() -> int:
 				continue
 			a.rows[at[1]][at[0]] = "."
 			stocked[a.map_id].add(number)
-			a.shops.append({"id": sid, "at": list(at), "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
+			a.shops.append({"id": sid, "at": list(at), SHOP_KIND: rom.shop_kind(1, number), "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
 	for a, kind, number in script_only:
 		if kind == 0:
 			keeper = rom.keeper(f"{a.id}_inn_{number}", kind, number)
 			a.keepers.append(keeper)
 			a.rests.append({"id": f"{a.id}_inn_{number}", "cost": rom.inn_price(number), REST_PER_MEMBER: True, POINT_VOICE: keeper["lines"]})
 		elif number not in stocked[a.map_id]:
-			a.shops.append({"id": f"{a.id}_shop_{number}", "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
+			a.shops.append({"id": f"{a.id}_shop_{number}", SHOP_KIND: rom.shop_kind(kind, number), "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
 
 	# Script warps and the ship's landings need a marker on their cell or next to it.
 	report["warp_markers"] = []
@@ -1834,7 +1847,11 @@ def main() -> int:
 			hook = {"id": f"spot_{n}", "trigger": "interact", "event": f"spot.{a.id}.{n}"}
 			door = door_spots.get((a.id, n))
 			if door:
+				# The shut door's talk point stands on the door's own cells, which its exits take once it opens (R145).
 				hook.update(door["hook"])
+				for k, c in enumerate(door["cells"]):
+					a.hooks.append(dict(hook, id=hook["id"] if k == 0 else f"{hook['id']}_door_{k}", at=list(c)))
+				continue
 			if it["flag"] or it["flag_type"] != "story":
 				flag = (f"chest.{it['flag']:02x}" if it["flag_type"] == "chest"
 					else flags.get(("EventFlag" if it["flag_type"] == "story" else "TempEveFlag", it["flag"])) if it["flag_type"] in ("story", "temp") else None)
@@ -1850,14 +1867,6 @@ def main() -> int:
 			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
 		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"])
-		for hook in list(a.hooks):
-			door = door_spots.get((a.id, int(hook["id"].removeprefix("spot_")))) if re.fullmatch(r"spot_\d+", hook["id"]) else None
-			if door:
-				# The rest of the shut door answers as the same talk point: a talk point of its own on each other cell (a
-				# hook's further cells stay solid for the data check, so they would wall the exit behind off).
-				taken = {tuple(h["at"]) for h in a.hooks if "at" in h} | {tuple(c) for h in a.hooks for c in h.get(HOOK_CELLS, [])}
-				for k, c in enumerate(c for c in door["cells"] if c != tuple(hook["at"]) and c not in taken):
-					a.hooks.append({key: hook[key] for key in ("trigger", "event", "block_flag", "solid")} | {"id": f"{hook['id']}_door_{k}", "at": list(c)})
 		if a.name in GATE_GUARDS:
 			# FieldObj_NPCType6 (loc_49C18): until the flag, the gate's guards step in front of the leader, so the party
 			# never passes and they answer where they stand: a talk point of the nearer guard on each gate cell
@@ -1962,7 +1971,7 @@ def main() -> int:
 		{c[k] for a in ordered for c in a.conveyors for k in ("require_flag", "block_flag") if k in c} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
-		"events": [EVENTS_FILE], "flags": used_flags, "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
+		"events": [EVENTS_FILE], "flags": used_flags, "reset_flags": sorted({f for a in ordered for f in a.reset_flags}), "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
 	(meta / "game_areas.json").write_text(json.dumps(game, indent="\t") + "\n")
 	counts = {
 		"areas": len(ordered),
@@ -2019,26 +2028,26 @@ GATE_GUARDS = {"Piata": ("$4C", "EventFlag_PrincipalConfession")}
 SLIDING_DOOR_EVENTS = {0x13, 3, 4}
 # PSIV_IMPORT_OPEN_DOORS=1 leaves these doors open from the start, as before (the chapter scripts walk through them).
 OPEN_DOORS = os.environ.get("PSIV_IMPORT_OPEN_DOORS") == "1"
+# The sliding doors' flags as game.json flag entries with `reset` `area` (R146). The sample's GameData reads every
+# flag entry as a name, so it stops on them; off, each area's load hook `doors_shut` clears its doors' flags instead.
+AREA_RESET_FLAGS = False
 DOOR_FLAG = "import.door.{area}.{k}"
 
 
 def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]:
 	"""Each door the exits opened to floor (Area.opened_doors) closes until what opens it in the original: a story
-	door until its flags hold, a sliding door until the party talks to it, and then until the area loads again.
-
-	The talk point that opens it (or shows its "locked" notice) stays on the door's cells, which the area format cannot
-	share with an exit, so the exit moves one cell on, onto the wall behind the door (opened to floor): the talk point
-	stands aside once the door is open, and the party walks through it onto the exit. A door with no such wall keeps
-	its exit cells, closed, and its talk point is not placed. Returns the hook fields per (area, interaction area) and
-	the events of the sliding doors."""
+	door until its flags hold, a sliding door until the party talks to it, and then until the party enters an area
+	again (a flag with `reset` `area`). The talk point that opens it (or shows its "locked" notice) stands on the
+	door's cells, which the exits take once it opens. Returns the hook fields and cells per (area, interaction area)
+	and the events of the sliding doors; Area.reset_flags gets the sliding doors' flags."""
 	spots_out: dict[tuple[str, int], dict] = {}
 	events: list[str] = []
-	report["doors"] = {"shut_by_story": 0, "shut_until_talked_to": 0, "exit_moved_behind": 0, "left_open": []}
+	report["doors"] = {"shut_by_story": 0, "shut_until_talked_to": 0, "talk_points_on_the_door": 0, "left_open": []}
 	if OPEN_DOORS:
 		report["doors"]["left_open"] = ["PSIV_IMPORT_OPEN_DOORS=1"]
 		return spots_out, events
 	for a in areas.values():
-		cleared = []
+		cleared: list[str] = []
 		for k, door in enumerate(a.opened_doors):
 			cells = [tuple(c) for c in door["cells"]]
 			spots = [n for n, it in enumerate(a.interactions) if set(cells) & {(it["at"][0] + dx, it["at"][1] + dy)
@@ -2050,44 +2059,31 @@ def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]
 				report["doors"]["shut_by_story"] += 1
 			elif sliding:
 				require, block = DOOR_FLAG.format(area=a.id, k=k), None
+				a.reset_flags.append(require)
 				cleared.append(require)
 				report["doors"]["shut_until_talked_to"] += 1
 			else:
 				report["doors"]["left_open"].append(f"{a.id} door to {door['to']} at {door['cells']}: nothing opens it")
 				continue
-			exits = [e for e in a.exits if tuple(e["at"]) in cells]
-			# The wall behind the door, on the side away from the floor the party comes from, with nothing else beside it.
-			behind = None
-			for dx, dy in ((0, -1), (0, 1), (1, 0), (-1, 0)):
-				near = [(x - dx, y - dy) for x, y in cells]
-				far = [(x + dx, y + dy) for x, y in cells]
-				walled = all(a.inside(c) and not a.floor(c) and a.codes[c[1]][c[0]] != CODE_WATER for c in far)
-				alone = walled and not any(a.inside(n) and a.floor(n) for c in far for n in neighbours(c) if n not in cells and n not in far)
-				if all(a.inside(c) and a.floor(c) for c in near) and alone:
-					behind = (dx, dy)
-					break
 			gate = {"require_flag": require} | ({"block_flag": block} if block else {}) | {EXIT_CLOSED_TILE: "normal"}
-			if spots and behind:
-				moved = {(x, y): (x + behind[0], y + behind[1]) for x, y in cells}
-				for e in exits:
-					e["at"] = list(moved[tuple(e["at"])])
-				for c in moved.values():
-					a.rows[c[1]][c[0]] = "."
-					a.exit_fields[c] = dict(gate)
-				report["doors"]["exit_moved_behind"] += 1
-				for n in spots:
-					hook = {"solid": "while_active", "block_flag": require}
-					if require in cleared:
-						# The door stays open from the talk until the area loads again.
-						event = f"map.door.{a.id}.{n}"
-						hook["event"] = event
-						events.append(f"# Talking to the shut door slides it open until {a.name} loads again (Interaction_EventIndexes ${a.interactions[n]['index']:X}).\n"
-							f"event {event} unskippable\n\tcall spot.{a.id}.{n}\n\tset {require}\nend\n")
-					spots_out[(a.id, n)] = {"hook": hook, "cells": cells}
-			else:
-				for e in exits:
+			for e in a.exits:
+				if tuple(e["at"]) in cells:
 					a.exit_fields[tuple(e["at"])] = dict(gate)
-		if cleared:
+			# The talk point on the door's cells (the interaction area's box over the door).
+			door_cells = [c for c in cells if any(tuple(e["at"]) == c for e in a.exits)]
+			for n in spots[:1]:
+				hook = {}
+				if require in cleared:
+					event = f"map.door.{a.id}.{n}"
+					hook["event"] = event
+					events.append(f"# Talking to the shut door slides it open until the party enters an area again (Interaction_EventIndexes ${a.interactions[n]['index']:X}).\n"
+						f"event {event} unskippable\n\tcall spot.{a.id}.{n}\n\tset {require}\nend\n")
+				spots_out[(a.id, n)] = {"hook": hook, "cells": door_cells}
+				report["doors"]["talk_points_on_the_door"] += 1
+			for n in spots[1:]:
+				spots_out[(a.id, n)] = {"hook": {}, "cells": []}
+		if cleared and not AREA_RESET_FLAGS:
+			a.reset_flags = []
 			event = f"map.doors.{a.id}"
 			a.hooks.append({"id": "doors_shut", "trigger": "load", "event": event})
 			events.append(f"# {a.name}'s sliding doors are shut whenever it loads.\nevent {event} unskippable\n" + "".join(f"\tclear {f}\n" for f in cleared) + "end\n")
@@ -2107,6 +2103,32 @@ CONVEYOR_STEP_MS = 133
 # GameData cannot load yet (one entry per cell); off, a belt stops while its terminal's flag holds.
 REVERSIBLE_BELTS = False
 CONVEYORS = "conveyors"
+
+
+# Moving platforms (Event_VahFortMovingPlatform1 and 2, Event_WpnPlntMovingPlatform1 to 4, from motion.json): the
+# run-event starts the ride when the leader stands on the platform's chunk at rest; it rides 2 px a frame along its
+# shaft to the other end after a 60-frame wait. A `triggered` platform (R129) on the shaft's column, its docks and run
+# over the pit as `~` (no foot crosses it).
+PLATFORMS = "platforms"
+PLATFORM_STEP_MS = 133  # 16 px at 2 px a frame, 8 frames at 59.92 Hz
+PLATFORM_PAUSE_MS = 1000  # wait_frames_before 60
+
+
+def moving_platforms(motion: dict, areas: dict, report: dict) -> None:
+	report["platforms"] = []
+	by_id = {a.id: a for a in areas.values()}
+	for area_id, m in sorted(motion.get("maps", {}).items()):
+		a = by_id.get(area_id)
+		for p in (m.get("platforms") or []) if a else []:
+			start, ride = p["flag_clear"]["start"], p["flag_clear"]["ride"]
+			if p.get("axis") != "y":
+				continue
+			x, y0, y1 = start["x"] // 16, start["y"] // 16, ride["target_y"] // 16
+			for y in range(min(y0, y1), max(y0, y1) + 1):
+				a.rows[y][x] = "~"
+			pid = snake(p["label"].removeprefix("Event_"))
+			a.platforms.append({"id": pid, "from": [x, y0], "to": [x, y1], "step_ms": PLATFORM_STEP_MS, "pause_ms": PLATFORM_PAUSE_MS, "mode": "triggered"})
+			report["platforms"].append(f"{a.id}: {pid} [{x}, {y0}] to [{x}, {y1}]")
 
 
 def conveyor_belts(asm: list[str], rom: "Rom", areas: dict, flags: dict, map_ids: dict, report: dict) -> None:
@@ -2176,6 +2198,10 @@ def area_json(a: Area) -> dict:
 		area[DUNGEON_EXIT] = a.dungeon_exit
 	if not a.named:
 		area[AREA_ARRIVE_NOTICE] = False
+	if a.record.get("field_poison"):
+		# The header's Field_Poison_Flag: poison costs HP as the party walks (loc_578FE); R141 also wears paralysis off
+		# here, which the original does on every map.
+		area[FIELD_STATUS] = True
 	area["map"] = ["".join(r) for r in a.rows]
 	area["markers"] = {k: list(v) for k, v in a.markers.items()}
 	for e in a.exits:
@@ -2183,7 +2209,7 @@ def area_json(a: Area) -> dict:
 		if gate:
 			e[gate[0]] = gate[1]
 		e.update(a.exit_fields.get(tuple(e["at"]), {}))
-	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes), (CONVEYORS, a.conveyors)):
+	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes), (CONVEYORS, a.conveyors), (PLATFORMS, a.platforms)):
 		if items:
 			area[key] = items
 	return area
@@ -2200,6 +2226,10 @@ WALK_SPEED_PERCENT = 25
 # its way, so the chapter scripts are measured with this off).
 WANDERING_TOWNSPEOPLE = os.environ.get("PSIV_IMPORT_STILL_TOWNSPEOPLE") != "1"
 ACTOR_WANDER = "wander"
+WANDER_STAND, WANDER_AXIS = "stand_percent", "axis"
+ACTOR_PATROL = "patrol"
+LEADER_STEP_FRAMES = 8  # FieldObj_Move: a cell in 8 frames
+FRAME_HZ = 59.92
 TOUCH_TRIGGER = "touch"
 
 
@@ -2228,7 +2258,44 @@ def object_walkers(asm: list[str]) -> dict[str, dict]:
 	return out
 
 
+def motion_walkers(motion: dict) -> dict[str, dict]:
+	"""Per object type, the random walk motion.json decodes (behavior random, random_no_pause, random_horizontal):
+	the box in steps from the placed cell, the frames a step takes, the pause's frames and the chance a draw moves."""
+	out = {}
+	for o in motion.get("routines", {}).get("object_types", []):
+		move, box, speed = o.get("movement") or {}, o.get("box_steps"), o.get("speed") or {}
+		if move.get("behavior") == "course" and move.get("course") and "frames_per_step" in speed:
+			# A fixed course the object loops forever (NPC types 5, 17, 35, 36, Rocky, the Aiedo shoppers): a patrol.
+			steps = []
+			for d in move["course"]:
+				if steps and steps[-1]["walk"] == d:
+					steps[-1]["count"] += 1
+				else:
+					steps.append({"walk": d, "count": 1})
+			moves = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
+			if (sum(moves[d][0] for d in move["course"]), sum(moves[d][1] for d in move["course"])) == (0, 0):
+				# A course whose round does not come back to its start (as decoded) stays still rather than drift.
+				out[o["type"]] = {"move": move.get("driver", o["label"]), "course": steps, "frames": speed["frames_per_step"]}
+			continue
+		if move.get("behavior") not in ("random", "random_no_pause", "random_horizontal") or not box or "frames_per_step" not in speed:
+			continue
+		out[o["type"]] = {"move": move.get("driver", o["label"]), "box": box, "frames": speed["frames_per_step"],
+			"pause": move.get("pause_frames", [0, 0]), "move_chance": move.get("move_chance", 0.5),
+			"axis": "x" if move["behavior"] == "random_horizontal" else None}
+	return out
+
+
 def wander(a: Area, at, walk: dict) -> dict:
+	if "box" in walk:
+		# motion.json: the step's frames against the leader's 8, the pause in frames, a draw that stands (R126).
+		box = walk["box"]
+		lo = [max(0, at[0] + box["x"][0]), max(0, at[1] + box["y"][0])]
+		hi = [min(a.width - 1, at[0] + box["x"][1]), min(a.height - 1, at[1] + box["y"][1])]
+		out = {"from": lo, "to": hi, "speed_percent": round(100 * LEADER_STEP_FRAMES / walk["frames"]),
+			"pause_ms": [round(f * 1000 / FRAME_HZ) for f in walk["pause"]], WANDER_STAND: round(100 * (1 - walk["move_chance"]))}
+		if walk["axis"]:
+			out[WANDER_AXIS] = walk["axis"]
+		return out
 	(mx, my), (sx, sy) = walk["max"], walk["start"]
 	lo = [max(0, at[0] - sx), max(0, at[1] - sy)]
 	hi = [min(a.width - 1, at[0] + mx - sx), min(a.height - 1, at[1] + my - sy)]
@@ -2287,6 +2354,7 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 	actors: list[str] = []
 	homed: list[dict] = []
 	walkers = object_walkers((args.disasm / "ps4.asm").read_text(errors="replace").splitlines())
+	walkers.update(motion_walkers(json.loads(args.motion.read_text()) if args.motion.is_file() else {}))
 	walk_counts: Counter = Counter()
 	for a in ordered:
 		dest = args.scratch / "areas" / f"{a.id}.json"
@@ -2316,8 +2384,10 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 					and h.get("trigger", "interact") == "interact"):
 				# A townsperson who walks about: a wandering actor with a home, talked to by its touch hook.
 				actor_id = f"obj.{a.id}.{n}"
+				motion = ({ACTOR_PATROL: {"steps": walk["course"], "speed_percent": round(100 * LEADER_STEP_FRAMES / walk["frames"])}}
+					if "course" in walk else {ACTOR_WANDER: wander(a, h["at"], walk)})
 				homed.append({"id": actor_id, "area": a.id, "at": list(h["at"]), "facing": a.npcs[n]["facing"]
-					if a.npcs[n]["facing"] in FACINGS.values() else "south", ACTOR_WANDER: wander(a, h["at"], walk)})
+					if a.npcs[n]["facing"] in FACINGS.values() else "south", **motion})
 				for key in ("at", HOOK_CELLS, "solid"):
 					h.pop(key, None)
 				h.update(id=f"talk_{n}", trigger=TOUCH_TRIGGER, actor=actor_id)

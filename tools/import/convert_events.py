@@ -40,11 +40,10 @@ ANSWER_FLAG = "ui.answered_yes"
 # Never set: a branch on a condition scripts cannot test stays in the script, behind this flag, so it reads
 # as "not taken" while its target code stays for a person to finish.
 UNKNOWN_FLAG = "import.unknown_condition"
-# Variables of the converter: the party's size counted for a slot test, and the map id the areas set on entry for
-# events that test the map they run on.
+# The converter's variable: the party's size counted for a slot test.
 PARTY_SIZE_VAR = "import.party_size"
-MAP_VAR = "import.map"
-MAP_ID_EVENTS = "map_ids.ev"
+# Collision codes Saved_Tile_Collision_Standing holds, as the `tile` condition's terrain (R147).
+TILE_TERRAIN = {0: "floor", 1: "floor", 9: "water", 0xA: "soft", 0xB: "barrier", 0xC: "counter"}
 
 # The vehicles the events give as items (ItemID_ name -> the battle import's vehicle id), and the world each one
 # runs on (TileCollLandRoverPtrs and the rest: the Land Rover and the Hydrofoil on Motavia, the Ice Digger on
@@ -753,7 +752,6 @@ class Translator:
 		self.fragments = {}  # label -> (event name, tree)
 		self.queue = []
 		self.scripts = {}
-		self.map_tests = set()  # events that test the map they run on with MAP_VAR
 		self.music_rule_areas = set()  # areas whose track game.json's music rules choose by flag
 
 	def body(self, label):
@@ -1160,6 +1158,23 @@ class Translator:
 			st["map_in"] = dest
 			regs.pop(dest, None)
 			st["cc"] = None
+			return
+		if op == "move" and len(args) == 2 and re.fullmatch(r"\(Current_Party_Slot(?:s|_1)\)(?:\.w)?", args[0]) and re.fullmatch(r"d[0-7]", dest):
+			st["leader_in"] = dest
+			regs.pop(dest, None)
+			st["cc"] = None
+			return
+		if op == "cmpi" and len(args) == 2 and args[0].startswith("#CharID_") and (
+				re.fullmatch(r"\(Current_Party_Slot(?:s|_1)\)(?:\.w)?", args[1]) or args[1] == st.get("leader_in")):
+			st["cc"], st["cc_text"] = ("leader", self.names.character(self.names.const.resolve(args[0]))), ln.text
+			return
+		if op == "cmpi" and len(args) == 2 and args[0].startswith("#MusicID_") and re.fullmatch(r"\(Saved_Sound_Index\)(?:\.w)?", args[1]):
+			kind, audio = self.names.music(self.names.const.resolve(args[0]))
+			st["cc"], st["cc_text"] = (("music", audio) if kind == "music" else None), ln.text
+			return
+		if op == "cmpi" and len(args) == 2 and re.fullmatch(r"\(Saved_Tile_Collision_Standing\)(?:\.w)?", args[1]):
+			code = self.names.const.num(self.names.const.resolve(args[0]))
+			st["cc"], st["cc_text"] = (("tile", TILE_TERRAIN[code]) if code in TILE_TERRAIN else None), ln.text
 			return
 		if op == "cmpi" and len(args) == 2 and args[1] == st.get("map_in") and args[0].startswith("#MapID_"):
 			st["cc"], st["cc_text"] = ("map", self.names.const.num(args[0].lstrip("#"))), ln.text
@@ -1694,6 +1709,10 @@ class Translator:
 				# GetItem clears d0 (Z set) when the inventory holds the item.
 				cond = f"item {item}" if op == "beq" else f"not item {item}"
 				self.stats["item tests"] += 1
+			elif cc and cc[0] in ("leader", "music", "tile") and cc[1] and op in ("beq", "bne"):
+				# The leader (Current_Party_Slot_1), the map's saved track, the collision code under the leader (R147).
+				cond = f"{cc[0]} {cc[1]}" if op == "beq" else f"not {cc[0]} {cc[1]}"
+				self.stats[f"{cc[0]} tests"] += 1
 			elif cc and cc[0] == "member" and op in ("bmi", "bpl"):
 				cond = f"not party {cc[1]}" if op == "bmi" else f"party {cc[1]}"
 				self.stats["party tests"] += 1
@@ -1718,12 +1737,14 @@ class Translator:
 						return
 					cond = None
 					op = "bra"
-				else:
-					# The map the party is on, as a variable each area that starts the event sets on entry.
-					self.map_tests.add(sc.name)
-					self.names.vars.add(MAP_VAR)
-					cond = f"{MAP_VAR} {'==' if op == 'beq' else '!='} {cc[1]}"
+				elif area:
+					# The area the party is on (R147).
+					cond = f"area {area}" if op == "beq" else f"not area {area}"
 					self.stats["map tests"] += 1
+				else:
+					self.note(sc, "branch", f"{ln.text.split(None, 1)[0]} {ln.args[0]} not taken: depends on a map that is no area")
+					cond = UNKNOWN_FLAG
+					self.names.flags.add(UNKNOWN_FLAG)
 			else:
 				why = st["cc_text"] or "an earlier instruction"
 				if cc and cc[0] == "item":
@@ -2098,8 +2119,8 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 			stats["run-event triggers left to ports"] += 1
 			continue
 		if name in MAP_CONVEYORS:
-			# convert_maps.py writes these belts as the areas' conveyors.
-			stats["run-event triggers left to the maps import's conveyors"] += 1
+			# convert_maps.py writes these belts and platforms as the areas' conveyors and platforms.
+			stats["run-event triggers left to the maps import's conveyors and platforms"] += 1
 			continue
 		if not cond or not started:
 			report.append(f"  {name}: not hooked (polled by {', '.join(sorted(set(polls[rid])))}): its test is not flags and leader position only")
@@ -2185,7 +2206,8 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 # until she joins. A flag hook in the polling areas, after the event that sets its flag.
 RUN_EVENT_ELSE = {"run.carnivorous_trees": ("cut.meeting_kyra", "story.carnivorous_trees", "story.kyra_joined")}
 # Run-event triggers that test the collision code under the leader: the code and the Event_Index they start.
-MAP_CONVEYORS = {"run.vah_fort_conveyor_belt", "run.wpn_plnt_conveyor_belt"}
+MAP_CONVEYORS = {"run.vah_fort_conveyor_belt", "run.wpn_plnt_conveyor_belt", "run.vah_fort_moving_platform",
+	"run.wpn_plnt_moving_platform"}
 TILE_TRIGGERS = {"run.recovery": (2, 0x21)}
 
 
@@ -2894,36 +2916,6 @@ def main():
 		header = "# Converted from Phantasy Star IV (USA) by tools/import/convert_events.py. Do not edit; rerun the converter.\n\n"
 		path.write_text(header + "\n".join(text), encoding="utf-8")
 		paths.append("events/import/field_objects.ev")
-
-	# Events that test the map they run on (Field_Map_Index): every area that starts them, or starts an event that
-	# calls them, sets MAP_VAR to its map id on entry.
-	callers = defaultdict(set)
-	for sc in tr.scripts.values():
-		for callee in sc.calls():
-			callers[callee].add(sc.name)
-	map_areas = set()
-	for name in tr.map_tests:
-		seen, todo = set(), [name]
-		while todo:
-			ev = todo.pop()
-			if ev in seen:
-				continue
-			seen.add(ev)
-			map_areas |= start_areas.get(ev, set())
-			todo += callers.get(ev, ())
-	text = []
-	for area in sorted(map_areas):
-		map_id = next((m for m, a in areas.by_map.items() if a == area), None)
-		if map_id is None:
-			continue
-		run_hooks[area].insert(0, {"id": "map_id", "trigger": "load", "event": f"map.id.{area}"})
-		text.append(f"event map.id.{area} unskippable\n\tvar {MAP_VAR} = {map_id}\nend\n")
-	if text:
-		header = ("# Converted from Phantasy Star IV (USA) by tools/import/convert_events.py. Do not edit; rerun the converter.\n"
-			f"# The map id ({MAP_VAR}) of each area whose events test the map they run on (Field_Map_Index).\n\n")
-		(args.out / "events" / MAP_ID_EVENTS).write_text(header + "\n".join(text), encoding="utf-8")
-		paths.append(f"events/import/{MAP_ID_EVENTS}")
-		stats["areas that set the map id"] = len(text)
 
 	area_music = music_rules(areas, names, const)
 	stats["areas with music by flag"] = len(area_music)
