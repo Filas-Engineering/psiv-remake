@@ -1453,6 +1453,7 @@ item dimate demi
 item dimate chaz
 item dimate gryz
 item dimate rika
+tech demi medic_pw
 close
 autobattle random expected
 walk 30 31

@@ -1736,6 +1736,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 40 75
 walk 36 28
@@ -1753,6 +1755,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 77 54
 walk 31 40
@@ -1780,6 +1784,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 # Before the Xe-A-Thouls' room: Rever and Dimates on whoever the floors left down or hurt, then macros.
 menu
@@ -1815,6 +1821,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 status
 dev rest  # SCAFFOLD: balance
@@ -1876,6 +1884,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 63 77
 menu
@@ -1898,6 +1908,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 32 26
 menu
@@ -1920,6 +1932,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 31 31
 menu
@@ -1942,6 +1956,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 42 37
 menu
@@ -1964,6 +1980,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 43 27
 menu
@@ -1986,6 +2004,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 45 17
 menu
@@ -2008,6 +2028,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 42 37
 menu
@@ -2030,6 +2052,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 21 35
 menu
@@ -2052,6 +2076,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 20 16
 menu
@@ -2074,6 +2100,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 21 29
 menu
@@ -2096,6 +2124,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 20 39
 menu
@@ -2118,6 +2148,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 18 11
 menu
@@ -2140,6 +2172,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 31 25
 menu
@@ -2162,6 +2196,8 @@ item monomate rika
 item monomate rune
 item monomate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 # The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
 # Gisar and Kyra's Medice.
@@ -2452,6 +2488,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 62 46
 face north
@@ -2471,6 +2509,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 46 40
 face north
@@ -2490,6 +2530,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 22 54
 face north
@@ -2509,6 +2551,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 26 46
 face north
@@ -2528,6 +2572,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 70 36
 face north
@@ -2550,6 +2596,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 62 26
 face north
@@ -2569,6 +2617,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 70 48
 face north
@@ -2588,6 +2638,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 walk 52 16
 face north
@@ -2629,6 +2681,8 @@ item dimate rika
 item dimate rune
 item dimate kyra
 tech wren recover_2 wren
+tech rika gisar
+tech rika gisar
 close
 menu
 macro create df2a
