@@ -164,6 +164,7 @@ The rules options of ae44b48 are used ([README.md](README.md), "Measured rules")
 70. ~~(Game) **Arrival names by the map the party came from.**~~ landed (R162) and used: areas' `arrive_notice` lists by previous area and towns' `arrival_from`.
 71. ~~(Game) **Follower placement per exit.**~~ landed (R185) and used: each exit's `followers` from its record (436 `down`, 8 `up`, 4 `right`), `followers_arrive` and `followers_arrive_other` `stacked`.
 72. (Game) **Followers on the door cell.** Arriving through a building's door, the original puts the member behind the leader on the cell below it, which is the door's own cell (the leader lands just inside, the door under it). An exit's `followers` line stops at a cell that is an exit, so the members stand on the leader there instead (13 of the exits walk's follower checks). Letting a follower stand on an exit cell (it takes no exit, as the leader landing on one does not) would match.
+73. (Game) **Towns on the return list from the new game.** The original's new game marks its first town as visited (the return list offers it before the party has entered it); a town registers here only on an entry. A `start` list of towns registered at the new game (or a script command that registers one) would match; until then the start town registers on any entry, with no `arrival_from`.
 
 #### Evidence for 31 and 33
 

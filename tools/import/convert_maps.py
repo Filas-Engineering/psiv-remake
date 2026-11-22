@@ -330,6 +330,16 @@ def place_name_escapipes(asm: list[str], map_ids: dict[str, int]) -> dict[int, i
 	return out
 
 
+def new_game_towns(asm: list[str]) -> set[int]:
+	"""The town indexes the new game's Town_Flags word registers (a bit per town, the first town's the highest)."""
+	for line in asm:
+		m = re.match(r"\s*move\.w\s+#(\$?\w+),\s*\(Town_Flags\)", line)
+		if m:
+			word = asm_number(m.group(1))
+			return {i for i in range(16) if word & (0x8000 >> i)}
+	return set()
+
+
 def place_name_pairs(asm: list[str], map_ids: dict[str, int]) -> dict[int, list[tuple[int, int]]]:
 	"""FieldRoutine_PlaceName's table by map: (the map the party comes from, byte 5: a town index under $80, else the
 	Escapipe index with bit 7 or $FE)."""
@@ -637,6 +647,7 @@ class Area:
 		self.keeps_facing: set[int] = set()  # objects whose message holds $F3: the dialogue does not turn them
 		self.name_from: set[int] = set()  # map ids FieldRoutine_PlaceName names this map on arrival from
 		self.registers_from: set[int] = set()  # map ids an arrival from registers this town (TownFlags_Set)
+		self.registered_at_start = False
 		self.notice_from: list[str] | None = None  # area ids, filled once every area is known
 		self.register_from: list[str] | None = None  # flags that clear whenever the party enters an area (game.json reset "area")
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
@@ -1443,6 +1454,13 @@ def main() -> int:
 		a.named = a.map_id in named
 		a.name_from = {prev for prev, _ in pairs.get(a.map_id, [])}
 		a.registers_from = {prev for prev, byte in pairs.get(a.map_id, []) if byte < 0x80}
+	# The new game sets Town_Flags (loc_44414: $8000, the first town, Piata): those towns are on the return list from the
+	# start. The engine registers a town only on an entry, so such a town registers on any entry (no arrival_from).
+	start_towns = new_game_towns(asm)
+	for a in areas.values():
+		if any(byte in start_towns for _, byte in pairs.get(a.map_id, [])):
+			a.registers_from = set()
+			a.registered_at_start = True
 	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index). A dungeon whose header names
 	# none keeps the index FieldRoutine_PlaceName set at its way in (the Valley Maze, the Passageway): the entrance's
 	# own entry, else the one of the headerless dungeon maps it is reached through.

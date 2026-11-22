@@ -2432,7 +2432,8 @@ def guild_script(asm, const, names, messages, sc):
 		for k, j in enumerate(jobs):
 			# The board draws every row: a job not listed yet reads "Listing Pending" (GuildText_ListingPending).
 			title = titles[k] if k in open_jobs or GUILD_PENDING not in messages.strings else GUILD_PENDING
-			out += [f"option @{title}", "\tsound sfx_selection nowait",
+			# The original's selection sound on choosing a job is the choice's own confirm cue here.
+			out += [f"option @{title}",
 				f"\tif {j['paid']}", f"\t\tcall {msg(0x11)}", "\t\tgoto guild_list", "\tend",
 				f"\tif not {j['listed']}", f"\t\tcall {msg(0x12)}", "\t\tgoto guild_list", "\tend"]
 			if j["withdrawn"]:
