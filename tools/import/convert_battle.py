@@ -111,9 +111,10 @@ TARGETS = {1: "one_enemy", 2: "all_enemies", 3: "self", 4: "one_ally", 5: "all_a
 TARGET_KINDS = {4: ["living"], 5: ["living"], 6: ["machine"], 7: ["machine"]}
 FROM_ENEMY_SIDE = {"one_enemy": "one_ally", "all_enemies": "all_allies", "one_ally": "one_enemy", "all_allies": "all_enemies"}
 STATUS_EFFECTS = {0x07: "sleep", 0x08: "seal", 0x1B: "poison", 0x1C: "paralysis"}
-STAT_DOWN = {0x03: "strength", 0x04: "defense", 0x06: "agility", 0x21: "dexterity"}
-# 0x0B raises magic_dfs_battle (AbilityEffect_MagicDefenseUp).
-STAT_UP = {0x09: "strength", 0x0A: "defense", 0x0B: "magic_defense", 0x0C: "agility", 0x26: "dexterity"}
+# 0x03 and 0x09 move the attack word alone (AbilityEffect_AttackDown, _AttackUp: atk_pow_battle); 0x0B raises
+# magic_dfs_battle (AbilityEffect_MagicDefenseUp).
+STAT_DOWN = {0x03: "attack", 0x04: "defense", 0x06: "agility", 0x21: "dexterity"}
+STAT_UP = {0x09: "attack", 0x0A: "defense", 0x0B: "magic_defense", 0x0C: "agility", 0x26: "dexterity"}
 CURES = {0x0E: "sleep", 0x13: "poison", 0x14: "paralysis"}
 # Enemy AI condition codes (EnemyAIInstructionsOffs). The original's ambush bit is set on an Enemy
 # first opening (loc_B62A). Three Xe-A-Thouls hit by a group ability reads as hit_by_group.
