@@ -7,7 +7,8 @@ Usage:
 
 Runs convert_text.py, convert_battle.py, convert_maps.py and convert_events.py into their default folders
 under source-material/import/, then writes source-material/import/game_full/: the converted areas, scripts,
-text, flags, actors, vehicles and hooks, with none of the placeholder adventure left, and core_data
+text, flags, actors, vehicles, hooks and journal (party talk and the guild's jobs), with none of the placeholder
+adventure left, and core_data
 pointing at source-material/import/core. Last it builds game_cli if needed and runs
 `game_cli --check` on the result; the exit code is the check's. tools/import/INTEGRATION.md documents it.
 """
@@ -98,12 +99,15 @@ def base_game(battle_game, dest):
 	# still gives every key the game and the sample ask for.
 	text = load(REPO / "game" / "data" / "text" / "en.json")["text"]
 	text.update(load(battle_game / "text" / "en.json")["text"])
-	# The menu words the original's windows name (convert_text.py's ui.json) replace the placeholder's.
+	# The menu words the original's windows name and the keepers' lines (convert_text.py's ui.json), and the
+	# notices in the cartridge's words (its en.json), replace the placeholder's.
 	if (OUT / "text" / "ui.json").exists():
 		text.update(load(OUT / "text" / "ui.json")["text"])
+	if (OUT / "text" / "en.json").exists():
+		text.update({k: v for k, v in load(OUT / "text" / "en.json")["text"].items() if k.startswith("game.")})
 	keep = {k: v for k, v in text.items() if k.startswith(("game.", "ui.")) and not k.startswith("ui.track.")}
-	# The element names are the battle import's (its declared elements and the built-in ones).
-	keep.update({k: v for k, v in load(battle_game / "text" / "en.json")["text"].items() if k.startswith("name.element.")})
+	# The element names and the item and equipment descriptions are the battle import's.
+	keep.update({k: v for k, v in load(battle_game / "text" / "en.json")["text"].items() if k.startswith(("name.element.", "desc."))})
 	dump(dest / "text" / "en.json", {"text": keep})
 	(dest / "text" / "en.strings").write_text("language en\n", encoding="utf-8")
 	if (battle_game / "text" / "glyphs_en.txt").exists():
@@ -192,6 +196,68 @@ def finish(full, events_out):
 	return added
 
 
+def story_flag(symbol):
+	"""convert_events.py's name of an EventFlag_ constant."""
+	name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", symbol.split("_", 1)[1])
+	return "story." + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
+def write_journal(full):
+	"""journal.json from convert_text.py's key map: the Talk command's messages as party talk sets and the Hunters'
+	Guild requests as jobs. The original has no quest log, objectives or encyclopedia, so those stay empty."""
+	keymap = load(OUT / "text" / "keymap.json")
+	config = load(full / "game.json")
+	strings = {ln.split("=", 1)[0].strip() for ln in (full / "text" / "en.strings").read_text(encoding="utf-8").splitlines()
+		if "=" in ln and not ln.startswith("#")}
+	flags = set(config["flags"])
+	added = []
+
+	def flag(symbol):
+		name = story_flag(symbol)
+		if name not in flags:
+			flags.add(name)
+			added.append(name)
+		return name
+
+	def lines(ref):
+		says = [op for op in keymap["messages"][ref]["ops"] if op["op"] == "say"]
+		missing = [op["key"] for op in says if op["key"] not in strings]
+		if missing:
+			fail(f"party talk {ref}: {', '.join(missing)} not in {full / 'text' / 'en.strings'}")
+		return [{"speaker": op["speaker"], "text": op["key"]} for op in says]
+
+	# Win_TalkDialogue plays the message of the first flag of TalkOption_DialogueIDs that is set, message 0 when
+	# none is. Every set holds from its flag on with one bound, so among those that hold the first listed wins, as
+	# the table's order does; the one with no flag has no bound and loses to all of them. On its one map, until
+	# its flag, Win_TalkDialogue plays its own message: an area set, which beats the others.
+	talk = []
+	area = keymap.get("talk_area")
+	if area:
+		area_id = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", area["map"]).lower()
+		if f"areas/{area_id}.json" not in config["areas"]:
+			fail(f"the Talk command's map {area['map']} is no area ({area_id})")
+		talk.append({"id": f"talk_{area['talk_id']:02x}", "area": area_id, "until": flag(area["until"]), "lines": lines(area["message"])})
+	for gate in keymap["talk_gates"]:
+		talk.append({"id": f"talk_{gate['talk_id']:02x}", "after": flag(gate["flag_name"]), "lines": lines(gate["message"])})
+	talk.append({"id": "talk_00", "lines": lines(keymap["talk_default"])})
+
+	jobs = []
+	for job in keymap.get("guild_jobs", []):
+		if job["title"] not in strings:
+			fail(f"job title {job['title']} not in {full / 'text' / 'en.strings'}")
+		entry = {"id": job["id"], "title": job["title"], "available": flag(job["available"]), "accepted": flag(job["accepted"]),
+			"completed": flag(job["completed"])}
+		if "missed" in job:
+			entry["missed"] = flag(job["missed"])
+		jobs.append(entry)
+
+	dump(full / "journal.json", {"objectives": [], "jobs": jobs, "encyclopedia": [], "party_talk": talk})
+	if added:
+		config["flags"] = sorted(flags)
+		dump(full / "game.json", config)
+	return len(talk), len(jobs), added
+
+
 def placeholder_left(full, battle_game):
 	"""Names of the placeholder adventure still in the merged directory."""
 	old = load(battle_game / "game.json")
@@ -248,12 +314,14 @@ def main():
 	run(py + [TOOLS / "convert_maps.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
 		"--core", core, "--text", text, "-o", areas, "--game-data", BUILD / "game_ev", "--scratch", FULL], logs / "maps_scratch.log")
 	added = finish(FULL, events)
+	talk, jobs, journal_flags = write_journal(FULL)
 	left = placeholder_left(FULL, battle_game)
 	if left:
 		fail(f"placeholder content left in {FULL}: {', '.join(left)}")
 	config = load(FULL / "game.json")
 	print(f"wrote {FULL}: {len(config['areas'])} areas, {len(config['events'])} script files, {len(config['flags'])} flags, "
-		f"{len(config['actors'])} actors, {len(config['vehicles'])} vehicles, {added} run-event and new-game hooks")
+		f"{len(config['actors'])} actors, {len(config['vehicles'])} vehicles, {added} run-event and new-game hooks, "
+		f"{talk} party talk sets, {jobs} jobs" + (f" (flags only the journal names: {', '.join(journal_flags)})" if journal_flags else ""))
 
 	# The audio manifest covers the ids game_full uses, so it is made after it.
 	if not args.no_audio:

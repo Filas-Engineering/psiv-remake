@@ -37,6 +37,8 @@ DEZOLIS_GROUP_GRID = 0x2853CC  # Battle_DezoFormationGroupIndexes
 VEHICLE_GROUPS = {"land_rover": 0x8, "hydrofoil": 0xA, "ice_digger": 0xD}
 SHOP_LOCATIONS = 0x68394  # loc_68394: map, keeper x px, keeper y px, type<<8 | index
 INN_PRICES = 0x68112  # loc_68112: per inn, message variant then price per party member
+SHOP_VOICES = 0x68136  # loc_68136: per shop, message variant then the kind its welcome names
+SHOP_KINDS = ("weapon", "armor", "tool")
 ITEM_NAMES = 0x2AAFB4  # item names, then technique and skill names
 ITEM_COUNT = 160
 
@@ -128,8 +130,22 @@ def snake(name: str) -> str:
 	return s.lower()
 
 
-def words(name: str) -> str:
-	return " ".join(part.capitalize() if not part[:1].isdigit() else part for part in snake(name).split("_"))
+# The original shows no area names. Where the remake does (banner, save list), a map shows the place it belongs
+# to: its label without the floor, part, wing and numbered-room words, in the spelling of the original's place
+# names (PlaceNames, the travel list) where those differ from the label.
+PLACE_DETAIL = re.compile(r"(f|b|part)\d+|tunnel|east|west|north|south|inner|outside|entrance|courtyard")
+PLACE_CUT = re.compile(r" (Near .*|Xe A Thoul Room|Juza Room|(North |South |East |West )+Room)$")
+PLACE_NAMES = {"Zio Fort": "Zio's Fort", "Hunters Guild": "Hunters' Guild", "Hunters Guild Storage": "Hunters' Guild",
+	"Silence Tm": "Silence Temple", "Mile Dead": "Mile", "Dezo Spaceport": "Spaceport", "Mota Spaceport": "Spaceport",
+	"Bio Plant": "Bio-Plant"}
+
+
+def place_name(name: str) -> str:
+	parts = snake(name).split("_")
+	while len(parts) > 1 and PLACE_DETAIL.fullmatch(parts[-1].rstrip("0123456789") if parts[-1].startswith("outside") else parts[-1]):
+		parts.pop()
+	text = PLACE_CUT.sub("", " ".join(re.sub(r"(?<=[a-z])\d+$", "", p).capitalize() for p in parts))
+	return PLACE_NAMES.get(text, text)
 
 
 def read_constants(path: Path, prefix: str) -> dict[int, str]:
@@ -394,6 +410,16 @@ class Rom:
 	def inn_price(self, index: int) -> int:
 		return self.data[INN_PRICES + index * 2 + 1]
 
+	def keeper(self, sid: str, kind: int, number: int) -> dict:
+		"""The keeper lines Win_ShopMessage picks: the ui.* key prefix of convert_text.py's keeper lines, and the
+		store kind word a shop's welcome names. Kind 2 is the two special shops, $1D the cake shop."""
+		if kind == 0:
+			return {"id": sid, "lines": "ui.inn.alt" if self.data[INN_PRICES + number * 2] else "ui.inn"}
+		if kind == 2:
+			return {"id": sid, "lines": "ui.shop.special", "welcome": f"ui.shop.special.welcome_{'cake' if number == 0x1D else 'gift'}"}
+		voice, store = self.data[SHOP_VOICES + number * 2], self.data[SHOP_VOICES + number * 2 + 1]
+		return {"id": sid, "lines": "ui.shop.alt" if voice else "ui.shop", "store": f"ui.shop.store.{SHOP_KINDS[store]}"}
+
 	def item_names(self) -> dict[int, str]:
 		"""The in-game item names, ended by $FE or $FF, in the window font; the first is item 1."""
 		names = {}
@@ -456,6 +482,7 @@ class Area:
 		self.chests: list[dict] = []
 		self.shops: list[dict] = []
 		self.rests: list[dict] = []
+		self.keepers: list[dict] = []
 		self.zones: list[dict] = []
 		self.ports: list[dict] = []
 		self.port_markers: dict[str, tuple[int, int]] = {}
@@ -1349,6 +1376,7 @@ def main() -> int:
 			report["dropped"].append(f"{sid}: no counter with floor in front of the keeper at {list(keeper)}")
 			continue
 		a.rows[at[1]][at[0]] = "."
+		a.keepers.append(rom.keeper(sid, kind, number))
 		if kind == 0:
 			a.rests.append({"id": sid, "at": list(at), "cost": rom.inn_price(number)})
 		else:
@@ -1375,6 +1403,7 @@ def main() -> int:
 			a.shops.append({"id": sid, "at": list(at), "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
 	for a, kind, number in script_only:
 		if kind == 0:
+			a.keepers.append(rom.keeper(f"{a.id}_inn_{number}", kind, number))
 			a.rests.append({"id": f"{a.id}_inn_{number}", "cost": rom.inn_price(number)})
 		elif number not in stocked[a.map_id]:
 			a.shops.append({"id": f"{a.id}_shop_{number}", "stock": [ids.item(i)[1] for i in inventories.get(number, [])]})
@@ -1675,7 +1704,7 @@ def main() -> int:
 	hooks = {}
 	for a in ordered:
 		(args.out / f"{a.id}.json").write_text(dumps(area_json(a)))
-		names[f"area.{a.id}"] = words(a.name)
+		names[f"area.{a.id}"] = place_name(a.name)
 		if a.hooks:
 			hooks[a.id] = a.hooks
 		r = a.record
@@ -1705,6 +1734,8 @@ def main() -> int:
 		counters = [[x, y] for y, row in enumerate(a.codes) for x, code in enumerate(row) if code == CODE_COUNTER]
 		if counters:
 			extras[a.id]["counter_cells"] = counters
+		if a.keepers:
+			extras[a.id]["keepers"] = a.keepers
 		if a.opened_doors:
 			# Doors the static layout keeps shut, opened here; the interaction areas on them (by index) are
 			# what the original shows or runs there while they are shut.
