@@ -606,6 +606,13 @@ def field_use(row, effects, target, source):
 	return source == "item" or row["target"] >> 4 in (2, 3)
 
 
+def kept_from_discard(entry, item):
+	"""Win_ItemActionDiscard refuses an item of type 9 or above (keys, the Eclipse Torch) or one that costs nothing."""
+	if item["equip_type"] >= 9 or not item["price"]:
+		entry["discardable"] = False
+	return entry
+
+
 def item_row(item):
 	return {"effect": item["effect"], "target": item["target"], "value": item["hit_chance"], "item_power": item["power"],
 		"resist": item["resist_stat"], "element": item["element"], "stat": 0}
@@ -648,9 +655,10 @@ ROM_ARITHMETIC = {
 # poisoned member loses 1 HP every fourth step; a paralyzed one shakes it off on RNG & 7 == 0 from the sixth step and
 # surely from the 25th, on every map (loc_57944 tests no flag).
 FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance": 8, "by": 25, "everywhere": True}}
-# Win_ItemUseCharListMain clears the item's inventory slot before Win_ItemUsedMsg works out its effect, and
-# Character_DoItem clears a disposable item's slot as the turn starts: an item that changes nothing is spent.
-ITEM_USE = {"consume_when_no_effect": True}
+# Win_ItemUseCharListMain clears the item's inventory slot before Win_ItemUsedMsg works out its effect, whoever was
+# picked (an android, a fallen member for a Monomate), and Character_DoItem clears a disposable item's slot as the turn
+# starts: an item that changes nothing is spent, on a member it cannot reach too.
+ITEM_USE = {"consume_when_no_effect": True, "item_no_reach": "consume"}
 
 
 class Converter:
@@ -781,13 +789,13 @@ class Converter:
 				# A key item with a battle use (the Eclipse Torch): Character_DoItem disposes of type 8 alone.
 				entry = {"id": item_id, "name": name, "target": targeting(row, effects, "item"), "consumed": False,
 					"effects": effects}
-				items.append(entry)
+				items.append(kept_from_discard(entry, item))
 				self.item_ids[item["index"]] = item_id
 				continue
 			if not effects and (key or not item["effect"]):
 				# Key items, souvenirs and items with no battle effect: core's key items, which have no effects.
 				entry = {"id": item_id, "name": name, "target": "self"}
-				items.append(entry)
+				items.append(kept_from_discard(entry, item))
 				self.item_ids[item["index"]] = item_id
 				self.notes["key items and items with no battle effect"] += 1
 				continue
@@ -799,7 +807,7 @@ class Converter:
 			if field_use(row, effects, target, "item"):
 				entry["field"] = True
 			entry["effects"] = effects
-			items.append(entry)
+			items.append(kept_from_discard(entry, item))
 			self.item_ids[item["index"]] = item_id
 		return items
 

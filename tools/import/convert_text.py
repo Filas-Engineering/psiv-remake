@@ -951,7 +951,11 @@ def ui_words(disasm, rom=None, charset=None):
 
 # The game's own notices where the cartridge has the words: a chest's money (the chest window prints the amount
 # before loc_2AAACA's "00 meseta procured!", Found_Item being hundreds) and the inn's price and refusal.
-GAME_WORDS = {"game.found_money": "{0} meseta procured!"}
+# Discarding as the item window's Discard puts it (Win_ItemActionDiscard and Win_ItemActionCannotDiscard).
+GAME_WORDS = {"game.found_money": "{0} meseta procured!", "game.discarded": "Discarded {0} {1}.",
+	"game.refuse.discard_menu_only": "Items are discarded from the menu.", "game.refuse.discard_one": "Discard at least one.",
+	"game.refuse.discard_not_held": "You do not have that many {0}. Equipped items cannot be discarded.",
+	"game.refuse.not_discardable": "{0} cannot be discarded."}
 GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui.inn.no_money"}
 
 # Messages RunText2 writes straight into plane A, one line each, shown together: each group becomes its first message's
