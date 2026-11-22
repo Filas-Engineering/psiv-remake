@@ -32,7 +32,7 @@ def slug(text: str) -> str:
 
 
 PEOPLE = {"803C", "8040", "804C", "8038", "8068"}     # field object routines that are townspeople (the first one wanders)
-NOTICE = re.compile(r"Autosaved|^\(.*\)\.?$|\[area banner\]|joins the party|leaves the party|^You arrive|^New job|^Bought \d|^Sold \d|no way there|^DEV( +marked)?$|Developer tools|^\.\.\.$")
+NOTICE = re.compile(r"Autosaved|^\(.*\)\.?$|\[area banner\]|joins the party|leaves the party|^You arrive|^New job|^Bought \d|^Sold \d|no way there|^Enter +[a-z]+$|^DEV( +marked)?$|Developer tools|^\.\.\.$")
 
 
 def norm(text: str) -> str:
@@ -236,7 +236,7 @@ class Compare:
 				wa = [tuple(w) for w in a["windows"]]
 				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16]
 			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
-			furniture = [w for w in wb if w not in wa and (named.get(w, "").startswith(("field/toasts", "field/banner")) or (w[1] == 168 and w[3] == 40 and w not in named)
+			furniture = [w for w in wb if w not in wa and (named.get(w, "").startswith(("field/toasts", "field/banner", "field/prompt")) or (w[1] == 168 and w[3] == 40 and w not in named)
 				or (w[1] == 56 and w[3] == 24))]
 			self.notices += [f"{named.get(w, 'notice box')} {list(w)}" for w in furniture]
 			wb = [w for w in wb if w not in furniture]
