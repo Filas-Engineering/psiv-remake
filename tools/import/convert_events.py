@@ -172,7 +172,7 @@ def check_out_dir(out, force):
 	except ValueError:
 		inside = None
 	if inside is not None:
-		probe = out / "probe.ev"
+		probe = out.resolve() / "probe.ev"
 		res = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(probe)], capture_output=True)
 		if res.returncode != 0:
 			fail(f"{out} is inside the checkout and not ignored by git; converted data must never be committed")

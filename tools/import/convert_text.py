@@ -675,7 +675,7 @@ def check_out_dir(out, force):
 	except ValueError:
 		inside = None
 	if inside is not None:
-		probe = out / "probe.json"
+		probe = out.resolve() / "probe.json"
 		res = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(probe)], capture_output=True)
 		if res.returncode != 0:
 			fail(f"{out} is inside the checkout and not ignored by git; game text must never be committed")
