@@ -669,6 +669,16 @@ def main() -> int:
 		manifest["tilesets"], manifest["objects"] = build_tilesets(args, rom, dump, out, area_files, extras, report)
 	else:
 		manifest["tilesets"], manifest["objects"] = previous.get("tilesets", []), previous.get("objects", [])
+	# An object on a point stands on a chest, hook, shop, rest point, port or helm of its area's data: one whose point
+	# the data no longer has (read back from a run against other data) goes.
+	points = {}
+	for area_id, path in area_files.items():
+		area = json.loads(path.read_text())
+		points[area_id] = {p["id"] for v in area.values() if isinstance(v, list) for p in v if isinstance(p, dict) and "id" in p}
+	dropped = [o for o in manifest["objects"] if "point" in o and o["point"] not in points.get(o["area"], set())]
+	for o in dropped:
+		report["notes"].append(f"{o['area']}: object on {o['point']} left out: the area has no such point")
+	manifest["objects"] = [o for o in manifest["objects"] if o not in dropped]
 	manifest["maps"] = {"enabled": True, "cell": 16}
 	# The original draws no shadows under walls, no foam on water edges and no marks on step triggers.
 	manifest["field"] = {"wall_shadows": False, "water_foam": False, "tile_hooks": False}

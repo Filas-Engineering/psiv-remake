@@ -827,18 +827,19 @@ STYLE_WORDS = {"ui.menu.tab.combos": "COMBOS", "ui.battle.command.auto": "AUTO",
 # Shop and inn keepers (Win_ShopMessage), in the dialogue charset: $FC a new line, $FD a new box, $FF the end.
 # Each inn's first byte at loc_68112 and each shop's at loc_68136 picks the first voice or the alt one; the Naura
 # cake shop and the Bayamare gift store share a third. A key's parts are joined around the values the code
-# prints between them: the price, the store's kind word, the item name.
+# prints between them, as the sample's keeper lines number them: an inn's price `{0}`; a shop's kind word `{0}`, the
+# item `{1}` and the total `{3}` (the original sells one at a time: its price is the total).
 KEEPER_FIRST = {"ui.inn": 0x2AC0DE, "ui.inn.alt": 0x2AC1B2, "ui.shop": 0x2AC26E, "ui.shop.alt": 0x2AC49C,
 	"ui.shop.special": 0x2AC72C}
 INN_LINES = [("welcome", "{}"), ("offer", "{{0}}{}"), ("no_money", "{}"), ("rested", "{}"), ("thanks", "{}"),
 	("declined", "{}")]
-SHOP_LINES = [("welcome", "{}{{0}}"), ("welcome", "{}"), ("confirm", "{{0}}{}"), ("bought", "{}"),
+SHOP_LINES = [("welcome", "{}{{0}}"), ("welcome", "{}"), ("confirm", "{{1}}{}"), ("bought", "{}"),
 	("buy_declined", "{}"), ("anything_else", "{}"), ("bag_full", "{}"), ("no_money", "{}"), ("buy_more", "{}"),
-	("sell_what", "{}"), ("sell_offer", "{{0}}{}{{1}}"), ("sell_offer", "{}"), ("sold", "{}"),
+	("sell_what", "{}"), ("sell_offer", "{{1}}{}{{3}}"), ("sell_offer", "{}"), ("sold", "{}"),
 	("sell_declined", "{}"), ("nothing_to_sell", "{}"), ("cannot_sell", "{}"), ("goodbye", "{}")]
-SPECIAL_LINES = [("confirm", "{{0}}{}"), ("bought", "{}"), ("buy_declined", "{}"), ("anything_else", "{}"),
+SPECIAL_LINES = [("confirm", "{{1}}{}"), ("bought", "{}"), ("buy_declined", "{}"), ("anything_else", "{}"),
 	("bag_full", "{}"), ("no_money", "{}"), ("buy_more", "{}"), ("sell_what", "{}"),
-	("sell_offer", "{{0}}?\n{{1}}{}"), ("sold", "{}"), ("sell_declined", "{}"), ("nothing_to_sell", "{}"),
+	("sell_offer", "{{1}}?\n{{3}}{}"), ("sold", "{}"), ("sell_declined", "{}"), ("nothing_to_sell", "{}"),
 	("cannot_sell", "{}"), ("goodbye", "{}")]
 # The kind words the shop's welcome prints (loc_68198), then the two special shops' own welcomes.
 KEEPER_WORDS = [("ui.shop.store.weapon", 0x2AC6A0), ("ui.shop.store.armor", 0x2AC6A8), ("ui.shop.store.tool", 0x2AC6AE),
@@ -923,10 +924,14 @@ def ui_words(disasm, rom=None, charset=None):
 			words[key] = template.format(found[index].strip(" :"))
 	if "ui.inn.offer" in words:
 		words["ui.inn.cost"] = words["ui.inn.offer"]
-	# The sample's shop in steps says `thanks` after a trade and `cannot_afford` when the money is short: the keepers'
-	# words after a purchase and for too little money.
+	# The sample's shop kind word is the welcome's `{0}`: the store words the cartridge's welcome prints.
+	for kind in ("weapon", "armor", "tool"):
+		if f"ui.shop.store.{kind}" in words:
+			words[f"ui.shop_kind.{kind}"] = words[f"ui.shop.store.{kind}"]
+	# The sample's keeper moments: the confirm and thanks of a purchase and of a sale, and too little money.
 	for voice in ("ui.shop", "ui.shop.alt", "ui.shop.special"):
-		for moment, word in (("thanks", "bought"), ("cannot_afford", "no_money")):
+		for moment, word in (("confirm_buy", "confirm"), ("confirm_sell", "sell_offer"), ("thanks_buy", "bought"), ("thanks_sell", "sold"),
+				("cannot_afford", "no_money")):
 			if f"{voice}.{word}" in words:
 				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
 	return words
@@ -937,26 +942,29 @@ def ui_words(disasm, rom=None, charset=None):
 GAME_WORDS = {"game.found_money": "{0} meseta procured!"}
 GAME_KEEPER_WORDS = {"game.inn_offer": "ui.inn.offer", "game.rest_no_money": "ui.inn.no_money"}
 
-# Event_GameStart's prologue: four messages a screen, each one line that RunText2 writes straight into plane A over
-# the landscape (rows 8, 11, 14 and 17), shown together. Each screen is its first message's one four-line string, over
-# the landscape convert_assets.py draws as the picture prologue_bg, in the dialogue's boxless narration window
-# (`{narration}`); the other three messages are left empty.
-PROLOGUE = [(17, [0x3A, 0x3B, 0x3C, 0x3D]), (17, [0x3E, 0x3F, 0x40, 0x41])]
+# Messages RunText2 writes straight into plane A, one line each, shown together: each group becomes its first message's
+# one string of their lines, in the dialogue's boxless narration window, the others left empty in the key map.
+# Event_GameStart's prologue: two screens of four over the landscape (rows 8, 11, 14 and 17) that convert_assets.py
+# draws as the picture prologue_bg, each held without a button. Cutscene_Ending's last four, on the cleared planes
+# (rows 8, 11, 14 and 17 from column 3) before the staff roll, taking down the story panels still up.
+JOINED = [("prologue", "{narration}{picture:prologue_bg}", 17, [0x3A, 0x3B, 0x3C, 0x3D]),
+	("prologue", "{narration}{picture:prologue_bg}", 17, [0x3E, 0x3F, 0x40, 0x41]),
+	("ending", "{narration:nowait}{panels_clear}", 42, [0x12, 0x13, 0x14, 0x15])]
 # The landscape goes when the opening loads Piata Academy, where Event_PiataChazAlone's line is the next one shown.
 # The opening's script has no command to take a picture down, so that line starts by clearing it.
 AFTER_PROLOGUE = "dlg.t01.109.1"
 
 
-def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
-	for n, indexes in PROLOGUE:
+def join_lines(strings, keymap, deliveries, deliveries_ja, problems):
+	for name, lead, n, indexes in JOINED:
 		refs = [msg_ref(n, i) for i in indexes]
 		keys = [keymap[r]["keys"] for r in refs]
 		if any(len(k) != 1 for k in keys):
-			problems.append(f"prologue {', '.join(refs)}: not one line a message; left as they are")
+			problems.append(f"{name} {', '.join(refs)}: not one line a message; left as they are")
 			continue
 		keys = [k[0] for k in keys]
 		text = dict(strings)
-		joined = "{narration}{picture:prologue_bg}" + "{br}".join(text[k] for k in keys)
+		joined = lead + "{br}".join(text[k] for k in keys)
 		strings[:] = [(k, joined if k == keys[0] else t) for k, t in strings if k not in keys[1:]]
 		for ref in refs[1:]:
 			keymap[ref].update({"keys": [], "ops": [], "empty": True, "joined_into": refs[0]})
@@ -964,7 +972,7 @@ def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
 			recs = [r for r in table.get(n, []) if f"{r['tree']}.{r['index']}" in keys]
 			if len(recs) != len(keys):
 				continue
-			recs[0]["text"] = "{narration}{picture:prologue_bg}" + "{br}".join(r["text"] for r in recs)
+			recs[0]["text"] = lead + "{br}".join(r["text"] for r in recs)
 			recs[0]["codes"] = codes_in(recs[0]["text"])
 			table[n] = [r for r in table[n] if r not in recs[1:]]
 	strings[:] = [(k, "{pictures_clear}" + t if k == AFTER_PROLOGUE else t) for k, t in strings]
@@ -972,23 +980,6 @@ def join_prologue(strings, keymap, deliveries, deliveries_ja, problems):
 		for r in table.get(1, []):
 			if f"{r['tree']}.{r['index']}" == AFTER_PROLOGUE:
 				r["text"] = "{pictures_clear}" + r["text"]
-				r["codes"] = codes_in(r["text"])
-
-
-# Cutscene_Ending's last four messages, one line each that RunText2 writes on the cleared planes (rows 8, 11, 14 and 17
-# from column 3) before the staff roll: the narration window's, the first taking down the story panels still up.
-ENDING = {"dlg.t42.018.1": "{narration}{panels_clear}", "dlg.t42.019.1": "{narration}", "dlg.t42.020.1": "{narration}", "dlg.t42.021.1": "{narration}"}
-
-
-def mark_ending(strings, deliveries, deliveries_ja, problems):
-	missing = set(ENDING) - {k for k, _ in strings}
-	if missing:
-		problems.append(f"ending lines {', '.join(sorted(missing))}: not found; left in the box")
-	strings[:] = [(k, ENDING.get(k, "") + t) for k, t in strings]
-	for table in (deliveries, deliveries_ja):
-		for r in table.get(42, []):
-			if lead := ENDING.get(f"{r['tree']}.{r['index']}"):
-				r["text"] = lead + r["text"]
 				r["codes"] = codes_in(r["text"])
 
 
@@ -1167,8 +1158,7 @@ def main():
 				entry["talk_id"] = index
 			keymap[ref] = entry
 
-	join_prologue(strings, keymap, deliveries, deliveries_ja, problems)
-	mark_ending(strings, deliveries, deliveries_ja, problems)
+	join_lines(strings, keymap, deliveries, deliveries_ja, problems)
 	for ref, entry in keymap.items():
 		for op in entry["ops"]:
 			for t in (op.get("goto"), op.get("yes"), op.get("no")):

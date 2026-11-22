@@ -237,6 +237,8 @@ class Builder:
 				"list_repeat_ms": 0,
 				# The sound driver starts a track at once: the original cuts.
 				"music_fade_ms": 0,
+				# A lost battle's message waits 120 frames before the game goes back to the Sega screen.
+				"game_over_return_ms": round(120 * 1000 / 59.92),
 			},
 			# The field's cell is the original's 16 pixels; a shake moves it 3 (the sample's 10 at 48). The notices the
 			# code draws (the menus', shop's, travel's and Load screen's `toasts` slots) are one-row windows at the 26x5
@@ -307,9 +309,12 @@ class Builder:
 		# stack (Panel_Create draws over those up, Panel_Destroy puts back what the last one covered).
 		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by), "picture_stack": 1}
 		# The text import starts the lines the original writes without a box with `{narration}` (the prologue's screens,
-		# the ending's last lines): RunText2 (d4 = 1) writes each line whole, Event_GameStart (rev 1) a second after the
-		# landscape is up (VInt_PrepareLoop $3B: 60 frames), four lines a screen.
-		params.update({"narration_when": "tagged", "narration_lines": 4, "narration_cps": 100000, "narration_delay_ms": round(60 * 1000 / 60)})
+		# the ending's last four as one): RunText2 (d4 = 1) writes each line whole, Event_GameStart (rev 1) a second
+		# after the landscape is up (VInt_PrepareLoop $3B: 60 frames), and holds each screen 900 frames
+		# (VInt_PrepareLoop $383) without a button before it fades out. The window takes a fifth row so a four-line
+		# screen does not fill it (a full window waits for a press); the next screen starts it afresh.
+		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": round(60 * 1000 / 60),
+			"narration_wait": "auto", "narration_hold_ms": round(900 * 1000 / 59.92)})
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
@@ -386,8 +391,8 @@ class Builder:
 		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
 		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
 			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
-		# The original says nothing on arriving in an area.
-		return {"version": 1, "params": {"arrive_toast": 0}, "windows": [placename, prompt, toasts]}
+		# The original says nothing on arriving in an area, and puts the followers in line behind the leader at once.
+		return {"version": 1, "params": {"arrive_toast": 0, "followers_arrive": "behind"}, "windows": [placename, prompt, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
 		"""The shop's and travel screen's `toasts` slot, whose `x` is the margin from the screen's right edge and `y` the
@@ -1138,8 +1143,14 @@ class Builder:
 		}
 		# Left and Right walk the command icons, each round opens on COMD / MACR / RUN, the results go two lines a page, and the
 		# enemies' status icons follow the statuses table (none, as the original shows).
-		params.update({"command_axis": "row", "command_top": 1, "result_page_lines": 2, "enemy_statuses": 1})
-		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"]}
+		# The members stand only while they choose or act (loc_8684): none on the result screen, and none during the
+		# battle-in slide, which writes them after it with the panel. A lost battle's message waits 120 frames
+		# (Battle_DefeatedMsg, $78), then the game goes back without a button.
+		params.update({"command_axis": "row", "command_top": 1, "result_page_lines": 2, "enemy_statuses": 1,
+			"party_figures": "result_step || transition_playing ? 0 : 1", "game_over_confirm": 0})
+		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
+		# vehicle case), and the original has no auto command.
+		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
 		return {"version": 1, "params": params, "command_rows": command_rows, "statuses": statuses, "windows": windows}
 
 

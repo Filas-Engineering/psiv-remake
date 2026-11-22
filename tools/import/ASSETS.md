@@ -29,7 +29,7 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 | --- | --- | --- |
 | `maps` (356 areas, 335 with an above layer, 3 flag pictures) | The area's map drawn whole from the ROM | Real, cell for cell; Motavia's three story changes as `motavia@FLAG.png` |
 | `field` | | No wall shadows, foam or step-trigger marks, as the original |
-| `objects`: chests (144 on 32 sheets) | `LoadTreasureChests` | Real closed and open chest, 16x24 open chest whole |
+| `objects`: chests (144 on 32 sheets) | `LoadTreasureChests` | Real closed and open chest, 16x24 open chest whole; on every run (`--only` too) an object whose point the area data no longer has is left out |
 | `objects`: animated tiles (236 cells, 7 areas) | `TileAnimJmpTbl`, `loc_5175E` | Real: the flames of Kadary and Jut churches and Gumbious, frame for frame |
 | `characters` (33: 11 party, 22 actors) | Field sprite art and mappings | Real; walk cycle per facing |
 | `characters`, object actors (`obj.AREA.N`) | Each map object's art, routine mappings and map palette | Real (738 map objects with a picture), every facing as drawn and `facing.start` the one the map places it with; party members on the party's sheets, the 52 elevators drawn as nothing (below) |
