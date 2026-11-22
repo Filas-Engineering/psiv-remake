@@ -74,6 +74,9 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 
 ## Scripts
 
-The chapter scripts use `autobattle on aboard` around every Ice Digger and Hydrofoil drive (the `aboard` macro of
-`dezolis_kyra.txt`: `macro step aboard 0 ice_digger ability vehicle_n_spher` and `1 hydrofoil ability
-vehicle_x_burst`) and `autobattle on` after it. No `dev` command is left in them.
+The chapter scripts name the macro on every auto-battle command (`autobattle on NAME`, `autobattle random NAME`), so
+the engine keeps it every round with a per-step fallback; `set auto` (the save's own auto macro, which stops when a
+member falls or a step cannot be paid) is not used. The vehicles' `aboard` macro of `dezolis_kyra.txt` (`macro step
+aboard 0 ice_digger ability vehicle_n_spher`, `1 hydrofoil ability vehicle_x_burst`) is named around every Ice Digger
+and Hydrofoil drive, then the field's macro (or none, core's choice) again. The only `dev` commands are the balance
+scaffolds (`dev level`, each line marked `# SCAFFOLD: balance`, listed in PLAYTHROUGH.md).

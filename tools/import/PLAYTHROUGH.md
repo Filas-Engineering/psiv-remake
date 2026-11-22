@@ -9,24 +9,39 @@ cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus
 game/build/game_cli --data source-material/import/game_full --seed 9 --auto-battle --script RUN.txt --saves EMPTY_DIR
 ```
 
-`origin/main`'s own `game_cli` (f83e4d4 and later) runs every script; no developer command is left. Build `game_full` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` for these runs: with the walking townspeople, `game_cli`'s `walk X Y` takes minutes or spins (INTEGRATION.md, 66). Random battles are auto-battle (core's policy, or an auto macro where a script sets one); battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (N-Spher, X-Burst; `autobattle on aboard` around each drive). The bosses are fought with macros the scripts build in the field menu, like a player of the original: a first-round macro for buffs (Barrier, Deban, War Cry, the Psyco-Wand), then `fight` rounds. A step that cannot be paid for, has no target or would be refused takes core's automatic choice for that member. Between walks the scripts heal with items and techniques the field menu refuses on a member at full health or keeps unused; those refusals make the run's exit code 3 and are not failures. The party is saved and restored around the Elsydeon cave and the Anger Tower's top by the converted events (`party save`, `party restore`).
+`origin/main`'s own `game_cli` (f83e4d4 and later) runs every script; the only developer commands are the balance scaffolds listed below (`# SCAFFOLD: balance`). Build `game_full` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` for these runs: with the walking townspeople, `game_cli`'s `walk X Y` takes minutes or spins (INTEGRATION.md, 66). Random battles are auto-battle (core's policy, or a macro named on `autobattle on|random NAME`); battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (N-Spher, X-Burst; `autobattle on aboard` around each drive). The bosses are fought with macros the scripts build in the field menu, like a player of the original: a first-round macro for buffs (Barrier, Deban, War Cry, the Psyco-Wand), then `fight` rounds. A step that cannot be paid for, has no target or would be refused takes core's automatic choice for that member. Between walks the scripts heal with items and techniques the field menu refuses on a member at full health or keeps unused; those refusals make the run's exit code 3 and are not failures. The party is saved and restored around the Elsydeon cave and the Anger Tower's top by the converted events (`party save`, `party restore`).
 
 A chapter counts as reached when its closing `status` shows the field in the area the chapter ends in.
 
 ## Chapters
 
-| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros |
-|---|---|---|---|---|---|---|
-| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 |
-| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 |
-| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 |
-| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 |
-| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 |
-| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 |
-| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 |
-| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 |
-| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 |
-| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 |
+| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros | scaffolds |
+|---|---|---|---|---|---|---|---|
+| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 | 15 |
+| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 | 15 |
+| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 | 14 |
+| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 | 14 |
+| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 | 14 |
+| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 | 12 |
+| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 | 11 |
+| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 | 10 |
+| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 | 10 |
+| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 | 4 |
+
+## Balance scaffolds
+
+The scripts cover the converted content to the credits; battle fidelity is verified apart against the real game. Where a static script cannot play a climb as a player would (heal when hurt, keep technique points for the boss), a marked scaffold stands in: `dev level MEMBER N  # SCAFFOLD: balance`, which sets the level and rests the member (hit and technique points, skill uses, statuses, revives). The climbs before these bosses use core's choice (plain `autobattle on`), and the boss fights keep their macros; no data is changed. The levels are the best levels the scripts' own grinding reaches at that point on seeds 1 to 16 (Lashiec, the Xe-A-Thouls, the second Dark Force), two to three above it (the third Dark Force, Sa-Lews), and 70 at The Profound Darkness (60 and 65 win on 0 and 1 of the seeds that reach him, 70 on 4). They are not yet checked against a real player's levels from the emulator harness (no recorded playthrough there).
+
+| Script | Before | Lines | Levels | Without it |
+|---|---|---|---|---|
+| `kyra_df2.txt` | the Xe-A-Thouls | 5 | Chaz 35, Rika 38, Rune 33, Wren 33, Kyra 34 | with Lashiec's: 0 through `kyra_df2.txt` |
+| `kyra_df2.txt` | Lashiec | 5 | Chaz 37, Rika 40, Rune 35, Wren 35, Kyra 36 | (with the Xe-A-Thouls') |
+| `kyra_df2.txt` | the second Dark Force | 5 | Chaz 38, Rika 41, Rune 36, Wren 36, Kyra 36 | 3 through `kyra_df2.txt` |
+| `df2_df3.txt` | the third Dark Force | 4 | Chaz 50, Rika 52, Rune 47, Wren 47 | 1 through `df2_df3.txt` |
+| `df3_elsydeon.txt` | Sa-Lews | 4 | Chaz 50, Rika 54, Rune 46, Wren 46 | 1 through `df3_elsydeon.txt` |
+| `edge_ending.txt` | The Profound Darkness | 5 | Chaz 70, Rika 72, Rune 66, Wren 66, Hahn 70 | 0 staff rolls (65: 1) |
+
+28 lines. Removed: De-Vars's (no seed lost without it). `auto_policy` `expected` (a copy of the data with `rules.json` `auto_policy: "expected"`, no `auto` hints) as the non-scaffold alternative for the climbs: 16, 16, 13, 13, 12, 10, 9, 9, 9 and 3 with every scaffold, and 3 through `kyra_df2.txt` without the Xe-A-Thouls' and Lashiec's (0 with `power`); it saves technique points on the climbs but loses more seeds earlier, so the data keeps `power`. Where seeds stop with the scaffolds: The Profound Darkness (6), the Air Castle's halls (1), Le-Faw-Gans in the Courage Tower (1), the second Dark Force (1), a Biter Fly on Dezolis (1), Nurvus (1) and the Bio-plant (1); seeds 5, 7, 11 and 16 reach the staff roll.
 
 Before: the branch's converters before the rules push, on the scaffold runner (`dev vehicle_wins`, `dev party add`), seeds 1 to 16 (the older table, on an earlier build, had 16, 16, 16, 16, 16, 14, 10, 8, 8 and 5). Rules push: the converters on the rules push and `origin/main`'s `game_cli`, with the scripts tuned to the easier numbers. Retuned: the same data with the scripts played like the original asks for now (no scaffold): the battle drops sold for ceramic mail at Aiedo, rounds of battles in Ladea's first hall (Rune reaches Rever), the Dezolis spaceport's snowfield, Garuberk Tower's first hall and the island cave; towers climbed with attacks (an auto macro) so techniques and skills are left for the boss; Moon Dews, Dimates and status cures carried and used between walks; boss macros on each boss's weakness (Githu and Giwat on Gy-Laguiah, Githu and Gifoi on Zio, St. Fire and Githu on Dark Force, Nathu, Nafoi and Efess on Lashiec, Telele, Nathu and Nawat on the second Dark Force, Nathu and Nawat on the third). Where seeds stop now: Kuran's Dark Force (3, close fights), Garuberk Tower and the second Dark Force (5), Lashiec (3), the third Dark Force (2), Sa-Lews in the Courage Tower (2), the Bio-plant (1) and the Nurvus Zio (1).
 
