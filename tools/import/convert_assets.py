@@ -298,6 +298,31 @@ def ram_art(rom: bytes, map_id: int) -> dict[int, bytes]:
 	return out
 
 
+def vram_art(rom: bytes, map_id: int) -> dict[int, list[int]]:
+	"""The map's Nemesis uploads to VRAM (loc_51A3E's entries with a tile number), by tile. Its $FFFE entries go to RAM
+	(ram_art), not to VRAM tile 0, so they never cover the map's own patterns."""
+	import assets_enemies as enemies
+	import map_parse
+
+	word = lambda a: struct.unpack_from(">H", rom, a)[0]  # noqa: E731
+	pos = map_parse.map_ptr(rom, map_id) + 2
+	while word(pos) < 0x8000:
+		pos += 6
+	pos += 2
+	tiles = {}
+	while True:
+		w = word(pos)
+		if w == 0xFFFE:
+			pos += 8
+		elif w >= 0x8000:
+			break
+		else:
+			px = enemies.nem_decompress(rom[struct.unpack_from(">I", rom, pos + 2)[0] :])
+			tiles.update({w + i: list(px[i * 64 : i * 64 + 64]) for i in range(len(px) // 64)})
+			pos += 6
+	return tiles
+
+
 def tile_anim_frames(rom: bytes, map_id: int, anims: list[dict]) -> list[tuple[int, list[dict[int, list[int]]]]]:
 	"""Per tile animation of the map: (milliseconds a frame, [VRAM patch per frame]), the frames as the game copies
 	them from RAM art into VRAM (loc_45430)."""
@@ -339,7 +364,7 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 	map_vram.md_rgb555_to_rgba = lambda word, transparent_index=False: cram(word)
 	chunk_table = load_chunk_table(rom, map_id)
 	patterns = load_pattern_tiles(rom, map_id)
-	vram = map_vram.build_vram_tiles(rom, map_id)
+	vram = vram_art(rom, map_id)
 	if vram_patch:
 		vram = {**vram, **vram_patch}
 	lines = map_vram.load_map_palette(rom, map_id)
@@ -933,6 +958,7 @@ def window_palette(rom: bytes, battle: bool = False) -> list[tuple[int, int, int
 # chosen-command slot of the party panel (0, the "?") and the command window's five, then the paralyzed, asleep and
 # fallen marks and the empty slot's box.
 BATTLE_ICON_ART, BATTLE_CURSOR_ART = 0x27D860, 0x27DA70
+BATTLE_USES_MARK = 0x27D760
 BATTLE_ICON_TABLE = 0x771C
 BATTLE_ICONS = ("none", "attack", "technique", "skill", "item", "defend", "paralyzed", "asleep", "fallen", "empty")
 
@@ -1683,6 +1709,10 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	for i, t in enumerate((0x78, 0x79, 0x7A)):
 		glyphs[t] = list(tiles[t])
 		chars[t] = chr(0xE000 + i)
+	# The battle skill list's uses mark (tile $6FF, loc_27D760, which the battle loads over the window tiles' blank one):
+	# U+E003.
+	glyphs[0x7B] = list(enemies.nem_decompress(rom[BATTLE_USES_MARK:])[:64])
+	chars[0x7B] = chr(0xE003)
 	add_glyphs(glyphs, chars, EXTRA_MENU)
 	img, lines = font_sheet(glyphs, 8, 8, chars)
 	img.save(out / "fonts" / "menu.png")

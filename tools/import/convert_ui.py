@@ -33,6 +33,8 @@ TEXT = 8
 # HP and TP as the original writes them in every window (text bytes $78-$7A): the font's private-use letters
 # (convert_assets.py).
 HP_LABEL, TP_LABEL = "\ue000\ue001:", "\ue002\ue001:"
+# The battle skill list's uses mark (convert_assets.py: tile $6FF of the battle).
+USES_MARK = "\ue003"
 
 # The letters of the list captions' cartridge words (convert_text.py's UI_WORDS): ITEM, WHO?, WHOSE?, TO?, SYS.
 CAPTIONS = {"ui.menu.tab.items": 4, "ui.menu.caption.who": 4, "ui.menu.caption.whose": 6, "ui.menu.caption.to": 3, "ui.menu.caption.system": 3}
@@ -1135,7 +1137,8 @@ class Builder:
 			{"type": "text", "value": "name", "visible": shown, "x": self.n(16), "y": row_y, "size": self.size, "color": "usable ? 'text' : 'dim'",
 				"max_width": f"({right}) - {self.n(40)}", "ellipsis": False},
 			{"type": "text", "value": "cost", "visible": f"{shown} && cost > 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
-			{"type": "text", "value": "uses", "visible": f"{shown} && cost == 0 && uses >= 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
+			# A skill's uses after the uses mark (tile $6FF, the font's U+E003), one digit (loc_5102).
+			{"type": "text", "value": f"'{USES_MARK}' + uses", "visible": f"{shown} && cost == 0 && uses >= 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 		]}
 		lists = "list_kind == 'technique' || list_kind == 'skill' || list_kind == 'item' || (list_kind == 'command' && len(vehicle) > 0)"
 		ability_list = {"type": "group", "visible": lists, "x": f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
