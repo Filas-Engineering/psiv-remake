@@ -128,6 +128,12 @@ ARRIVAL_FROM = "arrival_from"
 # floor beside, as before.
 SPAWN_ON_DOOR = os.environ.get("PSIV_IMPORT_SPAWN_OFF_DOOR") != "1"
 AREA_ARRIVE_NOTICE = "arrive_notice"
+# The Telepipe and Ryuka (ProcessTownTeleportData) land on the world map beside the chosen town, with the town as the
+# map the party came from: each world's table (a name byte, $00, the town's map, x and y in 8 px units) by the world
+# map it lands on. Listed in game_areas.json for build_all.py to write as the town's `return` (R192; the area
+# format's tools/maps/mapkit has no such field yet); False keeps the landing at the town's arrival marker.
+TOWN_RETURNS = True
+TELEPORT_TABLES = {"MotaTeleportPlaces": "Motavia", "DezoTeleportPlaces": "Dezolis", "RykrosTeleportPlaces": "Rykros"}
 # On the field maps, the codes only a vehicle crosses (TileCollLandRoverPtrs, TileCollHydrofoilPtrs,
 # TileCollIceDiggerPtrs): sand ($A, all three) is soft ground; an ice block ($B) only the Ice Digger enters
 # (TileColl_IceBlock), and standing on a whole one turns its chunk to floor (MapTransTile_IceBlock): a barrier.
@@ -648,6 +654,7 @@ class Area:
 		self.name_from: set[int] = set()  # map ids FieldRoutine_PlaceName names this map on arrival from
 		self.registers_from: set[int] = set()  # map ids an arrival from registers this town (TownFlags_Set)
 		self.registered_at_start = False
+		self.town_return: dict | None = None
 		self.notice_from: list[str] | None = None  # area ids, filled once every area is known
 		self.register_from: list[str] | None = None  # flags that clear whenever the party enters an area (game.json reset "area")
 		# Objects that took an exit cell of a door: (their talk event, the door's destination and marker).
@@ -807,6 +814,9 @@ def object_managers(asm: list[str], constants: Path, flags: dict) -> dict[int, l
 				break
 			if text.strip():
 				body.append(text)
+		if not any(re.search(r"\ba0\b", t) for t in body):
+			# Some routines clear through a4 (lea (Field_Obj_Secondary).w, a4 / clr.w (a4)) and never use a0.
+			body = [re.sub(r"\ba4\b", "a0", t) for t in body]
 		cleared, tested, d0, z, a0, pc, steps = set(), [], None, None, None, 0, 0
 
 		def target(label: str) -> int | None:
@@ -1341,7 +1351,7 @@ def main() -> int:
 		taken.add(area_id)
 		areas[map_id] = Area(map_id, area_id, name, rom.walk_codes(map_id), record)
 
-	report: dict = {"skipped_maps": skipped, "dropped": [], "approximated": [], "spawn_moved_off_exit": [], "spawn_on_door": []}
+	report: dict = {"skipped_maps": skipped, "dropped": [], "approximated": [], "spawn_moved_off_exit": [], "spawn_on_door": [], "town_returns": []}
 
 	# The world maps' chunk patches, as changes by flag. A door that appears or goes (a cell turning into or
 	# out of a map-change cell on floor) cannot follow a flag: the static door stays.
@@ -1455,11 +1465,10 @@ def main() -> int:
 		a.name_from = {prev for prev, _ in pairs.get(a.map_id, [])}
 		a.registers_from = {prev for prev, byte in pairs.get(a.map_id, []) if byte < 0x80}
 	# The new game sets Town_Flags (loc_44414: $8000, the first town, Piata): those towns are on the return list from the
-	# start. The engine registers a town only on an entry, so such a town registers on any entry (no arrival_from).
+	# start (game.json start_towns, R190).
 	start_towns = new_game_towns(asm)
 	for a in areas.values():
 		if any(byte in start_towns for _, byte in pairs.get(a.map_id, [])):
-			a.registers_from = set()
 			a.registered_at_start = True
 	# The Escapipe's way out of each dungeon map (its header's Dungeon_Teleport_Index). A dungeon whose header names
 	# none keeps the index FieldRoutine_PlaceName set at its way in (the Valley Maze, the Passageway): the entrance's
@@ -1851,6 +1860,13 @@ def main() -> int:
 			dest = d["to"]
 			if dest.kind == "town" and dest.arrival is None and d["cells"]:
 				dest.arrival = marker_name(d["target"])
+	if TOWN_RETURNS:
+		for places, world in TELEPORT_TABLES.items():
+			for town, x, y in asm_table(asm, places, map_ids):
+				# The Telepipe's landing faces south (Map_Start_Facing_Dir 0) with the members on the leader.
+				if areas[town].kind == "town" and areas[town].arrival:
+					areas[town].town_return = {"area": areas[map_ids[world]].id, "at": list(feet(x // 2, y // 2)), "facing": FACINGS[0]}
+					report["town_returns"].append(f"{areas[town].id}: {areas[map_ids[world]].id} {feet(x // 2, y // 2)}")
 
 	# Objects and interaction areas, as extras.json lists them and convert_events.py numbers their events.
 	for a in areas.values():
@@ -2080,7 +2096,8 @@ def main() -> int:
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags, "reset_flags": sorted({f for a in ordered for f in a.reset_flags}),
-		"start_towns": [[a.id, a.arrival] for a in ordered if a.registered_at_start and a.arrival], "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
+		"start_towns": [[a.id, a.arrival] for a in ordered if a.registered_at_start and a.arrival],
+		"town_returns": {a.id: a.town_return for a in ordered if a.town_return}, "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
 	(meta / "game_areas.json").write_text(json.dumps(game, indent="\t") + "\n")
 	counts = {
 		"areas": len(ordered),

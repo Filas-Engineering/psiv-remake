@@ -547,6 +547,7 @@ class Names:
 		self.flags = set()
 		self.audio = set()
 		self.actors = set()
+		self.actor_flags = {}  # actor id to the require_flag and block_flag that hide it (game.json actors, R194)
 		self.vehicles = set()
 		self.vars = set()
 		self.abilities = {}
@@ -850,8 +851,6 @@ class Translator:
 			self.party_scan(sc, *PARTY_SCANS[label])
 		if label == "Event_GameStart" and NEXT_PUSH:
 			self.prologue_picture(sc)
-		if label == "Event_GameStart":
-			self.start_towns(sc)
 		if label in ENDINGS:
 			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
 			# screen: the game rolls the credits, then ends.
@@ -870,25 +869,16 @@ class Translator:
 
 	def clear_object(self, sc, area, n):
 		"""An object slot cleared: the object is gone until the map loads again. One whose talk point a flag hides for
-		good after this (block_flag, the map data manager's clear) is removed for good, since a script's turn or move of
-		it would otherwise show it again on the next entry (INTEGRATION.md, 75)."""
-		gated = any(h.get("id") == f"npc_{n}" and h.get("block_flag") for h in self.names.areas.meta_hooks.get(area, []))
-		cmd = f"remove obj.{area}.{n}" + ("" if gated else " until reload")
+		good after this (block_flag, the map data manager's clear) carries the talk point's flags as an actor too
+		(R194), since a script's turn or move of it would otherwise show it again on the next entry; without
+		ACTOR_FLAGS it is removed for good instead."""
+		hook = next((h for h in self.names.areas.meta_hooks.get(area, []) if h.get("id") == f"npc_{n}" and h.get("block_flag")), None)
+		if hook and ACTOR_FLAGS:
+			self.names.actor_flags[f"obj.{area}.{n}"] = {k: hook[k] for k in ("require_flag", "block_flag") if hook.get(k)}
+		cmd = f"remove obj.{area}.{n}" + ("" if hook and not ACTOR_FLAGS else " until reload")
 		if ("cmd", cmd) not in sc.items:
 			sc.add("cmd", cmd)
 			self.stats["objects cleared"] += 1
-
-	def start_towns(self, sc):
-		"""The new game's Town_Flags put the first town on the return list before the party enters it; the engine
-		registers a town only on an entry, so the opening visits each such town at its arrival marker behind the black
-		before its last warp (INTEGRATION.md, 73)."""
-		towns = getattr(self, "start_town_list", [])
-		end = max((k for k, it in enumerate(sc.items) if it[0] == "cmd" and it[1].startswith("warp ")), default=None)
-		if not towns or end is None:
-			return
-		# First onto the last warp's own place, so the visit comes from there and no arrival name shows for it.
-		sc.items[end:end] = [sc.items[end]] + [("cmd", f"warp {area} {marker}") for area, marker in towns]
-		self.stats["start towns visited by the opening"] += len(towns)
 
 	def prologue_picture(self, sc):
 		"""The prologue's landscape (PlaneMapToRAM, then Pal_FadeIn and a 60-frame wait before its first screen) as a
@@ -2386,16 +2376,21 @@ MUSIC_BY_FLAG = [
 # presentation.music keys of the engine (game/README.md, "game.json"); each a one-line switch.
 MUSIC_VEHICLES = "vehicles"
 MUSIC_AREAS = "areas"
-# Rules that wait for field music by vehicle: AdjustMusicIDs's Land Master while a vehicle is out (Vehicle_Index),
-# which comes before the map's own track and after the Dezolis rule.
-MUSIC_WAITING = ["music.land_master while the party rides a vehicle in a field area (AdjustMusicIDs: Vehicle_Index set)"]
+# Music rules that wait for the engine.
+MUSIC_WAITING = []
 # FieldRoutine_Battle: a battle that starts aboard a vehicle plays Cybernetic Carnival, on foot Meet Them Head-On.
 VEHICLE_BATTLE_MUSIC = "MusicID_CyberneticCarnival"
+# AdjustMusicIDs: the Land Master plays on the field while any vehicle is out (Vehicle_Index set), after the Dezolis
+# rule and before the map's own track (R193).
+VEHICLE_FIELD_MUSIC = "MusicID_LandMaster"
+# An actor a script cleared and whose talk point a flag hides for good: the flags on the game.json actor (R194).
+ACTOR_FLAGS = True
 
 
 GUILD = "Event_HuntersGuild"
 GUILD_TREES = (26, 27)  # a message index under $1F is in tree 26, else tree 27
 GUILD_NEVER = "EventFlag_GuildPlaceholder"
+GUILD_CHOICE_HEADER = True
 GUILD_PENDING = "job.listing_pending"  # the text import's GuildText_ListingPending, when it writes one  # the "withdrawn" flag of jobs that are never withdrawn
 
 
@@ -2454,9 +2449,14 @@ def guild_script(asm, const, names, messages, sc):
 		lines += [f"\tmoney give {j['fee']}"] if j["fee"] else []
 		lines += ["\treturn", "end"]
 	lines += [f"if {' and '.join(j['paid'] for j in jobs)}", f"\tcall {msg(0x12)}", "\treturn", "end",
-		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list",
-		# The list's prompt has two pages, which a choice prompt cannot hold: it is said, then the list comes up.
-		f"call {msg(0x10)}"]
+		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list"]
+	# The board's intro sits in the list's own window above the rows: the choice's header (R191), when it is one line
+	# of text; otherwise it is said before the list comes up.
+	intro = messages.ref(GUILD_TREES[0], 0x10)
+	says = [op["key"] for op in messages.msgs.get(intro, {}).get("ops", []) if op["op"] == "say"] if messages.exists(intro) else []
+	header = f" header @{says[0]}" if GUILD_CHOICE_HEADER and len(says) == 1 else ""
+	if not header:
+		lines.append(f"call {msg(0x10)}")
 
 	def options(open_jobs):
 		out = []
@@ -2471,7 +2471,7 @@ def guild_script(asm, const, names, messages, sc):
 				out += [f"\tif {j['withdrawn']}", f"\t\tcall {msg(0x19) if k == 0 else message_event(messages.ref(GUILD_TREES[1], 0x3A))}",
 					"\t\tgoto guild_list", "\tend"]
 			out += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}"]
-		return ["choice"] + out + ["option @choice.no", f"\tcall {msg(0x13)}", "end"]
+		return [f"choice{header}"] + out + ["option @choice.no", f"\tcall {msg(0x13)}", "end"]
 
 	# The flags that list jobs come in story order, so the board's rows follow the last one set.
 	stages = list(dict.fromkeys(j["listed"] for j in jobs))
@@ -2683,8 +2683,6 @@ def main():
 	tr.start_areas = {ev: next(iter(s)) for ev, s in start_areas.items() if len(s) == 1}
 	tr.start_areas["evt.game_start"] = None
 	tr.start_area_sets = dict(start_areas)
-	tr.start_town_list = (load_json(args.areas / "meta" / "game_areas.json").get("start_towns", [])
-		if (args.areas / "meta" / "game_areas.json").exists() else [])
 	tr.music_rule_areas = {area for area, e in areas.extras.items() if any(e.get("map_label") in maps for maps, *_ in MUSIC_BY_FLAG)}
 	tr.object_actors = set()
 	for area, extra in areas.extras.items():
@@ -3033,16 +3031,16 @@ def main():
 			battle_music[f"boss_{i:02d}"] = f"music.{snake(ln.args[0].removeprefix('MusicID_'))}"
 	vehicle_battles = load_json(args.areas / "meta" / "game_areas.json").get("vehicle_encounters", {}) \
 		if (args.areas / "meta" / "game_areas.json").exists() else {}
-	vehicle_music = {v: f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}" for v in sorted(names.vehicles)
-		if v in vehicle_battles}
-	names.audio |= set(battle_music.values()) | set(vehicle_music.values())
+	vehicle_music = {v: {**({"battle": f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}"} if v in vehicle_battles else {}),
+		"field": f"music.{snake(VEHICLE_FIELD_MUSIC.removeprefix('MusicID_'))}"} for v in sorted(names.vehicles)}
+	names.audio |= set(battle_music.values()) | {t for m in vehicle_music.values() for t in m.values()}
 	text_panels = set()
 	for line in (args.text / "en.strings").read_text(encoding="utf-8").splitlines():
 		text_panels |= {int(n) for n in re.findall(r"\{panel:(\d+)\}", line)}
 	# The story panels the scripts and the text show and the opening's prologue background, as the asset import names them.
 	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
 		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
-	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
+	fragment = {"events": paths, "flags": flags, "actors": actors, "actor_flags": names.actor_flags, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"pictures": pictures, "vars": {v: 0 for v in sorted(names.vars)},
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
@@ -3088,7 +3086,7 @@ def main():
 		"",
 		f"panels drawn from code with no picture yet (the text's {{panel:N}} tags name the others): {', '.join(pictures_needed) or 'none'}",
 		f"exits with the stairs sound (hooks.json exit_sounds, for an exit sound field): {stats['exits with the stairs sound']}",
-		"music rules waiting for the engine:",
+		f"music rules waiting for the engine: {len(MUSIC_WAITING) or 'none'}",
 	] + [f"  {m}" for m in MUSIC_WAITING]
 	(args.out / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
 	print("\n".join(report[:14]))

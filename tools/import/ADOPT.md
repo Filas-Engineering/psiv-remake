@@ -30,20 +30,23 @@ enemy and vehicle stats). `status_resist` is no longer written: every roll names
 | `ENGINE_NEXT["face_direction"]`, `["place"]` | `face {actor} {direction}`, `place {actor} {x} 0 {y}` | turns and placements of a known actor |
 | `BATTLE_OPENING_ENEMY_FIRST` | `opening enemy_first` | `ENEMY_FIRST_BATTLES` (event battle 26) |
 | `ENDINGS`, `END_GAME` | `Cutscene_Ending` -> `credits staff_roll`, `end game` | the last story event |
-| `MUSIC_VEHICLES`, `MUSIC_AREAS` | `vehicles`, `areas` | `presentation.music` (battle track by vehicle, area track by flag) |
+| `MUSIC_VEHICLES`, `MUSIC_AREAS` | `vehicles`, `areas` | `presentation.music` (battle and field tracks by vehicle, `VEHICLE_BATTLE_MUSIC` and `VEHICLE_FIELD_MUSIC` as `{"battle", "field"}`, R193; area track by flag) |
+| `GUILD_CHOICE_HEADER` | `True` | the guild board's intro as the list's `choice ... header` (R191); `False` says it before the list |
+| `ACTOR_FLAGS` | `True` | `game_events.json` `actor_flags`: a cleared actor whose talk point a flag hides for good gets those flags in `game.json` (R194) and a `remove ... until reload`; `False` removes it for good |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`, then `camera reset` at the event's end) and `presentation.pictures` (`PRESENTATION_PICTURES`: every `panel_N` the scripts and the text name, with `PROLOGUE_PICTURE`) |
 | `PARTY_ADD_SILENT` | `party add {member} silent` | Alys in the new game's party before its first line |
 | `PARTY_SIZE_VAR`, `TILE_TERRAIN` | `import.party_size`; codes 0, 1 `floor`, 9 `water`, $A `soft`, $B `barrier`, $C `counter` | the party's size counted for a slot test; the `tile` condition by the collision code (R147: `leader`, `music`, `area` and `tile` tests) |
 | `MAP_CONVEYORS` | the two belt run-events | left to convert_maps.py's conveyors |
 
 Follower walks (`follow_leader`) write `together` blocks with `sequence`; a cleared object slot (`loc_5B0C0`) writes
-`remove <actor> until reload` or `hide <character>`.
+`remove <actor> until reload` or `hide <character>`. The opening no longer visits the start town (`game.json` `start_towns`, R190).
 
 ## convert_maps.py
 
 | Constant | Value | Where it goes |
 | --- | --- | --- |
 | `COUNTER_TILE` | `=` | every collision $C cell in the map rows |
+| `TOWN_RETURNS`, `TELEPORT_TABLES` | `True`; the three worlds' town-place tables | `game_areas.json` `town_returns`: each town's Telepipe landing on its world map, which `build_all.py` writes as the town's `return` (R192) |
 | `HOOK_CELLS`, `HOOK_ACTOR_AT` | `cells`, `actor_at` | a talk point's other faced cells; a keeper's own cell behind its counter only with `KEEPERS_BY_ACTOR_AT` (off: keepers are homed actors with `solid` false, since any solid actor slows `game_cli`'s walks, INTEGRATION.md 66) |
 | `POINT_KEEPER`, `POINT_VOICE`, `REST_PER_MEMBER` | `keeper`, `voice`, `per_member` | shops and rest points |
 | `DUNGEON_EXIT` | `dungeon_exit` | each dungeon area's Escapipe place |
@@ -66,8 +69,10 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | --- | --- | --- |
 | `STEP_MS` | 133.5 | every area's `step_ms` |
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
+| `GAME_RULES` `followers_on_exits` | true | the member behind the leader stands on the door's own cell after a building's door (R189) |
+| `start_towns`, `return`, actor flags | from `game_areas.json` `start_towns` and `town_returns`, `game_events.json` `actor_flags` | `game.json` `start_towns` (R190), each town's `return` in the merged areas (R192), flags on those `game.json` actors (R194) |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
-| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; `bag_slots` 40 and `bag_stacking` `single` (the original's 40 slots of one item each; `item_cap` 40), `manual_slots` 3 and `autosave` false (3 files, no autosave), `exit_fires` `from_floor`, `followers_arrive` `stacked` (per-exit placement waits for the engine, INTEGRATION.md 71), `arrive_notice` `always` (the areas decide), `machine_step_heal` 1 and `machine_step_heal_fallen` `off` (`loc_5797E`: Demi and Wren regain 1 HP a step); kept from the template: `round_ms` 4000 (headless play time only), `autosave_slots` 3 (unused with autosave off), `money_cap` 999999 |
+| `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; `bag_slots` 40 and `bag_stacking` `single` (the original's 40 slots of one item each; `item_cap` 40), `manual_slots` 3 and `autosave` false (3 files, no autosave), `exit_fires` `from_floor`, `followers_arrive` `stacked` (each exit's own `followers` from the maps import, R185), `arrive_notice` `always` (the areas decide), `machine_step_heal` 1 and `machine_step_heal_fallen` `off` (`loc_5797E`: Demi and Wren regain 1 HP a step); kept from the template: `round_ms` 4000 (headless play time only), `autosave_slots` 3 (unused with autosave off), `money_cap` 999999 |
 | engine keys | every `game.*` and `ui.*` key of `game/data/text/en.json` | the merged table; the build fails when one is missing |
 | `STAFF_ROLL_MUSIC` | `music.staff_roll` | `game.json` `credits.staff_roll.music` |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on each exit's `EXIT_SOUND` (`sound`, from the events import's stairs exits) and `presentation.music.fade_ms` 0 (`MUSIC_FADE_MS`) |

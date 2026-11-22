@@ -79,6 +79,8 @@ GAME_RULES = {
 	"followers_arrive": "stacked",
 	# After a battle, a load, a return to a town or the new game the members stand on the leader's cell (R185).
 	"followers_arrive_other": "stacked",
+	# Arriving through a building's door, the member behind the leader stands on the door's own cell (R189).
+	"followers_on_exits": True,
 	# loc_5797E: Demi and Wren regain 1 HP a step; a fallen one keeps its death bit.
 	"machine_step_heal": 1,
 	"machine_step_heal_fallen": "off",
@@ -224,14 +226,24 @@ def finish(full, events_out):
 		added += len(extra)
 		dump(path, data)
 	sounds = load(events_out / "hooks.json").get("exit_sounds", {}) if NEXT_PUSH else {}
+	# The Telepipe's landing beside each town on its world map (convert_maps.py, R192).
+	returns = load(OUT / "areas" / "meta" / "game_areas.json").get("town_returns", {})
 	for path in (full / "areas").glob("*.json"):
 		data = load(path)
 		data["step_ms"] = STEP_MS
+		if path.stem in returns:
+			data["return"] = returns[path.stem]
 		for found in sounds.get(path.stem, []):
 			for e in data.get("exits", []):
 				if e["at"] == found["at"] and e["to"] == found["to"]:
 					e[EXIT_SOUND] = found["sound"]
 		dump(path, data)
+	# Actors a flag hides wherever a script left them (R194): their game.json entries carry the talk point's flags.
+	actor_flags = load(events_out / "game_events.json").get("actor_flags", {})
+	for k, a in enumerate(config["actors"]):
+		entry = {"id": a} if isinstance(a, str) else a
+		if entry["id"] in actor_flags:
+			config["actors"][k] = {**entry, **actor_flags[entry["id"]]}
 	config["tick_ms"] = TICK_MS
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)
@@ -252,6 +264,8 @@ def finish(full, events_out):
 		if flag not in flags:
 			fail(f"{flag} is not among the converted flags")
 	config["outside_experience_until"] = OUTSIDE_EXPERIENCE_UNTIL
+	# The new game's Town_Flags: those towns are on the return list before the party enters them (R190).
+	config["start_towns"] = [town for town, _ in load(OUT / "areas" / "meta" / "game_areas.json").get("start_towns", [])]
 	config["clear_flag"] = CLEAR_FLAG
 	config["core_data"] = os.path.relpath(OUT / "core", full)
 	# Track titles for the sample's sound test, from the MusicID name.

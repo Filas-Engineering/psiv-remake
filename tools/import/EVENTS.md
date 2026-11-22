@@ -155,7 +155,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | Drawing, VRAM, decompression, sprite, camera-scroll and object-update routines (`VInt_Prepare`, `NemDecomp`, `Field_*`, `FieldObj_*`, …) | Nothing (counted as `engine calls dropped`) |
 | A move or turn of an object the event cannot name, `Event_MoveCamera` to a cell computed at run time, `RefreshMap`, palette effects, object removal | `NOTE(face|move|camera|map|palette|hide)`, with the reason (a lineup or area known only at run time, an object that is no actor, a target computed at run time) |
 | `addi/subi #n, (Current_Money)` | `money give n` / `money take n` |
-| `Event_HuntersGuild` (table-driven: `HuntersGuildData` and the fees after it, found from the routine, so both disassemblies work) | Written whole from its table (the board's eight rows follow the story: a job not listed yet reads `job.listing_pending`, `GuildText_ListingPending`, once the text import writes that key; until then its title): talking reports the first job taken (its reminder, or its report, the paid flag and the fee, thousands of meseta from the fee table); the ranch job taken and not done once the Elsydeon is found is withdrawn (its flags cleared); with all eight paid, "no jobs yet"; otherwise the welcome and the list as a `choice` (the jobs' `job.*` titles, then `No` for the original's Cancel): a job paid, not listed yet or withdrawn says so and goes back to the list, else its offer, and a yes sets its accepted flag. These are the flags `journal.json`'s jobs read |
+| `Event_HuntersGuild` (table-driven: `HuntersGuildData` and the fees after it, found from the routine, so both disassemblies work) | Written whole from its table (the board's eight rows follow the story: a job not listed yet reads `job.listing_pending`, `GuildText_ListingPending`, once the text import writes that key; until then its title): talking reports the first job taken (its reminder, or its report, the paid flag and the fee, thousands of meseta from the fee table); the ranch job taken and not done once the Elsydeon is found is withdrawn (its flags cleared); with all eight paid, "no jobs yet"; otherwise the welcome and the list as a `choice` whose `header` is the board's intro (R191; the list's window holds it above the rows), with the jobs' `job.*` titles, then `No` for the original's Cancel: a job paid, not listed yet or withdrawn says so and goes back to the list, else its offer, and a yes sets its accepted flag. These are the flags `journal.json`'s jobs read |
 | `cmpi.l #n, (Current_Money)`, or money moved to a register less `#n`, then a branch | `if money >= n` (or `<`, `>`, `<=`, `==`, `!=` by the branch) |
 | `tst.b (Current_Party_Slot_N)`, then `bmi` / `bpl` (an empty slot holds $FF) | the party counted into `import.party_size` (one `if party` per character), then `if import.party_size < N` / `>= N` |
 | `moveq #CharID_X, d0` + `jsr FindCharacterSlot`, then `bmi` / `bpl` | `if not party x` / `if party x` |
@@ -165,7 +165,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `cmpi.b #MusicID_X, (Saved_Sound_Index)`, then `beq` / `bne` | `if music music.x` / `if not music music.x` (R147: the area's track after a load; a script's track is not saved) |
 | `cmpi.b #code, (Saved_Tile_Collision_Standing)`, then `beq` / `bne` | `if tile floor|water|soft|barrier|counter` by the collision code (R147) |
 | `move.b dialogue_id(a4), d0` of a map object the event names | that object's message (`Event_AlysFound`: Alys's own lines) |
-| `clr.w (a3)` / `clr.w (a4)` of a map object's slot | `remove obj.<area>.<n> until reload` (Alys's object once she joins) |
+| `clr.w (a3)` / `clr.w (a4)` of a map object's slot | `remove obj.<area>.<n> until reload` (Alys's object once she joins). When the object's talk point has a `block_flag` (the map data manager clears it for good), the actor also gets the talk point's flags in `game.json` (`game_events.json` `actor_flags`, R194), so a script's earlier turn or move of it does not show it again on the next entry: the joiners (6 actors) |
 | `jsr Event_GetCharacter` with `d0` = a character | the next move or turn acts on that member |
 | `Char_Move_Flags` bit 0 set | the members behind the leader do not trail its walk (`loc_47862` hands no destination on) |
 | `Panel_Create`, `Panel_Destroy`, `Panel_DestroyAll` | `picture show panel_<n>`, `picture hide`, `picture clear` |
@@ -195,7 +195,7 @@ The original shows some lines over cleared planes: a black screen with the dialo
 | Krup's inn | `story.zio`, until `story.after_alys_death2` | Pain |
 | Ladea Tower, the Air Castle | always | Dungeon Arrange 2 |
 
-A battle that starts aboard a vehicle plays Cybernetic Carnival (`FieldRoutine_Battle`): `presentation.music.vehicles` names it for each vehicle. Still waiting for the engine: Land Master in a field area while a vehicle is out (`AdjustMusicIDs`, INTEGRATION.md 68).
+A battle that starts aboard a vehicle plays Cybernetic Carnival (`FieldRoutine_Battle`), and the field plays Land Master while any vehicle is out (`AdjustMusicIDs` tests only `Vehicle_Index`): each vehicle's `presentation.music.vehicles` entry is `{"battle", "field"}` (R193).
 
 ## Exit sounds
 
