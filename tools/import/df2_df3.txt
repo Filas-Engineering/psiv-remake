@@ -846,8 +846,8 @@ status
 quests
 # The Aero Prism in the temple; Moon Dews, Rever, status cures and Dimates; outside, Seth turns out to be the third
 # Dark Force: Barrier, Deban, Chaz's Rayblade and Rune's Legeon first, then Chaz's Nathu every round and in turns Flare,
-# Nasar and Efess; Flare, Double Slash and Nawat; Wren's Recover (Nasar never reaches the android), Double Slash and
-# Nawat.
+# Nasar and Efess; Flare, Gisar and Nawat; Wren's Recover (Nasar never reaches the android), a Moon Dew for whoever
+# is down and Nawat.
 walk 25 13
 walk 32 27
 face north
@@ -872,11 +872,11 @@ macro option df3c policy expected
 macro step df3c 0 wren ability recover_2
 macro step df3c 1 rika item moon_dew
 macro step df3c 2 chaz ability nathu e0
-macro step df3c 3 rune ability arows
+macro step df3c 3 rune ability nawat e0
 macro create df3d
 macro option df3d policy expected
 macro step df3d 0 wren ability flare e0
-macro step df3d 1 rika ability dblslash e0
+macro step df3d 1 rika ability gisar
 macro step df3d 2 chaz ability nathu e0
 macro step df3d 3 rune ability nawat e0
 close

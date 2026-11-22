@@ -1022,19 +1022,19 @@ walk 47 69
 walk 31 31
 status
 # The Courage Tower: Sa-Lews answers attacks with Legeon: a Star Dew before his room so Rika keeps her technique points;
-# Barrier, then Nathu and Nawat every round and in turns Flare and Gisar, Flare and Rika's Defend, Wren's Recover
+# Barrier, then Chaz's Rayblade (Nathu once its uses run out) and Nawat every round and in turns Flare and Gisar, Flare and Rika's Defend, Wren's Recover
 # (Gisar never reaches the android) and Gires.
 menu
 macro create sl1
 macro option sl1 policy expected
 macro step sl1 0 wren ability barrier_2
-macro step sl1 1 chaz ability nathu e0
+macro step sl1 1 chaz ability rayblade e0
 macro step sl1 2 rune ability nawat e0
 macro step sl1 3 rika ability gisar
 macro create sl2
 macro option sl2 policy expected
 macro step sl2 0 wren ability flare e0
-macro step sl2 1 chaz ability nathu e0
+macro step sl2 1 chaz ability rayblade e0
 macro step sl2 2 rune ability nawat e0
 macro step sl2 3 rika ability gisar
 macro create sl3
@@ -1046,7 +1046,7 @@ macro step sl3 3 rika ability gires
 macro create sl4
 macro option sl4 policy expected
 macro step sl4 0 wren ability flare e0
-macro step sl4 1 chaz ability nathu e0
+macro step sl4 1 chaz ability rayblade e0
 macro step sl4 2 rune ability nawat e0
 macro step sl4 3 rika defend
 close
@@ -1102,33 +1102,33 @@ walk 31 31
 autobattle random expected
 face north
 talk
-macro sl1
+macro sl1 automatic
 round
-macro sl2
+macro sl2 automatic
 round
-macro sl4
+macro sl4 automatic
 round
-macro sl3
+macro sl3 automatic
 round
-macro sl2
+macro sl2 automatic
 round
-macro sl4
+macro sl4 automatic
 round
-macro sl3
+macro sl3 automatic
 round
-macro sl2
+macro sl2 automatic
 round
-macro sl4
+macro sl4 automatic
 round
-macro sl3
+macro sl3 automatic
 round
-macro sl2
+macro sl2 automatic
 round
-macro sl4
+macro sl4 automatic
 round
-macro sl3
+macro sl3 automatic
 round
-fight sl2
+fight sl2 automatic
 autobattle on expected
 menu
 macro delete sl1
