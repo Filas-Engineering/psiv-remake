@@ -1,10 +1,11 @@
 title: A basement battle: a skill, an item and a technique in one round, the lists they open, then MACR
 resume: battle1
 dev: on
-# the battle item list is the member's equipment, then the inventory, in the original; techniques are listed by id in the
-# original and in learned order in the remake (Hahn: GELUN RES against RES GELUN)
+# the battle item list is the member's equipment, then the inventory, in the original; techniques are listed by id in
+# the original and in learned order in the remake (Hahn: GELUN RES against RES GELUN)
 # the remake fights the original's formation with `dev battle` (a marked game) at the basement's door, not where the
-# capture's battle started; the capture's route bought a Monomate on the way (the remake is given one) and paid the inn's other price (s04_inn, s05_shop)
+# capture's battle started; the capture's route bought a Monomate on the way (the remake is given one) and paid the
+# inn's other price (s04_inn, s05_shop)
 ignore: notices mark.money mark.leader
 setup:
 	wait 30

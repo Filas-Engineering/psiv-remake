@@ -11,8 +11,18 @@
                             (default N)
     target [N]              confirm the target cursor, N steps to the right first
     round [end]             until the next COMD MACR RUN (the round played out), or with `end` until the battle is won
+    board VEHICLE           board a vehicle where the party stands: the original runs the vehicle's boarding event
+                            (Event_Index and Game_Mode_Routine, logged writes: what stepping onto it starts), the
+                            remake boards the one beside the party (given in its setup with `dev vehicle`)
+    rollwalk N              N times Left then Right, 24 frames each, every battle that starts fought with C and the
+                            original's party refilled after it (`inn`); compare.py counts the steps and battles of the
+                            stretch (the encounter rate)
     inn                     every member's HP and TP full, revived (logged writes, the way battlelog.py's inn is): an
                             `o:` step, for a remake whose `dev level` refills
+    menustats               the field menu's EQUIP and STATE windows opened and closed (finalboss.py's
+                            refresh_equipment): the original's level-up writes the base stats only, and these windows
+                            run UpdatePartyElemProps and UpdateCharModStats, which the battle stats are taken from; an
+                            `o:` step
     lateparty LEVEL NAME... the original's party slots, and each member's experience set to LEVEL's total, so the next
                             win levels them up the game's way (an `o:` step: the remake's `dev level` sets a level
                             outright)
@@ -30,6 +40,8 @@ ROOT = HERE.parents[2]
 
 GAME_MODE, FIELD_MAP, ROUTINE = 0xEF00, 0xEC28, 0xEC20
 PARTY_SLOTS, CHAR_STATS = 0xF40A, 0xF500
+EVENT_INDEX, VEHICLE_INDEX = 0xECA8, 0xF43C
+BOARDING = {"land_rover": (9, 1), "ice_digger": (0xA, 2), "hydrofoil": (0xB, 3)}     # EventPtrs entry, Vehicle_Index
 BATTLE_ROUTINE, BATTLE_ROUTINE_2, TOTAL_COMD = 0x4100, 0x4108, 0x4106
 MAIN_INDEX, BAR_INDEX = 0x41A0, 0x41A2
 FORMATION, ENEMY_STATS, EVENT_BATTLE = 0x41F0, 0x4200, 0xECFC
@@ -123,6 +135,7 @@ def o_samebattle(run, a):
 	if saved is not None:
 		run.setup(FIELD_MAP, [saved >> 8, saved & 0xFF], "formation group: Field_Map_Index put back")
 	named = name_formation(e)
+	named["step"] = next((ev["v"] for ev in reversed(e.events) if ev["k"] == "step"), None)
 	e.emit("formation", named)
 	print(f"  formation {named['encounter']} {named.get('enemies')} (matches {named['matches'][:4]})")
 	until_menu(e, {WAIT_MAIN}, 3000)
@@ -185,11 +198,11 @@ def o_round(run, a):
 		until_menu(e, {WAIT_MAIN}, 4000)
 		return
 	for _ in range(4000):
-		alive = [i for i in range(4) if e.r16(ENEMY_STATS + 0x80 * i + 0x10) and e.r16(ENEMY_STATS + 0x80 * i + 0x0E) - 1 < 0x7FFF]
-		if not alive or e.r16(GAME_MODE) != MODE_BATTLE:
+		# the result window opens with Victory!, read off the screen the way every other text is
+		if e.r16(GAME_MODE) != MODE_BATTLE or any(line.startswith("Victory") for line in e.last.get("text") or []):
 			break
 		e.run(1, "")
-	e.run(60, "")
+	e.run(20, "")
 
 
 def o_lateparty(run, a):
@@ -205,6 +218,22 @@ def o_lateparty(run, a):
 			run.setup(base + 0x0A, list(total.to_bytes(4, "big")), f"{name}: experience of level {level}, so the next win levels up")
 
 
+def o_board(run, a):
+	e = run.emu
+	event, vehicle = BOARDING[a[0]]
+	for _ in range(300):
+		if e.r16(GAME_MODE) == MODE_FIELD and e.r16(ROUTINE) == 0 and not e.r16(0xC028) and not e.r16(0xC02A):
+			break
+		e.run(1, "")
+	run.setup(EVENT_INDEX, [0, event], f"Event_Index: {a[0]}'s boarding event (EventPtrs entry {event})")
+	run.setup(ROUTINE, [0, 0x0C], "Game_Mode_Routine: FieldRoutine_Event runs it")
+	for _ in range(600):
+		if e.r16(VEHICLE_INDEX) == vehicle and e.r16(ROUTINE) == 0:
+			break
+		e.run(1, "")
+	e.run(30, "")
+
+
 def o_inn(run, a):
 	e = run.emu
 	for c in (e.r8(PARTY_SLOTS + i) for i in range(5)):
@@ -216,29 +245,88 @@ def o_inn(run, a):
 			run.setup(base + 0x12, [e.r8(base + 0x14), e.r8(base + 0x15)], f"{c} TP full (inn)")
 
 
-ORIG = {"inn": o_inn, "lateparty": o_lateparty, "samebattle": o_samebattle, "top": o_top, "bar": o_bar, "pick": o_pick, "target": o_target, "round": o_round}
+def o_rollwalk(run, a):
+	e = run.emu
+
+	def battle_due():
+		return e.r16(GAME_MODE) in (MODE_LOAD_BATTLE, MODE_BATTLE) or e.r16(ROUTINE) == 0x14
+
+	for _ in range(int(a[0])):
+		for key in "LR":
+			for _ in range(24):
+				if battle_due():
+					break
+				if e.r16(GAME_MODE) == MODE_FIELD and e.r16(0xEC98) > 0x6040:
+					press(e, "C", 16)
+					continue
+				e.run(1, key)
+			e.set_pad("")
+			if battle_due():
+				for _ in range(600):
+					if e.r16(GAME_MODE) == MODE_BATTLE:
+						break
+					e.run(1, "")
+				run.do(["fight"])
+				run.do(["settle"])
+				o_inn(run, [])
+	# a battle flagged on the last step loads a moment later
+	e.run(90, "")
+	if battle_due():
+		run.do(["fight"])
+		run.do(["settle"])
+		o_inn(run, [])
+
+
+def o_menustats(run, a):
+	rom()
+	import finalboss
+	finalboss.refresh_equipment(run)
+
+
+ORIG = {"board": o_board, "menustats": o_menustats, "rollwalk": o_rollwalk, "inn": o_inn, "lateparty": o_lateparty, "samebattle": o_samebattle, "top": o_top, "bar": o_bar, "pick": o_pick, "target": o_target, "round": o_round}
 
 
 # --- the remake -----------------------------------------------------------------------------------------------------
+def layout(build) -> tuple[bool, str]:
+	"""Whether the remake's battle opens a round on COMD MACR RUN, and the key that moves along its command row: the
+	battle screen's layout params (`command_top`, `command_axis`) in the snapshot's assets, as the sample reads them."""
+	path = build.areas.parents[2] / "assets/ui/battle_front.json"
+	params = json.loads(path.read_text()).get("params", {}) if path.exists() else {}
+	return params.get("command_top", 0) != 0, "Right" if params.get("command_axis", "column") == "row" else "Down"
+
+
+def opening(build) -> str:
+	"""What the battle menu probe shows when a round's commands open."""
+	return "[COMD]" if layout(build)[0] else "[ATTACK]"
+
+
 def r_samebattle(build, step):
-	named = next((ev["v"] for ev in (build.orig or {}).get("events", []) if ev["k"] == "formation"), None)
+	named = next((ev["v"] for ev in (build.orig or {}).get("events", []) if ev["k"] == "formation" and ev["v"].get("step") == step.index), None)
 	encounter = (named or {}).get("encounter") or "formation_000"
-	build.lines += [f"dev battle {encounter}", "waitstatehas 4000 battlemenu COMD", "wait 20"]
+	build.lines += [f"dev battle {encounter}", f"waitstatehas 4000 battlemenu {opening(build)}", "wait 20"]
 
 
 def r_top(build, step):
-	build.lines.append("waitstatehas 3000 battlemenu [COMD]")
-	for _ in range(TOP[step.words[1]]):
-		build.lines += ["press Down", "wait 12"]
-	build.lines += ["press Enter", "wait 15"]
+	top, move = layout(build)
+	if top:
+		build.lines.append("waitstatehas 3000 battlemenu [COMD]")
+		for _ in range(TOP[step.words[1]]):
+			build.lines += ["press Down", "wait 12"]
+		build.lines += ["press Enter", "wait 15"]
+	elif step.words[1] != "comd":
+		# without the top menu, MACR and RUN are entries of the first member's command row
+		build.lines.append("waitstatehas 3000 battlemenu [ATTACK]")
+		for _ in range({"run": 5, "macr": 6}[step.words[1]]):
+			build.lines += [f"press {move}", "wait 12"]
+		build.lines += ["press Enter", "wait 15"]
 
 
 def r_bar(build, step):
-	kind = step.words[1]
+	kind, (_, move) = step.words[1], layout(build)
 	# each member's command row opens on ATTACK
 	build.lines.append("waitstatehas 600 battlemenu [ATTACK]")
 	for _ in range(BAR[kind]):
-		build.lines += ["press Right", "wait 12"]
+		build.lines += [f"press {move}", "wait 12"]
 	build.lines += [f"waitstatehas 60 battlemenu [{REMAKE_BAR[kind]}]", "press Enter", "wait 15"]
 
 
@@ -257,7 +345,20 @@ def r_target(build, step):
 
 
 def r_round(build, step):
-	build.lines += ["wait 30", "waitstatehas 4000 battlephase Ended" if len(step.words) > 1 else "waitstatehas 4000 battlemenu COMD", "wait 20"]
+	build.lines += ["wait 30", "waitstatehas 4000 battlephase Ended" if len(step.words) > 1 else f"waitstatehas 4000 battlemenu {opening(build)}", "wait 20"]
 
 
-REMAKE = {"samebattle": r_samebattle, "top": r_top, "bar": r_bar, "pick": r_pick, "target": r_target, "round": r_round}
+def r_board(build, step):
+	build.lines += ["cmd board", "wait 30"]
+
+
+def r_rollwalk(build, step):
+	hold = max(1, round(24 * (1000 / 59.9228) / 16))
+	for _ in range(int(step.words[1])):
+		for key in ("Left", "Right"):
+			# a battle that started is fought through with Enter; nothing is pressed while the field has control
+			build.lines += ["pressuntil Enter Field 6000", f"hold {key} {hold}"]
+	build.lines += ["pressuntil Enter Field 6000", "wait 90", "pressuntil Enter Field 6000"]
+
+
+REMAKE = {"board": r_board, "rollwalk": r_rollwalk, "samebattle": r_samebattle, "top": r_top, "bar": r_bar, "pick": r_pick, "target": r_target, "round": r_round}

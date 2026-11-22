@@ -1,0 +1,166 @@
+title: Motavia with a level 30 party of four: a first battle that levels them up, then a late formation, a round of attacks and a round with techniques
+resume: motavia_trees
+dev: on
+# the original's party is set by logged RAM writes (Rune in slot 4, experience of level 30): the first win levels them
+# up, the field menu's EQUIP and STATE windows bring the battle stats to the new levels (as a player opening the menu
+# would) and logged writes refill them (an inn); the remake is warped here from the basement (a marked game), Rune joins
+# by his event, and `dev level` after the first battle sets and refills the levels; both fight the formations the
+# original drew (`dev battle`)
+# `dev level` leaves no experience, so no checkpoint is taken in the field after it; the original's menu windows read as
+# text pages the remake does not show (text, page.*); the original's formation group is Field_Map_Index for the frames
+# the battle loads, which reads as a visit to that map (order.areas); battle.reward pairs the first battle's window with
+# the last battle's line (both battles' rewards agree); the original walks until its second random battle, the remake
+# starts it at once (timing)
+ignore: notices order.areas battle.reward text page.box page.lines page.area timing
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 7
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 30 8
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 13 18
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 18 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	dev encounters off
+	clickcell 40 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 40 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	dev flag story.principal_confession on
+	dev warp motavia 60 128
+	wait 40
+	dev event cut.meeting_rune
+	pressuntil Enter Field 3000
+	wait 20
+end
+o: lateparty 30 alys chaz hahn rune
+samebattle
+mark first_battle
+fight
+settle
+o: menustats
+o: inn
+r: dev level alys 30
+r: dev level chaz 30
+r: dev level hahn 30
+r: dev level rune 30
+samebattle 8A
+mark late_top
+top comd
+bar attack
+target
+bar attack
+target
+bar attack
+target
+bar attack
+target
+round
+mark after_attacks
+top comd
+bar tech
+pick 0
+target
+bar attack
+target
+bar attack
+target
+bar tech
+pick 0
+target
+round end
+mark after_techs
+fight
+settle

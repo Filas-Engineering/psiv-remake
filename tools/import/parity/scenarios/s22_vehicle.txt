@@ -1,0 +1,145 @@
+title: Motavia aboard the Land Rover: a battle on foot, the walk to the vehicle, boarding, a drive north and east, then a battle aboard
+resume: motavia_trees
+dev: on
+# both walk from the capture's place to the cell beside the remake's vehicle (`dev vehicle` at a marker) after a battle
+# (the original's ten steps without a roll); the remake is warped here from the basement with random battles off (a
+# marked game); both fight the formations the original drew (`dev battle`)
+# the original boards by running the boarding event where the party stands (logged writes), which snaps the party to
+# its 32-pixel grid; the remake steps onto the vehicle's cell: the cells after boarding differ by that much
+# battle.reward pairs the first battle's window with the last battle's line (the rewards of both battles agree), and
+# battle.damage cannot name the vehicle (the original's actor 1 is counted as the first member, the remake's
+# `LAND-ROVER uses` line as an enemy); the original walks until its random battle aboard, the remake starts it at once
+# (timing)
+ignore: notices mark.stats mark.items mark.money mark.party mark.leader battle.reward battle.damage timing
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 7
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 30 8
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 13 18
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 18 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	dev encounters off
+	clickcell 40 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 40 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	dev flag story.principal_confession on
+	dev warp motavia 60 128
+	wait 40
+	dev vehicle land_rover motavia spawn_57_112
+	wait 20
+end
+o: autofight off
+samebattle
+fight
+settle
+goto 58 112
+mark before_boarding
+r: cmd face west
+board land_rover
+mark aboard
+watch drive_north 64 U
+wait 30
+mark drove_north
+watch drive_east 64 R
+wait 30
+mark drove_east
+samebattle
+mark vehicle_battle
+fight
+settle
+mark after_vehicle_battle
