@@ -52,20 +52,12 @@ def snapshot(build: Path, data: Path, assets: Path, snap: Path) -> dict:
 	if data.name != "game_full":
 		(snap / "data/game_full").unlink(missing_ok=True)
 		(snap / "data/game_full").symlink_to(data.name)
-	# The pictures and sounds are large and only read: linked. The layout (ui/) and the manifests decide what the
-	# remake's screens are, so they are copied: a run must not change with a layout written meanwhile.
+	# The assets are copied too (about a gigabyte, unchanged files are skipped the next time): a converter run by
+	# another session rewrites the asset directory in place, and a sample that starts meanwhile finds files missing.
 	pinned = snap / "assets"
 	if pinned.is_symlink():
 		pinned.unlink()
-	pinned.mkdir(exist_ok=True)
-	for child in assets.iterdir():
-		target = pinned / child.name
-		if child.name == "ui" or child.is_file():
-			if target.is_symlink():
-				target.unlink()
-			subprocess.run(["rsync", "-a", "--delete", str(child) + ("/" if child.is_dir() else ""), str(target) + ("/" if child.is_dir() else "")], check=True)
-		elif not target.exists():
-			target.symlink_to(child)
+	subprocess.run(["rsync", "-a", "--delete", f"{assets}/", f"{pinned}/"], check=True)
 	dll = bin_dir / "Psiv.Sample.dll"
 	return {"path": str(bin_dir), "built": time.strftime("%Y-%m-%d %H:%M", time.localtime(dll.stat().st_mtime)), "head": git_head(build),
 		"data": str(data), "data_written": time.strftime("%Y-%m-%d %H:%M", time.localtime((data / "game.json").stat().st_mtime))}
@@ -93,6 +85,7 @@ def main():
 	ap.add_argument("--window", action="store_true", help="also play each scenario in a window, for the screenshot checks (real time)")
 	ap.add_argument("--jobs", type=int, default=4)
 	ap.add_argument("--accept", action="store_true", help="write this run as the label's baseline")
+	ap.add_argument("--accept-results", help="write a saved results.json of a complete run as the baseline of its line (LABEL, +window, +classic as given) and stop")
 	ap.add_argument("--keep-snapshot", action="store_true", help="play the label's snapshot as it is")
 	ap.add_argument("--classic", action="store_true", help="scripted keys through the sample's classic field input (its own baseline line)")
 	ap.add_argument("--compare-only", action="store_true", help="play nothing: compare the label's last runs again (after a change to the checks)")
@@ -101,6 +94,20 @@ def main():
 	label = args.label or (build.name if build != ROOT else "import")
 	line = label + ("+window" if args.window else "") + ("+classic" if args.classic else "")       # checkpoints read pixels with screenshots and probes without: two baselines
 	base = out / "builds" / label
+	if args.accept_results:
+		# a run whose results were kept aside (the headless run, before a window run played over its folders)
+		kept = json.loads(Path(args.accept_results).read_text())
+		bad = sorted(n for n, sc in kept["scenarios"].items() if sc["status"] != "played" or sc.get("crash") or not sc.get("reached_end"))
+		if bad or kept["label"] != label:
+			raise SystemExit(f"not accepted: {'label ' + kept['label'] if kept['label'] != label else 'did not play to the end: ' + ', '.join(bad)}")
+		path = Path(args.baseline) if args.baseline else out / "baseline.json"
+		store = json.loads(path.read_text()) if path.exists() else {"labels": {}}
+		store["labels"][line] = {"accepted": kept["generated"], "build": kept["build"],
+			"passing": sorted(i for i, c in kept["checks"].items() if c["status"] == "pass"),
+			"failing": {i: {k: c[k] for k in ("check", "owner", "severity", "title")} for i, c in kept["checks"].items() if c["status"] == "fail"}}
+		path.write_text(json.dumps(store, indent="\t"))
+		print(f"gate: baseline of {line} written from {args.accept_results}: {len(store['labels'][line]['passing'])} pass, {len(store['labels'][line]['failing'])} fail")
+		return
 	if args.keep_snapshot and (base / "snap/build.json").exists():
 		info = json.loads((base / "snap/build.json").read_text())
 	else:
