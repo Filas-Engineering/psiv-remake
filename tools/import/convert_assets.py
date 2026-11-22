@@ -637,6 +637,7 @@ def main() -> int:
 	ap.add_argument("--data", type=Path, default=REPO / "source-material/import/game_full", help="the game data the assets are for")
 	ap.add_argument("--areas", type=Path, default=REPO / "source-material/import/areas", help="convert_maps.py's output (meta/extras.json)")
 	ap.add_argument("--ui", type=Path, default=REPO / "source-material/import/ui", help="extract_ui.py's output (original-ui.json)")
+	ap.add_argument("--events", type=Path, default=REPO / "source-material/import/events", help="convert_events.py's output (hooks.json)")
 	ap.add_argument("-o", type=Path, default=REPO / "source-material/import/assets")
 	ap.add_argument("--jobs", type=int, default=max(1, multiprocessing.cpu_count() - 1))
 	ap.add_argument("--only", default="", help="comma list of sections to rebuild (maps, backdrops, figures, people, ui, pictures); the rest is read back from the existing assets.json")
@@ -707,9 +708,10 @@ def main() -> int:
 			if key in previous:
 				manifest[key] = previous[key]
 
-	# ---- the story panels, as pictures the dialogue's {panel:N} shows (convert_ui.py writes the tag's value map)
+	# ---- the story panels, as pictures the dialogue's {panel:N} and the scripts show (convert_ui.py writes the tag's
+	# value map), and the prologue's background
 	if want("pictures"):
-		manifest["pictures"], values = pictures_section(rom, out, args.data, report)
+		manifest["pictures"], values = pictures_section(rom, args.disasm, out, args.data, args.events, report)
 		(out / "pictures" / "panel_values.json").write_text(json.dumps(values, indent="\t") + "\n")
 	else:
 		manifest["pictures"] = previous.get("pictures", {})
@@ -1020,9 +1022,10 @@ def title_art(rom: bytes, disasm: Path, labels: dict[str, str], out: Path) -> di
 	no traveler or creature: both are clear."""
 	import assets_enemies as enemies
 
-	# The PS title's binclude sits under an `if revision` block (asm_tables reads one-line labels): the USA files.
-	labels = {**labels, "ArtNem_TitlePSTitle": "graphics/title/Phantasy Star Title Nemesis.bin",
-		"MapEni_TitlePSTitle": "plane mappings/title/Phantasy Star Title Enigma.bin"}
+	# In the pristine disassembly the PS title's binclude sits under an `if revision` block (asm_tables reads one-line
+	# labels): the USA files. The retranslation's has it on one line.
+	labels = {"ArtNem_TitlePSTitle": "graphics/title/Phantasy Star Title Nemesis.bin",
+		"MapEni_TitlePSTitle": "plane mappings/title/Phantasy Star Title Enigma.bin", **labels}
 	pal_data, _ = label_bytes(rom, disasm, labels, "Pal_TitleScreen")
 	lines = [[cram(struct.unpack_from(">H", pal_data, 2 * (16 * k + i))[0]) for i in range(16)] for k in range(4)]
 	logo = Image(232, 136)
@@ -1145,7 +1148,7 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 			"frame": [frames[0].w, frames[0].h], "idle": run("idle", 400), "animations": anims}
 		figures.append(entry)
 		# The side layout has no original art (the original shows the party only from behind): the same frames.
-		figures.append({**entry, "view": "side"})
+		figures.append({**entry, "view": "side", "animations": dict(anims)})
 
 	vehicles = []
 	overlays = []
@@ -1424,24 +1427,52 @@ def strings_in_order(path: Path) -> list[tuple[str, str]]:
 	return [(k, v) for k, v in out]
 
 
-def pictures_section(rom: bytes, out: Path, data: Path, report: dict) -> tuple[dict, dict]:
-	"""The story panels the text shows (`{panel:N}`), each as a 320x224 picture with what the original's screen shows
-	of the panels up when it comes (TextAction_LoadPanel: Panel_Create draws its layers into planes A and B at its cell,
-	over the panels already up; `{panel_hide}` puts back what the last one covered, `{panel_clear}` and the end of the
-	message every one), clear where the field shows. VRAM tiles and palette lines carry over from one panel to the next
-	in the text's order, as the art loads in the game. Returns the pictures and the `{panel:N}` value map."""
+def pictures_section(rom: bytes, disasm: Path, out: Path, data: Path, events: Path, report: dict) -> tuple[dict, dict]:
+	"""The story panels, each a 320x224 picture of its own cells, clear elsewhere, and the opening's prologue
+	background. Panel_Create loads a panel's Nemesis art at its VRAM tile, copies each layer's 16 colors into its
+	base word's palette line and draws its Enigma maps at its screen cell, layer 1 into plane A over layer 2 into
+	plane B; Panel_Destroy puts back what the last one covered. A stack of these pictures, each shown on top of the
+	ones up, makes the screen the original's planes make. The panels come in the text's order (`{panel:N}`), then the
+	ones only code draws (convert_events.py's `pictures_needed`), VRAM tiles and palette lines carrying over as the
+	art loads in the game. Returns the pictures and the `{panel:N}` value map."""
 	import assets_enemies as enemies
 
 	entry = panel_table(rom)
 	vram: dict[int, bytes] = {}
 	lines = [[(0, 0, 0, 0)] * 16 for _ in range(4)]
+	words: list[int] = []
+	for _, text in strings_in_order(data / "text" / "en.strings"):
+		words += [int(n) for n in re.findall(r"\{panel:(\d+)\}", text)]
+	hooks = events / "hooks.json"
+	needed = json.loads(hooks.read_text()).get("pictures_needed", []) if hooks.exists() else []
+	if not hooks.exists():
+		report["missing"].append(f"panels only code draws: no {hooks} (convert_events.py)")
+	words += sorted(int(name.split("_")[1]) for name in needed)
 	pictures: dict[str, str] = {}
-	values: dict[str, str] = {}
-	conflicts = 0
-
-	def render(planes: list[dict]) -> Image:
+	for word in words:
+		name = f"panel_{word}"
+		if name in pictures:
+			continue
+		e = entry(word)
+		if e["dest"] != 0xFFFF:
+			try:
+				raw = enemies.nem_decompress(rom[e["art"] :])
+			except ValueError as err:
+				report["missing"].append(f"panel {word}: {err}")
+				continue
+			for i in range(len(raw) // 64):
+				vram[e["dest"] + i] = raw[i * 64 : i * 64 + 64]
+		planes = []
+		for layer in e["layers"]:
+			plane: dict = {}
+			if layer:
+				tile, pal, pattern = layer
+				lines[(tile >> 13) & 3] = [cram(struct.unpack_from(">H", rom, pal + 2 * i)[0]) for i in range(16)]
+				for i, wd in enumerate(enemies.eni_decompress(rom, pattern, tile)[: e["w"] * e["h"]]):
+					plane[(e["x"] + i % e["w"], e["y"] + i // e["w"])] = wd
+			planes.append(plane)
 		img = Image(*SCREEN)
-		for plane in planes:
+		for plane in reversed(planes):
 			for (cx, cy), wd in plane.items():
 				tile = vram.get(wd & 0x7FF)
 				if tile is None or not (0 <= cx < 40 and 0 <= cy < 28):
@@ -1454,51 +1485,45 @@ def pictures_section(rom: bytes, out: Path, data: Path, report: dict) -> tuple[d
 						if c:
 							o = ((cy * 8 + y) * SCREEN[0] + cx * 8 + x) * 4
 							img.px[o : o + 4] = bytes(pal[c])
-		return img
-
-	message = None
-	plane_a: dict = {}
-	plane_b: dict = {}
-	backups: list[tuple[dict, dict]] = []
-	for key, text in strings_in_order(data / "text" / "en.strings"):
-		if message != key.rsplit(".", 1)[0]:
-			message = key.rsplit(".", 1)[0]
-			plane_a, plane_b, backups = {}, {}, []
-		for tag in re.findall(r"\{(panel(?:_hide|_clear)?)(?::(\d+))?\}", text):
-			if tag[0] == "panel_clear":
-				plane_a, plane_b, backups = {}, {}, []
-				continue
-			if tag[0] == "panel_hide":
-				if backups:
-					plane_a, plane_b = backups.pop()
-				continue
-			word = int(tag[1])
-			e = entry(word)
-			if e["dest"] != 0xFFFF:
-				try:
-					raw = enemies.nem_decompress(rom[e["art"] :])
-				except ValueError as err:
-					report["missing"].append(f"panel {word}: {err}")
-					continue
-				for i in range(len(raw) // 64):
-					vram[e["dest"] + i] = raw[i * 64 : i * 64 + 64]
-			backups.append((dict(plane_a), dict(plane_b)))
-			for layer, plane in zip(e["layers"], (plane_a, plane_b)):
-				if not layer:
-					continue
-				tile, pal, pattern = layer
-				lines[(tile >> 13) & 3] = [cram(struct.unpack_from(">H", rom, pal + 2 * i)[0]) for i in range(16)]
-				for i, wd in enumerate(enemies.eni_decompress(rom, pattern, tile)[: e["w"] * e["h"]]):
-					plane[(e["x"] + i % e["w"], e["y"] + i // e["w"])] = wd
-			if str(word) in values:
-				conflicts += 1
-				continue
-			name = f"panel_{word}"
-			render([plane_b, plane_a]).save(out / "pictures" / f"{name}.png")
-			pictures[name] = f"pictures/{name}.png"
-			values[str(word)] = name
-	report["notes"].append(f"{len(pictures)} story panels as pictures ({conflicts} shown again over other panels: their first look stands)")
+		img.save(out / "pictures" / f"{name}.png")
+		pictures[name] = f"pictures/{name}.png"
+	values = {name.split("_")[1]: name for name in pictures}
+	code = sum(1 for name in needed if name in pictures)
+	report["notes"].append(f"{len(pictures)} story panels as pictures ({code} only code draws)")
+	pictures["prologue_bg"] = prologue_picture(rom, disasm, out)
 	return pictures, values
+
+
+def prologue_picture(rom: bytes, disasm: Path, out: Path) -> str:
+	"""The opening's prologue screen as Event_GameStart leaves it under the narration (loc_73C3C on): planes cleared,
+	Pal_TitleScrollingText in all four lines, ArtNem_GameStartMotaBG at tile $10 and MapEni_GameStartMotaBG (base
+	word $2010) into plane B at row 5, 40x16 cells; the rest of the screen is the backdrop, line 0's first color."""
+	import assets_enemies as enemies
+
+	labels = asm_tables(disasm)[0]
+	pal_data, _ = label_bytes(rom, disasm, labels, "Pal_TitleScrollingText")
+	lines = [[cram(struct.unpack_from(">H", pal_data, 2 * (16 * k + i))[0]) for i in range(16)] for k in range(4)]
+	art, _ = label_bytes(rom, disasm, labels, "ArtNem_GameStartMotaBG")
+	raw = enemies.nem_decompress(art)
+	tiles = [raw[i : i + 64] for i in range(0, len(raw) - 63, 64)]
+	words = enemies.eni_decompress((disasm / labels["MapEni_GameStartMotaBG"]).read_bytes(), 0, 0x2010)
+	img = Image(*SCREEN)
+	img.px[:] = bytes(lines[0][0]) * (SCREEN[0] * SCREEN[1])
+	for i, wd in enumerate(words[: 40 * 16]):
+		t = (wd & 0x7FF) - 0x10
+		if not 0 <= t < len(tiles):
+			continue
+		pal = lines[(wd >> 13) & 3]
+		hf, vf = wd & 0x800, wd & 0x1000
+		ox, oy = (i % 40) * 8, (5 + i // 40) * 8
+		for y in range(8):
+			for x in range(8):
+				c = tiles[t][(7 - y if vf else y) * 8 + (7 - x if hf else x)]
+				if c:
+					o = ((oy + y) * SCREEN[0] + ox + x) * 4
+					img.px[o : o + 4] = bytes(pal[c])
+	img.save(out / "pictures" / "prologue_bg.png")
+	return "pictures/prologue_bg.png"
 
 
 # Characters the remake's text uses that the original's menu font never shows, drawn in its style (two-pixel strokes,
