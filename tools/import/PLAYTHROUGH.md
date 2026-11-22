@@ -15,18 +15,20 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 ## Chapters
 
-| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros | scaffolds |
-|---|---|---|---|---|---|---|---|
-| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 | 15 |
-| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 | 15 |
-| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 | 14 |
-| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 | 14 |
-| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 | 14 |
-| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 | 12 |
-| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 | 11 |
-| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 | 10 |
-| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 | 10 |
-| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 | 4 |
+| Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros | scaffolds | scaffolds, rules 15 |
+|---|---|---|---|---|---|---|---|---|
+| `opening.txt` | New game to Rika at the Bio-plant | 16 | 15 | 15 | 15 | 15 | 15 | 15 |
+| `zio_fort.txt` | Zema to the Land Rover at Ladea Tower | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
+| `ladea_nurvus.txt` | Ladea Tower (Gy-Laguiah), Alys's death, Nurvus and its Zio | 12 | 3 | 14 | 15 | 14 | 14 | 11 |
+| `zelan_dezolis.txt` | Zelan to Kuran's Dark Force | 10 | 1 | 11 | 14 | 14 | 14 | 10 |
+| `dezolis_kyra.txt` | Reshel to Kyra | 10 | 1 | 11 | 14 | 14 | 14 | 10 |
+| `kyra_df2.txt` | The Esper Mansion to the second Dark Force | 6 | 0 | 4 | 3 | 1 | 12 | 9 |
+| `df2_df3.txt` | The Gumbious crater to the third Dark Force | 2 | 0 | 2 | 0 | 0 | 11 | 8 |
+| `df3_elsydeon.txt` | Meese, Rykros, the towers, the Elsydeon | 0 | 0 | 0 | 0 | 0 | 10 | 6 |
+| `reunion_anger.txt` | The reunion and the Anger Tower | 0 | 0 | 0 | 0 | 0 | 10 | 6 |
+| `edge_ending.txt` | Rykros, The Edge, The Profound Darkness, the staff roll | 0 | 0 | 0 | 0 | 0 | 4 | 2 |
+
+Scaffolds, rules 15: the same scripts after `origin/main` 92d233f (rules version 15: enemy attack stat, skill uses by level, revive options) and the rules 15 battle data (6e68c4a), the still-townspeople build of that tree. More seeds stop early: the Nurvus Zio (2), Nurvus's Balduel and Blauzen (2), Kuran's Dark Force (1); then the Air Castle (1), the third Dark Force (1), Le-Faw-Gans in the Courage Tower (2) and The Profound Darkness (4); seeds 5 and 11 reach the staff roll. The scaffold levels below were set on the rules 14 data and are not yet retuned.
 
 ## Balance scaffolds
 
