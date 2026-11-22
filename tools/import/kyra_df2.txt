@@ -14,9 +14,18 @@
 # Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice with the `expected` policy, which every
 # `autobattle` call and macro of the scripts names, so N-Spher and X-Burst go where they pay.
 # The Ice Digger to the Esper Mansion; the guards let Kyra and Rune pass.
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
 item ice_digger
+walk 170 74
+disembark
+walk 211 70
+menu
+item ice_digger
+walk 224 57
+disembark
 walk 230 54
 autobattle on expected
 status
@@ -61,7 +70,6 @@ walk 35 32
 face north
 talk
 buy escapipe 2
-buy telepipe 5
 buy dimate 5
 buy dimate 5
 buy dimate 5
@@ -71,9 +79,18 @@ buy dimate 5
 leave
 walk 35 40
 walk 28 50
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
 item ice_digger
+walk 170 74
+disembark
+walk 166 85
+menu
+item ice_digger
+walk 155 88
+disembark
 walk 127 69
 autobattle on expected
 walk 31 31
@@ -1737,7 +1754,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 40 75
 walk 36 28
@@ -1756,7 +1776,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 77 54
 walk 31 40
@@ -1785,7 +1808,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 # Before the Xe-A-Thouls' room: Rever and Dimates on whoever the floors left down or hurt, then macros.
 menu
@@ -1822,7 +1848,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 status
 dev rest  # SCAFFOLD: balance
@@ -1885,7 +1914,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 63 77
 menu
@@ -1909,7 +1941,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 32 26
 menu
@@ -1933,7 +1968,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 31 31
 menu
@@ -1957,7 +1995,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 42 37
 menu
@@ -1981,7 +2022,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 43 27
 menu
@@ -2005,7 +2049,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 45 17
 menu
@@ -2029,7 +2076,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 42 37
 menu
@@ -2053,7 +2103,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 21 35
 menu
@@ -2077,7 +2130,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 20 16
 menu
@@ -2101,7 +2157,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 21 29
 menu
@@ -2125,7 +2184,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 20 39
 menu
@@ -2149,7 +2211,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 18 11
 menu
@@ -2173,7 +2238,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 31 25
 menu
@@ -2197,7 +2265,10 @@ item monomate rune
 item monomate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 # The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
 # Gisar and Kyra's Medice.
@@ -2489,7 +2560,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 62 46
 face north
@@ -2510,7 +2584,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 46 40
 face north
@@ -2531,7 +2608,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 22 54
 face north
@@ -2552,7 +2632,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 26 46
 face north
@@ -2573,7 +2656,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 70 36
 face north
@@ -2597,7 +2683,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 62 26
 face north
@@ -2618,7 +2707,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 70 48
 face north
@@ -2639,7 +2731,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 walk 52 16
 face north
@@ -2682,7 +2777,10 @@ item dimate rune
 item dimate kyra
 tech wren recover_2 wren
 tech rika gisar
-tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
 close
 menu
 macro create df2a

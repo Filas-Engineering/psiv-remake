@@ -20,9 +20,13 @@ talk
 travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 41 40
+menu
 item ice_digger
+walk 46 31
+disembark
 walk 126 44
 autobattle on expected
 status
@@ -30,9 +34,18 @@ status
 # and Trimates; a night at the inn. Then the Ice Digger to the Climate Center.
 walk 30 49
 walk 30 50
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
 item ice_digger
+walk 170 74
+disembark
+walk 166 85
+menu
+item ice_digger
+walk 155 88
+disembark
 walk 121 74
 autobattle on expected
 walk 70 35
@@ -82,9 +95,23 @@ macro step gyc2 4 chaz ability githu e0
 close
 walk 31 42
 walk 15 44
-menu
 autobattle random expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 155 88
+menu
 item ice_digger
+walk 166 85
+disembark
+walk 170 74
+menu
+item ice_digger
+walk 161 49
+disembark
+walk 99 28
+menu
+item ice_digger
+walk 106 13
+disembark
 walk 126 14
 macro gyc
 round
@@ -108,9 +135,23 @@ rest
 close
 walk 31 42
 walk 15 44
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 155 88
+menu
 item ice_digger
+walk 166 85
+disembark
+walk 170 74
+menu
+item ice_digger
+walk 161 49
+disembark
+walk 99 28
+menu
+item ice_digger
+walk 106 13
+disembark
 walk 126 14
 autobattle on expected
 walk 46 50
@@ -158,9 +199,13 @@ face north
 talk
 walk 47 49
 walk 46 74
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 106 13
+menu
 item ice_digger
+walk 99 28
+disembark
 walk 146 52
 autobattle on expected
 walk 44 41

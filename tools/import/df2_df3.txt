@@ -21,9 +21,18 @@ rest
 close
 walk 31 40
 walk 28 50
-menu
 autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
 item ice_digger
+walk 170 74
+disembark
+walk 166 85
+menu
+item ice_digger
+walk 155 88
+disembark
 walk 127 69
 autobattle on expected
 walk 30 23
@@ -861,9 +870,9 @@ macro step df3b 3 rune ability efess
 macro create df3c
 macro option df3c policy expected
 macro step df3c 0 wren ability recover_2
-macro step df3c 1 rika ability dblslash e0
+macro step df3c 1 rika item moon_dew
 macro step df3c 2 chaz ability nathu e0
-macro step df3c 3 rune ability nawat e0
+macro step df3c 3 rune ability arows
 macro create df3d
 macro option df3d policy expected
 macro step df3d 0 wren ability flare e0
@@ -899,33 +908,33 @@ autobattle on expected
 dev rest  # SCAFFOLD: balance
 autobattle random expected
 walk 31 34
-macro df3a
+macro df3a automatic
 round
-macro df3b
+macro df3b automatic
 round
-macro df3d
+macro df3d automatic
 round
-macro df3c
+macro df3c automatic
 round
-macro df3b
+macro df3b automatic
 round
-macro df3d
+macro df3d automatic
 round
-macro df3c
+macro df3c automatic
 round
-macro df3b
+macro df3b automatic
 round
-macro df3d
+macro df3d automatic
 round
-macro df3c
+macro df3c automatic
 round
-macro df3b
+macro df3b automatic
 round
-macro df3d
+macro df3d automatic
 round
-macro df3c
+macro df3c automatic
 round
-fight df3b
+fight df3b automatic
 autobattle on expected
 menu
 macro delete df3a
