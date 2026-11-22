@@ -850,6 +850,8 @@ class Translator:
 			self.party_scan(sc, *PARTY_SCANS[label])
 		if label == "Event_GameStart" and NEXT_PUSH:
 			self.prologue_picture(sc)
+		if label == "Event_GameStart":
+			self.start_towns(sc)
 		if label in ENDINGS:
 			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
 			# screen: the game rolls the credits, then ends.
@@ -865,6 +867,18 @@ class Translator:
 		if name.startswith("run."):
 			later_index_wins(sc)
 		return sc
+
+	def start_towns(self, sc):
+		"""The new game's Town_Flags put the first town on the return list before the party enters it; the engine
+		registers a town only on an entry, so the opening visits each such town at its arrival marker behind the black
+		before its last warp (INTEGRATION.md, 73)."""
+		towns = getattr(self, "start_town_list", [])
+		end = max((k for k, it in enumerate(sc.items) if it[0] == "cmd" and it[1].startswith("warp ")), default=None)
+		if not towns or end is None:
+			return
+		# First onto the last warp's own place, so the visit comes from there and no arrival name shows for it.
+		sc.items[end:end] = [sc.items[end]] + [("cmd", f"warp {area} {marker}") for area, marker in towns]
+		self.stats["start towns visited by the opening"] += len(towns)
 
 	def prologue_picture(self, sc):
 		"""The prologue's landscape (PlaneMapToRAM, then Pal_FadeIn and a 60-frame wait before its first screen) as a
@@ -2652,6 +2666,8 @@ def main():
 	tr.start_areas = {ev: next(iter(s)) for ev, s in start_areas.items() if len(s) == 1}
 	tr.start_areas["evt.game_start"] = None
 	tr.start_area_sets = dict(start_areas)
+	tr.start_town_list = (load_json(args.areas / "meta" / "game_areas.json").get("start_towns", [])
+		if (args.areas / "meta" / "game_areas.json").exists() else [])
 	tr.music_rule_areas = {area for area, e in areas.extras.items() if any(e.get("map_label") in maps for maps, *_ in MUSIC_BY_FLAG)}
 	tr.object_actors = set()
 	for area, extra in areas.extras.items():

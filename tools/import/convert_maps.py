@@ -2079,7 +2079,8 @@ def main() -> int:
 		{c[k] for a in ordered for c in a.conveyors for k in ("require_flag", "block_flag") if k in c} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
-		"events": [EVENTS_FILE], "flags": used_flags, "reset_flags": sorted({f for a in ordered for f in a.reset_flags}), "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
+		"events": [EVENTS_FILE], "flags": used_flags, "reset_flags": sorted({f for a in ordered for f in a.reset_flags}),
+		"start_towns": [[a.id, a.arrival] for a in ordered if a.registered_at_start and a.arrival], "vehicle_encounters": {v: table(g) for v, g in VEHICLE_GROUPS.items()}}
 	(meta / "game_areas.json").write_text(json.dumps(game, indent="\t") + "\n")
 	counts = {
 		"areas": len(ordered),
