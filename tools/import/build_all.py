@@ -64,7 +64,7 @@ GAME_RULES = {
 STAFF_ROLL_MUSIC = "music.staff_roll"
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them:
 # an exit's cue on leaving (the events import's stairs exits) and hard music cuts (the original cuts).
-NEXT_PUSH = False
+NEXT_PUSH = True
 EXIT_SOUND = "sound"
 MUSIC_FADE_MS = ("fade_ms", 0)
 # presentation: a new profile starts at the original's flashing.

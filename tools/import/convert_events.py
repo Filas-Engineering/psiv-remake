@@ -109,7 +109,7 @@ PRESENTATION = {
 # Script commands the engine has announced but not shipped. Each is None until it lands; then the value is the
 # command's template and the converter emits it in place of the NOTE it writes today.
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them.
-NEXT_PUSH = False
+NEXT_PUSH = True
 PRESENTATION_PICTURES = "pictures"
 PROLOGUE_PICTURE = "prologue_bg"
 NEXT_PUSH_COMMANDS = {
@@ -128,6 +128,7 @@ PARTY_SAVE = "party save"
 PARTY_RESTORE = "party restore"
 PARTY_ORDER = "party order {members}"
 PARTY_REMOVE_SILENT = "party remove {member} silent"
+PARTY_ADD_SILENT = "party add {member} silent"
 # Whether the front end draws the dialogue box above a script fade (the sample does from b1a43fb): a scene the
 # original shows over cleared planes is then `fade out 0` held over its lines. False is for a front end that
 # draws the box under the fade: such a scene is a warp to BLANK_AREA when the handler warps before it returns,
@@ -780,6 +781,12 @@ class Translator:
 			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {},
 			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
 			"area": self.start_areas.get(name)}
+		if label == "Event_GameStart":
+			# Title_StartOption stops the title's music and the new game (loc_44414) has Chaz and Alys in the party
+			# before the first line; the start lineup is Chaz alone, so Alys joins here at her join level.
+			sc.add("cmd", "music stop")
+			sc.add("cmd", PARTY_ADD_SILENT.format(member="alys"))
+			st["added"].add("alys")
 
 		def anon(i, ref):
 			step = 1 if ref[0] == "+" else -1
@@ -836,6 +843,12 @@ class Translator:
 			# screen: the game rolls the credits, then ends.
 			sc.add("cmd", f"credits {ENDINGS[label]}")
 			sc.add("cmd", END_GAME)
+		if any(it[0] == "cmd" and it[1].startswith("camera to ") for it in sc.items):
+			# The original's field camera follows the leader again once the event hands control back.
+			for k in reversed(range(len(sc.items))):
+				if sc.items[k] == ("return",):
+					sc.items.insert(k, ("cmd", "camera reset"))
+			sc.add("cmd", "camera reset")
 		self.scripts[name] = sc
 		if name.startswith("run."):
 			later_index_wins(sc)
@@ -861,7 +874,7 @@ class Translator:
 				if addr >= FIELD_OBJECTS and (addr - FIELD_OBJECTS) % OBJECT_SIZE == 0:
 					return ("obj", (addr - FIELD_OBJECTS) // OBJECT_SIZE)
 		step = re.fullmatch(r"(\$40|next_obj)\(a4\)", arg)
-		if step and st["a4"]:
+		if step and st["a4"] and st["a4"][0] != "member":
 			return (st["a4"][0], st["a4"][1] + 1)
 		return None
 
@@ -870,6 +883,8 @@ class Translator:
 		slot = st["a4"]
 		if not slot:
 			return None
+		if slot[0] == "member":
+			return slot[1]
 		if slot[0] == "char":
 			lineup = st["lineup"]
 			return lineup[slot[1] - 1] if lineup and slot[1] <= len(lineup) else None
@@ -964,7 +979,8 @@ class Translator:
 		cell apart (they stand on the leader's cell after a warp and step out behind it). Each follower walks the trail
 		from its place to the cell its turn behind the leader, at the same time as the leader's walk."""
 		lineup = st["lineup"]
-		if not lineup or len(lineup) < 2 or actor != lineup[0] or here is None or here == to:
+		# Char_Move_Flags bit 0 set: the members behind stay where they are (loc_47862 skips handing on the destination).
+		if not lineup or len(lineup) < 2 or actor != lineup[0] or here is None or here == to or st["move_flags"] & 1:
 			return False
 		trail = st.setdefault("trail", [])
 		if not trail or trail[-1] != here:
@@ -1029,6 +1045,27 @@ class Translator:
 		if dest == "a4" and op in ("lea", "move", "movea"):
 			st["a4"] = self.object_slot(st, args[0]) if op == "lea" else None
 			return
+		if dest == "a3" and op in ("lea", "move", "movea"):
+			st["a3"] = self.object_slot(st, args[0]) if op == "lea" else None
+			return
+		if op == "move" and len(args) == 2 and args[0] == "dialogue_id(a4)" and re.fullmatch(r"d[0-7]", dest):
+			# The message byte of the object a4 names (Event_AlysFound: Alys's own lines).
+			actor = self.subject(st)
+			m = re.fullmatch(r"obj\.(\w+)\.(\d+)", actor or "")
+			if m:
+				regs[dest] = self.names.areas.extras[m.group(1)]["npcs"][int(m.group(2))]["dialogue"]
+			else:
+				regs.pop(dest, None)
+			st["cc"] = None
+			return
+		if op == "clr" and ln.size == "w" and args and args[0] in ("(a3)", "(a4)"):
+			# An object slot cleared: the map object is gone until the map loads again (Event_AlysFound's Alys).
+			slot = st.get("a3" if args[0] == "(a3)" else "a4")
+			if slot and slot[0] == "obj" and st["area"] and (st["area"], slot[1]) in self.object_actors:
+				sc.add("cmd", f"remove obj.{st['area']}.{slot[1]} until reload")
+				self.stats["objects cleared"] += 1
+				st["cc"] = None
+				return
 		if op in ("bset", "bclr") and len(args) == 2 and "Char_Move_Flags" in args[1] and args[0].startswith("#"):
 			bit = 1 << self.names.const.num(self.names.const.resolve(args[0]))
 			st["move_flags"] = st["move_flags"] | bit if op == "bset" else st["move_flags"] & ~bit
@@ -1396,7 +1433,11 @@ class Translator:
 			if other:
 				self.note(sc, "dialogue", f"{ref} has no part {part}; the one message its branches reach with that part is {other}")
 				cur[0] = ref = other
-		if not self.messages.exists(ref) or part > self.messages.parts.get(ref, 0):
+		joined = (self.messages.msgs.get(ref) or {}).get("joined_into")
+		if joined and not self.messages.exists(ref):
+			# convert_text.py joined this message into an earlier one (the prologue's screens), which already shows it.
+			self.stats["messages shown with the one they are joined into"] += 1
+		elif not self.messages.exists(ref) or part > self.messages.parts.get(ref, 0):
 			self.note(sc, "dialogue", f"message {ref} part {part} does not exist")
 		else:
 			sc.add("call", message_event(ref, part))
@@ -1536,6 +1577,12 @@ class Translator:
 				done = True  # the prologue's text fades out; its lines are already gone
 			elif ref in PRESENTATION:
 				self.present(sc, st, ref, regs)
+				done = True
+			elif ref == "Event_GetCharacter":
+				# a4 = the party slot of character d0 (FindCharacterSlot); a character not in the party leaves a4 as it was.
+				char = self.names.character(d0) if d0 is not None else None
+				if char and (st["lineup"] is None or char in st["lineup"]):
+					st["a4"] = ("member", char)
 				done = True
 			elif ref in ENGINE or ref.startswith(("FieldObj_", "Field_")):
 				self.stats["engine calls dropped"] += 1
@@ -2801,17 +2848,18 @@ def main():
 	vehicle_music = {v: f"music.{snake(VEHICLE_BATTLE_MUSIC.removeprefix('MusicID_'))}" for v in sorted(names.vehicles)
 		if v in vehicle_battles}
 	names.audio |= set(battle_music.values()) | set(vehicle_music.values())
-	# The story panels the scripts show and the opening's prologue background, as the asset import names them.
-	pictures = sorted({f"panel_{n}" for n in tr.panels_used} | {PROLOGUE_PICTURE}) if NEXT_PUSH else []
+	text_panels = set()
+	for line in (args.text / "en.strings").read_text(encoding="utf-8").splitlines():
+		text_panels |= {int(n) for n in re.findall(r"\{panel:(\d+)\}", line)}
+	# The story panels the scripts and the text show and the opening's prologue background, as the asset import names them.
+	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
+		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
 	fragment = {"events": paths, "flags": flags, "actors": actors, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"pictures": pictures,
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
 			**({"call_item": v} if v in names.core_items.values() else {})} for v in sorted(names.vehicles)]}
 	(args.out / "game_events.json").write_text(json.dumps(fragment, indent="\t") + "\n", encoding="utf-8")
-	text_panels = set()
-	for line in (args.text / "en.strings").read_text(encoding="utf-8").splitlines():
-		text_panels |= {int(n) for n in re.findall(r"\{panel:(\d+)\}", line)}
 	pictures_needed = [f"panel_{n}" for n in sorted(tr.panels_used - text_panels)]
 	hook_out = {"hooks": {a: hs for a, hs in hooks.items() if hs}, "run_hooks": dict(sorted(run_hooks.items())), "not_placed": unplaced,
 		"exit_sounds": exit_sounds, "pictures_needed": pictures_needed, "music_waiting": MUSIC_WAITING,
