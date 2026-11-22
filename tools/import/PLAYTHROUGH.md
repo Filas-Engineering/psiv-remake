@@ -36,17 +36,14 @@ The scripts walk onto the door cells again and talk at every shut door first (Ze
 
 ## Performance
 
-`opening.txt` (762 lines, seed 1, `--auto-battle` on, as every chapter run), timed per line by driving `game_cli` one line at a time (wall time to the next prompt), on `origin/main` 92d233f with the rules 15 data:
+`opening.txt` (771 lines, seed 1, `--auto-battle` on), timed per line by driving `game_cli` one line at a time, on `origin/main` ae16e8b (actors and area cells indexed, grid path search) with the current data:
 
-| Build | Total | plain `walk` (count, s) | `walk` with battles | `walk` into another area | talk, face, rest, menus, shops (all) | autosaves |
-|---|---|---|---|---|---|---|
-| still townspeople, `step_timing` `exact`, saves on | 29 s | 393, 19.3 | 78, 7.9 | 56, 1.8 | under 0.3 s | 201 (every first entry of an area since the last one) |
-| the same, saves off (no `--saves`) | 29 s | 393, 19.4 | 78, 7.9 | 56, 1.8 | under 0.3 s | none |
-| the same, `step_timing` `ticks` | 30 s | 387, 19.2 | 81, 8.2 | 59, 2.5 | under 0.3 s | 197 |
-| wandering townspeople (the normal build) | stopped at 120 s on line 76 | 34, 78.9 | 12, 37.5 | 5, 3.8 | 0.03 s | 35 |
-| the earlier engine and data (the w1 build) | 1.5 s (script mode) | | | | | |
+| Build | Total | plain `walk` (count, s) | `walk` with battles | `walk` into another area | everything else |
+|---|---|---|---|---|---|
+| still townspeople | 1.2 s | 394, 0.65 | 79, 0.29 | 57, 0.09 | under 0.3 s |
+| wandering townspeople (the normal build) | 1.3 s | 389, 0.71 | 85, 0.30 | 56, 0.10 | under 0.3 s |
 
-Walking is the whole cost: about 50 ms a walk with still townspeople (2.3 s with walkers) against about 2 ms before; battles, events, saves and the menus cost nothing measurable. A `sample` of the still build during the opening puts 90% of the time in `Session::tickField` → `pathActors` → `actorsHere` → `actorHome` → `GameConfig::actorDef`, a lookup of every actor by name (string compares) on every tick of every step.
+Before ae16e8b the same pass took 29 s still and did not finish with wanderers (line 76 after 120 s): `Session::tickField` looked every actor up by name on every tick. Saves (201 autosaves, one per first entry of an area since the last) and `step_timing` (`exact` or `ticks`) cost nothing measurable; the whole chain of seeds 1 to 16 now runs in about 20 s. The chapter runs stay on the still build: a script cannot talk to a wandering townsperson at a fixed cell, and the story needs some of them (the Meese clinic's doctor, `obj.meese_clinic_f1.2`, wanders over five cells, so Raja's fever never plays and Kyra never joins). The normal build reaches the same chapters until then.
 
 ## Balance scaffolds
 

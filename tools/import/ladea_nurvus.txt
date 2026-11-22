@@ -1413,6 +1413,11 @@ item dimate chaz
 item dimate gryz
 item dimate rika
 close
+dev level chaz 21  # SCAFFOLD: balance
+dev level gryz 22  # SCAFFOLD: balance
+dev level rika 22  # SCAFFOLD: balance
+dev level demi 18  # SCAFFOLD: balance
+dev level rune 22  # SCAFFOLD: balance
 autobattle random
 walk 30 31
 macro zio1

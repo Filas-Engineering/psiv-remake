@@ -625,6 +625,11 @@ tech raja gires rune
 tech raja gires raja
 close
 status
+dev level chaz 28  # SCAFFOLD: balance
+dev level rika 29  # SCAFFOLD: balance
+dev level rune 27  # SCAFFOLD: balance
+dev level wren 26  # SCAFFOLD: balance
+dev level raja 28  # SCAFFOLD: balance
 autobattle random kuran
 walk 25 14
 macro df
