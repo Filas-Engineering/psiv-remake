@@ -30,6 +30,10 @@ A chapter counts as reached when its closing `status` shows the field in the are
 
 Scaffolds, rules 15: the same scripts after `origin/main` 92d233f (rules version 15: enemy attack stat, skill uses by level, revive options) and the rules 15 battle data (6e68c4a), the still-townspeople build of that tree. More seeds stop early: the Nurvus Zio (2), Nurvus's Balduel and Blauzen (2), Kuran's Dark Force (1); then the Air Castle (1), the third Dark Force (1), Le-Faw-Gans in the Courage Tower (2) and The Profound Darkness (4); seeds 5 and 11 reach the staff roll. The scaffold levels below were set on the rules 14 data and are not yet retuned.
 
+## Arrivals on door cells (6c3a847)
+
+The scripts walk onto the door cells again and talk at every shut door first (Zema's and Meese's story doors too), and leave Zema for Birth Valley by (30,11) (its (31,11) exit cell is gone). Every seed now stops in Tonoe's basement: arriving on B2 lands the party on the 2x2 stairs block (28..29, 52..53) whose only floor neighbours are a dead-end corridor, and `walk` will not step across the block's other exit cells (an exit cell is passable only as the goal), so the walk to the B3 stairs has no path, and a single step north is itself an exit back to B1. Request (engine or maps): a party standing on a door crosses that door's own cells without being sent through it (or the arrival cell is the door's inner edge), as the original lets it walk off. Chapter numbers are not re-measured on this build yet.
+
 ## Performance
 
 `opening.txt` (762 lines, seed 1, `--auto-battle` on, as every chapter run), timed per line by driving `game_cli` one line at a time (wall time to the next prompt), on `origin/main` 92d233f with the rules 15 data:
