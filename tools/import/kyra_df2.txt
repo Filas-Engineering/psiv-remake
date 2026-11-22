@@ -11,8 +11,8 @@
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
 #       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt > RUN.txt
 #
-# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice (the chapter runs set `auto_policy`
-# `expected` in their data copy, PLAYTHROUGH.md, so N-Spher and X-Burst go where they pay).
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice with the `expected` policy, which every
+# `autobattle` call and macro of the scripts names, so N-Spher and X-Burst go where they pay.
 # The Ice Digger to the Esper Mansion; the guards let Kyra and Rune pass.
 menu
 autobattle on expected

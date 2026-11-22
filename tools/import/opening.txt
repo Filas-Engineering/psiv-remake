@@ -12,7 +12,7 @@
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
 #       --script tools/import/opening.txt --saves EMPTY_DIR
 #
-# Seeds 1 to 16 (rules version 14): all 16 clear it, and all 48 of seeds 1 to 48 (tools/import/PLAYTHROUGH.md).
+# Seeds 1 to 16 clear it (tools/import/PLAYTHROUGH.md).
 # It does not enter Mile: its sand worm (boss_02) is a side quest.
 autobattle on expected
 new

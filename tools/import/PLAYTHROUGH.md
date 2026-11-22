@@ -9,11 +9,36 @@ cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus
 game/build/game_cli --data source-material/import/game_full --seed 9 --auto-battle --script RUN.txt --saves EMPTY_DIR
 ```
 
-`origin/main`'s own `game_cli` (f83e4d4 and later) runs every script; the only developer commands are the balance scaffolds listed below (`# SCAFFOLD: balance`). Build `game_full` with `PSIV_IMPORT_STILL_TOWNSPEOPLE=1` for these runs: with the walking townspeople, `game_cli`'s `walk X Y` takes minutes or spins (INTEGRATION.md, 66). Random battles are auto-battle (core's policy, or a macro named on `autobattle on|random NAME`); battles aboard the Ice Digger and the Hydrofoil play the `aboard` macro (N-Spher, X-Burst; `autobattle on aboard` around each drive). The bosses are fought with macros the scripts build in the field menu, like a player of the original: a first-round macro for buffs (Barrier, Deban, War Cry, the Psyco-Wand), then `fight` rounds. A step that cannot be paid for, has no target or would be refused takes core's automatic choice for that member. Between walks the scripts heal with items and techniques the field menu refuses on a member at full health or keeps unused; those refusals make the run's exit code 3 and are not failures. The party is saved and restored around the Elsydeon cave and the Anger Tower's top by the converted events (`party save`, `party restore`).
+A `game_cli` built from `origin/main` (library 0.18.0) runs every script on the normal build (walking townspeople); the only developer commands are the balance scaffolds listed below (`# SCAFFOLD: balance`). Random battles and the drives aboard the Ice Digger and the Hydrofoil are auto-battle (core's choice, or a macro named on `autobattle on|random NAME`), and every `autobattle` call and macro names the `expected` policy (the converters ship `power`). A townsperson the story needs is talked to where it stands (`talk ACTOR`: the Meese clinic's doctor); a door a wanderer can stand in front of gets a second try after a wait. The bosses are fought with macros the scripts build in the field menu, like a player of the original: a first-round macro for buffs (Barrier, Deban, War Cry, the Psyco-Wand), then `macro NAME automatic` rounds in turns or `fight` rounds. A step that cannot be paid for, has no target or would be refused takes core's automatic choice for that member. Between walks the scripts heal with items and techniques the field menu refuses on a member at full health; those refusals make the run's exit code 3 and are not failures. The bag holds forty items, one slot each (`bag_stacking` `single`), so bulk purchases go in fives and only what fits is bought. The party is saved and restored around the Elsydeon cave and the Anger Tower's top by the converted events (`party save`, `party restore`).
 
 A chapter counts as reached when its closing `status` shows the field in the area the chapter ends in.
 
-## Chapters
+## Chapters on engine 0.18 (normal build)
+
+Seeds 1 to 16 through the chain; a chapter counts when its closing `status` shows the field where it ends (`edge_ending`: the staff roll plays). At task start (the 0.17 engine, scripts as they were): 14, 8, 2, 2, 2, 0, 0, 0, 0, 0.
+
+| Script | Ends at | Seeds 1 to 16 |
+|---|---|---|
+| `opening.txt` | Motavia (99,83) | 16 |
+| `zio_fort.txt` | Ladea Tower (47,81) | 15 |
+| `ladea_nurvus.txt` | Motavia (54,93) | 13 |
+| `zelan_dezolis.txt` | Zelan (31,17) | 13 |
+| `dezolis_kyra.txt` | Dezolis (186,20) | 10 |
+| `kyra_df2.txt` | Dezolis (186,8) | 5 |
+| `df2_df3.txt` | Soldiers Temple (25,14) | 3 |
+| `df3_elsydeon.txt` | Inner Sanctuary (30,26) | 2 |
+| `reunion_anger.txt` | Anger Tower (28,37) | 2 |
+| `edge_ending.txt` | the staff roll | 0 (1 with `dev rest` in place of the 52/55/47/47/50 levels) |
+
+Where seeds stop: LW-Addmer groups on the Ice Digger's first drives to Jut, the Climate Center and Meese (3), the Air Castle (2), Garuberk Tower (3), the Nurvus Zio (2), the third Dark Force (2), the Strength Tower (1), Zio's Fort's plain (1) and The Profound Darkness (2). With every member at level 99 from `kyra_df2.txt` on (a structure test) 11 of 11 seeds that leave `dezolis_kyra.txt` reach The Profound Darkness, so the late chapters have no blocker left but balance.
+
+What changed for this engine: exits fire only from a non-exit cell, so the party steps off a door the event left it on (Zema after the Bio-plant) and off the world map's town ring before entering Aiedo again; Krup is entered once from the sand so the Telepipe lists it (the event's warp does not register it); the Meese clinic's doctor wanders, so `talk obj.meese_clinic_f1.2`; Ryuon's pub and Meese's item shop doors get a second try; Telepipes replace the Ice Digger's drives from the Esper Mansion and Gumbious to Meese and to the Dezolis spaceport (their LW-Addmer groups killed half the seeds); Telepipes bought at Meese and one per island cave round at Zema (fifty-four never fit); one Moon Dew and one Star Dew fewer so the Rykr Ring's chest opens; a wait after the last Strength Tower chest; the island cave rounds cut from 48 to 16 (the party was past the pacing levels by then and the extra rounds only lost seeds); the `climb` macro deleted after the towers (eight macros at most); the Bio-plant with two rounds of Monomates and two more stops. `dev rest` replaces every `dev level` scaffold but The Profound Darkness's.
+
+Boss plans changed: the third Dark Force opens with Chaz's Rayblade and Rune's Legeon, then Nathu every round and in turns Flare, Nasar and Efess; Flare, Double Slash and Nawat; Wren's Recover, Double Slash and Nawat (3 of 3 win, from 0). Sa-Lews gets a Star Dew before his room and Wren's Recover, Gires and Rika's Defend in turns (Rika never attacks: he answers with Legeon). The Profound Darkness: Barrier, Deban, Crosscut, Efess and Nawat; Flare, Double Slash, attacks, Efess and Nawat with a Star Dew and Rever or Recover and Gisar every other round while the first two forms last; then Megid, Efess and Flare with Nasar, Rever, Nares and Barrier and Deban again. Measured on saves taken before him at 52/55/47/47/50, every plan tried wins 0 or 1 of 11 (Chaz's Megid 475 a hit, Crosscut 421, Efess 386, Chaz's attack 340, Nawat 230, Flare 215; his third form's Megid and Evil Eye take members faster than a static plan revives them); core's automatic choice for the whole fight wins none. The party arrives at about 58/62/53/53/57, and with `dev rest` there seed 4 wins.
+
+Remaining blockers: the Ice Digger's LW-Addmer groups (three of 420 HP each; the digger's 960 HP last about two rounds of Ray Breath and Napalm's eight uses run out; fleeing gets "No escape!"); the Air Castle's and Garuberk Tower's climbs; the Nurvus Zio; the final boss at the pacing levels.
+
+## Chapters (earlier builds)
 
 | Script | From, to | Seeds 1 to 16 that reach its end: before | rules push | retuned | shut doors | named macros | scaffolds | scaffolds, rules 15 | trouble modes |
 |---|---|---|---|---|---|---|---|---|---|
