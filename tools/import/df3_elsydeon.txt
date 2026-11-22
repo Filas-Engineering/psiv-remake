@@ -57,9 +57,6 @@ talk
 rest
 close
 walk 31 40
-walk 44 28
-face north
-talk
 walk 44 26
 walk 31 32
 face north
