@@ -23,7 +23,8 @@ walk 42 24
 face north
 talk
 buy escapipe 2
-buy telepipe 9
+buy telepipe 5
+buy telepipe 4
 leave
 walk 39 24
 face north
@@ -267,6 +268,7 @@ item land_rover
 walk 206 139
 menu
 macro create ladea
+macro option ladea policy expected
 macro step ladea 0 chaz attack
 macro step ladea 1 rika attack
 macro step ladea 2 gryz attack
@@ -276,7 +278,7 @@ macro option ladea on_trouble recover
 macro option ladea recover_who all
 macro option ladea unnamed attack
 close
-autobattle on ladea recover
+autobattle on ladea recover expected
 walk 46 48
 walk 56 62
 walk 60 61
@@ -320,12 +322,14 @@ item dimate rika
 # Gy-Laguiah (weak to water and anti-evil, Firebreath halved by the ceramic mail): Barrier, Deban and War Cry
 # in the first round, then Githu (Tsu before Chaz learns it), Giwat, Gires on whoever is hurt most, and attacks.
 macro create gy
+macro option gy policy expected
 macro step gy 0 demi ability barrier
 macro step gy 1 rika ability deban
 macro step gy 2 gryz ability war_cry
 macro step gy 3 chaz ability tsu e0
 macro step gy 3 chaz ability githu e0
 macro create gy2
+macro option gy2 policy expected
 macro step gy2 0 demi attack e0
 macro step gy2 1 rika ability gires
 macro step gy2 2 gryz attack e0
@@ -335,13 +339,13 @@ macro step gy 4 rune ability giwat e0
 macro step gy2 4 rune ability giwat e0
 close
 status
-autobattle on
-autobattle random
+autobattle on expected
+autobattle random expected
 walk 30 28
 macro gy
 round
 fight gy2
-autobattle on
+autobattle on expected
 status
 walk 30 25
 face north
@@ -447,7 +451,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -535,7 +542,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -623,7 +633,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -711,7 +724,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -799,7 +815,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -887,7 +906,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -975,7 +997,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -1063,7 +1088,10 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 buy telepipe
 leave
 walk 31 40
@@ -1075,6 +1103,7 @@ walk 47 49
 # Nurvus, down to B4 and Zio, with everyone attacking, so the techniques are left for Zio.
 menu
 macro create nurvus
+macro option nurvus policy expected
 macro step nurvus 0 chaz attack
 macro step nurvus 1 rika attack
 macro step nurvus 2 rune attack
@@ -1084,7 +1113,7 @@ macro option nurvus on_trouble recover
 macro option nurvus recover_who all
 macro option nurvus unnamed attack
 close
-autobattle on nurvus recover
+autobattle on nurvus recover expected
 walk 31 27
 walk 44 19
 menu
@@ -1190,7 +1219,11 @@ walk 22 45
 walk 31 34
 face north
 talk
-buy dimate 25
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
 buy cure_paral 3
 buy antidote 3
 leave
@@ -1384,19 +1417,21 @@ status
 # and Demi's Dimates on whoever is hurt most, and attacks. Rika swings the wand from the bag in the first macro.
 menu
 macro create zio
+macro option zio policy expected
 macro step zio 0 rune ability gifoi e0
 macro step zio 1 rika ability gires
 macro step zio 2 gryz attack e0
 macro step zio 3 demi item dimate
 macro step zio 4 chaz ability githu e0
 macro create zio1
+macro option zio1 policy expected
 macro step zio1 0 demi ability barrier
 macro step zio1 1 rika piece psyco_wand
 macro step zio1 2 gryz ability war_cry
 macro step zio1 3 rune ability gifoi e0
 macro step zio1 4 chaz ability githu e0
 close
-autobattle on
+autobattle on expected
 walk 30 34
 menu
 tech rune rever chaz
@@ -1419,12 +1454,12 @@ item dimate chaz
 item dimate gryz
 item dimate rika
 close
-autobattle random
+autobattle random expected
 walk 30 31
 macro zio1
 round
 fight zio
-autobattle on
+autobattle on expected
 menu
 macro delete nurvus
 macro delete zio

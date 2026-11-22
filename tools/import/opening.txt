@@ -14,6 +14,7 @@
 #
 # Seeds 1 to 16 (rules version 14): all 16 clear it, and all 48 of seeds 1 to 48 (tools/import/PLAYTHROUGH.md).
 # It does not enter Mile: its sand worm (boss_02) is a side quest.
+autobattle on expected
 new
 # Piata Academy F1: Alys stands in the west corridor.
 walk 38 17
@@ -435,7 +436,9 @@ walk 22 40
 walk 42 44
 face north
 talk
-buy monomate 15
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 32 11
 walk 30 28
@@ -729,7 +732,10 @@ walk 42 43
 walk 26 30
 face north
 talk
-buy monomate 20
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 27 40
 # A night at Zema's inn, open since the cure.
@@ -743,7 +749,7 @@ talk
 rest
 close
 walk 33 40
-# Birth Valley again and the Bio-plant, where Rika joins, with Monomates between walks on whoever the last
+# Birth Valley again and the Bio-plant, where Rika joins, with two rounds of Monomates between walks on whoever the last
 # battles hurt (a member at full health keeps the Monomate).
 status
 walk 30 11
@@ -768,6 +774,21 @@ item monomate chaz
 item monomate alys
 item monomate hahn
 item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 60 40
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
 close
 walk 70 12
 face north
@@ -778,9 +799,28 @@ item monomate chaz
 item monomate alys
 item monomate hahn
 item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 26 28
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
 close
 walk 32 50
 menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
 item monomate chaz
 item monomate alys
 item monomate hahn
@@ -795,9 +835,17 @@ item monomate chaz
 item monomate alys
 item monomate hahn
 item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
 close
 walk 25 23
 menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
 item monomate chaz
 item monomate alys
 item monomate hahn

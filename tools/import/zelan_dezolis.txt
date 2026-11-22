@@ -39,6 +39,10 @@ status
 # Dezolis: out of Raja's temple into the snowstorm, Gyuna in Ryuon's pub tells of the Landale.
 walk 95 38
 walk 37 83
+# A townsperson wanders below the pub's door: a second try after a wait (inside, it is a walk across the pub).
+walk 40 37
+walk 40 35
+wait 2000
 walk 40 35
 walk 38 30
 face north
@@ -542,6 +546,7 @@ walk 26 38
 status
 menu
 macro create kuran
+macro option kuran policy expected
 macro step kuran 0 chaz attack
 macro step kuran 1 rika attack
 macro step kuran 2 rune ability rever
@@ -551,6 +556,7 @@ macro option kuran on_trouble recover
 macro option kuran recover_who all
 macro option kuran unnamed attack
 macro create df
+macro option df policy expected
 macro step df 0 wren ability barrier_2
 macro step df 1 rika ability deban
 macro step df 2 raja ability blessing
@@ -558,6 +564,7 @@ macro step df 3 rune ability gifoi e0
 macro step df 3 rune ability nawat e0
 macro step df 4 chaz ability githu e0
 macro create df2
+macro option df2 policy expected
 macro step df2 0 wren ability flare e0
 macro step df2 1 raja ability gires
 macro step df2 2 rika ability sar
@@ -566,7 +573,7 @@ macro step df2 3 rune ability gifoi e0
 macro step df2 3 rune ability nawat e0
 macro step df2 4 chaz ability githu e0
 close
-autobattle on kuran recover
+autobattle on kuran recover expected
 walk 30 20
 face north
 talk
@@ -628,18 +635,14 @@ tech raja gires rune
 tech raja gires raja
 close
 status
-dev level chaz 24  # SCAFFOLD: balance
-dev level rika 26  # SCAFFOLD: balance
-dev level rune 25  # SCAFFOLD: balance
-dev level wren 23  # SCAFFOLD: balance
-dev level raja 26  # SCAFFOLD: balance
-autobattle random kuran recover
+dev rest  # SCAFFOLD: balance
+autobattle random kuran recover expected
 walk 25 14
 macro df
 round
 fight df2
-autobattle on kuran recover
-autobattle on
+autobattle on kuran recover expected
+autobattle on expected
 menu
 macro delete kuran
 macro delete df

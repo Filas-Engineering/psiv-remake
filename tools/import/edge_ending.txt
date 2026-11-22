@@ -1127,11 +1127,10 @@ item land_rover
 walk 55 111
 walk 55 112
 status
-# Macros: attacks for The Edge, then The Profound Darkness. `macro NAME` plays a step as written (a Moon Dew with
-# nobody down is a lost turn), so the conditional steps (a Moon Dew, Rever) are only in the last macro, which `fight`
-# plays with core's automatic choice where a step has no target.
+# The Edge with attacks (an auto macro).
 menu
 macro create edge
+macro option edge policy expected
 macro step edge 0 chaz attack
 macro step edge 1 rika attack
 macro step edge 2 rune attack
@@ -1140,43 +1139,7 @@ macro step edge 4 hahn attack
 macro option edge on_trouble recover
 macro option edge recover_who all
 macro option edge unnamed attack
-macro create pdopen
-macro step pdopen 0 wren ability barrier_2
-macro step pdopen 1 rika ability deban
-macro step pdopen 2 chaz attack
-macro step pdopen 3 rune ability efess
-macro step pdopen 4 hahn ability nawat e0
-macro create pdform
-macro step pdform 0 wren attack
-macro step pdform 1 rika attack
-macro step pdform 2 chaz attack
-macro step pdform 3 rune ability nawat e0
-macro step pdform 4 hahn ability nawat e0
-macro create pdlast
-macro step pdlast 0 wren attack
-macro step pdlast 1 rika attack
-macro step pdlast 2 chaz attack
-macro step pdlast 3 rune ability nawat e0
-macro step pdlast 4 hahn ability nawat e0
-macro create pdheal
-macro step pdheal 0 wren item star_dew
-macro step pdheal 1 rika ability nasar
-macro step pdheal 2 chaz attack
-macro step pdheal 3 rune ability nawat e0
-macro step pdheal 4 hahn ability nares
-macro create pdbuff
-macro step pdbuff 0 wren ability barrier_2
-macro step pdbuff 1 rika ability deban
-macro step pdbuff 2 chaz attack
-macro step pdbuff 3 rune ability nawat e0
-macro step pdbuff 4 hahn ability nares
-macro create pdend
-macro step pdend 0 wren attack
-macro step pdend 1 rika item moon_dew
-macro step pdend 2 chaz attack
-macro step pdend 3 rune ability rever
-macro step pdend 4 hahn ability nawat e0
-autobattle on edge recover
+autobattle on edge recover expected
 close
 # The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Monomates and Wren's Recover between them.
 walk 30 13
@@ -1276,68 +1239,129 @@ dev level rika 55  # SCAFFOLD: balance
 dev level rune 47  # SCAFFOLD: balance
 dev level wren 47  # SCAFFOLD: balance
 dev level hahn 50  # SCAFFOLD: balance
-autobattle random edge recover
+# Barrier, Deban, Chaz's Crosscut, Rune's Efess and Hahn's Nawat first; while the first two forms last, Flare,
+# Double Slash, Chaz's attacks, Efess and Nawat, with a Star Dew and Rever, or Wren's Recover and Gisar, every other
+# round; then Megid, Flare, Double Slash, Efess and Nawat, with Nasar, Rever, Nares and Barrier and Deban again (the
+# third form's Canceling takes them away). A step with nobody to work on takes core's automatic choice.
+menu
+macro create pdopen
+macro option pdopen policy expected
+macro step pdopen 0 wren ability barrier_2
+macro step pdopen 1 rika ability deban
+macro step pdopen 2 chaz ability crosscut e0
+macro step pdopen 3 rune ability efess
+macro step pdopen 4 hahn ability nawat e0
+macro create pddmg
+macro option pddmg policy expected
+macro step pddmg 0 wren ability flare e0
+macro step pddmg 1 rika ability dblslash e0
+macro step pddmg 2 chaz attack e0
+macro step pddmg 3 rune ability efess
+macro step pddmg 4 hahn ability nawat e0
+macro create pdheal
+macro option pdheal policy expected
+macro step pdheal 0 wren item star_dew
+macro step pdheal 1 rika ability dblslash e0
+macro step pdheal 2 chaz attack e0
+macro step pdheal 3 rune ability rever
+macro step pdheal 4 hahn ability nares
+macro create pdheal2
+macro option pdheal2 policy expected
+macro step pdheal2 0 wren ability recover_2
+macro step pdheal2 1 rika ability gisar
+macro step pdheal2 2 chaz attack e0
+macro step pdheal2 3 rune ability efess
+macro step pdheal2 4 hahn ability nares
+macro create pdmeg
+macro option pdmeg policy expected
+macro step pdmeg 0 wren ability flare e0
+macro step pdmeg 1 rika ability dblslash e0
+macro step pdmeg 2 chaz ability megid
+macro step pdmeg 3 rune ability efess
+macro step pdmeg 4 hahn ability nawat e0
+macro create pdrev
+macro option pdrev policy expected
+macro step pdrev 0 wren ability recover_2
+macro step pdrev 1 rika ability nasar
+macro step pdrev 2 chaz ability megid
+macro step pdrev 3 rune ability rever
+macro step pdrev 4 hahn ability nares
+macro create pdbuff
+macro option pdbuff policy expected
+macro step pdbuff 0 wren ability barrier_2
+macro step pdbuff 1 rika ability deban
+macro step pdbuff 2 chaz attack e0
+macro step pdbuff 3 rune ability rever
+macro step pdbuff 4 hahn ability nares
+close
+autobattle random edge recover expected
 walk 30 23
 # The opening round is his (opening enemy_first), so the buffs go again in the next.
-macro pdopen
+macro pdopen automatic
 round
-macro pdopen
+macro pdopen automatic
 round
-macro pdform
+macro pddmg automatic
 round
-macro pdform
+macro pdheal automatic
 round
-macro pdheal
+macro pddmg automatic
 round
-macro pdform
+macro pdheal2 automatic
 round
-macro pdform
+macro pddmg automatic
 round
-macro pdheal
+macro pdheal automatic
 round
-macro pdform
+macro pddmg automatic
 round
-macro pdform
+macro pdheal2 automatic
 round
-macro pdheal
+macro pddmg automatic
 round
-macro pdheal
+macro pdheal automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdbuff
+macro pdrev automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdheal
+macro pdbuff automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdheal
+macro pdrev automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdbuff
+macro pdbuff automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdheal
+macro pdrev automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdheal
+macro pdbuff automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdbuff
+macro pdrev automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-macro pdheal
+macro pdbuff automatic
 round
-macro pdlast
+macro pdmeg automatic
 round
-fight pdend
-autobattle on edge recover
+macro pdrev automatic
+round
+macro pdmeg automatic
+round
+macro pdbuff automatic
+round
+fight pdrev automatic
+autobattle on edge recover expected
 status
 quests

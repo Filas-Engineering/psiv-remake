@@ -13,7 +13,8 @@
 #
 # 47 of seeds 1 to 48 reach Ladea Tower (tools/import/PLAYTHROUGH.md). The first Zio battle cannot be won and
 # ends after two rounds either way (`battle boss_04 until survive 2`, EVENTS.md).
-# Zema's inn first: the Bio-plant's battles leave members fallen.
+# Zema's inn first: the Bio-plant's battles leave members fallen. The event leaves the party on Zema's door: step off it.
+walk 99 84
 walk 98 83
 walk 36 32
 face north
@@ -308,6 +309,7 @@ walk 31 32
 walk 13 14
 status
 # Aiedo's weapon shop: graphite shields for Alys and Hahn; the supermarket: titanium mail for Chaz and Alys.
+walk 38 58
 walk 37 58
 walk 46 35
 walk 39 34
@@ -2035,7 +2037,12 @@ walk 22 45
 walk 31 34
 face north
 talk
-buy dimate 30
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
 leave
 walk 31 40
 walk 44 45
@@ -2120,17 +2127,18 @@ item dimate hahn
 item dimate gryz
 item dimate rika
 macro create juza
+macro option juza policy expected
 macro step juza 0 chaz attack e0
 macro step juza 1 alys ability gifoi e0
 macro step juza 2 hahn ability gires
 macro step juza 3 gryz attack e0
 macro step juza 4 rika ability gires
 close
-autobattle random
+autobattle random expected
 face north
 talk
 fight juza
-autobattle on
+autobattle on expected
 # Dimates again after Juza.
 menu
 macro delete juza
@@ -2155,6 +2163,10 @@ talk
 rest
 close
 walk 24 42
+walk 38 56
+# Back in from the sand once, so Krup is on the Telepipe's list (the event's warp does not register it).
+walk 109 154
+walk 109 153
 walk 38 56
 walk 115 174
 # The Machine Center: the Control Key in B1, the Land Rover below.

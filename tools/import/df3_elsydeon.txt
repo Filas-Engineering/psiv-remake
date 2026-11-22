@@ -38,10 +38,10 @@ leave
 walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 52 90
-autobattle on
+autobattle on expected
 walk 26 38
 # The Landale to Dezolis for Moon Dews from Meese and a night at its inn, then back to the Dezolis spaceport and
 # the Landale to Rykros, where Le Roof waits.
@@ -52,10 +52,10 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-autobattle on
+autobattle on expected
 item ice_digger
 walk 147 53
-autobattle on
+autobattle on expected
 walk 28 41
 walk 31 32
 face north
@@ -70,16 +70,17 @@ walk 44 27
 walk 31 32
 face north
 talk
-buy moon_dew 8
-buy star_dew 5
+buy moon_dew 5
+buy moon_dew 2
+buy star_dew 4
 leave
 walk 31 40
 walk 28 50
 menu
-autobattle on
+autobattle on expected
 item ice_digger
 walk 13 73
-autobattle on
+autobattle on expected
 walk 26 38
 walk 30 20
 face north
@@ -1008,23 +1009,40 @@ walk 64 65
 walk 47 69
 walk 31 31
 status
-# The Courage Tower: Sa-Lews answers attacks with Legeon: Barrier, then Nathu, Nawat, Gisar and Moon Dews.
+# The Courage Tower: Sa-Lews answers attacks with Legeon: a Star Dew before his room so Rika keeps her technique points;
+# Barrier, then Nathu and Nawat every round and in turns Flare and Gisar, Flare and Rika's Defend, Wren's Recover
+# (Gisar never reaches the android) and Gires.
 menu
 macro create sl1
+macro option sl1 policy expected
 macro step sl1 0 wren ability barrier_2
 macro step sl1 1 chaz ability nathu e0
 macro step sl1 2 rune ability nawat e0
 macro step sl1 3 rika ability gisar
 macro create sl2
+macro option sl2 policy expected
 macro step sl2 0 wren ability flare e0
 macro step sl2 1 chaz ability nathu e0
 macro step sl2 2 rune ability nawat e0
 macro step sl2 3 rika ability gisar
+macro create sl3
+macro option sl3 policy expected
+macro step sl3 0 wren ability recover_2
+macro step sl3 1 chaz ability nathu e0
+macro step sl3 2 rune ability nawat e0
+macro step sl3 3 rika ability gires
+macro create sl4
+macro option sl4 policy expected
+macro step sl4 0 wren ability flare e0
+macro step sl4 1 chaz ability nathu e0
+macro step sl4 2 rune ability nawat e0
+macro step sl4 3 rika defend
 close
 walk 31 47
 walk 47 82
 menu
 macro create climb
+macro option climb policy expected
 macro step climb 0 chaz attack
 macro step climb 1 rika attack
 macro step climb 2 rune attack
@@ -1033,7 +1051,7 @@ macro option climb on_trouble recover
 macro option climb recover_who all
 macro option climb unnamed attack
 close
-autobattle on climb recover
+autobattle on climb recover expected
 walk 96 97
 walk 16 24
 menu
@@ -1064,21 +1082,47 @@ menu
 tech rune rever chaz
 tech rune rever rika
 tech chaz rever rune
-tech rika gisar
+item star_dew
 tech wren recover_2 wren
 close
 status
 walk 31 31
-autobattle random
+autobattle random expected
 face north
 talk
 macro sl1
 round
+macro sl2
+round
+macro sl4
+round
+macro sl3
+round
+macro sl2
+round
+macro sl4
+round
+macro sl3
+round
+macro sl2
+round
+macro sl4
+round
+macro sl3
+round
+macro sl2
+round
+macro sl4
+round
+macro sl3
+round
 fight sl2
-autobattle on
+autobattle on expected
 menu
 macro delete sl1
 macro delete sl2
+macro delete sl3
+macro delete sl4
 close
 # The Rykr Ring and the Algo Ring in the tower's chests, then an Escapipe and back to Le Roof's recovery floor.
 walk 27 36
@@ -1120,11 +1164,13 @@ walk 31 31
 # The Strength Tower: De-Vars answers techniques with Disrupt Arm: Deban, then Nathu, Nawat, Gisar and Moon Dews.
 menu
 macro create dv1
+macro option dv1 policy expected
 macro step dv1 0 rika ability deban
 macro step dv1 1 chaz ability nathu e0
 macro step dv1 2 rune ability nawat e0
 macro step dv1 3 wren ability flare e0
 macro create dv2
+macro option dv2 policy expected
 macro step dv2 0 wren item moon_dew
 macro step dv2 1 chaz ability nathu e0
 macro step dv2 2 rune ability nawat e0
@@ -1132,7 +1178,7 @@ macro step dv2 3 rika ability gisar
 close
 walk 31 47
 walk 47 82
-autobattle on climb recover
+autobattle on climb recover expected
 walk 32 33
 walk 30 24
 menu
@@ -1188,16 +1234,17 @@ tech wren recover_2 wren
 close
 status
 walk 32 30
-autobattle random
+autobattle random expected
 face north
 talk
 macro dv1
 round
 fight dv2
-autobattle on
+autobattle on expected
 menu
 macro delete dv1
 macro delete dv2
+macro delete climb
 close
 # The three rings in the tower's chests, then an Escapipe and back to Le Roof, who tells of the Profound Darkness.
 walk 30 36
@@ -1209,6 +1256,7 @@ talk
 walk 34 36
 face north
 talk
+wait 200
 menu
 travel dungeon_exit escapipe
 menu
@@ -1249,10 +1297,10 @@ travel port dezo_spaceport_ship
 walk 26 38
 walk 30 44
 menu
-autobattle on
+autobattle on expected
 item ice_digger
 walk 230 54
-autobattle on
+autobattle on expected
 walk 33 35
 walk 27 25
 walk 48 20

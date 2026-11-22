@@ -22,13 +22,14 @@ close
 walk 31 40
 walk 28 50
 menu
-autobattle on
+autobattle on expected
 item ice_digger
 walk 127 69
-autobattle on
+autobattle on expected
 walk 30 23
 walk 30 24
-# The Mota spaceport's recovery floor, then the last Telepipe to Zema for fifty-four more and a night at the inn.
+# The Mota spaceport's recovery floor, then the last Telepipe to Zema for five more (the bag holds forty) and a night at
+# the inn.
 walk 26 38
 walk 30 44
 menu
@@ -40,7 +41,7 @@ walk 42 43
 walk 26 30
 face north
 talk
-buy telepipe 54
+buy telepipe 5
 leave
 walk 27 40
 walk 36 32
@@ -56,15 +57,15 @@ walk 33 40
 walk 30 50
 # The Hydrofoil to the island cave's mouth on Motavia, where Seth joins.
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 156
-autobattle on
+autobattle on expected
 status
 walk 119 156
 walk 119 155
-# Rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
-# its inn and the Hydrofoil back.
+# Sixteen rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
+# its inn, a Telepipe from its item shop for the next round and the Hydrofoil back.
 walk 83 79
 walk 56 79
 menu
@@ -96,12 +97,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -133,12 +144,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -170,12 +191,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -207,12 +238,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -244,12 +285,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -281,12 +332,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -318,12 +379,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -355,12 +426,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -392,12 +473,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -429,12 +520,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -466,12 +567,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -503,12 +614,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -540,12 +661,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -577,12 +708,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -614,12 +755,22 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
@@ -651,1199 +802,26 @@ talk
 rest
 close
 walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
 walk 30 50
 menu
-autobattle on
+autobattle on expected
 item hydrofoil
 walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 83 79
-walk 56 79
-menu
-tech rika gisar
-tech wren recover_2 wren
-close
-walk 57 81
-menu
-travel town zema telepipe
-walk 36 32
-face north
-talk
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
-walk 30 50
-menu
-autobattle on
-item hydrofoil
-walk 119 155
-autobattle on
+autobattle on expected
 # Through the island cave with attacks and Rune's Gigra (an auto macro) to the Soldiers' Temple.
 menu
 macro create cave
+macro option cave policy expected
 macro step cave 0 chaz attack
 macro step cave 1 rika attack
 macro step cave 2 rune ability gigra
@@ -1851,31 +829,47 @@ macro option cave on_trouble recover
 macro option cave recover_who all
 macro option cave unnamed attack
 close
-autobattle on cave recover
+autobattle on cave recover expected
 walk 44 14
 walk 40 66
 walk 34 17
 status
 quests
 # The Aero Prism in the temple; Moon Dews, Rever, status cures and Dimates; outside, Seth turns out to be the third
-# Dark Force: Barrier, Deban, Nathu and Efess first, then Flare, Gisar, Nathu and Nawat.
+# Dark Force: Barrier, Deban, Chaz's Rayblade and Rune's Legeon first, then Chaz's Nathu every round and in turns Flare,
+# Nasar and Efess; Flare, Double Slash and Nawat; Wren's Recover (Nasar never reaches the android), Double Slash and
+# Nawat.
 walk 25 13
 walk 32 27
 face north
 talk
 menu
 macro delete cave
-autobattle on
+autobattle on expected
 macro create df3a
+macro option df3a policy expected
 macro step df3a 0 wren ability barrier_2
 macro step df3a 1 rika ability deban
-macro step df3a 2 chaz ability nathu e0
-macro step df3a 3 rune ability efess
+macro step df3a 2 chaz ability rayblade e0
+macro step df3a 3 rune ability legeon
 macro create df3b
+macro option df3b policy expected
 macro step df3b 0 wren ability flare e0
-macro step df3b 1 rika ability gisar
+macro step df3b 1 rika ability nasar
 macro step df3b 2 chaz ability nathu e0
-macro step df3b 3 rune ability nawat e0
+macro step df3b 3 rune ability efess
+macro create df3c
+macro option df3c policy expected
+macro step df3c 0 wren ability recover_2
+macro step df3c 1 rika ability dblslash e0
+macro step df3c 2 chaz ability nathu e0
+macro step df3c 3 rune ability nawat e0
+macro create df3d
+macro option df3d policy expected
+macro step df3d 0 wren ability flare e0
+macro step df3d 1 rika ability dblslash e0
+macro step df3d 2 chaz ability nathu e0
+macro step df3d 3 rune ability nawat e0
 close
 menu
 item moon_dew chaz
@@ -1901,20 +895,43 @@ item dimate rune
 item dimate rune
 tech wren recover_2 wren
 close
-autobattle on
-dev level chaz 39  # SCAFFOLD: balance
-dev level rika 42  # SCAFFOLD: balance
-dev level rune 36  # SCAFFOLD: balance
-dev level wren 36  # SCAFFOLD: balance
-autobattle random
+autobattle on expected
+dev rest  # SCAFFOLD: balance
+autobattle random expected
 walk 31 34
 macro df3a
 round
+macro df3b
+round
+macro df3d
+round
+macro df3c
+round
+macro df3b
+round
+macro df3d
+round
+macro df3c
+round
+macro df3b
+round
+macro df3d
+round
+macro df3c
+round
+macro df3b
+round
+macro df3d
+round
+macro df3c
+round
 fight df3b
-autobattle on
+autobattle on expected
 menu
 macro delete df3a
 macro delete df3b
+macro delete df3c
+macro delete df3d
 close
 status
 quests

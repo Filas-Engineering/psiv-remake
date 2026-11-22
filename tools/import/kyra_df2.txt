@@ -15,10 +15,10 @@
 # `expected` in their data copy, PLAYTHROUGH.md, so N-Spher and X-Burst go where they pay).
 # The Ice Digger to the Esper Mansion; the guards let Kyra and Rune pass.
 menu
-autobattle on
+autobattle on expected
 item ice_digger
 walk 230 54
-autobattle on
+autobattle on expected
 status
 walk 33 35
 walk 27 25
@@ -35,8 +35,8 @@ walk 32 43
 walk 31 32
 status
 quests
-# Out to Dezolis, a night at the Meese inn with Escapipes and Dimates, and the Gumbious Temple, where the torch is
-# stolen.
+# Out to Dezolis, the Telepipe to Meese (the drives' LW-Addmers are the deadliest battles of the chapter) for a night
+# at its inn with Escapipes and Dimates, and the Gumbious Temple, where the torch is stolen.
 walk 30 39
 walk 31 40
 walk 31 15
@@ -44,10 +44,7 @@ walk 66 56
 walk 47 66
 walk 29 40
 menu
-autobattle on
-item ice_digger
-walk 147 53
-autobattle on
+travel town meese telepipe
 walk 28 41
 walk 31 32
 face north
@@ -55,20 +52,30 @@ talk
 rest
 close
 walk 31 40
+# A townsperson wanders in front of the item shop's door: a second try after a wait (inside, a walk across the shop).
+walk 28 26
+walk 28 23
+wait 2000
 walk 28 23
 walk 35 32
 face north
 talk
 buy escapipe 2
-buy dimate 30
+buy telepipe 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
 leave
 walk 35 40
 walk 28 50
 menu
-autobattle on
+autobattle on expected
 item ice_digger
 walk 127 69
-autobattle on
+autobattle on expected
 walk 31 31
 walk 37 59
 status
@@ -77,15 +84,12 @@ face north
 talk
 status
 quests
-# The Dezolis spaceport finds the Air Castle; its recovery floor, then the Landale there.
+# The Telepipe to the Dezolis spaceport, which finds the Air Castle; its recovery floor, then the Landale there.
 walk 19 47
 walk 47 66
 walk 31 40
 menu
-autobattle on
-item ice_digger
-walk 13 73
-autobattle on
+travel town dezo_spaceport telepipe
 walk 26 38
 status
 quests
@@ -97,6 +101,7 @@ travel port air_castle_ship
 # An auto macro for the castle's Dimensworms (gravity and anti-evil reach them).
 menu
 macro create air
+macro option air policy expected
 macro step air 0 chaz ability githu
 macro step air 1 rune ability gigra
 macro step air 2 kyra ability gra
@@ -104,7 +109,7 @@ macro option air on_trouble recover
 macro option air recover_who all
 macro option air unnamed attack
 close
-autobattle on
+autobattle on expected
 status
 walk 63 37
 walk 31 28
@@ -1712,7 +1717,7 @@ walk 27 30
 walk 36 30
 walk 31 29
 status
-autobattle on air recover
+autobattle on air recover expected
 walk 31 22
 walk 63 77
 walk 20 20
@@ -1779,12 +1784,14 @@ close
 # Before the Xe-A-Thouls' room: Rever and Dimates on whoever the floors left down or hurt, then macros.
 menu
 macro create xe1
+macro option xe1 policy expected
 macro step xe1 0 wren ability barrier_2
 macro step xe1 1 rika ability deban
 macro step xe1 2 chaz ability githu e0
 macro step xe1 3 rune ability nafoi e0
 macro step xe1 4 kyra ability medice
 macro create xe2
+macro option xe2 policy expected
 macro step xe2 0 wren ability flare e0
 macro step xe2 1 rika ability gisar
 macro step xe2 2 chaz ability githu e0
@@ -1792,7 +1799,7 @@ macro step xe2 3 rune ability nafoi e0
 macro step xe2 4 kyra ability medice
 close
 status
-autobattle on
+autobattle on expected
 walk 64 53
 menu
 tech rune rever chaz
@@ -1810,17 +1817,13 @@ item dimate kyra
 tech wren recover_2 wren
 close
 status
-dev level chaz 31  # SCAFFOLD: balance
-dev level rika 33  # SCAFFOLD: balance
-dev level rune 30  # SCAFFOLD: balance
-dev level wren 29  # SCAFFOLD: balance
-dev level kyra 29  # SCAFFOLD: balance
-autobattle random
+dev rest  # SCAFFOLD: balance
+autobattle random expected
 walk 32 19
 macro xe1
 round
 fight xe2
-autobattle on
+autobattle on expected
 status
 walk 31 19
 # The room's recovery floor; out with an Escapipe to the Dezolis spaceport, its recovery floor and the Landale
@@ -1830,6 +1833,7 @@ menu
 macro delete xe1
 macro delete xe2
 macro create inner
+macro option inner policy expected
 macro step inner 0 chaz attack
 macro step inner 1 rika attack
 macro step inner 2 rune ability gigra
@@ -1850,7 +1854,7 @@ walk 63 37
 walk 31 28
 walk 48 39
 walk 31 29
-autobattle on inner recover
+autobattle on inner recover expected
 walk 31 22
 menu
 tech rune rever chaz
@@ -2161,10 +2165,11 @@ tech wren recover_2 wren
 close
 # The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
 # Gisar and Kyra's Medice.
-autobattle on
+autobattle on expected
 menu
 macro delete inner
 macro create lash1
+macro option lash1 policy expected
 macro step lash1 0 wren ability barrier_2
 macro step lash1 1 rika ability deban
 macro step lash1 2 rune ability efess
@@ -2172,6 +2177,7 @@ macro step lash1 3 chaz ability githu e0
 macro step lash1 3 chaz ability nathu e0
 macro step lash1 4 kyra ability telele
 macro create lash2
+macro option lash2 policy expected
 macro step lash2 0 wren ability flare e0
 macro step lash2 1 rika ability gisar
 macro step lash2 2 rune ability nafoi e0
@@ -2180,12 +2186,8 @@ macro step lash2 3 chaz ability nathu e0
 macro step lash2 4 kyra ability medice
 close
 status
-dev level chaz 33  # SCAFFOLD: balance
-dev level rika 36  # SCAFFOLD: balance
-dev level rune 32  # SCAFFOLD: balance
-dev level wren 31  # SCAFFOLD: balance
-dev level kyra 31  # SCAFFOLD: balance
-autobattle random
+dev rest  # SCAFFOLD: balance
+autobattle random expected
 walk 30 28
 face north
 talk
@@ -2193,22 +2195,19 @@ fight lash2
 macro lash1
 round
 fight lash2
-autobattle on
+autobattle on expected
 menu
 macro delete lash1
 macro delete lash2
 close
 status
-# Back to Meese for a night at the inn, then on foot to the carnivorous forest with the Eclipse Torch and Garuberk
+# The Telepipe back to Meese for a night at the inn, then on foot to the carnivorous forest with the Eclipse Torch and Garuberk
 # Tower.
 walk 19 47
 walk 47 66
 walk 31 40
 menu
-autobattle on
-item ice_digger
-walk 147 53
-autobattle on
+travel town meese telepipe
 walk 28 41
 walk 31 32
 face north
@@ -2217,6 +2216,7 @@ rest
 close
 menu
 macro create tower
+macro option tower policy expected
 macro step tower 0 chaz attack
 macro step tower 1 rika attack
 macro step tower 2 rune attack
@@ -2241,12 +2241,20 @@ equip rika rflc_mail
 equip chaz rflcshield
 close
 walk 23 40
-# Dimates from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
+# Telepipes and Dimates (what the bag holds) from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
 walk 28 23
 walk 35 32
 face north
 talk
-buy dimate 40
+buy telepipe 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
 leave
 walk 35 40
 # Rounds of battles in the tower's first hall, each ended with the Telepipe to Meese and a night at its inn.
@@ -2421,7 +2429,7 @@ walk 31 40
 walk 28 50
 walk 184 14
 walk 186 7
-autobattle on tower recover
+autobattle on tower recover expected
 status
 walk 34 20
 face north
@@ -2624,12 +2632,14 @@ tech wren recover_2 wren
 close
 menu
 macro create df2a
+macro option df2a policy expected
 macro step df2a 0 wren ability barrier_2
 macro step df2a 1 rika ability deban
 macro step df2a 2 rune ability nawat e0
 macro step df2a 3 kyra ability telele
 macro step df2a 4 chaz ability nathu e0
 macro create df2b
+macro option df2b policy expected
 macro step df2b 0 wren ability flare e0
 macro step df2b 1 rika ability gisar
 macro step df2b 2 rune ability nawat e0
@@ -2638,18 +2648,14 @@ macro step df2b 4 chaz ability githu e0
 macro step df2b 4 chaz ability nathu e0
 close
 status
-autobattle on
-dev level chaz 37  # SCAFFOLD: balance
-dev level rika 40  # SCAFFOLD: balance
-dev level rune 35  # SCAFFOLD: balance
-dev level wren 35  # SCAFFOLD: balance
-dev level kyra 34  # SCAFFOLD: balance
-autobattle random
+autobattle on expected
+dev rest  # SCAFFOLD: balance
+autobattle random expected
 walk 33 16
 macro df2a
 round
 fight df2b
-autobattle on
+autobattle on expected
 menu
 macro delete air
 macro delete tower
