@@ -2355,6 +2355,10 @@ equip rika thundrclaw
 close
 walk 23 40
 # Telepipes and Dimates (what the bag holds) from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
+# The wandering townsperson: a second try at the door as before.
+walk 28 26
+walk 28 23
+wait 2000
 walk 28 23
 walk 35 32
 face north

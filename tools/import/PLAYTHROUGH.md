@@ -13,30 +13,39 @@ A `game_cli` built from `origin/main` (library 0.18.0) runs every script on the 
 
 A chapter counts as reached when its closing `status` shows the field in the area the chapter ends in.
 
-## Chapters on engine 0.18 (normal build)
+## Chapters on engine 0.18 (normal build, natural levels)
 
-Seeds 1 to 16 through the chain; a chapter counts when its closing `status` shows the field where it ends (`edge_ending`: the staff roll plays). At task start (the 0.17 engine, scripts as they were): 14, 8, 2, 2, 2, 0, 0, 0, 0, 0.
+Seeds 1 to 16, and 1 to 48 for a steadier rate, through the chain on feat/integrate 074178bb's data; a chapter counts when its closing `status` shows the field where it ends (`edge_ending`: the staff roll plays). The only scaffolds are `dev rest` before the Xe-A-Thouls, Lashiec, the second and third Dark Force, Kuran's Dark Force and The Profound Darkness; no level is set.
 
-| Script | Ends at | Seeds 1 to 16 |
-|---|---|---|
-| `opening.txt` | Motavia (99,83) | 16 |
-| `zio_fort.txt` | Ladea Tower (47,81) | 15 |
-| `ladea_nurvus.txt` | Motavia (54,93) | 14 |
-| `zelan_dezolis.txt` | Zelan (31,17) | 14 |
-| `dezolis_kyra.txt` | Dezolis (186,20) | 11 |
-| `kyra_df2.txt` | Dezolis (186,8) | 6 |
-| `df2_df3.txt` | Soldiers Temple (25,14) | 4 |
-| `df3_elsydeon.txt` | Inner Sanctuary (30,26) | 2 |
-| `reunion_anger.txt` | Anger Tower (28,37) | 2 |
-| `edge_ending.txt` | the staff roll | 1 (seed 4) |
+| Script | Ends at | Seeds 1 to 16 | Seeds 1 to 48 |
+|---|---|---|---|
+| `opening.txt` | Motavia (99,83) | 16 | 47 |
+| `zio_fort.txt` | Ladea Tower (47,81) | 15 | 46 |
+| `ladea_nurvus.txt` | Motavia (54,93) | 15 | 43 |
+| `zelan_dezolis.txt` | Zelan (31,17) | 15 | 42 |
+| `dezolis_kyra.txt` | Dezolis (186,20) | 14 | 40 |
+| `kyra_df2.txt` | Dezolis (186,8) | 11 | 32 |
+| `df2_df3.txt` | Soldiers Temple (25,14) | 8 | 25 |
+| `df3_elsydeon.txt` | Inner Sanctuary (30,26) | 5 | 16 |
+| `reunion_anger.txt` | Anger Tower (28,37) | 5 | 16 |
+| `edge_ending.txt` | the staff roll | 2 | 11 |
 
-Where seeds stop: LW-Addmer groups on the Ice Digger's drives (4: to the Climate Center, to Meese, to the Esper Mansion), Garuberk Tower (2), the Air Castle (2), the third Dark Force (2), the Courage and Strength towers (2), the Nurvus Zio (1), Zio's Fort's plain (1) and The Profound Darkness (1). The structure test (every member at level 99 from `kyra_df2.txt` on, the final boss after `dev rest`): 10 of the 11 seeds that leave `dezolis_kyra.txt` reach the staff roll; the eleventh loses an Ice Digger battle, which levels do not reach.
+Structure test (every member at level 99 from `kyra_df2.txt` on, a regression for the scripts' own steps): 13 of the 14 seeds of 1 to 16 that leave `dezolis_kyra.txt` reach the staff roll; the fourteenth loses a Hydrofoil battle, which levels do not reach.
 
-What changed for this engine: exits fire only from a non-exit cell, so the party steps off a door the event left it on (Zema after the Bio-plant) and off the world map's town ring before entering Aiedo again; Krup is entered once from the sand so the Telepipe lists it (the event's warp does not register it); the Meese clinic's doctor wanders, so `talk obj.meese_clinic_f1.2`; Ryuon's pub and Meese's item shop doors get a second try; Telepipes replace the Ice Digger's drives from the Esper Mansion and Gumbious to Meese and to the Dezolis spaceport (their LW-Addmer groups killed half the seeds); Telepipes bought at Meese and one per island cave round at Zema (fifty-four never fit); one Moon Dew and one Star Dew fewer so the Rykr Ring's chest opens; a wait after the last Strength Tower chest; the island cave rounds cut from 48 to 16 (the party was past the pacing levels by then and the extra rounds only lost seeds); the `climb` macro deleted after the towers (eight macros at most); the Bio-plant with two rounds of Monomates and two more stops. `dev rest` replaces every `dev level` scaffold, The Profound Darkness's included (the party arrives at about 58/62/53/53/57, the levels its climb earned). Rika's Gisar between the walks of the Air Castle and Garuberk Tower (a `dev rest` stands before each of their bosses, so the technique points are free there: 6 or 7 of 16 through `kyra_df2.txt`, from 5); Demi's Medic Pw before the Nurvus Zio stands Gryz up (the descent leaves him down with Rune out of points for Rever).
+Where seeds 1 to 48 stop: the Rykros towers (8: Le-Faw-Gan groups on the Strength Tower's floors, Sa-Lews, De-Vars), the third Dark Force (5) and the island cave and the Hydrofoil (3), Lashiec and the Air Castle (5), The Profound Darkness (5, about 11 of 17 saves before him win), Garuberk Tower (2), the Nurvus Zio (3), the Dezolis walks (2) and one each in Tonoe's basement, the Passageway and Zelan.
 
-Boss plans changed: the third Dark Force opens with Chaz's Rayblade and Rune's Legeon, then Nathu every round and in turns Flare, Nasar and Efess; Flare, Double Slash and Nawat; Wren's Recover, Double Slash and Nawat (3 of 3 win, from 0). Sa-Lews gets a Star Dew before his room and Wren's Recover, Gires and Rika's Defend in turns (Rika never attacks: he answers with Legeon). The Profound Darkness: Barrier, Deban, Crosscut, Efess and Nawat; Flare, Double Slash, attacks, Efess and Nawat with a Star Dew and Rever or Recover and Gisar every other round while the first two forms last; then Megid, Efess and Flare with Nasar, Rever, Nares and Barrier and Deban again. Measured on saves taken before him at 52/55/47/47/50, every plan tried wins 0 or 1 of 11 (Chaz's Megid 475 a hit, Crosscut 421, Efess 386, Chaz's attack 340, Nawat 230, Flare 215; his third form's Megid and Evil Eye take members faster than a static plan revives them); core's automatic choice for the whole fight wins none. At the levels the party arrives with (`dev rest`), seed 4 wins and seed 13 loses.
+What this pass changed, in the order of the losses it went after:
 
-Tried and dropped: an N-Spher macro on the drives (7 of 16 through `dezolis_kyra.txt`, from 10); fleeing every drive battle ("No escape!" for rounds on end); Monomates for the Rykros towers (the bag then keeps the Rykr Ring's chest shut unless Telepipes are thrown away; no gain). Remaining blockers: the Ice Digger's LW-Addmer groups (three of 420 HP each; the digger's 960 HP last about two rounds of Ray Breath and Napalm's eight uses run out); the climbs of Garuberk Tower, the Air Castle and the Rykros towers, where the bag (forty items with the Telepipes and story items) leaves few healing items; the third Dark Force's Mind Blast (sleeping members nobody wakes); the final boss. Found on the way: Medic Pw used from the field stands the fallen up at 1 HP and its heal of power 0 adds 0 (in battle the original measured 0 to 81), worth checking against the original's field use.
+* The Ice Digger: the Dezolis drives go on foot wherever the snow allows and call the digger only to cross each ice wall (`disembark` after it), so the LW-Addmer groups come only on those few cells. `dezolis_kyra.txt` went from 12 to 15 of 16. Napalm has eight uses and N-Spher four, both restored by a rest (an inn or a recovery floor); the formation's escape rating (40, the byte the converter reads) and the flee formula are those the battle verification's `vehicle_escape` scenario checked, so "No escape!" is the original's own outcome.
+* Chaz kept no weapon from Kuran's Dark Force to the Elsydeon: silver and reflect shields put on his left hand took his two-handed ceramic and Laconian swords off. He wears no shield now; Rika gets thunder claws from Meese with the money that was idle.
+* The Air Castle and Garuberk Tower: Kyra's Gires on each member and Rika's Gisar between walks (a `dev rest` stands before each boss there, so the technique points are free); no Telepipes at the first Meese visit and a second try at the item shop's door at the second, so the bag's slots go to Dimates.
+* The third Dark Force: Rune's Nawat and Rika's Gisar in turns, a Moon Dew for whoever is down (25 of 30 saves win, from 19).
+* The Rykros towers: Telepipes sold at Zema for Monomates, Trimates and Gisar between the Strength Tower's walks; Sa-Lews with Chaz's Rayblade (Nathu once its uses run out) and `macro NAME automatic`, so a step that cannot be played takes core's choice (17 of 21 saves win, from 14).
+* The Nurvus Zio: Demi's Medic Pw before him (it stands Gryz up at 1 HP; its heal adds nothing in the field, where the ability's `attack_stat` is not read: an engine finding).
+
+Tried and dropped: Arows in every round of the third Dark Force (Rune's turn lost when nobody sleeps; once in three rounds is no better than Nawat), Chaz's attacks instead of Nathu there (10 of 30), N-Spher or fleeing on the drives, Monomates and Trimates in the Courage Tower's climb, other Lashiec and Profound Darkness plans (no gain on the saves).
+
+Remaining blockers: the Rykros towers' climbs (Le-Faw-Gan's Tandil on a party the bag leaves short of healing), The Profound Darkness's third form (Megid and Evil Eye faster than a static plan revives), the third Dark Force's Mind Blast, Lashiec, and the losses spread over the earlier chapters; together they hold the rate near a quarter of the seeds to the staff roll.
 
 ## Chapters (earlier builds)
 
