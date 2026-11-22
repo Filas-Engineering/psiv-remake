@@ -2337,6 +2337,90 @@ walk 31 40
 walk 28 50
 walk 184 14
 walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
 autobattle on tower recover
 status
 walk 34 20
