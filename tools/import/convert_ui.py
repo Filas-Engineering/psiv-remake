@@ -306,7 +306,13 @@ class Builder:
 		# The portrait window opens instantly above the box (TextCtrlCode_Portrait): its own art fills the 6x6 cells.
 		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
-		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible="has_choice")
+		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible="has_choice && choice_header == ''")
+		# A choice with a header (the Hunters' Guild's board) opens in Event.$B's place, 160 wide from cell (16, 2): the
+		# header's row, then the options two cells apart with their slot boxes, the window as tall as both.
+		guild = next(e for e in self.spec["window_groups"]["Event"]["entries"] if e["id"] == "Event.$B")
+		gx, gy, gw = (guild["rect"]["px"][k] for k in ("x", "y", "w"))
+		board = self.window("board", gx, gy, gw, "{16} * len(options) + {32}", visible="has_choice && choice_header != ''", elements=[
+			self.text("choice_header", 8, 8, max_width=gw - 16, ellipsis=False), self.options("options", "cursor", 8, 24)])
 		# convert_assets.py's story panels are whole-screen pictures, each clear but for its own cells: the stack of
 		# those up, bottom first, at the origin under the windows, as the original's planes are.
 		picture = {"name": "picture", "visible": "len(pictures) > 0", "x": 0, "y": 0, "w": "W", "h": "H", "frame": "none", "elements": [
@@ -323,7 +329,7 @@ class Builder:
 		# press); the next screen starts it afresh. The events must not wait those 920 frames again after the line.
 		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": 0,
 			"narration_wait": "auto", "narration_hold_ms": round(920 * 1000 / 59.92)})
-		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, self.narration_window()]}
+		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, board, self.narration_window()]}
 
 	def narration_window(self) -> dict:
 		"""The boxless text (screens.narration): four 8x16 lines straight on plane A, three rows apart from row 8, 32
