@@ -16,14 +16,14 @@
 # A Telepipe to Zema: a night at the inn and Escapipes from its item shop.
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
 rest
 close
 walk 33 40
-walk 42 43
+walk 42 42
 walk 26 30
 face north
 talk
@@ -57,7 +57,10 @@ talk
 rest
 close
 walk 31 40
-walk 44 27
+walk 44 28
+face north
+talk
+walk 44 26
 walk 31 32
 face north
 talk

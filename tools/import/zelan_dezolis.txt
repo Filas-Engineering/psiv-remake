@@ -15,7 +15,10 @@ talk
 destinations port
 travel port zelan_ship
 status
-walk 31 17
+walk 31 18
+face north
+talk
+walk 31 16
 walk 31 14
 face north
 talk
@@ -27,7 +30,10 @@ talk
 menu
 close
 # Back to the ship's deck: Wren finds it sabotaged.
-walk 31 49
+walk 31 50
+face north
+talk
+walk 31 48
 walk 30 48
 status
 # Dezolis: out of Raja's temple into the snowstorm, Gyuna in Ryuon's pub tells of the Landale.
@@ -565,23 +571,47 @@ travel port kuran_ship
 status
 # Kuran: down to F3 with Chaz, Rika and Wren attacking and Raja and Rune reviving (otherwise auto-battle's choice),
 # so Chaz's and Rika's techniques are left for Dark Force.
-walk 31 17
+walk 31 18
+face north
+talk
+walk 31 16
 walk 23 51
-walk 13 35
+walk 13 36
+face north
+talk
+walk 13 34
 walk 44 34
 walk 46 78
-walk 30 33
-walk 46 11
+walk 30 34
+face north
+talk
+walk 30 32
+walk 46 12
+face north
+talk
+walk 46 10
 walk 70 51
-walk 18 29
+walk 18 30
+face north
+talk
+walk 18 28
 walk 18 34
-walk 47 35
-walk 46 45
+walk 47 36
+face north
+talk
+walk 47 34
+walk 46 46
+face north
+talk
+walk 46 44
 status
 # Dark Force (weak to anti-evil and efess): Barrier, Deban and Raja's St. Fire in the first round, then Githu, Flare,
 # Nawat, Rika's Sar (Gisar once she knows it) and Raja's Rever on whoever falls (Res otherwise). Rever and Gires
 # first on whoever Kuran's floors left down or hurt.
-walk 30 33
+walk 30 34
+face north
+talk
+walk 30 32
 menu
 tech rune rever raja
 tech raja rever rune

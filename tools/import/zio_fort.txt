@@ -15,7 +15,7 @@
 # ends after two rounds either way (`battle boss_04 until survive 2`, EVENTS.md).
 # Zema's inn first: the Bio-plant's battles leave members fallen.
 walk 98 83
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -2148,7 +2148,10 @@ walk 38 56
 walk 115 174
 # The Machine Center: the Control Key in B1, the Land Rover below.
 walk 114 180
-walk 30 17
+walk 30 18
+face north
+talk
+walk 30 16
 walk 25 19
 face west
 talk

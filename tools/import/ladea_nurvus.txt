@@ -1085,7 +1085,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 31 13
+walk 31 14
+face north
+talk
+walk 31 12
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1099,7 +1102,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 23 11
+walk 23 12
+face north
+talk
+walk 23 10
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1113,7 +1119,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 15 67
+walk 15 68
+face north
+talk
+walk 15 66
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1196,7 +1205,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 31 13
+walk 31 14
+face north
+talk
+walk 31 12
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1210,7 +1222,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 23 11
+walk 23 12
+face north
+talk
+walk 23 10
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1224,7 +1239,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 15 67
+walk 15 68
+face north
+talk
+walk 15 66
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1266,7 +1284,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 71 11
+walk 71 12
+face north
+talk
+walk 71 10
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1280,7 +1301,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 78 11
+walk 78 12
+face north
+talk
+walk 78 10
 menu
 tech rune rever chaz
 tech rune rever rika
@@ -1308,7 +1332,10 @@ item monomate rika
 item monomate rune
 item monomate gryz
 close
-walk 76 79
+walk 76 80
+face north
+talk
+walk 76 78
 menu
 tech rune rever chaz
 tech rune rever rika

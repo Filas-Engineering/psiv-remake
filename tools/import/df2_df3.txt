@@ -33,14 +33,14 @@ walk 26 38
 walk 30 44
 menu
 travel town zema telepipe
-walk 42 43
+walk 42 42
 walk 26 30
 face north
 talk
 buy telepipe 54
 leave
 walk 27 40
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -79,7 +79,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -113,7 +113,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -147,7 +147,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -181,7 +181,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -215,7 +215,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -249,7 +249,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -283,7 +283,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -317,7 +317,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -351,7 +351,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -385,7 +385,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -419,7 +419,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -453,7 +453,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -487,7 +487,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -521,7 +521,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -555,7 +555,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -589,7 +589,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -623,7 +623,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -657,7 +657,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -691,7 +691,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -725,7 +725,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -759,7 +759,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -793,7 +793,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -827,7 +827,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -861,7 +861,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -895,7 +895,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -929,7 +929,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -963,7 +963,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -997,7 +997,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1031,7 +1031,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1065,7 +1065,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1099,7 +1099,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1133,7 +1133,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1167,7 +1167,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1201,7 +1201,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1235,7 +1235,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1269,7 +1269,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1303,7 +1303,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1337,7 +1337,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1371,7 +1371,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1405,7 +1405,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1439,7 +1439,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1473,7 +1473,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1507,7 +1507,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1541,7 +1541,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1575,7 +1575,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1609,7 +1609,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1643,7 +1643,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk
@@ -1677,7 +1677,7 @@ close
 walk 57 81
 menu
 travel town zema telepipe
-walk 36 31
+walk 36 30
 walk 33 34
 face north
 talk

@@ -142,14 +142,7 @@ walk 22 17
 face north
 talk
 status
-# The Zema inn, then Rune at Molcum.
-walk 36 31
-walk 33 34
-face north
-talk
-rest
-close
-walk 33 40
+# Zema's inn stays locked until the cure (the original's); on to Rune at Molcum.
 walk 30 50
 walk 82 158
 walk 30 22
@@ -712,7 +705,7 @@ walk 98 83
 wait 200
 status
 # The Zema weapon shop: a graphite suit and a carbon shield for Hahn, a carbon suit for Alys.
-walk 26 31
+walk 26 30
 walk 35 32
 face east
 talk
@@ -726,7 +719,7 @@ equip alys crbn_suit
 equip hahn crbnshield
 close
 walk 31 40
-walk 42 43
+walk 42 42
 walk 26 30
 face north
 talk
@@ -738,19 +731,31 @@ walk 27 40
 status
 walk 31 11
 walk 33 15
-walk 23 15
+walk 23 16
+face north
+talk
+walk 23 14
 walk 32 21
 wait 200
 walk 32 17
-walk 32 17
-walk 40 43
+walk 32 18
+face north
+talk
+walk 32 16
+walk 40 44
+face north
+talk
+walk 40 42
 menu
 item monomate chaz
 item monomate alys
 item monomate hahn
 item monomate gryz
 close
-walk 70 11
+walk 70 12
+face north
+talk
+walk 70 10
 menu
 item monomate chaz
 item monomate alys
@@ -764,7 +769,10 @@ item monomate alys
 item monomate hahn
 item monomate gryz
 close
-walk 29 27
+walk 29 28
+face north
+talk
+walk 29 26
 menu
 item monomate chaz
 item monomate alys
