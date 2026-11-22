@@ -2083,7 +2083,11 @@ def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]
 CONVEYOR_RUN_EVENTS = {"RunEvent_VahFortConveyorBelt": "VahalFort_F2", "RunEvent_WpnPlntConveyorBelt": "WeaponPlant_F3"}
 BELT_EVENTS = {0x1D: ("south", range(0xA8, 0xAC)), 0x1E: ("north", range(0xA8, 0xAC)), 0x1F: ("east", range(0xAC, 0xB0)),
 	0x20: ("west", range(0xAC, 0xB0))}
-CONVEYOR_STEP_MS = 133.5  # the party walks the belt at its own pace (FieldObj_Move, 2 px a frame)
+# The party walks the belt at its own pace (FieldObj_Move, 2 px a frame: 133.5 ms a cell); the sample reads a whole number.
+CONVEYOR_STEP_MS = 133
+# The belt the other way while a terminal's flag holds is a second conveyor on the same cells, which the sample's
+# GameData cannot load yet (one entry per cell); off, a belt stops while its terminal's flag holds.
+REVERSIBLE_BELTS = False
 CONVEYORS = "conveyors"
 
 
@@ -2137,7 +2141,8 @@ def conveyor_belts(asm: list[str], rom: "Rom", areas: dict, flags: dict, map_ids
 			if flag and len(events) > 1 and events[1] in BELT_EVENTS:
 				# A terminal's flag turns the belt the other way.
 				a.conveyors.append({"cells": belt_cells, "direction": direction, "step_ms": CONVEYOR_STEP_MS, "block_flag": flag})
-				a.conveyors.append({"cells": belt_cells, "direction": BELT_EVENTS[events[1]][0], "step_ms": CONVEYOR_STEP_MS, "require_flag": flag})
+				if REVERSIBLE_BELTS:
+					a.conveyors.append({"cells": belt_cells, "direction": BELT_EVENTS[events[1]][0], "step_ms": CONVEYOR_STEP_MS, "require_flag": flag})
 			else:
 				a.conveyors.append({"cells": belt_cells, "direction": direction, "step_ms": CONVEYOR_STEP_MS})
 			report["conveyors"].append(f"{a.id}: {len(cells)} cells {direction}" + (f", reversed by {flag}" if flag else ""))
