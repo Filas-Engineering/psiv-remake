@@ -890,6 +890,17 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{format}'", out _)!;
 					}
 				}
+				else if (p.Name == "intro_skip_to")
+				{
+					if (p.Value.ValueKind != JsonValueKind.String || p.Value.GetString() is not ("start" or "menu"))
+					{
+						Problem($"params.{p.Name}", "must be \"start\" or \"menu\": where a key that skips the intro lands");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{p.Value.GetString()}'", out _)!;
+					}
+				}
 				else if (p.Name == "intro_logo_step")
 				{
 					string? step = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;

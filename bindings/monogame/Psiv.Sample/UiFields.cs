@@ -235,7 +235,7 @@ public static class UiFields
 				"creature_w", "creature_h", "art_scale", "start", "start_hint", "option_ids", "erasing", "erase_rows", "erase_cursor", "has_save", "save_count", "has_clear", "can_load",
 				"intro", "intro_step", "intro_index", "intro_ms", "intro_step_ms"],
 			slots: ["scene", "toasts"], title: true,
-			parameters: ["after_defeat", "continue", "erase", "intro_end_music", "intro_logo_step", "intro_skip_music"]),
+			parameters: ["after_defeat", "continue", "erase", "intro_end_music", "intro_logo_step", "intro_skip_music", "intro_skip_to"]),
 		["credits"] = new("credits",
 			["lines", "scroll", "shown", "total", "hint"],
 			itemFields: ["text", "heading", "y"]),

@@ -219,6 +219,12 @@ public sealed partial class SampleController
 				_introPlaying = false;
 				_introLeft = true;
 				_introSkipped = pressed;
+				// `intro_skip_to` "menu": a key that skips the intro opens the menu at once, past the press-start state.
+				if (pressed && Ui.ParamText("title", "intro_skip_to", UiData(), "start") == "menu")
+				{
+					_titleStarted = true;
+					_cursor = 0;
+				}
 			}
 			return;
 		}
