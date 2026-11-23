@@ -3631,11 +3631,17 @@ void Session::arrive(Cell cell, bool belt) {
 	if (boarded) {
 		world_.platforms[boarded->id].boarded = true;
 	}
+	// Aboard, a counted step can be several cells: only the last cell of each counts toward the grace and rolls.
+	bool stepEnds = true;
+	if (counts && !world_.aboard.empty() && data_.config.vehicleStepCells > 1) {
+		vehicleCells_ = (vehicleCells_ + 1) % data_.config.vehicleStepCells;
+		stepEnds = vehicleCells_ == 0;
+	}
 	int longestGrace = 0;
 	for (const Zone& zone : area()->zones) {
 		longestGrace = std::max(longestGrace, zone.random.graceSteps);
 	}
-	if (counts && world_.areaSteps <= longestGrace) {
+	if (counts && stepEnds && world_.areaSteps <= longestGrace) {
 		++world_.areaSteps;
 	}
 	if (!world_.aboard.empty()) {
@@ -3713,6 +3719,9 @@ void Session::arrive(Cell cell, bool belt) {
 		return;
 	}
 	if (const FieldVehicle* vehicle = riding()) {
+		if (!stepEnds) {
+			return;
+		}
 		const rules::VehicleDef* fighter = data_.db.vehicle(vehicle->id);
 		const bool roll = vehicle->opening.value_or(data_.config.vehicleOpening) == VehicleOpening::Roll;
 		if (std::optional<EncounterStart> start = vehicleStep(world_, a, cell, vehicle->encounters, data_.db, fighter ? fighter->stats.agility : 0, roll)) {
@@ -4528,6 +4537,7 @@ rules::Message Session::board() {
 	place.home = place.cell;
 	stepProgressUs_ = 0;
 	vehicleMoveMs_ = 0;
+	vehicleCells_ = 0;
 	emit(OutputKind::Notice, "game.boarded", {id});
 	if (const VehicleSounds* sounds = vehicleSounds(id)) {
 		playFieldSound(sounds->board);
@@ -4564,6 +4574,9 @@ rules::Message Session::leaveVehicle() {
 		return refusal("not_aboard");
 	}
 	const Area& a = *area();
+	if (data_.config.vehicleExitFloor && a.rows[world_.position.y][world_.position.x] != '.') {
+		return refusal("nowhere_leave");
+	}
 	std::vector<Facing> order{world_.facing};
 	for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
 		if (f != world_.facing) {
@@ -4609,6 +4622,7 @@ rules::Message Session::callVehicle(const FieldVehicle& vehicle) {
 	place.home = place.cell;
 	world_.aboard = vehicle.id;
 	stepProgressUs_ = 0;
+	vehicleCells_ = 0;
 	modes_.transition(Mode::Field);
 	menuKind_ = MenuKind::None;
 	emit(OutputKind::Notice, "game.vehicle_called", {vehicle.id});
@@ -5693,6 +5707,9 @@ rules::Message Session::saveManual(const std::string& slot) {
 rules::Message Session::openMenu() {
 	if (mode() != Mode::Field) {
 		return refusal("menu_field_only");
+	}
+	if (!data_.config.vehicleMenu && !world_.aboard.empty()) {
+		return refusal("aboard", {world_.aboard});
 	}
 	if (!modes_.transition(Mode::Menu)) {
 		return refusal("menu_cannot_open");

@@ -534,6 +534,25 @@ TEST(randomBattlesComeAtTheirChancePerStepOverSeeds) {
 	}
 }
 
+// game.json vehicle_step_cells 2: aboard, a battle roll comes every second cell, as the original's vehicle steps a chunk of
+// two cells; by default each cell rolls.
+TEST(aVehicleStepCanSpanSeveralCells) {
+	for (int cells : {1, 2}) {
+		GameData d = cogwayRolls(0, 1, 1, 0);
+		d.config.vehicleStepCells = cells;
+		Session s(d, SessionOptions());
+		cogway(s, {6, 4}, Facing::South, true);
+		CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+		CHECK(s.board().empty());
+		CHECK_EQ(stepFor(s, Facing::East), cells == 1);
+		if (cells == 2) {
+			CHECK_EQ(s.world().areaSteps, 0);
+			CHECK(stepFor(s, Facing::East));
+			CHECK_EQ(s.world().areaSteps, 1);
+		}
+	}
+}
+
 // R22: sand is the soft ground ':' already: only a vehicle that crosses soft ground goes over it.
 TEST(sandIsTheSoftGroundTerrain) {
 	const Area& moor = *test::data().area("fell_moor");

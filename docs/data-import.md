@@ -85,6 +85,9 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `restart_after_battle` | false | a battle's end counts the field steps (field poison and paralysis) from 0 and stands the followers on the leader |
 | `field_steps_aboard` | true | whether steps aboard a vehicle count toward field poison and paralysis and heal machine members |
 | `belt_steps` | true | whether a cell a conveyor carries the party counts as a step (grace, battle roll, field status, machine heal) |
+| `vehicle_step_cells` | 1 | aboard, only every Nth cell (1 to 4) counts as a step toward the grace and as a battle roll; the original's vehicles cross a two-cell chunk a step |
+| `vehicle_menu` | true | whether the field menu opens aboard a vehicle; false refuses it (the original's menu button steps off) |
+| `vehicle_exit_floor` | false | true: the party steps off only from a vehicle standing on plain floor, not on water or soft ground |
 | `interact_after_step` | false | interact during the leader's unfinished step waits until the step ends |
 | `actors_avoid_party` | false | wanderers and patrols keep off the followers' cells and the cell the leader is stepping into |
 | `actor_steps_first` | false | wanderers and patrols take their next cell as the step starts and walk it before pausing |

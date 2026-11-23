@@ -346,6 +346,59 @@ TEST(stepsAboardCanCountTowardNoFieldStatus) {
 	}
 }
 
+// game.json vehicle_menu false: the field menu does not open aboard (the original's menu button steps off); by default it
+// opens.
+TEST(theFieldMenuCanStayShutAboardAVehicle) {
+	for (bool menu : {true, false}) {
+		GameData data = test::data();
+		data.config.vehicleMenu = menu;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("cogway", {6, 4}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+		s.face(Facing::South);
+		CHECK(s.board().empty());
+		CHECK_EQ(s.openMenu().empty(), menu);
+		CHECK(s.mode() == (menu ? Mode::Menu : Mode::Field));
+		if (menu) {
+			CHECK(s.closeMenu().empty());
+		}
+		CHECK(s.leaveVehicle().empty());
+		CHECK(s.openMenu().empty());
+	}
+}
+
+// game.json vehicle_exit_floor: the party steps off only from a vehicle standing on plain floor; by default it steps onto
+// any dry cell beside it.
+TEST(theStepOffCanNeedPlainFloorUnderTheVehicle) {
+	for (bool floorOnly : {false, true}) {
+		GameData data = test::data();
+		data.config.vehicleExitFloor = floorOnly;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {1, 2}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("dune_crawler", "fell_moor", "crawler_bay").empty());
+		s.face(Facing::East);
+		CHECK(s.board().empty());
+		for (int i = 0; i < 5; ++i) {
+			CHECK(s.walk(Facing::East).empty());
+		}
+		CHECK_EQ(s.world().position.x, 7);
+		CHECK_EQ(s.area()->rows[2][7], ':');
+		CHECK_EQ(s.leaveVehicle().empty(), !floorOnly);
+		if (floorOnly) {
+			CHECK(!s.world().aboard.empty());
+			CHECK(s.walk(Facing::West).empty());
+			CHECK(s.leaveVehicle().empty());
+			CHECK(s.world().aboard.empty());
+		}
+	}
+}
+
 // field_poison alone counts poison steps and leaves paralysis to areas that mark it, or to every area under rules.json's
 // field_paralysis.everywhere.
 TEST(fieldPoisonAndParalysisApartAndParalysisEverywhere) {

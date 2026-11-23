@@ -831,6 +831,9 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	reader.boolean(json, "restart_after_battle", c.restartAfterBattle, false);
 	reader.boolean(json, "field_steps_aboard", c.fieldStepsAboard, false);
 	reader.boolean(json, "belt_steps", c.beltSteps, false);
+	reader.integer(json, "vehicle_step_cells", c.vehicleStepCells, false, 1, 4);
+	reader.boolean(json, "vehicle_menu", c.vehicleMenu, false);
+	reader.boolean(json, "vehicle_exit_floor", c.vehicleExitFloor, false);
 	reader.boolean(json, "interact_after_step", c.interactAfterStep, false);
 	reader.boolean(json, "actors_avoid_party", c.actorsAvoidParty, false);
 	reader.boolean(json, "actor_steps_first", c.actorStepsFirst, false);

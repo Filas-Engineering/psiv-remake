@@ -1169,6 +1169,8 @@ private:
 	std::vector<Output> output_;
 	// Moving time aboard since the vehicle's last move sound (presentation.sounds.vehicles `move_ms`).
 	int vehicleMoveMs_ = 0;
+	// Cells crossed aboard since the last counted step (game.json `vehicle_step_cells`); not saved.
+	int vehicleCells_ = 0;
 	std::int64_t clockCounter_ = 0;
 
 	int tickRemainderMs_ = 0;

@@ -444,6 +444,14 @@ struct GameConfig {
 	// game.json `belt_steps`: false: a cell a conveyor carries the party counts as no step (no grace step, battle roll,
 	// field status or machine heal).
 	bool beltSteps = true;
+	// game.json `vehicle_step_cells`: aboard, only every Nth cell the vehicle crosses counts as a step toward the grace
+	// and as a battle roll (1 to 4). The original's vehicles move a whole 2-cell chunk a step.
+	int vehicleStepCells = 1;
+	// game.json `vehicle_menu`: false: the field menu does not open aboard (the original's menu button steps off instead).
+	bool vehicleMenu = true;
+	// game.json `vehicle_exit_floor`: true: the party steps off only from a vehicle that stands on plain floor, not on
+	// water, soft ground or a broken barrier's terrain it still crosses.
+	bool vehicleExitFloor = false;
 	InteractReach interactReach = InteractReach::Faced;
 	// Every point is used across a counter, as a hook with `across` is.
 	bool interactAcross = false;
