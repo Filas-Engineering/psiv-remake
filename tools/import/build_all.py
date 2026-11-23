@@ -80,6 +80,11 @@ GAME_RULES = {
 	"restart_after_battle": True,
 	"field_steps_aboard": False,
 	"belt_steps": False,
+	# FieldControls_GetInput holds a talk press until the leader's step ends; the townspeople check all five party slots
+	# before a step and start it as they decide (FieldObj_NPCMove, 32 frames a cell).
+	"interact_after_step": True,
+	"actors_avoid_party": True,
+	"actor_steps_first": True,
 	# Map_Start_Char_Align (byte 9 of each transition record) puts the members on the leader's cell after most exits
 	# and behind it after north-facing doors; one rule for all is `stacked`, the rule of most (INTEGRATION.md, 71).
 	"followers_arrive": "stacked",

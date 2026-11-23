@@ -265,7 +265,7 @@ class Builder:
 			# The developer tools at half their 1280x720 sizes, the bitmap font's text too, and the badge in the bottom left
 			# corner under the windows (in the tools' units, the frame's pixels times two). The camera follows the leader
 			# only past the view's center, as the original's does, so a scene that places the leader leaves it.
-			"params": {"field_cell": 16 * k, "field_camera_pull": 1, "field_shake": 3 * k, "toast_h": 24 * k, "toast_gap": 0, "toast_pad": 8 * k, "toast_text_y": 8 * k, "dev_scale": 50,
+			"params": {"field_cell": 16 * k, "field_camera_pull": 1, "field_interact_faced": 1, "field_shake": 3 * k, "toast_h": 24 * k, "toast_gap": 0, "toast_pad": 8 * k, "toast_text_y": 8 * k, "dev_scale": 50,
 				"dev_scale_bitmap": 1, "dev_badge_x": 4, "dev_badge_y": 430 * k},
 		}
 
