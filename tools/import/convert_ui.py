@@ -422,11 +422,14 @@ class Builder:
 		placename = self.place_name_window()
 		placename["visible"] = "banner_visible"
 		# A chest's find, a save or a purchase shows in the 26x5 message window at the bottom (TreasureChest.$0,
-		# System.$6): the newest notice over its two rows.
+		# System.$6): the newest notice over its two rows, or the two newest a row each, the older on top (a chest's
+		# opening line over its find, as the chest window writes them).
 		x, y, w, h = self.rect("chest", "TreasureChest.$0")
+		shown = "min(2, len(toasts))"
 		toasts = self.window("toasts", x, y, w, h, visible="len(toasts) > 0", elements=[
-			{"type": "repeater", "items": "toasts", "count": "min(1, len(toasts))", "x": self.n(8), "y": self.n(8), "template": [
-				self.text("text", 0, 0, wrap=True, max_width=w - 16, lines=2, line_height=16, alpha="alpha", scaled=False)]}])
+			{"type": "repeater", "items": "toasts", "count": shown, "x": self.n(8), "y": self.n(8), "dy": 0, "template": [
+				{**self.text("text", 0, 0, wrap=True, max_width=w - 16, lines=2, line_height=16, alpha="alpha", scaled=False),
+					"y": f"({shown} - 1 - i) * {self.n(16)}", "lines": f"3 - {shown}"}]}])
 		# The original has no interaction prompt: the real-time input's is a one-row window over the message window's
 		# place, centered by whole cells as the place name is.
 		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
@@ -882,7 +885,7 @@ class Builder:
 			"rows": list(words), "windows": [
 			self.window("page", x, y, w, "{16} * len(rows) + {16}", elements=[
 				{"type": "list", "items": "rows", "state": "list", "active": "!picking", "x": self.n(8), "y": self.n(8), "w": self.n(w - 8),
-					"h": "len(rows) * " + str(self.n(16)), "row_height": self.n(16), "row": [self.slot(0, 0), self.red(0, 0, cursor="red_still", visible="selected && picking"),
+					"h": "len(rows) * " + str(self.n(16)), "row_height": self.n(16), "row": [self.slot(0, 0), self.red(0, 0, cursor="red_still", visible="picking && id == picker_setting"),
 					self.red(0, 0, visible="selected && !picking"), *label]},
 				*self.caption("ui.menu.caption.system", 16, "len(rows)")]),
 			picker,
