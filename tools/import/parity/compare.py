@@ -31,7 +31,11 @@ def slug(text: str) -> str:
 	return re.sub(r"[^a-z0-9]+", "_", str(text).lower()).strip("_")[:48] or "all"
 
 
-PEOPLE = {"803C", "8040", "804C", "8038", "8068"}     # field object routines that are townspeople (the first one wanders)
+# Field object routines that are people the remake stands as actors: townspeople (803C wanders, 8088 walks its row),
+# Hahn by the basement, a shopper. Any other object the original lists (a keeper behind a counter, 8108, which the
+# remake draws as an actor in one place and as a picture of the map in another) pairs with an actor on its cell.
+PEOPLE = {"803C", "8040", "804C", "8038", "8068", "806C", "8088", "813C"}
+ROAMS = {"803C", "8088"}
 NOTICE = re.compile(r"Autosaved|^\(.*\)\.?$|\[area banner\]|joins the party|leaves the party|^You arrive|^New job|^Bought \d|^Sold \d|no way there|^Enter +[a-z]+$|^DEV( +marked)?$|Developer tools|^\.\.\.$")
 
 
@@ -337,7 +341,7 @@ class Compare:
 		# people within the screen around the leader on both sides (the remake's list holds everyone it places)
 		def near(cell, lead):
 			return abs(cell[0] - lead[0]) <= 9 and abs(cell[1] - lead[1]) <= 6
-		# (objects that are not people, a chest, a boss's parts, a keeper behind a counter, are pictures of the map in the remake)
+		# (only people have to be found: a chest, a boss's parts, a keeper the remake draws as a picture of the map need no actor)
 		seen = [n for n in a.get("npcs", []) if near(n["cell"], a["leader"]["cell"]) and n["kind"] in PEOPLE]
 		nb = {n: (round(p[0]), round(p[1])) for n, p in b.get("actors", {}).items() if n not in b["party"] and near((p[0], p[1]), b["leader"]["cell"])}
 		# Wanderers (object $803C) are away from their home cells by now, which the entry on people walking about covers:
@@ -346,8 +350,8 @@ class Compare:
 		# looked for among everyone the other side places, and only those in view have to be found.
 		everyone = {n: (round(p[0]), round(p[1])) for n, p in b.get("actors", {}).items() if n not in b["party"]}
 		left, missing = dict(everyone), []
-		for n in sorted((n for n in a.get("npcs", []) if n["kind"] in PEOPLE), key=lambda n: n["kind"] == "803C"):
-			reach = 5 if n["kind"] == "803C" else 1
+		for n in sorted(a.get("npcs", []), key=lambda n: (n["kind"] in ROAMS, n["kind"] not in PEOPLE)):
+			reach = 5 if n["kind"] in ROAMS else 1
 			within = [k for k, p in left.items() if abs(p[0] - n["cell"][0]) <= reach and abs(p[1] - n["cell"][1]) <= reach]
 			if within:
 				del left[min(within, key=lambda k: abs(left[k][0] - n["cell"][0]) + abs(left[k][1] - n["cell"][1]))]

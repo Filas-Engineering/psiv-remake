@@ -65,6 +65,9 @@ def _cells(rgb: np.ndarray):
 	"""Per 8x8 cell: the light pixels packed (8 bytes), and whether every other pixel is one flat dark colour."""
 	h, w = rgb.shape[0] // 8, rgb.shape[1] // 8
 	light = rgb.min(axis=-1) >= LIGHT
+	# a list's rows in a state colour are text too: the guild board's pending jobs in yellow, its paid ones in red
+	r, g, b = (rgb[..., i].astype(int) for i in range(3))
+	light |= (r >= 216) & (b <= 72) & ((g >= 180) | (g <= 72))
 	packed = np.packbits(light[:h * 8, :w * 8].reshape(h, 8, w, 8).transpose(0, 2, 1, 3).reshape(h, w, 64), axis=-1)
 	return packed, h, w
 
