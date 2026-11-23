@@ -109,6 +109,27 @@ The newest pass (`place leader at`, starting levels per member, conditional soli
 * The game's content hash (save headers, the clear-data record) is built from the parsed data without presentation (`game.json`'s `presentation`, area music, descriptions); its value changed once when that started, and nothing compares it on load. Battle records carry core's hash, which did not change.
 * Everything is deterministic from the seed: the same setup, data and commands give the same event stream on every platform and optimization level. ACC-BAT-15 checks this.
 
+## Open items at the handoff (branch `wip/cues`)
+
+State of this branch: one commit on top of `main` at 2509ae36 holding the dialogue cue pass. It is not on `main`.
+
+Dialogue cue pass, done: layout params `advance_sound`, `prompt_advance_sound`, `pick_sound`, `back_sound` on the dialogue screen (see "The dialogue's UI cues" in `docs/ui-layout.md`), the open cue played once per open, a cue on every answered choice including nested ones and `option back`. Headless script `scripts/choice_cues.txt`.
+
+Dialogue cue pass, verified: `make bindings` (136 headless runs, 0 failures) on macOS. Not verified: `make test acceptance` was not rerun (no C or C++ changed), `make package`, `tools/linux-check.sh` (it was running when the pass stopped), and the digest comparison against 2509ae36. Run those before this goes to `main`. If `make bindings` fails on a missing `build/export/ui/menu_system.json`, delete `bindings/build/export` and run again: the folder was stale.
+
+Not started, in order:
+
+1. `place leader at ACTOR followers stay`: a form that leaves the followers on their own cells; the default keeps stacking them. Touches `events/` (parser, language, validator, FORMAT.md), `Session::placeLeaderAt`, tests in `events/tests/test_scene.cpp` and `game/tests/test_actors.cpp`. Old scripts must keep their fingerprint.
+2. `members` on the `save_slots` rows, as the load screen's rows have (`UiFields.cs`, the save summary's members), so a layout can show the first member's level.
+3. Title: `intro_skip_music` (Start skips the intro) beside `intro_end_music` (the intro ends by itself), and the opening logo as its own skippable step before the intro, so the first Start skips only the logo (`SampleController.Title.cs`, `ui/title.json`, `scripts/title_music_stop.txt`).
+4. The data check does not count a town's `return` landing as a way into its area (`game/src/check.cpp`).
+5. An arrival event whose first command is a warp runs inside the travel call, so with `map_hold_events: wait` the landing area is never shown and its music does not start. A fix means the session delaying arrival events.
+6. Decision for the project owner, not built: the built-in default of a saved auto macro's `on_trouble` (today `stop`; `continue` is the other candidate).
+
+First commands: `make test acceptance bindings`, then `DOTNET=~/.dotnet/dotnet make package` (delete `dist/` after), then `tools/linux-check.sh`.
+
+The repository is public. Content in it is original placeholder content only.
+
 ## The dialogue's UI cues (newest)
 
 The MonoGame sample only; one line each under "## Sample" in `docs/CHANGES.md`. No C or C++ change, no version changed (library 0.23.0, ABI 23, capabilities schema 1, which gains `dialogue.cue_params` and the four dialogue params).
