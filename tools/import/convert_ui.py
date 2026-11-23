@@ -435,8 +435,9 @@ class Builder:
 		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
 		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
 			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
-		# The original says nothing on arriving in an area.
-		return {"version": 1, "params": {"arrive_toast": 0}, "windows": [placename, prompt, toasts]}
+		# The original says nothing on arriving in an area, and an arrival's event waits for the map load's black hold and
+		# its fade-in (`map_hold_events`).
+		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait"}, "windows": [placename, prompt, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
 		"""The shop's and travel screen's `toasts` slot, whose `x` is the margin from the screen's right edge and `y` the
@@ -489,7 +490,9 @@ class Builder:
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
 		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
-		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": {"continue": "choose", "after_defeat": "intro"}, "options": options, "windows": [
+		# The crawl's music stops when Start skips it, or when it ends, and the title waits in silence (`intro_end_music`).
+		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "stop"}
+		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": params, "options": options, "windows": [
 			self.title_art(),
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
 			{"name": "logo", "visible": "start && logo >= 0", "elements": [

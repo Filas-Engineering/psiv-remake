@@ -980,6 +980,11 @@ def ui_words(rom, charset):
 	for kind, label in (("chest", "loc_2AA71E"), ("box", "loc_2AA724")):
 		words[f"game.chest_opened.{kind}"] = rom_label_strings(rom, label)[0] + opened
 	words["game.chest_opened"] = words["game.chest_opened.chest"]
+	# An item used up to no effect (loc_5C1E0): the name, loc_2AA0FC's ` is used!` and, on the next line, `But nothing
+	# happened.`; the battle log's line is the second alone, after the use's own line.
+	used, nothing = (p.strip() for p in rom_label_strings(rom, "loc_2AA0FC"))
+	words["game.no_effect_used"] = "{0} " + used + "\n" + nothing
+	words["ui.battle.log.no_effect_used"] = "  " + nothing
 	if "ui.inn.offer" in words:
 		words["ui.inn.cost"] = words["ui.inn.offer"]
 	# DSCD's lines (the item's name, then the code's string after it on the next line): the question, the outcome and
