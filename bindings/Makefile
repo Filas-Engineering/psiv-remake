@@ -442,6 +442,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(call small_run,small_field,1100)
 	$(call small_run,small_menus,700)
 	$(call small_run,small_battle,1100)
+	# The camera that moves only when the leader passes the view's center (field_camera_pull), on Saltgrass.
+	rm -rf $(BUILD)/sample_small_camera_pull_saves $(BUILD)/small_camera_pull_assets
+	cp -R $(BUILD)/small_assets $(BUILD)/small_camera_pull_assets
+	cp $(BUILD)/small_camera_pull_assets/alt/styles_pull.json $(BUILD)/small_camera_pull_assets/ui/styles.json
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_small_camera_pull_saves --assets $(BUILD)/small_camera_pull_assets --script $(SAMPLE_SCRIPTS)/small_camera_pull.txt \
+		--frames 600 > $(BUILD)/sample_small_camera_pull_headless.txt || (cat $(BUILD)/sample_small_camera_pull_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_small_camera_pull_headless.txt
 	# The example battle animation set (make_anim_assets.py: every track type on the placeholder abilities and figures) on
 	# the front data copy with --dev, on a copy of its directory since the run swaps in the 59.92 Hz file; then over the
 	# 640x480 and 320x224 layout sets.

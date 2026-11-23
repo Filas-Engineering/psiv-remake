@@ -512,9 +512,10 @@ public sealed partial class SampleController
 			(a.Removal != ActorRemoval.None ? " removed" : a.Visible ? "" : " hidden")
 		: "-";
 
-	// The real-time field input's probes: the mode, the leader as drawn in field pixels, the step being drawn (direction,
-	// cell, time gone of its length, the session's pace), the direction buffered for after it, the directions held (the
-	// latest last), the prompt's target as drawn, what Confirm would act on now, and the two options.
+	// The real-time field input's probes: the mode, the camera's top left and the leader as drawn in field pixels, the
+	// step being drawn (direction, cell, time gone of its length, the session's pace), the direction buffered for after
+	// it, the directions held (the latest last), the prompt's target as drawn, what Confirm would act on now, and the two
+	// options.
 	private string FieldState(string key)
 	{
 		static string Name(Direction d) => d.ToString().ToLowerInvariant();
@@ -522,6 +523,7 @@ public sealed partial class SampleController
 		return key switch
 		{
 			"fieldinput" => _realtimeField ? "realtime" : "classic",
+			"fieldcamera" => _s.FieldInfo() is null ? "-" : $"{_field.CameraX} {_field.CameraY}",
 			"leaderpos" => _s.FieldInfo() is null ? "-" : FormattableString.Invariant($"{lx * _field.Cell:0.#} {ly * _field.Cell:0.#}"),
 			"walkstep" => _walk is { } w ? $"{(w.Led ? Name(w.Direction) : "carried")} {w.X} {w.Y} {Math.Min(w.ElapsedMs, w.LengthMs)}/{w.LengthMs} {w.Percent}%" : "-",
 			"walkbuffer" => _bufferedDirection == Direction.None ? "-" : Name(_bufferedDirection),
@@ -666,10 +668,11 @@ public sealed partial class SampleController
 		_field.FollowersBehind = !_data.FollowersArriveSet && Ui.ParamText("field", "followers_arrive", UiData(), "stacked") == "behind";
 		_field.SessionFollowers = _s.Followers();
 		_field.Platforms = _s.Platforms();
+		_field.CameraPull = Layout.Styles.Param("field_camera_pull") == 1;
 		_field.Track(view, _clockMs, lineup);
 		(float X, float Y)? focus = SceneFocus(lineup) ?? (_camera is null ? null : CameraFocus(view));
 		_field.Draw(s, art, view, _clockMs, lineup, focus, ShakeOffset(), Layout.Styles.Param("field_cell"));
-		_lastFocus = focus ?? _field.Leader(lineup);
+		_lastFocus = focus ?? _field.PulledFocus ?? _field.Leader(lineup);
 		if (_clickWalk is { } goal)
 		{
 			(int gx, int gy) = CellCenter(goal.X, goal.Y);

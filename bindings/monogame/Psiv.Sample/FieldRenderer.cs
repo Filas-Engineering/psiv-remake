@@ -205,6 +205,14 @@ public sealed class FieldRenderer
 	private int _enteredMs;
 	private int _entryFocusMs = int.MinValue;
 	private (float X, float Y) _entryFocus;
+	// The styles' `field_camera_pull`: the camera stays where it is unless the leader moves past the view's center.
+	public bool CameraPull { get; set; }
+	// The pulled camera (pixels, inside the area) and the leader it last framed, until the area or the pull changes.
+	private (int X, int Y)? _pullCamera;
+	private (float X, float Y) _pullLeader;
+	private int _pullEnteredMs = int.MinValue;
+	// What the pulled camera centers, in cells, for a scene camera to start from; null while the camera centers the focus.
+	public (float X, float Y)? PulledFocus { get; private set; }
 	private int _lastClock = -1;
 	private readonly Glide _leader = new();
 	private readonly Glide[] _followers = [new(), new(), new(), new(), new()];
@@ -925,16 +933,41 @@ public sealed class FieldRenderer
 	public void Draw(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, (float X, float Y)? focus, Point shake, int cell)
 	{
 		Cell = cell;
-		Render(s, art, view, clockMs, lineup, new Rectangle(0, 0, s.Width, s.Height), focus ?? Leader(lineup), cell, shake, record: true);
+		Render(s, art, view, clockMs, lineup, new Rectangle(0, 0, s.Width, s.Height), focus ?? Leader(lineup), cell, shake, record: true,
+			pull: CameraPull && focus is null);
+	}
+
+	// The camera of field_camera_pull, per axis: it follows the leader only while the leader moves away from the view's
+	// center, so a leader placed off center (by a scene, or by the area's edge) walks back to the center before the camera
+	// moves again. A jump of a cell or more is a placement and moves no camera. An area starts centered, and so does a
+	// leader left outside the view.
+	private (int X, int Y) Pull((float X, float Y) leader, int tile, Rectangle viewport, int centeredX, int centeredY)
+	{
+		float dx = leader.X - _pullLeader.X, dy = leader.Y - _pullLeader.Y;
+		_pullLeader = leader;
+		if (_pullEnteredMs != _enteredMs || _pullCamera is not { } cam)
+		{
+			_pullEnteredMs = _enteredMs;
+			return (_pullCamera = (centeredX, centeredY)).Value;
+		}
+		bool placed = Math.Abs(dx) >= 1f || Math.Abs(dy) >= 1f;
+		int x = placed || dx == 0 ? cam.X : dx > 0 ? Math.Max(cam.X, centeredX) : Math.Min(cam.X, centeredX);
+		int y = placed || dy == 0 ? cam.Y : dy > 0 ? Math.Max(cam.Y, centeredY) : Math.Min(cam.Y, centeredY);
+		float sx = leader.X * tile - x, sy = leader.Y * tile - y;
+		if (sx < 0 || sy < 0 || sx > viewport.Width - tile || sy > viewport.Height - tile)
+		{
+			(x, y) = (centeredX, centeredY);
+		}
+		return (_pullCamera = (x, y)).Value;
 	}
 
 	// The same live scene inside `viewport`, `tile` pixels a cell, around `focus`: what a panel's camera sees. Nothing
 	// is tracked or recorded, so a panel never moves anyone.
 	public void DrawView(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, Rectangle viewport, (float X, float Y) focus,
-		int tile, Point shake) => Render(s, art, view, clockMs, lineup, viewport, focus, tile, shake, record: false);
+		int tile, Point shake) => Render(s, art, view, clockMs, lineup, viewport, focus, tile, shake, record: false, pull: false);
 
 	private void Render(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, Rectangle viewport, (float X, float Y) focus,
-		int tile, Point shake, bool record)
+		int tile, Point shake, bool record, bool pull)
 	{
 		FieldInfo f = view.Info;
 		Art.TileSet tiles = art.Tiles(f.AreaKind, f.AreaId);
@@ -942,8 +975,16 @@ public sealed class FieldRenderer
 		float leaderY = Leader(lineup).Y;
 		// Pixels at the field's own scale, scaled to this view's cell size.
 		int Px(int pixels) => pixels * tile / Tile;
-		int cameraX = Axis(focus.X, tile, f.Width * tile, viewport.Width) + shake.X;
-		int cameraY = Axis(focus.Y, tile, f.Height * tile, viewport.Height) + shake.Y;
+		int cameraX = Axis(focus.X, tile, f.Width * tile, viewport.Width);
+		int cameraY = Axis(focus.Y, tile, f.Height * tile, viewport.Height);
+		if (record)
+		{
+			_pullCamera = pull ? _pullCamera : null;
+			(cameraX, cameraY) = pull ? Pull(focus, tile, viewport, cameraX, cameraY) : (cameraX, cameraY);
+			PulledFocus = pull ? ((cameraX + viewport.Width / 2f - tile / 2f) / tile, (cameraY + viewport.Height / 2f - tile / 2f) / tile) : null;
+		}
+		cameraX += shake.X;
+		cameraY += shake.Y;
 		// Where the camera stood on the first frame drawn after the party entered, for layers aligned with the ground there.
 		if (_entryFocusMs != _enteredMs)
 		{

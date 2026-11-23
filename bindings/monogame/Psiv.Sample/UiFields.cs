@@ -64,6 +64,7 @@ public static class UiFields
 	public static readonly Dictionary<string, int> StyleParams = new()
 	{
 		["field_cell"] = Art.Tile,
+		["field_camera_pull"] = 0,
 		["dev_draw"] = 1,
 		["dev_scale"] = 100,
 		["dev_scale_bitmap"] = 0,

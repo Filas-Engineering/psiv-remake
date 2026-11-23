@@ -148,6 +148,7 @@ One line per feature, newest first: name, kind, meaning. Each pass adds its line
 
 Newest first. The MonoGame sample (`bindings/monogame/Psiv.Sample`) only.
 
+* styles param `field_camera_pull` (0 default, 1) and state probe `fieldcamera`: the field camera stays where it is unless the leader moves past the view's center, so a leader placed off center by a scene walks back before the camera moves; an area starts centered, as does a leader placed outside the view.
 * title param `intro_skip_to` (`start` default, `menu`): a key that skips the intro opens the menu at once, past the press-start state.
 * title params `intro_skip_music` (a track id, `"keep"` or `"stop"`; default the `intro_end_music` value) and `intro_logo_step` (an intro step name): the music after an intro a key left, and a step a key skips alone with the intro going on; `title_logo_skip.txt`.
 * `save_slots` rows carry `members` and `member_count` as the Load screen's rows do (id, name, level, portrait, sprite, hp, hp_max, tp, tp_max, statuses), so a layout can show the first member's level whoever leads.

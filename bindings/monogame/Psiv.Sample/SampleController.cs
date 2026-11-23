@@ -793,7 +793,7 @@ public sealed partial class SampleController
 			"top" => _probeTop.ToString(CultureInfo.InvariantCulture),
 			"compare" => _probeCompare,
 			"walk" => _clickWalk is { } walkGoal ? $"{walkGoal.X} {walkGoal.Y}" : "-",
-			"fieldinput" or "leaderpos" or "walkstep" or "walkbuffer" or "held" or "interactprompt" or "interacttarget" or "always_run" or "interact_prompt" => FieldState(key),
+			"fieldinput" or "fieldcamera" or "leaderpos" or "walkstep" or "walkbuffer" or "held" or "interactprompt" or "interacttarget" or "always_run" or "interact_prompt" => FieldState(key),
 			"itemsort" => GameSession.NameOf(NameKind.ItemSort, (int)_itemSort),
 			"description" => _probeDescription,
 			"prompt" => _confirm.Question ?? "none",
