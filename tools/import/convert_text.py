@@ -726,6 +726,8 @@ UI_WORDS = {
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
+	# CONTINUE's empty slot block (loc_43B18).
+	"ui.saves.no_data": ("loc_2A9F0E", 0, "{}"),
 	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD).
 	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
 	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
@@ -770,6 +772,8 @@ ROM_WORDS = {
 	"ui.battle.top.fight": (0x27E6E8, 0, "{}"),
 	"ui.battle.top.macro": (0x27E6E8, 1, "{}"),
 	"ui.battle.top.run": (0x27E6E8, 2, "{}"),
+	# A vehicle battle's main options (ATTAC, OPTIN, RUN): OPTIN opens the vehicle's weapons.
+	"ui.battle.command.options": (0x27E75E, 1, "{}"),
 }
 # Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
 ROM_PAIRS = {"ui.battle.result.experience": (0x27E5BA, 0x27E5C3)}
@@ -977,7 +981,7 @@ def ui_words(rom, charset):
 				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
 	# The inn's moments: the price question, too little money.
 	for voice in ("ui.inn", "ui.inn.alt"):
-		for moment, word in (("confirm", "offer"), ("cannot_afford", "no_money")):
+		for moment, word in (("confirm", "offer"), ("cannot_afford", "no_money"), ("decline", "declined")):
 			if f"{voice}.{word}" in words:
 				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
 	# Win_ItemTeleportMsg's first message: a travel item or technique on its way (loc_5CB66).
