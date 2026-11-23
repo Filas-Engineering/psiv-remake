@@ -490,8 +490,9 @@ class Builder:
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
 		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
-		# The crawl's music stops when Start skips it, or when it ends, and the title waits in silence (`intro_end_music`).
-		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "stop"}
+		# A press during the opening dark (the original's logo) skips only that step; the crawl's music stops when Start skips
+		# the crawl (`intro_skip_music`) and plays on when the crawl ends by itself.
+		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "keep", "intro_logo_step": "dark", "intro_skip_music": "stop"}
 		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": params, "options": options, "windows": [
 			self.title_art(),
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
@@ -787,7 +788,8 @@ class Builder:
 					self.slot(16, 0),
 					self.red(16, 0, visible="selected && active"),
 					self.text("'LV'", 32, 0, visible="!empty && !damaged"),
-					self.text("level", 56, 0, visible="!empty && !damaged"),
+					# The hero's level whoever leads, as the original's slot shows.
+					{"type": "repeater", "visible": "!empty && !damaged", "items": "members", "dy": 0, "template": [self.text("level", 56, 0, visible="id == 'chaz'")]},
 					self.text("leader + '  ' + area + '  ' + play_time", 88, 0, visible=f"{wide} && !empty && !damaged", wrap=True, max_width="cw - {96}", lines=2,
 						line_height=8),
 					{"type": "text", "visible": f"{wide} && empty", "key": "ui.saves.empty", "x": self.n(32), "size": self.size, "color": "dim"},

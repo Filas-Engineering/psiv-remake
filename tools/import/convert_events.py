@@ -852,7 +852,7 @@ class Translator:
 			spec = LEADER_ON_OBJECT[label]
 			k = next((k for k, it in enumerate(sc.items) if it[0] == "cmd" and it[1].startswith("party order ")), None)
 			if k is not None:
-				sc.items.insert(k + 1, ("cmd", f"place leader at obj.{spec['area']}.{spec['object']} facing {spec['facing']}"))
+				sc.items.insert(k + 1, ("cmd", f"place leader at obj.{spec['area']}.{spec['object']} facing {spec['facing']} followers stay"))
 				self.stats["leaders placed on an object"] += 1
 		if label in ENDINGS:
 			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
