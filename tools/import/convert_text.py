@@ -711,8 +711,8 @@ def glossary_rows(names_path, problems):
 
 
 # The window words of the English cartridge the sample's ui.* keys stand for: (label, string index, template).
-# The strings are the labels' dc.b text, read with the menu options off (vwf_menu*: the retranslation's
-# proportional menus), as the cartridge assembles them; a leading cursor cell ($67) and padding are dropped.
+# The strings are read from the cartridge at the label's address (LABEL_ROM), as the runs of window characters the
+# disassembly's quoted strings are; a leading cursor cell ($67) and padding are dropped.
 UI_WORDS = {
 	"ui.menu.tab.items": ("WinTiles_ItemString", 0, "{}"),
 	"ui.menu.tab.equip": ("loc_2AA0B2", 0, "{}"),
@@ -726,8 +726,6 @@ UI_WORDS = {
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
-	# The title's intro lines (TitleText, Title_FadingTextData's eight).
-	**{f"ui.title.intro.{i}": ("TitleText", i, "{}") for i in range(8)},
 	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD).
 	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
 	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
@@ -798,34 +796,41 @@ def rom_strings(rom, address, count):
 	return out
 
 
-def label_strings(disasm):
-	"""Each label's dc.b strings in order, as the cartridge assembles them (the vwf_menu options off)."""
-	options = {}
-	for line in (disasm / "ps4.options.asm").read_text(encoding="latin-1").splitlines():
-		m = re.match(r"^(\w+)\s*=\s*(\d+)", line)
-		if m:
-			options[m.group(1)] = 0 if m.group(1).startswith("vwf_") else int(m.group(2))
-	out, label, stack = defaultdict(list), None, []
-	for raw in (disasm / "ps4.asm").read_text(encoding="latin-1").splitlines():
-		text = raw.split(";", 1)[0].rstrip()
-		word = text.split(None, 1)
-		if word and text[0].isspace() and word[0].lower() in ("if", "else", "endif"):
-			if word[0].lower() == "if":
-				m = re.fullmatch(r"(\w+)\s*=\s*(\d+)", word[1].strip()) if len(word) > 1 else None
-				stack.append(bool(m) and options.get(m.group(1), -1) == int(m.group(2)) if m and m.group(1) in options else True)
-			elif word[0].lower() == "else" and stack:
-				stack[-1] = not stack[-1]
-			elif stack:
-				stack.pop()
+# The named labels' addresses in the USA cartridge (the USA disassembly, revision 1, as original-ui.json cites them); a
+# loc_ label names its own. The words come from the cartridge's bytes whatever disassembly --disasm names (the
+# retranslation's rewrites some of them).
+LABEL_ROM = {"SYSTileData": 0x2AA4B2, "SystemTileData": 0x2AA48A, "WinTiles_ContStartEraseString": 0x2A9EE0,
+	"WinTiles_ItemAction": 0x2AA0D6, "WinTiles_ItemString": 0x2AA0C8, "WinTiles_MACROString": 0x2AA2DE,
+	"WinTiles_MainOptions": 0x2A9F7E, "WinTiles_Meseta": 0x2A9FF6, "WinTiles_OrderString": 0x2AA436}
+# TitleText: the title's intro lines (Title_FadingTextData's eight), $FF-ended, in the dialogue charset (RunText2).
+TITLE_TEXT, TITLE_LINES = 0x2AAB9C, 8
+
+
+def rom_label_strings(rom, label):
+	"""The label's texts in the cartridge, to its first end ($FE a window's, $FF a message's): runs of window
+	characters, any other byte (the cursor cell, $FB and $FC a line, the HP and TP letters) between them."""
+	address = LABEL_ROM.get(label) or int(label[4:], 16)
+	out, cur, pos = [], [], address
+	while True:
+		b = rom[pos]
+		pos += 1
+		ch = WINDOW_CODES.get(b)
+		if ch is not None:
+			cur.append(ch)
 			continue
-		if not all(stack):
-			continue
-		m = re.match(r"^([A-Za-z_]\w*):", text)
-		if m:
-			label = m.group(1)
-			continue
-		if label and word and word[0] == "dc.b":
-			out[label] += re.findall(r'"([^"]*)"', text)
+		if cur:
+			out.append("".join(cur))
+			cur = []
+		if b in (0xFE, 0xFF):
+			return out
+
+
+def title_text(rom, charset):
+	out, pos = [], TITLE_TEXT
+	while len(out) < TITLE_LINES:
+		end = rom.index(0xFF, pos)
+		out.append("".join(charset.get(b, "") for b in rom[pos:end]))
+		pos = end + 1
 	return out
 
 
@@ -925,22 +930,22 @@ def guild_pending(rom):
 	return "".join(WINDOW_CODES.get(b, "") for b in rom[pos:rom.index(0xFE, pos)])
 
 
-def ui_words(disasm, rom=None, charset=None):
-	strings = label_strings(disasm)
+def ui_words(rom, charset):
+	strings = {label: rom_label_strings(rom, label) for label in {v[0] for v in UI_WORDS.values()} | {v[0] for v in UPPER_WORDS.values()}
+		| {"loc_2AA132", "loc_2AA14C", "loc_2AA162", "loc_2AA8BC", "loc_2AA896"}}
 	words = dict(TILE_WORDS)
 	words.update(STYLE_WORDS)
-	if rom is not None and charset is not None:
-		words.update(keeper_words(rom, charset))
+	words.update(keeper_words(rom, charset))
+	words.update({f"ui.title.intro.{i}": line for i, line in enumerate(title_text(rom, charset))})
 	for key, (label, index) in UPPER_WORDS.items():
 		found = strings.get(label, [])
 		if index < len(found):
 			words[key] = found[index].strip()
-	if rom is not None:
-		for key, (address, index, template) in ROM_WORDS.items():
-			text = rom_strings(rom, address, index + 1)[index]
-			words[key] = template.format(text.rstrip() if template.startswith("{{0}}") else text.strip())
-		for key, (before, after) in ROM_PAIRS.items():
-			words[key] = rom_strings(rom, before, 1)[0].strip() + " {0}" + rom_strings(rom, after, 1)[0].rstrip()
+	for key, (address, index, template) in ROM_WORDS.items():
+		text = rom_strings(rom, address, index + 1)[index]
+		words[key] = template.format(text.rstrip() if template.startswith("{{0}}") else text.strip())
+	for key, (before, after) in ROM_PAIRS.items():
+		words[key] = rom_strings(rom, before, 1)[0].strip() + " {0}" + rom_strings(rom, after, 1)[0].rstrip()
 	for key, (label, index, template) in UI_WORDS.items():
 		found = strings.get(label, [])
 		if index < len(found) and found[index].strip(" :"):
@@ -1043,28 +1048,31 @@ CREDITS_ID = "staff_roll"
 CREDITS_PREFIX = "credits.staff_roll"
 
 
-def credit_table(asm: list[str], label: str) -> list[str]:
-	start = next(i for i, line in enumerate(asm) if line.startswith(f"{label}:"))
-	out, cur = [], ""
-	for line in asm[start + 1:]:
-		if re.match(r"^\w+:", line):
-			break
-		m = re.match(r"\s*dc\.b\s+(.*)$", line)
-		if not m:
-			continue
-		for part in re.findall(r'"[^"]*"|\$[0-9A-Fa-f]+|\d+', m.group(1)):
-			if part.startswith('"'):
-				cur += part[1:-1]
-			elif part.upper() == "$FF":
-				out.append(cur.strip())
-				cur = ""
+# The staff roll in the cartridge: CreditTextNames (four $FF-ended names a heading, in the dialogue charset) up to
+# CreditTextHeaders (the headings, $FF-ended, in the credits' letters: A-Z from $80, the space 0, '-' $9A; $9B, the
+# numeral of TEAM PS4's logo, is left out).
+CREDIT_NAMES, CREDIT_HEADERS, CREDIT_HEADINGS = 0x1FEB42, 0x1FEE26, 37
+CREDIT_LETTERS = {0: " ", 0x9A: "-", **{0x80 + i: chr(ord("A") + i) for i in range(26)}}
+
+
+def rom_texts(rom, start, end, letters):
+	out, pos = [], start
+	while pos < end:
+		stop = rom.index(0xFF, pos)
+		out.append("".join(letters.get(b, "") for b in rom[pos:stop]).strip())
+		pos = stop + 1
 	return out
 
 
-def staff_roll(disasm: Path) -> tuple[dict, list]:
+def staff_roll(rom, charset) -> tuple[dict, list]:
 	"""Text keys for the staff roll and its entries in order, as game.json credits take them."""
-	asm = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
-	headers, names = credit_table(asm, "CreditTextHeaders"), credit_table(asm, "CreditTextNames")
+	names = rom_texts(rom, CREDIT_NAMES, CREDIT_HEADERS, charset)
+	headers = []
+	pos = CREDIT_HEADERS
+	while len(headers) < CREDIT_HEADINGS:
+		stop = rom.index(0xFF, pos)
+		headers.append("".join(CREDIT_LETTERS.get(b, "") for b in rom[pos:stop]).strip())
+		pos = stop + 1
 	keys, entries = {}, []
 	for n, header in enumerate(headers):
 		key = f"{CREDITS_PREFIX}.h{n:02d}"
@@ -1242,7 +1250,7 @@ def main():
 					rec["branches"].append(value)
 
 	rom = args.rom.read_bytes() if args.rom and args.rom.exists() else None
-	words = ui_words(args.disasm, rom, charset) if args.disasm else {}
+	words = ui_words(rom, charset) if rom is not None else {}
 	jobs = guild_jobs(args.disasm, rom) if args.disasm and rom is not None else []
 	for job in jobs:
 		strings.append((job["title"], job.pop("text")))
@@ -1281,13 +1289,13 @@ def main():
 	table.update({k: words[w] for k, w in GAME_KEEPER_WORDS.items() if w in words})
 	table.update({k: v for k, v in words.items() if k.startswith("game.")})
 	credits = None
-	if args.disasm:
-		credit_keys, credit_entries = staff_roll(args.disasm)
+	if rom is not None:
+		credit_keys, credit_entries = staff_roll(rom, charset)
 		table.update(credit_keys)
 		credits = {"id": CREDITS_ID, "entries": credit_entries}
 	(args.out / "en.json").write_text(json.dumps({"text": table}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 	# ui.json: the sample's menu words that the cartridge's windows name, and the keepers' lines.
-	if args.disasm:
+	if rom is not None:
 		(args.out / "ui.json").write_text(json.dumps({"text": words}, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 
 	# tools/text delivery

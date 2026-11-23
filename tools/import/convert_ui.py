@@ -473,38 +473,27 @@ class Builder:
 			{"name": "toasts", "elements": [{"type": "slot", "slot": "toasts"}]},
 		]}
 
-	# TitleRoutine_FadingTextLoop: plane B scrolls $2280 a frame (16.16), and TextCounter counts each whole pixel, one
-	# every 7.42 frames, to $E0. Title_FadingTextData's four screens of two lines (TitleText): each line written at its
-	# count and faded in by $222 every 8 frames (56 frames) from the next, the first faded out at $30 past the screen's
-	# start and the second 8 later.
-	INTRO_SCREENS = [0x18, 0x48, 0x78, 0xA8]
-	INTRO_END = 0xE0
+	# TitleRoutine_FadingTextLoop: Title_FadingTextData's four screens of two lines (TitleText), each line faded in and
+	# out by $222 every 8 frames as plane B's scroll counts on. After a defeat the game resets and plays it as at power
+	# on; the frames after the reset in the capture, each line from half its fade in to half its fade out (first line
+	# up, second up, first gone, second gone), then the logo after the background's side wipe.
+	INTRO_LINES = [(536, 606, 702, 766), (924, 996, 1092, 1148), (1301, 1381, 1469, 1533), (1693, 1765, 1917, 1981)]
+	INTRO_LOGO = 2140
 
 	def intro_steps(self) -> list[dict]:
-		ms = lambda counts: round(counts * 0x10000 / 0x2280 * 1000 / 59.92)  # noqa: E731
-		marks = [0]
-		for start in self.INTRO_SCREENS:
-			marks += [start, start + 8, start + 0x18, start + 0x20]
-		marks.append(self.INTRO_END)
-		names = ["dark"] + [f"s{i}{part}" for i in range(len(self.INTRO_SCREENS)) for part in "abcd"]
+		marks = [0] + [frame for screen in self.INTRO_LINES for frame in screen] + [self.INTRO_LOGO]
+		names = ["dark"] + [f"s{i}{part}" for i in range(len(self.INTRO_LINES)) for part in "abcd"]
+		ms = lambda frames: round(frames * 1000 / 60)  # noqa: E731
 		return [{"name": name, "ms": ms(b) - ms(a)} for name, a, b in zip(names, marks, marks[1:])]
 
 	def intro_window(self) -> dict:
 		"""The intro's lines over black: the first from cell (9, 11), the second from cell (9, 15), in the dialogue font
-		(RunText2), fading in and out over 56 frames. The planet the original scrolls in a column under them is not
-		drawn."""
-		fade = round(56 * 1000 / 59.92)
-		tick = round(0x10000 / 0x2280 * 1000 / 59.92)
-		rise = lambda delay: f"clamp((intro_ms - {delay}) * 1.0 / {fade}, 0, 1)"  # noqa: E731
-		fall = f"clamp(1 - intro_ms * 1.0 / {fade}, 0, 1)"
+		(RunText2). The planet the original scrolls in a column under them is not drawn."""
 		elements = [{"type": "fill", "w": "W", "h": "H", "color": "black"}, {"type": "role", "role": "dialogue"}]
-		for i in range(len(self.INTRO_SCREENS)):
-			first = {f"s{i}a": rise(tick), f"s{i}b": "1", f"s{i}c": fall}
-			second = {f"s{i}b": rise(tick), f"s{i}c": "1", f"s{i}d": fall}
-			for line, steps, y in ((2 * i, first, 88), (2 * i + 1, second, 120)):
-				alpha = " : ".join(f"intro_step == '{step}' ? {value}" for step, value in steps.items()) + " : 0"
+		for i in range(len(self.INTRO_LINES)):
+			for line, steps, y in ((2 * i, ("a", "b"), 88), (2 * i + 1, ("b", "c"), 120)):
 				elements.append({"type": "text", "key": f"ui.title.intro.{line}", "x": self.n(72), "y": self.n(y), "size": self.size, "color": "white",
-					"visible": " || ".join(f"intro_step == '{step}'" for step in steps), "alpha": alpha})
+					"visible": " || ".join(f"intro_step == 's{i}{step}'" for step in steps)})
 		elements.append({"type": "role", "role": "menu"})
 		return {"name": "intro", "visible": "intro", "elements": elements}
 
