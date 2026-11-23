@@ -84,7 +84,14 @@ GAME_RULES = {
 	# before a step and start it as they decide (FieldObj_NPCMove, 32 frames a cell).
 	"interact_after_step": True,
 	"actors_avoid_party": True,
-	"actor_steps_first": True,
+	# actor_steps_first (the move starts as the NPC decides) is left off: it cost two screen-pace checks (the first step
+	# after a direction press, the followers of a random walk) and no check measures what it fixes.
+	"actor_steps_first": False,
+	# FieldObj_VehicleMove steps 32 px (two cells); FieldRoutine_VehicleControls has no menu (cancel, speak and camp
+	# all get off); Event_GettingOffVehicle steps off only from plain floor.
+	"vehicle_step_cells": 2,
+	"vehicle_menu": False,
+	"vehicle_exit_floor": True,
 	# Map_Start_Char_Align (byte 9 of each transition record) puts the members on the leader's cell after most exits
 	# and behind it after north-facing doors; one rule for all is `stacked`, the rule of most (INTEGRATION.md, 71).
 	"followers_arrive": "stacked",
