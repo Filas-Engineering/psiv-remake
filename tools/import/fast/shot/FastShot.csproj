@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Built against a sample's bin directory: dotnet build -p:SampleBin=DIR. The sample's assemblies are not copied: the
+	program loads them from the bin directory it is given at run time. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<RollForward>Major</RollForward>
+		<GenerateDependencyFile>false</GenerateDependencyFile>
+		<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="Program.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Reference Include="Psiv.Sample">
+			<HintPath>$(SampleBin)/Psiv.Sample.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Psiv.Session">
+			<HintPath>$(SampleBin)/Psiv.Session.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="MonoGame.Framework">
+			<HintPath>$(SampleBin)/MonoGame.Framework.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+
+</Project>
