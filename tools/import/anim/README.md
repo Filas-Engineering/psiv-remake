@@ -64,3 +64,5 @@ Under `source-material/import/anim/`:
 * `battle_presentation.draft.json`, `assets_effects.draft.json`: the same in the sample's presentation table vocabulary.
 * `battle_animation.json`, `battle_animation.assets.json`, `battle_animation.report.json`: the same as the sample's battle animation scripts (`docs/battle-animation.md`) at 59.92 Hz, what `install.py` adds to an asset directory (effects, figure sheets and poses), and the coverage with what the schema could not take.
 * `RECONCILE.md`, `COVERAGE.md`.
+
+Sounds: each script plays the sounds its take recorded, but a miss's and a felled enemy's (`sfx_attack_miss`, `sfx_enemy_killed`), which are the sample's `miss` and `enemy_down` event cues and play when the event happens. A script with sounds of its own turns the `hit`, `heal` and `status` event cues off (its sound is the action's), and `critical` too when it plays the slasher's whoosh itself (the audio import's `critical`); `miss` and `enemy_down` stay on everywhere.

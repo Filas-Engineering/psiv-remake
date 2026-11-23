@@ -42,6 +42,12 @@ GENERATED = {"slash", "burst", "nova", "ring_status", "ring_stat", "ring_cure", 
 	"motes_join", "ring_merge", "nova_transform", "mark_defeat"}
 ASSET = 100000          # a recovered picture: the art import's frame ASSET + N
 DAMP = 0.25             # the reduced flash damping the built-in policy gives figures
+# The recorded sounds of a miss and an enemy's death are the sample's `miss` and `enemy_down` event cues (the audio
+# import gives them these files): a take has them only when it had that event, so they play when it happens. And a
+# script that plays the file of another event cue itself (`critical` is the slasher's whoosh, `hit` the sword's) turns
+# that cue off.
+EVENT_SOUNDS = {"sfx_attack_miss", "sfx_enemy_killed"}
+SCRIPT_EVENT_CUES = {"sfx_slasher": "critical", "sfx_sword": "hit", "sfx_recovery": "heal", "sfx_buff_cast": "status"}
 NUMBER_KINDS = ["damage", "critical", "weak", "resisted", "immune", "heal", "tp", "revive", "felled"]
 
 
@@ -285,6 +291,8 @@ class Converter:
 		tracks += self.sprite_tracks(sid, a, start, end, at, figs, user)
 		seen = set()
 		for t, _, name in a["sounds"]:
+			if snake(name) in EVENT_SOUNDS:
+				continue
 			if start <= t < end and not name.startswith("music_") and (t, name) not in seen:
 				seen.add((t, name))
 				tracks.append({"type": "sound", "at": at(t), "cue": snake(name)})
@@ -303,8 +311,15 @@ class Converter:
 			tracks.append({"type": "release", "at": ats if len(ats) > 1 else ats[0], "unit": "target"})
 		elif rel:
 			tracks.append({"type": "release", "at": at(min(x["open"] for x in rel)), "unit": "all"})
-		# The recorded sounds are the original's: a release adds no cue of its own.
-		self.scripts[sid] = {"phases": phases, "event_cues_off": True, "tracks": tracks}
+		# A script with its own sounds is heard as the original's action (an axe's, a technique's): the hit, heal and
+		# status cues would add the sample's on top, so they are off, and so is any cue whose file it plays itself; a
+		# miss and a felled enemy keep theirs.
+		script = {"phases": phases, "tracks": tracks}
+		cues = {t["cue"] for t in tracks if t["type"] == "sound"}
+		off = sorted(({"hit", "heal", "status"} if cues else set()) | {SCRIPT_EVENT_CUES[c] for c in cues if c in SCRIPT_EVENT_CUES})
+		if off:
+			script["event_cues_off"] = off
+		self.scripts[sid] = script
 		return sid
 
 	def one_target_first(self, sid, a):

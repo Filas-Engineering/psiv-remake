@@ -338,6 +338,8 @@ class Builder:
 		# A held button speeds the reveal to a character a frame (RunText skips its wait while A, B or C is held) but never
 		# completes the page at once.
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
+		# A dialogue opens with the selection sound (the captures, INTEGRATION.md 98).
+		params["dialogue_open_sound"] = "sfx_selection"
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, board, self.narration_window()]}
 
 	def narration_window(self) -> dict:
