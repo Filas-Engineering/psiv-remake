@@ -246,6 +246,54 @@ TEST(theParalysisRuleShakesItOffBy) {
 	CHECK_EQ(s.world().fieldSteps, 0);
 }
 
+// game.json restart_after_battle: a battle's end counts the field steps from 0 again and empties the followers' trail;
+// by default both carry on.
+TEST(aBattleEndCanRestartTheFieldSteps) {
+	for (bool restart : {false, true}) {
+		GameData data = test::motionData();
+		data.areas.at("wren_mill").fieldStatus = true;
+		data.db.battleRules.fieldPoisonEvery = 4;
+		data.config.restartAfterBattle = restart;
+		Session s(data, SessionOptions());
+		inMill(s);
+		s.world().position = {1, 1};
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK_EQ(s.world().fieldSteps, 2);
+		CHECK(!s.world().trail.empty());
+		CHECK(s.devBattle("training").empty());
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK_EQ(s.world().fieldSteps, restart ? 0 : 2);
+		CHECK_EQ(s.world().trail.empty(), restart);
+	}
+}
+
+// game.json field_steps_aboard false: steps aboard a vehicle take no field poison; by default they do.
+TEST(stepsAboardCanCountTowardNoFieldStatus) {
+	for (bool aboardCounts : {true, false}) {
+		GameData data = test::data();
+		data.areas.at("cogway").fieldPoison = true;
+		data.db.battleRules.fieldPoisonEvery = 1;
+		data.config.fieldStepsAboard = aboardCounts;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("cogway", {6, 4}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+		s.face(Facing::South);
+		CHECK(s.board().empty());
+		rules::PartyMember& fighter = *s.world().member("fighter");
+		fighter.hp = 5;
+		fighter.statuses = {{"poison", 0}};
+		CHECK(s.walk(Facing::West).empty());
+		CHECK_EQ(s.world().member("fighter")->hp, aboardCounts ? 4 : 5);
+		CHECK_EQ(s.world().fieldSteps, aboardCounts ? 1 : 0);
+	}
+}
+
 // field_poison alone counts poison steps and leaves paralysis to areas that mark it, or to every area under rules.json's
 // field_paralysis.everywhere.
 TEST(fieldPoisonAndParalysisApartAndParalysisEverywhere) {

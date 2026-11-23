@@ -277,6 +277,9 @@ struct RandomRules {
 	int vehicleStepChance = 0;
 	// No roll while the leader stands on or next to an exit.
 	bool safeNearExits = false;
+	// `safe_near_exits: "doors_around"`: the eight cells around count as next to it, and exits with their own `fires:
+	// always` and pits do not count.
+	bool safeAroundDoors = false;
 	// The grace steps start again after every battle fought in the zone, as after entering the area.
 	bool graceAfterBattle = false;
 };

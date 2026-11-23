@@ -1012,7 +1012,8 @@ private:
 	void healMachinesOnStep();
 	void settleMachineBank();
 	void shareWithMembersOutside(const std::vector<rules::PartyMember>& fought, const rules::Rewards& rewards);
-	void arrive(Cell cell);
+	// `belt`: a conveyor carried the party there.
+	void arrive(Cell cell, bool belt = false);
 	void settleField();
 	const TalkSet* talkSet() const;
 	// Lines of `set` whose speakers are in the active party, as output of `kind`; false when none is.

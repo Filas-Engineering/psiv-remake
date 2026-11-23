@@ -317,7 +317,14 @@ void readZone(JsonReader& reader, const JsonValue& z, Zone& zone) {
 		reader.integer(*v, "grace_steps", r.graceSteps, false, 0, 1000);
 		reader.integer(*v, "step_chance", r.stepChance, false, 1, 10000);
 		reader.integer(*v, "vehicle_step_chance", r.vehicleStepChance, false, 1, 10000);
-		reader.boolean(*v, "safe_near_exits", r.safeNearExits, false);
+		if (const JsonValue* safe = v->find("safe_near_exits"); safe && safe->is(JsonValue::Type::String)) {
+			r.safeNearExits = r.safeAroundDoors = safe->string == "doors_around";
+			if (!r.safeAroundDoors) {
+				reader.fail(*v, "data.bad_safe_near_exits", {safe->string});
+			}
+		} else {
+			reader.boolean(*v, "safe_near_exits", r.safeNearExits, false);
+		}
 		reader.boolean(*v, "grace_after_battle", r.graceAfterBattle, false);
 		if (r.graceAfterBattle && r.graceSteps == 0) {
 			reader.fail(*v, "data.grace_after_battle_needs_grace", {});

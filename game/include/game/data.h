@@ -435,6 +435,15 @@ struct GameConfig {
 	bool randomEncountersEverywhere = false;
 	// Every zone's grace steps start again after every battle, as a zone's grace_after_battle does.
 	bool graceAfterBattle = false;
+	// game.json `restart_after_battle`: a battle's end restarts the field steps (field poison and paralysis count from 0)
+	// and stands the followers on the leader, as entering the area does.
+	bool restartAfterBattle = false;
+	// game.json `field_steps_aboard`: false: a step aboard a vehicle counts toward no field poison or paralysis and heals
+	// no machine member.
+	bool fieldStepsAboard = true;
+	// game.json `belt_steps`: false: a cell a conveyor carries the party counts as no step (no grace step, battle roll,
+	// field status or machine heal).
+	bool beltSteps = true;
 	InteractReach interactReach = InteractReach::Faced;
 	// Every point is used across a counter, as a hook with `across` is.
 	bool interactAcross = false;
@@ -449,7 +458,7 @@ struct GameConfig {
 	FollowersArrive followersArrive = FollowersArrive::Stacked;
 	// game.json `followers_arrive_other`: every other area entry (a script's or developer's warp, travel, boarding a ship,
 	// the new game) whose warp, `return`, port or `arrival_followers` sets none. A load restores the saved trail and a
-	// battle's end keeps it.
+	// battle's end keeps it unless `restart_after_battle`.
 	FollowersArrive followersArriveOther = FollowersArrive::Stacked;
 	// game.json `followers_on_exits`: the arrival line may place followers on exit cells, which fire only on the
 	// leader's own step; false ends it at the first exit cell.

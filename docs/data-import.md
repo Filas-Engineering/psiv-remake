@@ -82,6 +82,9 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `leave_equipment` | `keep` | what a member leaving the party does with its equipment |
 | `random_encounters_everywhere` | false | every area in random encounter mode |
 | `grace_after_battle` | false | zones' grace steps start again after each battle |
+| `restart_after_battle` | false | a battle's end counts the field steps (field poison and paralysis) from 0 and stands the followers on the leader |
+| `field_steps_aboard` | true | whether steps aboard a vehicle count toward field poison and paralysis and heal machine members |
+| `belt_steps` | true | whether a cell a conveyor carries the party counts as a step (grace, battle roll, field status, machine heal) |
 | `interact`, `interact_across` | `faced`, false | what interact reaches |
 | `run_speed_percent` | none (no running) | running speed |
 | `vehicle_opening` | `roll` | how battles aboard open |

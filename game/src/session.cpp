@@ -3414,7 +3414,7 @@ void Session::tickField(const FieldInput& input) {
 			refreshViews(views, a);
 			if (canEnter(a, target, actorCells(views.views, "")) && !blockedByEnemy) {
 				views.stale = true;
-				arrive(target);
+				arrive(target, true);
 				if (mode() != Mode::Field) {
 					return;
 				}
@@ -3581,8 +3581,9 @@ bool Session::fieldStatusStep() {
 	return true;
 }
 
-void Session::arrive(Cell cell) {
+void Session::arrive(Cell cell, bool belt) {
 	const Cell from = world_.position;
+	const bool counts = !belt || data_.config.beltSteps;
 	world_.position = cell;
 	if (!world_.aboard.empty()) {
 		world_.trail.clear();
@@ -3601,7 +3602,7 @@ void Session::arrive(Cell cell) {
 	for (const Zone& zone : area()->zones) {
 		longestGrace = std::max(longestGrace, zone.random.graceSteps);
 	}
-	if (world_.areaSteps <= longestGrace) {
+	if (counts && world_.areaSteps <= longestGrace) {
 		++world_.areaSteps;
 	}
 	if (!world_.aboard.empty()) {
@@ -3617,9 +3618,11 @@ void Session::arrive(Cell cell) {
 	if (pacingOn()) {
 		pacing_.step();
 	}
-	healMachinesOnStep();
-	if (!fieldStatusStep()) {
-		return;
+	if (counts && (world_.aboard.empty() || data_.config.fieldStepsAboard)) {
+		healMachinesOnStep();
+		if (!fieldStatusStep()) {
+			return;
+		}
 	}
 	if (const FieldVehicle* vehicle = riding(); vehicle && vehicle->breaks.find(area()->rows[cell.y][cell.x]) != std::string::npos) {
 		if (vehicle->breaksForGood) {
@@ -3673,7 +3676,7 @@ void Session::arrive(Cell cell) {
 			}
 		}
 	}
-	if (!encountersOn_ || !world_.ridingPlatform.empty()) {
+	if (!encountersOn_ || !world_.ridingPlatform.empty() || !counts) {
 		return;
 	}
 	if (const FieldVehicle* vehicle = riding()) {
@@ -5482,6 +5485,10 @@ void Session::finishBattle() {
 		if (data_.config.graceAfterBattle || (zone && zone->random.graceAfterBattle)) {
 			world_.areaSteps = 0;
 		}
+	}
+	if (data_.config.restartAfterBattle) {
+		world_.fieldSteps = 0;
+		world_.trail.clear();
 	}
 
 	if (battleSource_ == BattleSource::Visible) {

@@ -241,9 +241,11 @@ void resetRandomCounter(World& world, const Zone& zone) {
 
 namespace {
 
-bool besideExit(const Area& area, Cell cell) {
+bool besideExit(const Area& area, Cell cell, bool aroundDoors) {
 	for (const Exit& exit : area.exits) {
-		if (std::abs(exit.at.x - cell.x) + std::abs(exit.at.y - cell.y) <= 1) {
+		const int dx = std::abs(exit.at.x - cell.x);
+		const int dy = std::abs(exit.at.y - cell.y);
+		if (aroundDoors ? dx <= 1 && dy <= 1 && !exit.fall && exit.fires != ExitFires::Always : dx + dy <= 1) {
 			return true;
 		}
 	}
@@ -253,7 +255,7 @@ bool besideExit(const Area& area, Cell cell) {
 // Whether this step starts a battle: by a 1 in N chance when the zone gives one, otherwise by the step counter.
 bool stepRolls(World& world, const Area& area, const Zone& zone, Cell cell, bool aboard) {
 	const RandomRules& r = zone.random;
-	if ((r.graceSteps > 0 && world.areaSteps <= r.graceSteps) || (r.safeNearExits && besideExit(area, cell))) {
+	if ((r.graceSteps > 0 && world.areaSteps <= r.graceSteps) || (r.safeNearExits && besideExit(area, cell, r.safeAroundDoors))) {
 		return false;
 	}
 	const int chance = aboard && r.vehicleStepChance > 0 ? r.vehicleStepChance : r.stepChance;
