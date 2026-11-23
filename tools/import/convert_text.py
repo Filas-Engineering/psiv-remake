@@ -1281,8 +1281,9 @@ def main():
 		"# Game text: never commit. Mapping: tools/import/TEXT.md.",
 		"language en",
 		"",
-		"choice.yes = Yes",
-		"choice.no = No",
+		# A question's YES / NO (Dialogue.$3) in the cartridge's words, as the menus' (loc_2AA126).
+		f"choice.yes = {words.get('ui.confirm.yes', 'Yes')}",
+		f"choice.no = {words.get('ui.confirm.no', 'No')}",
 		"",
 	]
 	for pid in sorted(speakers_used):

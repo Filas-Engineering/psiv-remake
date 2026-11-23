@@ -86,7 +86,7 @@ Trees 31 and 32 are the Talk command, which is party talk in the remake (FLD-072
 | `talk.tNN.MMM.L` | Party talk: tree 31 or 32, Talk message MMM, line L |
 | `job.<id>` | A Hunters' Guild request's title (`build_all.py` makes the jobs); `job.listing_pending` the row the board draws for a request not listed yet (GuildText_ListingPending, after the titles) |
 | `speaker.<portrait id>` | Speaker name |
-| `choice.yes`, `choice.no` | The yes/no answers the game needs |
+| `choice.yes`, `choice.no` | The yes/no answers the game needs, the cartridge's YES and NO (`loc_2AA126`, the menus' `ui.confirm.*`) |
 
 The delivery's message ID is the key with its last dot replaced by a colon, for example `dlg.t05.014:2`. The delivery tree is `dlg.t05.014` and the index is the segment. `tools/text export-strings` with no prefix therefore writes exactly the dialogue and talk lines of `en.strings` (checked: 0 differing lines of 1,843).
 
