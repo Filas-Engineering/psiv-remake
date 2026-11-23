@@ -47,6 +47,7 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | Constant | Value | Where it goes |
 | --- | --- | --- |
 | `COUNTER_TILE` | `=` | every collision $C cell in the map rows |
+| `WANDERER_HOMES_FREE` | `False` | a walking townsperson's talk point may take its own cell whatever it would cut off; waits for INTEGRATION.md 105 |
 | `TOWN_RETURNS`, `TELEPORT_TABLES` | `True`; the three worlds' town-place tables | each town's `return` (R192): its Telepipe landing on its world map |
 | `HOOK_CELLS`, `HOOK_ACTOR_AT` | `cells`, `actor_at` | a talk point's other faced cells; a keeper's own cell behind its counter only with `KEEPERS_BY_ACTOR_AT` (off: keepers are homed actors with `solid` false, since any solid actor slows `game_cli`'s walks, INTEGRATION.md 66) |
 | `POINT_KEEPER`, `POINT_VOICE`, `REST_PER_MEMBER` | `keeper`, `voice`, `per_member` | shops and rest points |
@@ -72,6 +73,8 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `GAME_RULES` `followers_on_exits` | true | the member behind the leader stands on the door's own cell after a building's door (R189) |
 | `start_towns`, actor flags | from `game_areas.json` `start_towns`, `game_events.json` `actor_flags` | `game.json` `start_towns` (R190), flags on those `game.json` actors (R194) |
+| `FIELD_SOUNDS` | `chest` `sfx_chest_opened`, `travel` `sfx_telepipe`, `travel_things` Ryuka and Hinas `sfx_teleport`, vehicles' `move` (`sfx_hydrofoil`, `sfx_land_rover`) | `game.json` `presentation.sounds` (0.20), the ids added to `presentation.audio` |
+| `PRESENTATION_RULES` `map_load_hold_ms`, `map_load_hold_on_load` | 750, true | `game.json` `presentation`: RefreshMap's black while a map loads (0.20) |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |
 | `GAME_RULES` `grace_ms` | 0 | no grace besides the zones' 9 steps after a load or a battle; `bag_slots` 40 and `bag_stacking` `single` (the original's 40 slots of one item each; `item_cap` 40), `manual_slots` 3 and `autosave` false (3 files, no autosave), `exit_fires` `from_floor`, `followers_arrive` `stacked` (each exit's own `followers` from the maps import, R185), `arrive_notice` `always` (the areas decide), `machine_step_heal` 1 and `machine_step_heal_fallen` `off` (`loc_5797E`: Demi and Wren regain 1 HP a step); kept from the template: `round_ms` 4000 (headless play time only), `autosave_slots` 3 (unused with autosave off), `money_cap` 999999 |
 | engine keys | every `game.*` and `ui.*` key of `game/data/text/en.json` | the merged table; the build fails when one is missing |

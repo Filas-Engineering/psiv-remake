@@ -1022,7 +1022,8 @@ def manager_list(rom: "Rom", record: dict) -> list[int]:
 	return out
 
 
-def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]], dropped: list[str], doorway: list[str], talk: dict) -> None:
+def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]], dropped: list[str], doorway: list[str], talk: dict,
+		walking: frozenset = frozenset()) -> None:
 	"""Put each interact hook on the first of its cells the data check accepts: inside the map, free, with
 	floor beside it the party reaches from the area's ways in (the markers exits, ports and the start lead
 	to, else every marker). A floor cell is taken only if everything reached before (exits, markers, and the
@@ -1084,6 +1085,8 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 		# A talk point that comes and goes with a flag stands aside for the data check, so it may block a corridor
 		# (Hahn and his blocks before the academy basement) and walls nothing off for good.
 		comes_and_goes = hook.get("solid") == "while_active" and ("require_flag" in hook or "block_flag" in hook)
+		# So does a townsperson who walks about (WANDERER_HOMES_FREE).
+		comes_and_goes = comes_and_goes or hook["id"] in walking
 		if hook["id"].startswith("npc_"):
 			faced = {f for f, p, _ in ways if stand(p)}
 			if faced and faced <= counters.keys():
@@ -1335,6 +1338,9 @@ def main() -> int:
 	shops_json = json.loads((handoff / "shops.json").read_text())
 	inventories = {s["shop_index"]: [i["id"] for i in s["items"]] for s in shops_json["shops"]}
 
+	walkers = object_walkers(asm)
+	walkers.update(motion_walkers(json.loads(args.motion.read_text()) if args.motion.is_file() else {}))
+	walking_types = set(walkers) if WANDERING_TOWNSPEOPLE and WANDERER_HOMES_FREE else set()
 	index = json.loads((handoff / "maps" / "index.json").read_text())
 	areas: dict[int, Area] = {}
 	skipped: list[str] = []
@@ -1978,7 +1984,8 @@ def main() -> int:
 			# Interaction_ChkMapAreas: the point 16 px ahead of the leader inside the box.
 			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
-		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"])
+		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"],
+			frozenset(f"npc_{n}" for n, o in enumerate(a.npcs) if o["object"] in walking_types))
 		if a.name in GATE_GUARDS:
 			# FieldObj_NPCType6 (loc_49C18): until the flag, the gate's guards step in front of the leader, so the party
 			# never passes and they answer where they stand: a talk point of the nearer guard on each gate cell
@@ -2368,6 +2375,10 @@ WALK_SPEED_PERCENT = 25
 # Off, the walkers stand still on their talk points as before (game_cli's `walk X Y` spins when a wanderer stands in
 # its way, so the chapter scripts are measured with this off).
 WANDERING_TOWNSPEOPLE = os.environ.get("PSIV_IMPORT_STILL_TOWNSPEOPLE") != "1"
+# A townsperson who walks about may take its own cell even where its talk point stood would cut off a wall spot (the
+# academy's first floor: one in front of a bookshelf), since it walks off. Off while the data check counts the cell of
+# a talk point that follows its actor as a wall (INTEGRATION.md, 105).
+WANDERER_HOMES_FREE = False
 ACTOR_WANDER = "wander"
 # A moving object's talk point answers on the actor where it stands (R186) and turns it to the leader.
 HOOK_TALK_AT, HOOK_TURNS = "talk_at", "turns"

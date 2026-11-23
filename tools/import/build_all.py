@@ -95,8 +95,19 @@ FLAG_RESET = ("reset", "area")
 NEXT_PUSH = True
 EXIT_SOUND = "sound"
 MUSIC_FADE_MS = ("fade_ms", 0)
-# presentation: a new profile starts at the original's flashing.
-PRESENTATION_RULES = {"flash_default": "original"}
+# presentation: a new profile starts at the original's flashing. RefreshMap keeps the screen black about 45 frames while a
+# map loads, before the handler's own waits, the fade and the music (the capture's academy arrival: music at frame 77,
+# the remake's 32), on a save's load too.
+PRESENTATION_RULES = {"flash_default": "original", "map_load_hold_ms": 750, "map_load_hold_on_load": True}
+# Sounds outside events: the chest's (loc_66B34), the travel items' on their message (Win_ItemTeleportMsg) and the
+# techniques' (Win_TechTeleportMsg), and the engine sound each step aboard (loc_579FA: the Hydrofoil's own, the Land
+# Rover's for the other vehicles); boarding and leaving play none.
+FIELD_SOUNDS = {
+	"chest": "sfx_chest_opened",
+	"travel": {"town": "sfx_telepipe", "dungeon_exit": "sfx_telepipe"},
+	"travel_things": {"ryuka": "sfx_teleport", "hinas": "sfx_teleport"},
+	"vehicles": {"land_rover": {"move": "sfx_land_rover"}, "ice_digger": {"move": "sfx_land_rover"}, "hydrofoil": {"move": "sfx_hydrofoil"}},
+}
 
 
 def fail(message):
@@ -243,6 +254,10 @@ def finish(full, events_out):
 	config["tick_ms"] = TICK_MS
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)
+	config["presentation"]["sounds"] = FIELD_SOUNDS
+	played = {FIELD_SOUNDS["chest"], *FIELD_SOUNDS["travel"].values(), *FIELD_SOUNDS["travel_things"].values()} | {
+		v["move"] for v in FIELD_SOUNDS["vehicles"].values()}
+	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | played)
 	if NEXT_PUSH:
 		config["presentation"].setdefault("music", {})[MUSIC_FADE_MS[0]] = MUSIC_FADE_MS[1]
 	# A won battle's fanfare (the results routine plays MusicID_Winners): the sample's own `winners` id already maps to
