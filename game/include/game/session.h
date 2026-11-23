@@ -1180,6 +1180,8 @@ private:
 	std::int64_t conveyorUs_ = 0;
 	// The area where interact waits for the leader's step to end (game.json `interact_after_step`); empty for none.
 	std::string interactQueuedArea_;
+	// The last update held a direction: only then is a step in progress for `interact_after_step` to wait for.
+	bool leaderHeld_ = false;
 	// The area entry under way came from walking through an exit or a gangway, and whether the last one announced itself.
 	bool arrivalWalked_ = false;
 	void moveSceneCamera(const events::Action& action, int ms);

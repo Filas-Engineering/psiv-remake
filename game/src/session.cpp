@@ -3354,6 +3354,7 @@ void Session::quitToTitle() {
 // Field
 
 void Session::update(int ms, const FieldInput& input) {
+	leaderHeld_ = input.held;
 	switch (mode()) {
 	case Mode::Field:
 		if (input.held) {
@@ -3989,6 +3990,11 @@ rules::Message Session::walk(Facing direction) {
 }
 
 rules::Message Session::walk(Facing direction, bool running) {
+	// A walk call finishes its step: nothing is mid-step for an `interact_after_step` press once it returns.
+	struct StepDone {
+		bool& held;
+		~StepDone() { held = false; }
+	} stepDone{leaderHeld_};
 	if (mode() != Mode::Field) {
 		return refusal("walk_field_only");
 	}
@@ -4391,7 +4397,7 @@ rules::Message Session::interact() {
 	if (!world_.aboard.empty()) {
 		return refusal("aboard", {world_.aboard});
 	}
-	if (data_.config.interactAfterStep && stepProgressUs_ > 0) {
+	if (data_.config.interactAfterStep && stepProgressUs_ > 0 && leaderHeld_) {
 		interactQueuedArea_ = world_.area;
 		return {};
 	}

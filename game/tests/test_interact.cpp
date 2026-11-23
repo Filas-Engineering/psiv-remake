@@ -81,6 +81,21 @@ TEST(interactCanWaitForTheLeadersStep) {
 	}
 }
 
+// A scripted walk call finishes its step: under `interact_after_step` an interact after it acts at once, not waiting for a
+// tick that no scripted caller sends.
+TEST(interactAfterAScriptedWalkActsAtOnce) {
+	GameData d = cellarWith(InteractReach::Faced);
+	d.config.interactAfterStep = true;
+	d.config.exactSteps = true;
+	Session s(d, SessionOptions());
+	test::placeParty(s, "wren_cellar", "notice_side", Facing::North);
+	s.world().position = {5, 4};
+	CHECK(s.walk(Facing::North).empty());
+	CHECK(s.world().position == (Cell{5, 3}));
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+}
+
 TEST(nearbyInteractionTurnsTheLeaderToTheFirstNeighborThatAnswers) {
 	GameData d = test::interactData();
 	{
