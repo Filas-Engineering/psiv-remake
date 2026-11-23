@@ -785,7 +785,8 @@ class Builder:
 				self.text("message", 8, 8, visible="flow_step == 'confirm' || (flow_step == 'saved' && !message_ok)", wrap=True, max_width=mw - 16, lines=2,
 					line_height=16, color="message_ok ? 'text' : 'bad'"),
 				{"type": "repeater", "visible": "flow_step == 'saved' && message_ok", "items": "slots", "x": self.n(8), "y": self.n(8), "dy": 0, "template": [
-					{"type": "text", "visible": "selected", "key": "ui.system.saved", "args": ["number"], "size": self.size}]},
+					# The slot just written is the newest save.
+					{"type": "text", "visible": "newest", "key": "ui.system.saved", "args": ["number"], "size": self.size}]},
 				{"type": "role", "role": "menu"}]),
 			self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("system.save", "System.$5"), visible=f"{full} && flow_step == 'confirm'"),
 		]}
