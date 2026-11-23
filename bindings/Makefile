@@ -1185,6 +1185,17 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_choice_flows_saves --assets $(BUILD)/choice_flows_run \
 		--script $(SAMPLE_SCRIPTS)/choice_flows.txt --frames 900 > $(BUILD)/sample_choice_flows_headless.txt || { cat $(BUILD)/sample_choice_flows_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_choice_flows_headless.txt
+	# The dialogue's UI cues through talks of a kept choice and a nested yes/no, each with a prompt in pages (keep_cues on
+	# the keep copy), counted press by press, then with the four cue params set; a cue param list holding no cue id fails.
+	rm -rf $(BUILD)/sample_choice_cues_saves $(BUILD)/choice_cues_run $(BUILD)/choice_cues_broken
+	cp -R $(BUILD)/keep_assets $(BUILD)/choice_cues_run
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_choice_cues_saves --assets $(BUILD)/choice_cues_run \
+		--script $(SAMPLE_SCRIPTS)/choice_cues.txt --frames 800 > $(BUILD)/sample_choice_cues_headless.txt || { cat $(BUILD)/sample_choice_cues_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_choice_cues_headless.txt
+	cp -R $(BUILD)/keep_assets $(BUILD)/choice_cues_broken
+	cp $(BUILD)/choice_cues_broken/alt/dialogue_cues_broken.json $(BUILD)/choice_cues_broken/ui/dialogue.json
+	! $(SAMPLE_RUN) --check-assets --assets $(BUILD)/choice_cues_broken > $(BUILD)/check_assets_choice_cues.txt
+	grep -qF "params.prompt_advance_sound: must be a cue id" $(BUILD)/check_assets_choice_cues.txt
 	# Flashes by their effect (make_flash_assets.py): a stepped stage strobe past the limit is dropped, a two-step whiteout
 	# is held to a fifth under reduced flash, a slow tint is untouched.
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_assets.py $(BUILD)/export $(BUILD)/flash_assets

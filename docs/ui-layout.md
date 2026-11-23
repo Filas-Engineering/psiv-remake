@@ -1838,9 +1838,9 @@ Top-level `macro_slots` (`battle_front.json`, `battle_side.json`): one to eight 
 
 ### Dialogue: a choice that Back answers, and a prompt in pages
 
-A script choice with `option back` ([`../events/FORMAT.md`](../events/FORMAT.md), "Choices"; `Choice.Back`, `GameSession.ChooseBack`) is answered by Back: the hidden branch runs, no row having been drawn for it. Without one, Back does nothing on a choice, as before. A kept choice answered so marks no row (`kept_cursor` is the option count). Field `choice_back` (bool): the choice takes Back.
+A script choice with `option back` ([`../events/FORMAT.md`](../events/FORMAT.md), "Choices"; `Choice.Back`, `GameSession.ChooseBack`) is answered by Back: the hidden branch runs, no row having been drawn for it. Without one, Back does nothing on a choice and plays no cue. A kept choice answered so marks no row (`kept_cursor` is the option count). Field `choice_back` (bool): the choice takes Back.
 
-A choice's prompt with `{page}` breaks shows its earlier pages first, each as a whole line with no speaker in the box (`has_line` true, `line` the page, `has_choice` false), Confirm going on (with the `line` cue; Up and Down do nothing); the options come with the last page, which `prompt` holds. Fields `prompt_page` (from 1) and `prompt_pages` (1 for a prompt without breaks). The kept choice's `kept_prompt` is its prompt's last page. Param `prompt_pages` (`"page"` default, or `"together"`): `together` shows the whole prompt with the options in one box, as the sample did before; no earlier run had a prompt with breaks, so paging is the default. `scripts/choice_flows.txt` plays a three-page prompt and the back option on the keep copy (`keep_pages`).
+A choice's prompt with `{page}` breaks shows its earlier pages first, each as a whole line with no speaker in the box (`has_line` true, `line` the page, `has_choice` false), Confirm going on (with the `prompt_advance_sound` cues, `line` and `confirm` by default; Up, Down and Back do nothing and play nothing); the options come with the last page, which `prompt` holds. Fields `prompt_page` (from 1) and `prompt_pages` (1 for a prompt without breaks). The kept choice's `kept_prompt` is its prompt's last page. Param `prompt_pages` (`"page"` default, or `"together"`): `together` shows the whole prompt with the options in one box, as the sample did before; no earlier run had a prompt with breaks, so paging is the default. `scripts/choice_flows.txt` plays a three-page prompt and the back option on the keep copy (`keep_pages`).
 
 ```json
 {"version": 1, "params": {"prompt_pages": "page"}, "windows": [...]}
@@ -1882,6 +1882,51 @@ Each optional as the flows above: a set without the two params plays and draws a
 
 `make_arrival_hold_data.py ARRIVAL_DATA OUT` copies `make_arrival_data.py`'s copy with the load hook's event on the field Saltgrass's `return` lands on saying a line, warping to Tidewater and saying another. `make_arrival_hold_assets.py EXPORT BASE OUT` copies the test assets with a one-step title `intro` and `intro_end_music` "victory_bright_sail" (`alt/title_stop.json` "stop", `alt/title_broken.json` a value that is no track id, checked on a copy) and the field's `map_hold_events` "wait". Runs with `--dev`: `arrival_hold.txt` (the intro skipped, the shell's landing held, the field's track with the fade-in, the line after it, the same after the event's warp) and `title_music_stop.txt` (the intro ending into silence). `make_vehicle_sound_data.py GAME CORE OUT [--move-ms N]` gives the reed skimmer the move sound `lookout_creak`: `vehicle_sounds.txt` (`move_ms` 0: a scripted walk's seven sounds a step apart, a click-walk's five, the real-time input's three) and `vehicle_sounds_ms.txt` (`move_ms` 300: two sounds 300 ms apart), each counted with `expect audiocount`.
 
+## The dialogue's UI cues
+
+What the dialogue box plays as it takes each press (`SampleController.Dialogue.cs`; the menu, title and battle command
+cues are `UpdateAudio`'s and unchanged). Each cue param of `dialogue.json` is a cue id, `""` for none, or a list of cue
+ids played together on the same frame; the capabilities report lists them with their defaults (`dialogue.cue_params`).
+
+* Open: `dialogue_open_sound` (default `""`), once when the box opens for a line or a choice after a frame without one;
+  later lines, pages, prompt pages and nested choices while it stays open play nothing, and a second talk opens it again.
+* Advance: `advance_sound` (default `"line"`), on Confirm that goes on from a shown box of a line: the next box, the next
+  page or the next line, the line before a choice and the last line, which closes the box, included.
+* Prompt advance: `prompt_advance_sound` (default `["line", "confirm"]`), on Confirm that goes on from an earlier page of
+  a choice's prompt (`prompt_pages` "page"), up to the page that shows the options. Set it to `"line"` to sound like a
+  line's advance.
+* Cursor move: the `cursor` cue when Up or Down moves the option cursor; nothing while a prompt page shows (no rows),
+  for Left or Right, or on a choice of one option.
+* Pick: `pick_sound` (default `"confirm"`), once for every option the session takes as the answer, a kept choice's,
+  a nested choice's and a yes/no's (either answer) alike, whatever comes next.
+* Back: `back_sound` (default `"back"`), once when Back answers a choice's `option back`. Back on a choice without one, or
+  on a prompt page, plays nothing.
+* Refused: an answer the session refuses plays the `refuse` cue instead of the pick or back cue.
+* Close: no cue of its own; the press that closes the box plays the last line's advance (or the pick or back that ends
+  the event).
+* Other cues as before: the `text` cue ticks while a box reveals, a `{sound:ID}` tag or a `tags` table's cue plays when
+  the reveal reaches it. Narration and the party talk's speakers keep their `line` cue; the cue params are the box's.
+
+```json
+{"version": 1, "params": {"dialogue_open_sound": "brass_alarm", "advance_sound": "line", "prompt_advance_sound": "line", "pick_sound": "confirm", "back_sound": "back"}, "windows": [...]}
+```
+
+Before this, the dialogue's choice cues came from the menu rule in `UpdateAudio`, applied after the update to every press
+while a choice was up: Confirm on a prompt page played `line` and `confirm` (kept as `prompt_advance_sound`'s default),
+the line before a choice played `line` and `confirm` (now `line` alone), an answer played `confirm` or `back` only when
+another choice came straight after it (a kept choice's pick before its nested yes/no) and nothing otherwise (a yes/no's
+answer, a pick that leads to a line, a back answer), and Up, Down, Left, Right and Back played `cursor` and `back` on a
+prompt page or where nothing moved. A choice asked again after being answered (a later talk with the same choice) also
+showed its options at once, skipping its prompt's earlier pages; it now starts from the first page.
+
+`make_keep_data.py`'s `keep_cues` is a talk point at Saltgrass (40, 32), answering while `keep.cues` is set: a kept choice
+whose prompt is three pages with `option back`, its first option asking a yes/no whose prompt is two pages, its second
+saying a line before the same yes/no. `make_keep_assets.py` writes `alt/dialogue_cues.json` (`dialogue_open_sound`
+"brass_alarm"), `alt/dialogue_cues_set.json` (also `advance_sound` "", `prompt_advance_sound` "line", `pick_sound` "save",
+`back_sound` "menu_close") and `alt/dialogue_cues_broken.json` (a list holding no cue id, checked on a copy).
+`choice_cues.txt` (with `--dev`) talks three times (Yes, then the ferry and No, then Back) and counts every press's cues
+with `expect audiocount` since its own mark, then talks twice more with the params set.
+
 ## Dialogue control tags (`ui/dialogue.json`, `SampleController.Dialogue.cs`)
 
 The session hands the sample each line with name tokens resolved and control tags as written (`events/FORMAT.md`,
@@ -1918,8 +1963,9 @@ boxes. A `line` element without `lines` never breaks a page.
 
 Each box reveals from its start at the profile's text speed, with the `punctuation_pauses` table and the waits in it.
 Confirm on a box still revealing shows all of it; Confirm on a shown box goes to the next box, the next page, or the next
-line. Auto-advance waits `max(auto_advance_min_ms, shown characters x auto_advance_ms_per_char)` per box. The `line`
-cue plays on every box change; the `text` cue ticks while a box reveals. The arrow shows when the box is all shown.
+line. Auto-advance waits `max(auto_advance_min_ms, shown characters x auto_advance_ms_per_char)` per box. The
+`advance_sound` cue (`line` by default; "The dialogue's UI cues") plays on every box change; the `text` cue ticks while a
+box reveals. The arrow shows when the box is all shown.
 
 ### The `tags` table
 

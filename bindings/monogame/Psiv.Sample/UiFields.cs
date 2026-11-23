@@ -162,6 +162,15 @@ public static class UiFields
 	// which a `tags` table cannot map.
 	public static readonly string[] BuiltInTags = ["page", "wait", "portrait", "var", "name", "name_upper", "name_lower", "narration"];
 
+	// The dialogue's cue params and the cues each plays when a layout leaves it out.
+	public static readonly Dictionary<string, string[]> DialogueCues = new()
+	{
+		["advance_sound"] = ["line"],
+		["back_sound"] = ["back"],
+		["pick_sound"] = ["confirm"],
+		["prompt_advance_sound"] = ["line", "confirm"],
+	};
+
 	// Tables of timings: characters a second per text speed, and the pause after each punctuation character.
 	public static readonly Dictionary<string, string[]> TimingTables = new()
 	{
@@ -252,8 +261,8 @@ public static class UiFields
 				"picture_w", "picture_h", "pictures", "narration_visible", "narration_rows", "narration_all_shown", "shown_ms", "line_key", "picture_top", "picture_names", "page_arrow", "choice_header",
 				"option_rows", "prompt_page", "prompt_pages", "choice_back", "kept_visible", "kept_prompt", "kept_header", "kept_options", "kept_rows", "kept_cursor"],
 			itemFields: ["picture", "picture_w", "picture_h", "text", "full", "shown", "state", "state_color", "picked"],
-			parameters: ["box_h", "box_margin", "box_top", "dialogue_open_sound", "picture_stack", "narration_lines", "narration_cps", "narration_delay_ms", "narration_hold_ms", "narration_wait", "narration_width",
-				"narration_when", "prompt_pages", "reveal_confirm", "reveal_hold_cps"],
+			parameters: ["advance_sound", "back_sound", "box_h", "box_margin", "box_top", "dialogue_open_sound", "pick_sound", "picture_stack", "narration_lines", "narration_cps", "narration_delay_ms",
+				"narration_hold_ms", "narration_wait", "narration_width", "narration_when", "prompt_advance_sound", "prompt_pages", "reveal_confirm", "reveal_hold_cps"],
 			tags: true),
 		["pause"] = new("pause",
 			["hud", "area", "status", "rows", "cursor", "hint"],

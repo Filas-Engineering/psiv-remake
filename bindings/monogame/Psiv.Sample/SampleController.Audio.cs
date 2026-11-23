@@ -180,8 +180,8 @@ public sealed partial class SampleController
 		{
 			_audio.PlayCue(menuAfter ? "menu_open" : "menu_close");
 		}
-		else if (menuBefore || before == Screen.Title || (before == Screen.Dialogue && _s.Choice() is not null) ||
-			(before == Screen.Battle && Choosing(_battle.Phase)))
+		// The dialogue plays its own cues as it takes each press (UpdateDialogue).
+		else if (menuBefore || before == Screen.Title || (before == Screen.Battle && Choosing(_battle.Phase)))
 		{
 			if (_refused)
 			{

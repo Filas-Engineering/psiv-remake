@@ -860,6 +860,24 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{cue}'", out _)!;
 					}
 				}
+				else if (UiFields.DialogueCues.ContainsKey(p.Name) && fields!.Screen == "dialogue")
+				{
+					// Several cues play together; kept as one string, the ids split by spaces.
+					List<string?> cues = p.Value.ValueKind switch
+					{
+						JsonValueKind.String => [p.Value.GetString()],
+						JsonValueKind.Array => [.. p.Value.EnumerateArray().Select(c => c.ValueKind == JsonValueKind.String ? c.GetString() : null)],
+						_ => [null],
+					};
+					if (cues.Any(c => c is null || c.Length == 0 && cues.Count > 1 || !c.All(ch => ch is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
+					{
+						Problem($"params.{p.Name}", "must be a cue id (lowercase letters, digits and '_'), \"\" for none, or a list of cue ids played together");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{string.Join(" ", cues)}'", out _)!;
+					}
+				}
 				else if (p.Name is "count_format" or "count_format_one")
 				{
 					string? format = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;

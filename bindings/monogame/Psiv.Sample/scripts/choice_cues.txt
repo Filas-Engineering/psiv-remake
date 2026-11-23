@@ -1,0 +1,491 @@
+# The UI cues of the dialogue box through a talk of choices (make_keep_data.py's keep_cues, a talk point at Saltgrass
+# (40, 32); make_keep_assets.py's alt/dialogue_cues.json, which sets `dialogue_open_sound`), each press counted with
+# `expect audiocount` since its own mark: the open cue once a talk; a page of a choice's prompt with `line` and `confirm`
+# (`prompt_advance_sound`'s default); the cursor when it moves; every answer, nested yes/no included, with `confirm`
+# and a back option's with `back`; a line's advance with `line` (`advance_sound`). Then alt/dialogue_cues_set.json
+# sets the four params.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev encounters off
+wait 300
+assets swap ui/dialogue.json alt/dialogue_cues.json
+wait 2
+dev flag keep.cues on
+dev warp saltgrass 40 33
+wait 5
+press Up
+wait 3
+expect screen Field
+# The talk opens on the prompt's first page: the open cue once.
+audio mark
+press Enter
+wait 2
+expect audiocount 1 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect screen Dialogue
+expect state uifield.dialogue.prompt_page 1
+expect state uifield.dialogue.has_choice false
+# The first page goes on.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.prompt_page 2
+# Down on a page of the prompt moves nothing.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.prompt_page 2
+# Back on a page of the prompt does nothing.
+audio mark
+press Escape
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.prompt_page 2
+# The second page goes on to the options.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.has_choice true
+expect state uifield.dialogue.cursor 0
+# The cursor moves.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 1 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.cursor 1
+# Left moves nothing in the option rows.
+audio mark
+press Left
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.cursor 1
+# The cursor moves back.
+audio mark
+press Up
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 1 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.cursor 0
+# The bell is picked: the nested yes/no comes up on its prompt's first page.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.kept_visible true
+expect state uifield.dialogue.prompt_page 1
+expect state uifield.dialogue.prompt_pages 2
+# Down on the yes/no's first page moves nothing.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+# The yes/no's first page goes on to Yes and No.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.has_choice true
+# The cursor moves to No.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 1 cue cursor
+expect audiocount 0 cue back
+# And back to Yes.
+audio mark
+press Up
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 1 cue cursor
+expect audiocount 0 cue back
+# Yes is the answer.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state line The cove keeps its own hours.
+# Her answer goes on to the last line, the kept choice cleared.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state line Come back if you think of more.
+# The last line closes the box.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect screen Field
+# A second talk opens: the open cue once again.
+audio mark
+press Enter
+wait 2
+expect audiocount 1 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.prompt_page 1
+# Its first page goes on.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+# Its second page goes on to the options.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.has_choice true
+# The cursor moves to the ferry.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 1 cue cursor
+expect audiocount 0 cue back
+# The ferry is picked: her line comes up.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state line The ferry runs when the tide allows.
+# Her line goes on to the yes/no.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.prompt_page 1
+# The yes/no's first page goes on.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.has_choice true
+# The cursor moves to No.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 1 cue cursor
+expect audiocount 0 cue back
+# No is the answer: the last line comes up.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state line Come back if you think of more.
+# The last line closes the box.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect screen Field
+# A third talk opens.
+audio mark
+press Enter
+wait 2
+expect audiocount 1 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+# Its first page goes on.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+# Its second page goes on to the options.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 1 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state uifield.dialogue.choice_back true
+# Back answers the hidden back option.
+audio mark
+press Escape
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 1 cue back
+expect state uifield.dialogue.kept_cursor 2
+expect state line Come back if you think of more.
+# Her farewell goes on to the last line.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect state line Come back if you think of more.
+# The last line closes the box.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue cursor
+expect audiocount 0 cue back
+expect screen Field
+
+# The four params set: no cue on a line's advance, `line` alone on a prompt's page, `save` on a pick and
+# `menu_close` on a back answer.
+assets swap ui/dialogue.json alt/dialogue_cues_set.json
+wait 2
+# The talk opens on the prompt's first page again, though the last talk ended on this choice's answer.
+audio mark
+press Enter
+wait 2
+expect audiocount 1 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+expect state uifield.dialogue.prompt_page 1
+# A prompt page goes on with `line` alone (`prompt_advance_sound`).
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# The second page too.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+expect state uifield.dialogue.has_choice true
+# The bell is picked with `save` (`pick_sound`).
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 1 cue save
+expect audiocount 0 cue menu_close
+expect state uifield.dialogue.prompt_page 1
+# The yes/no's page goes on with `line`.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# No.
+audio mark
+press Down
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# No is picked with `save`.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 1 cue save
+expect audiocount 0 cue menu_close
+expect state line Come back if you think of more.
+# A line goes on with nothing (`advance_sound` "").
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+expect screen Field
+# Another talk.
+audio mark
+press Enter
+wait 2
+expect audiocount 1 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# A page.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# A page.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 1 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# Back answers with `menu_close` (`back_sound`).
+audio mark
+press Escape
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 1 cue menu_close
+expect state line Come back if you think of more.
+# A line goes on with nothing.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+# The last line closes the box with nothing.
+audio mark
+press Enter
+wait 2
+expect audiocount 0 cue brass_alarm
+expect audiocount 0 cue line
+expect audiocount 0 cue confirm
+expect audiocount 0 cue back
+expect audiocount 0 cue save
+expect audiocount 0 cue menu_close
+expect screen Field

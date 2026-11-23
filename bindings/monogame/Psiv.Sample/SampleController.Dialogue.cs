@@ -453,7 +453,7 @@ public sealed partial class SampleController
 			_lineMs = 0;
 			_shownMs = 0;
 			_pageStart += box.Next;
-			_audio.PlayCue("line");
+			PlayDialogueCues("advance_sound");
 			ActOnTags(box.Page, _pageStart, 0);
 			return;
 		}
@@ -466,13 +466,13 @@ public sealed partial class SampleController
 			_pageStart = 0;
 			_tagsDone = 0;
 			SkipEmptyPages();
-			_audio.PlayCue("line");
+			PlayDialogueCues("advance_sound");
 			ActOnTags(_pages[_page], 0, 0);
 			return;
 		}
 		_s.ConfirmLine();
 		_lastLine = "";
-		_audio.PlayCue("line");
+		PlayDialogueCues("advance_sound");
 	}
 
 	private void UpdateDialogue(int dtMs, ActionInput input)
@@ -548,22 +548,24 @@ public sealed partial class SampleController
 				if (input.Confirm)
 				{
 					_promptPage++;
-					_audio.PlayCue("line");
+					PlayDialogueCues("prompt_advance_sound");
 				}
 				return;
 			}
-			Move(input, choice.Options.Count);
+			int before = _cursor;
+			if (Move(input, choice.Options.Count) != before)
+			{
+				_audio.PlayCue("cursor");
+			}
 			if (input.Back && choice.Back)
 			{
 				_log("choose: back");
-				Report(_s.ChooseBack());
-				_cursor = 0;
+				Answered(_s.ChooseBack(), "back_sound");
 			}
 			else if (input.Confirm)
 			{
 				_log($"choose: {_cursor} {choice.Options[_cursor]}");
-				Report(_s.Choose(_cursor));
-				_cursor = 0;
+				Answered(_s.Choose(_cursor), "pick_sound");
 			}
 			return;
 		}
@@ -625,6 +627,28 @@ public sealed partial class SampleController
 		{
 			_audio.PlayCue(cue);
 		}
+	}
+
+	// A cue param of the dialogue layout (UiFields.DialogueCues): its cue ids, split by spaces, play together; "" plays none.
+	private void PlayDialogueCues(string param)
+	{
+		foreach (string cue in Ui.ParamText("dialogue", param, UiData(), string.Join(" ", UiFields.DialogueCues[param])).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+		{
+			_audio.PlayCue(cue);
+		}
+	}
+
+	// An answer the session takes plays its cue once; a refused one plays the refusal cue instead (UpdateAudio). The
+	// same choice asked again, in a later talk too, starts again from its prompt's first page.
+	private void Answered(PsivResult result, string param)
+	{
+		if (result.Error is null)
+		{
+			PlayDialogueCues(param);
+			_promptKey = "";
+		}
+		Report(result);
+		_cursor = 0;
 	}
 
 	private int DialogueHeight => Px(DialogueParam("box_h", DialogueBoxHeight));

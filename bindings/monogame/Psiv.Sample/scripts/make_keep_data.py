@@ -11,7 +11,10 @@
 * the event `keep_pages` (choice_flows.txt): a kept choice whose prompt is three pages, with `option back`, then a
   choice without one;
 * the event `keep_back`, started by Saltgrass's flag hook on `keep.back`: a kept choice with `option back`, whose back
-  branch says the guide's last line.
+  branch says the guide's last line;
+* the event `keep_cues` (choice_cues.txt), a talk point at Saltgrass (40, 32) that answers while `keep.cues` is set: a
+  kept choice whose prompt is three pages, with `option back`, its first option asking a yes/no whose prompt is two pages
+  and its second saying a line before the same yes/no.
 
 Usage: make_keep_data.py GAME_DATA CORE_DATA OUT
 
@@ -36,6 +39,8 @@ LINES = {
 		"keep.ferry_line = The ferry runs when the tide allows.",
 		"keep.done = Come back if you think of more.",
 		"keep.pages = The bell rings at night.{page}The ferry runs by the tide.{page}Which shall I tell you about?",
+		"keep.cues_prompt = The lamps are lit at dusk.{page}The nets dry by noon.{page}Which shall I tell you about?",
+		"keep.cues_ask = It is a long tale.{page}Shall I tell it all?",
 	],
 	"ja": [
 		"keep.prompt = 調べてくれるかい？",
@@ -49,6 +54,8 @@ LINES = {
 		"keep.ferry_line = 気が変わったらまた来てくれ。",
 		"keep.done = 気が変わったらまた来てくれ。",
 		"keep.pages = 鐘は夜に鳴る。{page}港は潮で動く。{page}どちらを調べてくれるかい？",
+		"keep.cues_prompt = 灯は夕に点る。{page}網は昼に乾く。{page}どちらを調べてくれるかい？",
+		"keep.cues_ask = 長い話だ。{page}全部話そうか？",
 	],
 }
 
@@ -106,6 +113,30 @@ event keep_pages unskippable
 	choice clear
 end
 
+event keep_cues unskippable
+	lock player
+	choice @keep.cues_prompt keep
+	option @keep.bell
+		ask @keep.cues_ask
+		yes
+			say guide @keep.more_line
+		no
+		end
+	option @keep.ferry
+		say guide @keep.ferry_line
+		ask @keep.cues_ask
+		yes
+			say guide @keep.more_line
+		no
+		end
+	option back
+		say guide @keep.done
+	end
+	choice clear
+	say guide @keep.done
+	unlock player
+end
+
 event keep_back unskippable
 	set keep.back_done
 	choice @keep.prompt keep
@@ -139,7 +170,7 @@ def main():
 	game_json = load(data / "game.json")
 	game_json["start"].update({"area": "saltgrass", "marker": "south_gate", "facing": "north", "lineup": ["fighter", "mystic"], "level": 10,
 		"items": {"tonic": 1, "homing_shell": 2}})
-	game_json["flags"] = sorted(game_json["flags"] + ["keep.back", "keep.back_done", "keep.bell_heard", "keep.cli", "keep.cli_done", "keep.ferry_heard"])
+	game_json["flags"] = sorted(game_json["flags"] + ["keep.back", "keep.back_done", "keep.bell_heard", "keep.cli", "keep.cli_done", "keep.cues", "keep.ferry_heard"])
 	(data / "events" / "keep.ev").write_text(EVENTS)
 	game_json["events"].append("events/keep.ev")
 	save(data / "game.json", game_json)
@@ -147,6 +178,7 @@ def main():
 	saltgrass = load(saltgrass_file)
 	saltgrass["hooks"].append({"id": "keep_cli", "trigger": "flag", "event": "keep_cli", "require_flag": "keep.cli", "block_flag": "keep.cli_done"})
 	saltgrass["hooks"].append({"id": "keep_back", "trigger": "flag", "event": "keep_back", "require_flag": "keep.back", "block_flag": "keep.back_done"})
+	saltgrass["hooks"].append({"id": "keep_cues", "at": [40, 32], "event": "keep_cues", "require_flag": "keep.cues"})
 	save(saltgrass_file, saltgrass)
 	for language in game_json["languages"]:
 		strings_file = data / language["strings"]

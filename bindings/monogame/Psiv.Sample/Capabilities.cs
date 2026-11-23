@@ -115,6 +115,8 @@ public static class Capabilities
 			w.WriteStartObject();
 			List(w, "tag_actions", UiFields.TagActions);
 			List(w, "built_in_tags", UiFields.BuiltInTags);
+			w.WritePropertyName("cue_params");
+			Tables(w, UiFields.DialogueCues);
 			w.WriteEndObject();
 			w.WritePropertyName("battle_animation");
 			w.WriteStartObject();
