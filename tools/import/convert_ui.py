@@ -335,6 +335,9 @@ class Builder:
 		# press); the next screen starts it afresh. The events must not wait those 920 frames again after the line.
 		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": 0,
 			"narration_wait": "auto", "narration_hold_ms": round(920 * 1000 / 59.92)})
+		# A held button speeds the reveal to a character a frame (RunText skips its wait while A, B or C is held) but never
+		# completes the page at once.
+		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, board, self.narration_window()]}
 
 	def narration_window(self) -> dict:
@@ -527,7 +530,8 @@ class Builder:
 	def load_game(self) -> dict:
 		"""CONTINUE's three slot blocks side by side (Other.$0-$2, 12x10 cells from cells (2, 16), (14, 16), (26, 16)):
 		the slot's number on the top frame row two cells in, the party's field figures, Chaz's LV from cell (1, 6)
-		with his level's two digits at cell 8 ($E221, whoever leads), NO DATA from cell (2, 4) for an empty slot; Left and Right choose
+		with his level's two digits at cell 8 ($E221, whoever leads), the money from cell (1, 8) with M at cell 9, NO DATA
+		from cell (2, 4) for an empty slot; Left and Right choose
 		(`navigation` "row"), the glowing frame on the slot chosen. The sample's slots past three come three to a page.
 		The slot cursor starts on the last save (SRAM $200027), as the original's."""
 		x, y, w, h = self.rect("system.load_title", "Other.$0")
@@ -541,7 +545,9 @@ class Builder:
 					{"type": "image", "image": "sprite", "w": self.n(16), "h": self.n(32)}]},
 				{"type": "text", "key": "ui.saves.hero_level", "x": self.n(8), "y": self.n(48), "size": self.size},
 				{"type": "repeater", "items": "members", "dy": 0, "template": [
-					{**self.number("level", 80, 48, 2), "visible": "id == 'chaz'"}]}]},
+					{**self.number("level", 80, 48, 2), "visible": "id == 'chaz'"}]},
+				# The money, seven digits from cell (1, 8), and M at cell 9 (a save from before schema 16 has none).
+				{**self.number("money", 64, 64, 7), "visible": "money != ''"}, self.text("'M'", 72, 64, visible="money != ''")]},
 			{"type": "text", "visible": "damaged", "key": "ui.saves.damaged", "x": self.n(8), "y": self.n(32), "size": self.size, "color": "bad"}]
 		return {"version": 1, "params": {"select_newest": 1, "navigation": "row", "show_empty": 1}, "windows": [
 			self.title_art(),
@@ -1049,12 +1055,13 @@ class Builder:
 		]}
 
 	def travel(self) -> dict:
-		"""Win_TelepipePlaceList (Menu.$36) over the field menu's windows (`over_menu`): the towns' names two cells apart,
+		"""Win_TelepipePlaceList (Menu.$36) over the field menu's windows and its open page (`over_menu`, `over_page`: the
+		item list and USE / LOOK / DSCD stay up): the towns' names two cells apart,
 		TO? five cells in on the bottom frame row, no Cancel row (`cancel_row` 0, Back cancels), even for one town; the
 		way out of a dungeon goes at once. Win_ItemTeleportMsg's message (`leave_key`) stays in the message window
 		(Menu.$35) until a button; the original says nothing on arriving."""
 		x, y, w, _ = self.rect("field_menu.items", "Menu.$36")
-		params = {"one_destination": "go", "cancel_row": 0, "leave_key": "ui.travel.leaving", "message_ms": 0, "over_menu": 1}
+		params = {"one_destination": "go", "cancel_row": 0, "leave_key": "ui.travel.leaving", "message_ms": 0, "over_menu": 1, "over_page": 1}
 		# The Telepipe and Ryuka always list their towns (TO?), the Escapipe and Hinas go at once; over the menu's windows.
 		return {"version": 1, "params": params, "one_destination_for": {"town": "list", "dungeon_exit": "go"}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
@@ -1312,7 +1319,10 @@ class Builder:
 			# list); the Item list puts the four worn pieces first (loc_204E).
 			"damage_numbers": "rolled", "item_order": "equipment_then_items",
 			# The main options start opening 12 frames after the enemy groups' names (the captures).
-			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2})
+			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2,
+			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results
+			# window, no outcome banner, back to the title after 120 frames.
+			"defeat_message": "ui.battle.result.defeat"})
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}

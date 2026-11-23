@@ -779,6 +779,8 @@ ROM_WORDS = {
 	# A vehicle battle's main options (ATTAC, OPTIN, RUN): OPTIN opens the vehicle's weapons.
 	"ui.battle.command.options": (0x27E75E, 1, "{}"),
 	"ui.battle.vehicle.attack": (0x27E75E, 0, "{}"),
+	# A lost battle's message after the member who fell last (Battle_DefeatedMsg).
+	"ui.battle.result.defeat": (0x27E732, 0, "{{0}}{}"),
 }
 # Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
 ROM_PAIRS = {"ui.battle.result.experience": (0x27E5BA, 0x27E5C3)}

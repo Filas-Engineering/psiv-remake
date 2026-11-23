@@ -179,7 +179,7 @@ The rules options of ae44b48 are used ([README.md](README.md), "Measured rules")
 85. ~~(Sample) **The inn's farewell when the party declines.**~~ landed in da180cfb and used: `decline` after `result` (the keeper's declined line, `VOICE.decline`); no farewell after a stay, as the original's thanks closes the inn.
 86. ~~(Sample) **Level-ups two lines a page.**~~ landed in da180cfb and used: `level_page_lines` 2 in the results window's own size, the page arrow on `level_more`.
 87. ~~(Sample) **Part of a picture for the title's intro.**~~ landed in da180cfb and used: the title background's planet column (x 48, 64 wide) under the intro's lines, scrolling up to rest 2048 frames after the reset.
-88. (Sample) **The load screen's slot blocks.** Landed in da180cfb and used (three blocks side by side, `navigation` "row", `show_empty`, the members' field figures, NO DATA). Still missing from the save summary: the party's money, which the original's block shows under the leader (`Decimal_TenDigits` from `$E223`, seven digits and M). A `money` field on the save summary (and so on `slots`) would match.
+88. ~~(Sample) **The load screen's slot blocks.**~~ landed in da180cfb and 706469b5 and used: three blocks side by side (`navigation` "row", `show_empty`), the members' field figures, Chaz's LV, the party's money (`money`), NO DATA; no direction hint (the original has none).
 89. ~~(Sample) **The shop's question before its YES / NO.**~~ landed in da180cfb and used: `question` before `confirm`.
 90. ~~(Sample) **Travel by the thing used, over the menu.**~~ landed in da180cfb and used: `one_destination_for` town list, dungeon_exit go (the Telepipe and Ryuka list, the Escapipe and Hinas go), `over_menu` 1.
 91. ~~(Sample) **A confirm while a page is revealing.**~~ landed (0.20 sample: dialogue params `reveal_confirm`, `reveal_hold_cps`). For the layout: `reveal_confirm` `hold` and `reveal_hold_cps` 60 (one character a frame while a button is held, `RunText`), with `cps` the original's 20 at the default text speed.
@@ -197,8 +197,8 @@ The rules options of ae44b48 are used ([README.md](README.md), "Measured rules")
 96. (Game) **A wanderer's home in the data check.** Partly landed (0.20): a wandering actor's home no longer counts as solid, but the check's walk (`Area::walkable`) still treats the cell of the interact hook that follows it (`talk_at` `actor`) as a wall unless the hook is switchable; see 105.
 97. ~~(Sample) **The time a map takes to load.**~~ landed (0.20) and used: `presentation.map_load_hold_ms` 750 (45 frames) and `map_load_hold_on_load` true.
 98. ~~(Sample) **The selection sound as a dialogue opens.**~~ landed (0.20 sample: dialogue param `dialogue_open_sound`). For the layout: `dialogue_open_sound` `sfx_selection` (`SFXID_Selection`, which `Event_GetAndRunDialogue` plays before `Window_Create`); a page advance stays silent.
-99. (Sample) **Travel over the open page too.** With `over_menu` the travel list stands over the field menu's own windows, but the Items page's (the item list and USE / LOOK / DSCD) have closed; the original keeps them up under the Telepipe's TO? list and its message. Keeping the open page's windows under the travel screen would match (2 pipe marks).
-100. (Sample, game) **The defeat's message by the last member.** The original's lost battle shows `<name> defeated...!` (the member who fell last) alone in the results window before the reset; the remake shows the outcome banner `game.fallen`. A defeat outcome with the last fallen member's name as a parameter, shown through `result_sequence`'s `victory` phase as the victory's is, would match (3 game-over marks).
+99. (Sample) ~~**Travel over the open page too.**~~ landed in 706469b5 and used.
+100. (Sample, game) ~~**The defeat's message by the last member.**~~ landed in 706469b5 and used.
 
 #### Evidence for 31 and 33
 
