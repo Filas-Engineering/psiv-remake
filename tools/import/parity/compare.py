@@ -772,9 +772,24 @@ class Compare:
 		if not self.same_enemies:
 			return
 		by_a, by_b, attacker = {}, {}, None
+		# The blow that fells an enemy is the full roll in the original (its HP goes under zero) and the HP that was left
+		# in the remake's log: it is left out on both sides. In the original it is the last hit each enemy takes in a battle.
+		fights_a, mode = [], None
+		for e in self.o.events:
+			if e["k"] == "mode":
+				if e["v"] == "battle" and mode != "battle":
+					fights_a.append(e["f"])
+				mode = e["v"]
+		felled = {}
+		for h in hits:
+			battle = max((f for f in fights_a if f <= h["f"]), default=0)
+			for target, v in h["v"]["change"].items():
+				if target.startswith("enemy") and v < 0:
+					felled[(battle, target)] = h["f"]
 		for h in hits:
 			who = names[h["v"]["actor"] - 1] if 1 <= h["v"]["actor"] <= len(names) else "enemy"
-			by_a.setdefault(who, []).extend(-v for v in h["v"]["change"].values() if v < 0)
+			battle = max((f for f in fights_a if f <= h["f"]), default=0)
+			by_a.setdefault(who, []).extend(-v for target, v in h["v"]["change"].items() if v < 0 and felled.get((battle, target)) != h["f"])
 		mine = {p for e in self.r.of("party") for p in e["v"]}
 		for line, after in zip(lines, lines[1:] + [""]):
 			m = re.match(r"(.+?) uses (\S+)", line)
