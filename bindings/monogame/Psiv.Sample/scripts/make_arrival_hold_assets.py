@@ -42,6 +42,12 @@ def main():
 	save(out / "ui" / "title.json", title)
 	title["params"]["intro_end_music"] = "stop"
 	save(out / "alt" / "title_stop.json", title)
+	# alt/title_logo.json: a logo step a press skips alone (`intro_logo_step`), then the crawl: a press during it leaves with
+	# `intro_skip_music`, the crawl playing out with `intro_end_music`.
+	logo = json.loads(json.dumps(title))
+	logo["intro"] = [{"name": "logo", "ms": 300}, {"name": "crawl", "ms": 600}]
+	logo["params"].update(intro_logo_step="logo", intro_skip_music="victory_bright_sail", intro_end_music="stop")
+	save(out / "alt" / "title_logo.json", logo)
 	title["params"]["intro_end_music"] = "Victory Sail"
 	save(out / "alt" / "title_broken.json", title)
 

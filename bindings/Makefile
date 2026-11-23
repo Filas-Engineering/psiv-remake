@@ -1095,6 +1095,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_music_stop_saves --assets $(BUILD)/title_music_stop_run \
 		--script $(SAMPLE_SCRIPTS)/title_music_stop.txt --frames 200 > $(BUILD)/sample_title_music_stop_headless.txt || { cat $(BUILD)/sample_title_music_stop_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_title_music_stop_headless.txt
+	rm -rf $(BUILD)/sample_title_logo_saves $(BUILD)/title_logo_run
+	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/title_logo_run
+	cp $(BUILD)/title_logo_run/alt/title_logo.json $(BUILD)/title_logo_run/ui/title.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_logo_saves --assets $(BUILD)/title_logo_run \
+		--script $(SAMPLE_SCRIPTS)/title_logo_skip.txt --frames 100 > $(BUILD)/sample_title_logo_headless.txt || { cat $(BUILD)/sample_title_logo_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_title_logo_headless.txt
 	# A vehicle's move sound (make_vehicle_sound_data.py): one per step aboard, a step's time apart, for a scripted path
 	# walk that takes seven steps in one update, a click-walk path and the real-time input (vehicle_sounds); every
 	# `move_ms` 300 of moving, 300 ms apart (vehicle_sounds_ms).

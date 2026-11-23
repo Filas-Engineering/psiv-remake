@@ -1862,6 +1862,10 @@ Each optional as the flows above: a set without the two params plays and draws a
 
 `intro_end_music` (param of `title.json`, a plain string): what plays once the title's `intro` ends by itself or a key skips it (to the start state, or to the menu without one). `"keep"` (default: the title's track goes on), `"stop"` (the music stops; the title stays silent until it is left) or a track id (lowercase letters, digits and `_`: that track takes over, cross-fading as any change of track; give it in `game.json`'s `presentation.audio` so an asset can stand for it). It holds until the title is left; the next time the title comes up it applies again only after an intro played on it (`after_defeat` "intro"). A title without `intro` never reaches it. Another value is a problem (`params.intro_end_music: must be "keep", "stop" or a track id`). The `music` probe reads the track.
 
+`intro_skip_music` (param of `title.json`, same values as `intro_end_music`): what plays once a key skips the intro, where `intro_end_music` then covers only an intro that played to its end. Without it a skip reads `intro_end_music`.
+
+`intro_logo_step` (param of `title.json`, an intro step name): a key during that step skips only that step, and the intro goes on with the title's track (an opening logo, say); a key during any other step leaves the intro as before.
+
 ```json
 {"version": 1, "intro": [{"name": "studio", "ms": 600}], "params": {"intro_end_music": "victory_bright_sail"}, "windows": [...]}
 ```

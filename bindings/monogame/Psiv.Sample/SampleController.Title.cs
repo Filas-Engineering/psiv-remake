@@ -28,6 +28,8 @@ public sealed partial class SampleController
 	private bool _titleBooted;
 	// The intro played on this title and ended or was skipped: the title param `intro_end_music` then says what plays.
 	private bool _introLeft;
+	// The intro was left by a press (skipped), not by playing to its end: `intro_skip_music` then says what plays.
+	private bool _introSkipped;
 	// The title has decided how it opens since it came up.
 	private bool _titleEntered;
 
@@ -45,6 +47,7 @@ public sealed partial class SampleController
 		_titleStarted = after == "menu";
 		_titleBooted = true;
 		_introLeft = false;
+		_introSkipped = false;
 	}
 
 	// The intro's step now: its index, and the milliseconds into it; past the last step, null.
@@ -204,10 +207,18 @@ public sealed partial class SampleController
 		if (_introPlaying)
 		{
 			_introMs += dtMs;
-			if (AnyPress(input.Raw) || IntroAt() is null)
+			bool pressed = AnyPress(input.Raw);
+			// A press during the step the title's `intro_logo_step` names skips only that step; the intro goes on.
+			if (pressed && IntroAt() is { } at && Layout.Screen("title").Intro![at.Index].Name == Ui.ParamText("title", "intro_logo_step", UiData(), ""))
+			{
+				_introMs += Layout.Screen("title").Intro![at.Index].Ms - at.Ms;
+				pressed = false;
+			}
+			if (pressed || IntroAt() is null)
 			{
 				_introPlaying = false;
 				_introLeft = true;
+				_introSkipped = pressed;
 			}
 			return;
 		}

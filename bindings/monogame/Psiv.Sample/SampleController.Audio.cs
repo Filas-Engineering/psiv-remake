@@ -115,7 +115,9 @@ public sealed partial class SampleController
 				return _soundTestTrack;
 			}
 			// After the intro: the title's track goes on (`keep`), stops, or gives way to the named track.
-			string afterIntro = _introLeft ? Ui.ParamText("title", "intro_end_music", UiData(), "keep") : "keep";
+			// A skipped intro reads `intro_skip_music`, falling back to `intro_end_music`; one that played out reads `intro_end_music`.
+			string endMusic = Ui.ParamText("title", "intro_end_music", UiData(), "keep");
+			string afterIntro = !_introLeft ? "keep" : _introSkipped ? Ui.ParamText("title", "intro_skip_music", UiData(), endMusic) : endMusic;
 			if (afterIntro != "keep")
 			{
 				return afterIntro == "stop" ? "" : afterIntro;

@@ -146,6 +146,9 @@ One line per feature, newest first: name, kind, meaning. Each pass adds its line
 
 Newest first. The MonoGame sample (`bindings/monogame/Psiv.Sample`) only.
 
+* title params `intro_skip_music` (a track id, `"keep"` or `"stop"`; default the `intro_end_music` value) and `intro_logo_step` (an intro step name): the music after an intro a key left, and a step a key skips alone with the intro going on; `title_logo_skip.txt`.
+* `save_slots` rows carry `members` and `member_count` as the Load screen's rows do (id, name, level, portrait, sprite, hp, hp_max, tp, tp_max, statuses), so a layout can show the first member's level whoever leads.
+
 * dialogue params `advance_sound` (default `"line"`) and `prompt_advance_sound` (default `["line", "confirm"]`) (layout keys, a cue id, `""` for none or a list of cue ids played together; capabilities `dialogue.cue_params`): the cues of Confirm going on from a line's box and from an earlier page of a choice's prompt; defaults as before; `choice_cues.txt` on `make_keep_data.py`'s `keep_cues`.
 * dialogue params `pick_sound` (default `"confirm"`) and `back_sound` (default `"back"`) (layout keys, as above) and every answer's cue (fix): each answer the session takes plays its cue once, a nested yes/no's and a back option's included; before, the menu rule in `UpdateAudio` played `confirm` or `back` only when another choice came straight after the answer, so a yes/no's answer, a pick leading to a line and a back answer played nothing; a refused answer plays `refuse`.
 * dialogue cursor and line-before-choice cues (fix, same cause): `cursor` plays only when Up or Down moves the option cursor and Back plays nothing on a choice without `option back` or on a prompt page (before, `cursor` and `back` played on prompt pages and for Left, Right and Back that changed nothing); the line before a choice plays `advance_sound` alone (before, `line` and `confirm`).
