@@ -200,6 +200,24 @@ class Image:
 		path.parent.mkdir(parents=True, exist_ok=True)
 		path.write_bytes(data)
 
+	def save_indexed(self, path: Path, palette: list) -> None:
+		"""As an indexed PNG: this image holds each pixel's index in red (alpha 0 for a clear pixel, index 0), and
+		`palette` the RGBA color of each index."""
+		raw = bytearray()
+		for y in range(self.h):
+			raw.append(0)
+			row = self.px[y * self.w * 4 : (y + 1) * self.w * 4]
+			raw += bytes(row[x * 4] if row[x * 4 + 3] else 0 for x in range(self.w))
+
+		def chunk(tag: bytes, body: bytes) -> bytes:
+			return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+
+		data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w, self.h, 8, 3, 0, 0, 0))
+		data += chunk(b"PLTE", b"".join(bytes(c[:3]) for c in palette)) + chunk(b"tRNS", bytes(c[3] for c in palette))
+		data += chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_bytes(data)
+
 
 def sheet(frames: list[Image], columns: int = 0) -> tuple[Image, list[int]]:
 	"""Equal frames in a grid, numbered left to right then top to bottom."""
@@ -774,7 +792,16 @@ def main() -> int:
 		if args.motion.exists():
 			idle_types = {int(o["type"].lstrip("$"), 16) for o in json.loads(args.motion.read_text())["routines"]["object_types"]
 				if (o.get("movement") or {}).get("behavior") == "static_animated"}
-		idle = people_section(rom, args.disasm, dump, out, args.data, game, core_dir, extras, manifest, report, idle_types)
+		indexed = {p for e in manifest["maps"].get("areas", []) for t in e.get("palettes", []) if "indexes" in t for p in t.get("people", [])}
+		idle, indexed = people_section(rom, args.disasm, dump, out, args.data, game, core_dir, extras, manifest, report, idle_types, indexed)
+		# an index track reaches only indexed sheets: the people whose sheet is another (a party member's) drop out
+		for e in manifest["maps"].get("areas", []):
+			for t in e.get("palettes", []):
+				if "indexes" in t:
+					t["people"] = [p for p in t["people"] if p in indexed]
+			e["palettes"] = [t for t in e.get("palettes", []) if "indexes" not in t or t["people"]]
+			if not e["palettes"]:
+				del e["palettes"]
 	else:
 		idle = {e["area"]: e["idle"] for e in previous.get("maps", {}).get("areas", []) if e.get("idle")}
 		for key in ("characters", "portraits", "vehicles", "vehicle_overlays", "keepers"):
@@ -1185,9 +1212,11 @@ def title_art(rom: bytes, disasm: Path, labels: dict[str, str], out: Path) -> di
 
 
 def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, game: dict, core_dir: Path, extras: dict, manifest: dict, report: dict,
-		idle_types: set | None = None) -> dict:
+		idle_types: set | None = None, indexed: set | None = None) -> tuple[dict, set]:
 	"""Returns per area the idle loops of the object actors whose routine animates them in place (`idle_types`, the
-	object type words motion.json calls static_animated)."""
+	object type words motion.json calls static_animated), and which of the actors in `indexed` (those palette tracks
+	recolor by index) got an indexed sheet."""
+	indexed_written: set[str] = set()
 	import assets_people as people
 
 	idle: dict[str, list] = {}
@@ -1235,7 +1264,12 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 		frames = frames_of(o)
 		img, _ = sheet(frames, min(len(frames), 12))
 		name = f"characters/obj/{hashlib.sha1(bytes(img.px) + bytes([img.w // 256, img.w % 256])).hexdigest()[:12]}.png"
-		if name not in written:
+		if cid in (indexed or ()):
+			# the same sheet, each pixel its palette entry (line x 16 + color), for tracks that recolor by index
+			sheet([Image(o["width"], o["height"], px) for px in o["indexes"]], min(len(frames), 12))[0].save_indexed(out / name, o["palette"])
+			written.add(name)
+			indexed_written.add(cid)
+		elif name not in written:
 			img.save(out / name)
 			written.add(name)
 		entry = {"id": cid, "image": name, "frame": [o["width"], o["height"]], "walk": o["walk"]}
@@ -1314,7 +1348,7 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 	manifest["vehicle_overlays"] = overlays
 	report["notes"].append(f"{len(field)} field sprite sets, {len(shots)} portraits, {len(objects)} map objects with a picture, "
 		f"{len(written)} object sheets")
-	return idle
+	return idle, indexed_written
 
 
 PORTRAIT_EXPRESSIONS = {"xe_a_thoul": {"2": "xe_a_thoul_2"}}

@@ -4,8 +4,9 @@
 
 For every recorded map with a `maps.areas` entry: each palette track (the first one showing for the recording's
 flags, per color) played at 60 frames a second against the recorded CRAM, every recorded field frame, at the best
-phase per clock (global tracks share one, entry tracks another); a plane B layer's offset against the cameras the
-loader left (the layer lines up where the recording arrived); a wave against the recorded per-line scroll. Prints
+phase per clock (global tracks share one, entry tracks another); where a plane B layer stands on arrival (by its
+`align` and `at`) against the cameras the loader and the data managers left at the recording's way in, its rate
+and bands over a walk; a wave against the recorded per-line scroll. Prints
 a table and writes the results as JSON (default source-material/import/motion/verification_assets.json).
 """
 from __future__ import annotations
@@ -78,7 +79,7 @@ def check_palettes(entry: dict, frames: list, flags: set, people: bool = False) 
 			continue
 		if not shows(track, flags):
 			continue
-		for name in track["colors"]:
+		for name in track.get("colors") or track["indexes"]:
 			owner.setdefault(name, k)
 	out = []
 	tracks = entry.get("palettes", [])
@@ -86,7 +87,7 @@ def check_palettes(entry: dict, frames: list, flags: set, people: bool = False) 
 	# Colors no track shows for these flags: the picture's own, as the console has them.
 	off = {}
 	for track in group:
-		for name, color in track["colors"].items():
+		for name, color in track.get("colors", {}).items():  # an index track has no source color to compare
 			if name not in owner:
 				off[name] = snap(rgb(color))
 	if off:
@@ -125,7 +126,7 @@ def check_palettes(entry: dict, frames: list, flags: set, people: bool = False) 
 				for n in names:
 					tr = tracks[owner[n]]
 					step = tr["steps"][step_at(tr, t + phase)]
-					want = rgb(step[n]) if n in step else snap(rgb(tr["colors"][n]))
+					want = rgb(step[n]) if n in step else snap(rgb(tr["colors"][n]))  # index tracks name every color
 					hits += want == row[n]
 			if hits > best[0]:
 				best = (hits, phase)
@@ -136,8 +137,7 @@ def check_palettes(entry: dict, frames: list, flags: set, people: bool = False) 
 	return out
 
 
-def check_layer(entry: dict, rec: dict, frames: list, offset) -> list[dict]:
-	"""`offset(scroll, spawn)`: the `at` the converter computes for a leader arriving at `spawn` (pixels)."""
+def check_layer(entry: dict, rec: dict, frames: list) -> list[dict]:
 	out = []
 	for layer in entry.get("layers", []):
 		res = {"layer": layer["image"]}
@@ -145,11 +145,17 @@ def check_layer(entry: dict, rec: dict, frames: list, offset) -> list[dict]:
 		sx, sy = layer.get("scroll", [1, 1])
 		at = layer.get("at", [0, 0])
 		if "wave" not in layer:
-			# Where the recording arrived, the converter's rule against the cameras the loader left.
-			want = [round(sx * cam[0] - cam[2]), round(sy * cam[1] - cam[3])]
-			spawn = [rec["spawn"][0] * 8, rec["spawn"][1] * 8]  # Map_Start_X_Pos and _Y_Pos count 8 pixels
-			rule = offset([sx, sy], spawn)
-			res.update(at=at, at_rule_at_recorded_spawn=rule, at_from_recording=want, ok=want == rule)
+			# The layer's place on the first recorded frame against plane B's in the original at this recording's way
+			# in: `align: ground` stands it `at` off the ground on arrival, `origin` at `at` less the camera times
+			# `scroll`. A walking recording has moved a pixel by its first frame.
+			if layer.get("align") == "ground":
+				want = [cam[0] - cam[2], cam[1] - cam[3]]
+			else:
+				want = [round(sx * cam[0] - cam[2]), round(sy * cam[1] - cam[3])]
+			slack = 1 if rec["target"].get("pad") else 0
+			res.update(at=at, at_from_recording=want,
+				ok=all(abs(w - a) <= slack for w, a in zip(want, at)))
+		if "wave" not in layer:
 			# A recording that walks: plane B's camera against the ground's over the walk, per axis, and each band's
 			# line scroll against the ground's camera.
 			last = frames[-1]["camera"]
@@ -201,12 +207,6 @@ def main() -> int:
 	sys.path.insert(0, str(ROOT / "tools/import"))
 	import convert_maps
 
-	sys.path[:0] = [str(Path.home() / "opencode/psiv-dump"), str(Path(__file__).resolve().parent)]
-	import assets_motion
-	from layout_export import load_layout_layer
-
-	rom = (ROOT / "source-material/import/rom/psiv-usa.bin").read_bytes()
-	motion = json.loads((MOTION / "motion.json").read_text())["maps"]
 	manifest = json.loads((args.assets / "assets.json").read_text())
 	entries = {e["area"]: e for e in manifest.get("maps", {}).get("areas", [])}
 	names = convert_maps.flag_names(Path.home() / "ps4-sega/psivrecomp/disasm/ps4disasm/ps4.constants.asm")
@@ -224,12 +224,7 @@ def main() -> int:
 		res["palettes"] = check_palettes(entries[area], frames, flags) + \
 			[dict(p, clock="people " + p["clock"]) for p in check_palettes(entries[area], frames, flags, people=True)]
 		res["random"] = sum(random_length(t) for t in entries[area].get("palettes", []))
-		mid = int(rec["target"]["map_id"].lstrip("$"), 16)
-		fg, bg = load_layout_layer(rom, mid, "fg"), load_layout_layer(rom, mid, "bg")
-		sizes = [(lay[1] * 32, lay[2] * 32) if lay and lay[1] else None for lay in (fg, bg)]
-		sizes[0] = sizes[0] or sizes[1]
-		res["layers"] = check_layer(entries[area], rec, frames,
-			lambda scroll, spawn: assets_motion.layer_at(motion[area], scroll, sizes[0], sizes[1], spawn))
+		res["layers"] = check_layer(entries[area], rec, frames)
 		results.append(res)
 	args.out.write_text(json.dumps(results, indent="\t") + "\n")
 	bad = 0
@@ -241,7 +236,7 @@ def main() -> int:
 			if "wave_lines_within_1px" in l:
 				parts.append(f"wave {l['wave_lines_within_1px']}/{l['of']}" + ("" if l["ok"] else " OFF"))
 			else:
-				parts.append(f"layer rule {l['at_rule_at_recorded_spawn']} recorded {l['at_from_recording']}"
+				parts.append(f"layer at {l['at']} recorded {l['at_from_recording']}"
 					+ "".join(f" rate {k[-1]} {v[0]} (layer {v[1]})" for k, v in l.items() if k.startswith("rate_"))
 					+ "".join(f" band {b[0]} {b[1]} (layer {b[2]})" for b in l.get("band_rates", []))
 					+ ("" if l["ok"] else " OFF"))

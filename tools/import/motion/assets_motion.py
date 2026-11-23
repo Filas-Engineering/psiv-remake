@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import struct
+from collections import Counter
 from itertools import product
 from pathlib import Path
 
@@ -176,7 +177,7 @@ def plan(motion_path: Path, rom: bytes, extras: dict, area_files: dict, flag_nam
 			tracks.append(([tuple(e["slot"])], [(flags, track)], label))
 
 		spec: dict = {"map_id": map_id, "notes": notes}
-		layer = scroll_layer(mp, map_id, rom, entries_into.get(area_id) or (doors.get(map_id) or [None])[0], load_layout_layer, notes)
+		layer = scroll_layer(mp, map_id, rom, entries_into.get(area_id) or doors.get(map_id) or [], load_layout_layer, notes)
 		if layer:
 			spec["layer"] = layer
 		if tracks:
@@ -275,9 +276,13 @@ def track_entries(rules, slots, names, source, fill, label, notes, cram) -> list
 				entry["steps"] = steps
 				entry["ticks"] = ticks[0] if all(t == ticks[0] for t in ticks) else ticks
 				entry["clock"] = track.get("clock") or "entry"
-				if entry["clock"] == "entry" and track.get("first_step_rule") == "frames after entry" and track.get("first_step_frame"):
+				rule = track.get("first_step_rule") or ""
+				if entry["clock"] == "entry" and rule == "frames after entry" and track.get("first_step_frame"):
 					# the map's own colors show until the routine's first write
 					entry["delay"] = round(track["first_step_frame"] * 1000 / 60)
+				elif entry["clock"] == "entry" and "% 8 == 0" in rule:
+					# the first write waits for a frame count multiple of 8: 0 to 7 frames after arrival
+					entry["delay"] = {"min": 0, "max": round(7 * 1000 / 60)}
 			else:
 				notes.append(f"{label}: a {track['kind']} track; left still")
 				continue
@@ -289,9 +294,9 @@ def track_entries(rules, slots, names, source, fill, label, notes, cram) -> list
 
 
 def people_tracks(loaded, words, tracks, who, notes, cram) -> list[dict]:
-	"""The tracks again for the people standing for the map's objects, whose sheets are drawn with palette line 3 as
-	the loader leaves it: each line-3 slot a track writes, and each a data manager writes at every load, recolored
-	from that color (the `actors` target, `people` the area's object actors)."""
+	"""The tracks again for the people standing for the map's objects, whose sheets convert_assets.py writes as
+	indexed PNGs (index line x 16 + color): each line-3 slot a track writes, and each a data manager writes at every
+	load, by its index (the `actors` target, `people` the area's object actors)."""
 	if not who:
 		return []
 	touched = {s for slots, _, _ in tracks for s in slots if s[0] == PEOPLE_LINE and s[1]}
@@ -299,9 +304,6 @@ def people_tracks(loaded, words, tracks, who, notes, cram) -> list[dict]:
 	if not touched:
 		return []
 	source = {s: hexrgb(cram(loaded[PEOPLE_LINE][s[1]])) for s in touched}
-	shared = {s for s in touched for i in range(1, 16) if i != s[1] and cram(loaded[PEOPLE_LINE][i]) == cram(loaded[PEOPLE_LINE][s[1]])}
-	if shared:
-		notes.append(f"people: line {PEOPLE_LINE} colors {sorted(i for _, i in shared)} share their color with another; a track recolors both on the sheets")
 	names = {s: f"p{s[1]}" for s in touched}
 	base = {s: hexrgb(cram(words[PEOPLE_LINE][s[1]])) for s in touched}
 	out = []
@@ -312,7 +314,9 @@ def people_tracks(loaded, words, tracks, who, notes, cram) -> list[dict]:
 	loads = {names[s]: base[s] for s in sorted(touched) if base[s] != source[s]}
 	if loads:
 		out.append({"colors": {n: source[s] for s, n in names.items() if n in loads}, "steps": [loads]})
+	index = {n: 16 * s[0] + s[1] for s, n in names.items()}
 	for entry in out:
+		entry["indexes"] = {n: index[n] for n in entry.pop("colors")}
 		entry["targets"] = ["actors"]
 		entry["people"] = who
 	return out
@@ -358,17 +362,19 @@ def unique_near(rgb, taken):
 
 # ---------------------------------------------------------------- scrolling plane B
 
-def ways_in(area_files: dict) -> dict[str, tuple[int, int]]:
-	"""Where the game data's first exit into each area (by the source area's id) puts the leader, in pixels: the
+def ways_in(area_files: dict) -> dict[str, list[tuple[int, int]]]:
+	"""Where the game data's exits into each area put the leader, in pixels, first by the source area's id: the
 	marker's cell, whose top is a cell below the original's position (convert_maps.py)."""
-	out = {}
+	out: dict[str, list[tuple[int, int]]] = {}
 	for src in sorted(area_files):
 		area = json.loads(Path(area_files[src]).read_text())
 		for ex in area.get("exits", []):
 			to, marker = ex.get("to"), ex.get("marker", "")
 			parts = marker.split("_")
-			if to and to not in out and len(parts) == 3 and parts[0] == "spawn" and parts[1].isdigit() and parts[2].isdigit():
-				out[to] = (int(parts[1]) * 16, (int(parts[2]) - 1) * 16)
+			if to and len(parts) == 3 and parts[0] == "spawn" and parts[1].isdigit() and parts[2].isdigit():
+				spot = (int(parts[1]) * 16, (int(parts[2]) - 1) * 16)
+				if spot not in out.setdefault(to, []):
+					out[to].append(spot)
 	return out
 
 
@@ -384,9 +390,9 @@ def dump_doors() -> dict[int, list[tuple[int, int]]]:
 	return out
 
 
-def scroll_layer(mp: dict, map_id: int, rom: bytes, spawn, load_layout_layer, notes: list) -> dict | None:
-	"""Plane B as a back layer when it scrolls apart from the ground: its scroll factors, its drift or wave and
-	the offset that lines it up with the ground where the leader arrives (`spawn`, pixels)."""
+def scroll_layer(mp: dict, map_id: int, rom: bytes, spawns: list, load_layout_layer, notes: list) -> dict | None:
+	"""Plane B as a back layer when it scrolls apart from the ground: its scroll factors, its drift or wave, and
+	the alignment and offset that line it up with the ground at the ways in (`spawns`, pixels)."""
 	scroll = mp.get("scroll") or []
 	if not scroll:
 		return None
@@ -434,11 +440,24 @@ def scroll_layer(mp: dict, map_id: int, rom: bytes, spawn, load_layout_layer, no
 			notes.append(f"{s['label']}: {kind}; no layer for it")
 	bg_w, bg_h = bg[1] * 32, bg[2] * 32
 	fg_w, fg_h = (fg[1] * 32, fg[2] * 32) if fg and fg[1] else (bg_w, bg_h)
-	if spawn is None:
+	if not spawns:
 		notes.append("plane B layer: no way into the map found; lined up for the camera at the top left")
-	at = layer_at(mp, layer["scroll"], (fg_w, fg_h), (bg_w, bg_h), spawn)
+	# Plane B starts where the loader and the data managers put its camera. Mostly that is where the ground's camera
+	# is (`align: ground` keeps the offset at every way in); a data manager can make the offset follow the camera
+	# instead (MapDataMan_ScrollValues pulls the BG camera 1/16 of the way to 600 on maps that scroll it at 15/16:
+	# `align: origin`). The alignment whose offset is the same at the most ways in wins, then its commonest offset.
+	# A wave is plane B's whole horizontal scroll, held to the screen.
+	sizes = ((fg_w, fg_h), (bg_w, bg_h))
+	choices = ["origin"] if "wave_offset" in layer else ["ground", "origin"]
+	tally = {a: Counter(tuple(layer_at(mp, layer["scroll"], *sizes, sp, a)) for sp in spawns or [None]) for a in choices}
+	align = min(choices, key=lambda a: len(tally[a]))
+	at = list(tally[align].most_common(1)[0][0])
+	if len(tally[align]) > 1:
+		notes.append(f"plane B layer: its offset differs by the way in ({len(tally[align])} offsets over {len(spawns)} ways in); the commonest is used")
+	if align == "ground":
+		layer["align"] = "ground"
 	if "wave_offset" in layer:
-		at[0] = layer.pop("wave_offset")  # the wave is plane B's whole horizontal scroll
+		at[0] = layer.pop("wave_offset")
 	if at != [0, 0]:
 		layer["at"] = at
 	layer["size"] = [bg_w, bg_h]
@@ -454,10 +473,13 @@ BG_CAMERA_SET = {
 }
 
 
-def layer_at(mp: dict, scroll, fg_size, bg_size, spawn) -> list[int]:
-	"""The layer's `at` that puts plane B where the original shows it with the leader at `spawn` (pixels); the
-	sample draws a layer's top left at `at` minus the camera times `scroll`."""
+def layer_at(mp: dict, scroll, fg_size, bg_size, spawn, align: str = "origin") -> list[int]:
+	"""The layer's `at` that puts plane B where the original shows it with the leader at `spawn` (pixels): with
+	`align: origin` the sample draws a layer's top left at `at` minus the camera times `scroll`; with `ground` at
+	`at` on the ground on arrival, moving at `scroll` from there."""
 	cam, bgcam = entry_cameras(mp, fg_size, bg_size, spawn)
+	if align == "ground":
+		return [cam[i] - bgcam[i] for i in range(2)]
 	return [round(scroll[i] * cam[i] - bgcam[i]) for i in range(2)]
 
 
@@ -503,16 +525,17 @@ def render(rom: bytes, map_id: int, area_id: str, w: int, h: int, spec: dict, ou
 			back.paste(bg.crop(0, 0, bw, bh), 0, 0, over=True)
 			back.save(motion / f"{area_id}_back.png")
 			entry = {"image": f"motion/{area_id}_back.png", "place": "back"}
-			entry.update({k: v for k, v in layer.items() if k in ("scroll", "at", "bands", "wave")})
+			entry.update({k: v for k, v in layer.items() if k in ("scroll", "at", "align", "bands", "wave")})
 			out["layers"].append(entry)
 			fg = info["planes"].get("fg") or Image(full.w, full.h)
 			out["ground"] = fg.crop(0, 0, w * 16, h * 16)
 			if "bg" in info.get("priority", set()):
-				# Plane B's high-priority tiles would stand still in the above picture while plane B moves: the
-				# above picture keeps plane A's alone, and plane B's go under the people.
+				# Plane B's high-priority tiles move with plane B and cover the people: a second layer of them alone,
+				# drawn above everyone, and the above picture keeps plane A's.
+				info["above_planes"]["bg"].crop(0, 0, bw, bh).save(motion / f"{area_id}_back_above.png")
+				out["layers"].append({**entry, "image": f"motion/{area_id}_back_above.png", "above": True})
 				front = info.get("above_planes", {}).get("fg") or Image(full.w, full.h)
 				out["above"] = front.crop(0, 0, w * 16, h * 16)
-				out["notes"].append("plane B layer: plane B's high-priority tiles are drawn under the people")
 
 	belts = spec.get("belts")
 	if belts:

@@ -405,6 +405,8 @@ def anim_list(rom: bytes, a: int) -> tuple[list[int], list[int]]:
 
 
 FACINGS = ("south", "north", "east", "west")  # facing_dir 0, 4, 8, $C
+# Each palette entry drawn as its index (line x 16 + color) in red, for sheets written as indexed PNGs.
+INDEX_PALETTES = [[(0, 0, 0, 0)] + [(16 * line + i, 0, 0, 255) for i in range(1, 16)] for line in range(4)]
 
 
 class FrameSet:
@@ -421,7 +423,8 @@ class FrameSet:
 		self.items.append((pieces, tile_at, palettes, dx, dy))
 		return self.keys[key]
 
-	def render(self, pad_to=None):
+	def render(self, pad_to=None, palettes=None):
+		"""Every frame on one canvas size; `palettes` in place of each frame's own (INDEX_PALETTES: the indexes)."""
 		x0 = y0 = 1 << 30
 		x1 = y1 = -(1 << 30)
 		for pieces, _t, _p, dx, dy in self.items:
@@ -435,7 +438,7 @@ class FrameSet:
 		frames = []
 		for pieces, tile_at, pals, dx, dy in self.items:
 			cv = Canvas(w, h)
-			draw_sprite(cv, dx - x0, dy - y0, pieces, tile_at, pals)
+			draw_sprite(cv, dx - x0, dy - y0, pieces, tile_at, palettes or pals)
 			frames.append(cv.rgba())
 		return w, h, frames, (x0, y0)
 
@@ -1140,7 +1143,8 @@ def map_object_sprites(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.P
 	[stand, walk1, walk2] for walkers; an object without walk frames stands on its first frame of the facing it is
 	placed with, every facing. `facing` is the one it is placed with. Frames share a canvas whose middle column is the
 	sprite's origin. `idle`: the animation (frames, ticks each) a non-walker with more than one frame plays on its
-	placed facing. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out.
+	placed facing. `indexes`: the frames again with each pixel's palette index (line x 16 + color) in red, and
+	`palette` the 64 colors those indexes stand for. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out.
 
 	Routines that set a RAM art_ptr and animate with FieldObj_Animate (FieldObj_NPCType27/28, the Aiedo supermarket's
 	shoppers) DMA each frame's tiles from the map's RAM art (its Kosinski list, loc_51A5C) to their VRAM slot
@@ -1197,6 +1201,7 @@ def _object_entry(ctx: FieldCtx, tiles: list[bytes], x: int, tile: int, pal_byte
 			seqs[FACINGS[f] if n == 4 else f"a{f}"] = [fs.add(m, pcs, lambda t: vram.get(t), pals) for m, pcs in pieces]
 			ticks[FACINGS[f] if n == 4 else f"a{f}"] = durs
 		w, h, frames, (x0, y0) = fs.render()
+		indexes = fs.render(palettes=INDEX_PALETTES)[2]
 	except Exception:
 		return None
 	if not seqs or w <= 0 or h <= 0:
@@ -1216,13 +1221,14 @@ def _object_entry(ctx: FieldCtx, tiles: list[bytes], x: int, tile: int, pal_byte
 	ground = 32 - y0
 	H = max(h, ground)
 	ox = half - 8 + x0
-	padded = []
-	for px in frames:
+	def pad(px):
 		cv = bytearray(W * H * 4)
 		for y in range(h):
 			cv[(y * W + ox) * 4 : (y * W + ox + w) * 4] = px[y * w * 4 : (y + 1) * w * 4]
-		padded.append(bytes(cv))
-	entry = {"width": W, "height": H, "frames": padded, "walk": walk, "facing": name}
+		return bytes(cv)
+
+	entry = {"width": W, "height": H, "frames": [pad(px) for px in frames], "walk": walk, "facing": name,
+		"indexes": [pad(px) for px in indexes], "palette": [c for line in pals for c in line]}
 	if not walker and len(set(own)) > 1:
 		# the animation FieldObj_Animate2 plays on the placed facing: frames and ticks each
 		entry["idle"] = {"frames": own, "ticks": ticks[key]}
