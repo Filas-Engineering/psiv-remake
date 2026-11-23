@@ -1,0 +1,75 @@
+# Runs the full checks on hosted Linux, macOS and Windows machines.
+# Started by hand only (Actions tab, "Run workflow"), so it uses no minutes until someone asks for it.
+# The Linux and macOS jobs repeat what passes locally. The two Windows jobs have never been run:
+# expect to fix the workflow or the Makefiles on the first run.
+name: platforms
+
+on:
+  workflow_dispatch:
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - os: ubuntu-24.04
+          cxx: g++
+          cc: gcc
+        - os: ubuntu-24.04
+          cxx: clang++
+          cc: clang
+        - os: macos-15
+          cxx: clang++
+          cc: clang
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - run: make CXX=${{ matrix.cxx }} CC=${{ matrix.cc }} DOTNET="$(command -v dotnet)" test acceptance bindings
+
+  # The C++ libraries and their unit tests with the Microsoft compiler. No Makefile is used: cl takes the sources directly.
+  windows-msvc:
+    runs-on: windows-2022
+    steps:
+    - uses: actions/checkout@v4
+    - uses: ilammy/msvc-dev-cmd@v1
+    - name: core
+      shell: cmd
+      working-directory: core
+      run: |
+        cl /nologo /std:c++17 /EHsc /W3 /utf-8 /O1 /Iinclude src\*.cpp tests\*.cpp /Fe:rules_tests.exe
+        rules_tests.exe
+    - name: events
+      shell: cmd
+      working-directory: events
+      run: |
+        cl /nologo /std:c++17 /EHsc /W3 /utf-8 /O1 /Iinclude /Isrc src\*.cpp tests\*.cpp /Fe:event_tests.exe
+        event_tests.exe
+    - name: game
+      shell: cmd
+      working-directory: game
+      run: |
+        cl /nologo /std:c++17 /EHsc /W3 /utf-8 /O1 /Iinclude /I..\core\include /I..\events\include src\*.cpp ..\core\src\*.cpp ..\events\src\*.cpp tests\*.cpp /Fe:game_tests.exe
+        game_tests.exe
+
+  # Everything through the Makefiles with MinGW-w64 in MSYS2, including the C# wrapper and the sample's headless run.
+  windows-mingw:
+    runs-on: windows-2022
+    continue-on-error: true
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW64
+        path-type: inherit
+        install: make python mingw-w64-x86_64-gcc
+    - run: make CXX=g++ CC=gcc DOTNET="$(command -v dotnet)" test acceptance bindings

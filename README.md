@@ -46,6 +46,8 @@ Windows, cross-compiled with MinGW-w64 (GCC 14) and run under Wine 10 (`tools/wi
 
 Not verified: Windows with MSVC; the acceptance suites, the C# wrapper and the MonoGame sample on Windows; the sample's window in a real desktop session on Linux (a GPU driver, a window manager, Wayland).
 
+`.github/workflows/platforms.yml` runs the full checks on hosted Linux, macOS and Windows machines, including the Microsoft compiler and the C# wrapper on Windows. It starts by hand only (Actions tab, "Run workflow") and its two Windows jobs have never been run, so expect to fix them on the first run.
+
 To rerun the Linux check (needs Docker):
 
 ```bash
