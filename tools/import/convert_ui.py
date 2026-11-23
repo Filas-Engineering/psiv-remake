@@ -189,6 +189,8 @@ class Builder:
 				"accent": ink,
 				"bad": ladder(field[12]["hex"]),
 				"good": ladder(field[7]["hex"]),
+				# The guild board's jobs not listed yet (the window palette's colour 11).
+				"pending": ladder(field[11]["hex"]),
 				"tp": ladder(field[9]["hex"]),
 				"track": fill,
 				"black": "#000000",
@@ -313,12 +315,18 @@ class Builder:
 		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
 		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible="has_choice && choice_header == ''")
-		# A choice with a header (the Hunters' Guild's board) opens in Event.$B's place, 160 wide from cell (16, 2): the
-		# header's row, then the options two cells apart with their slot boxes, the window as tall as both.
+		# A choice with a header (the Hunters' Guild's board) opens in Event.$B's place, 160 wide from cell (16, 2), its
+		# options two cells apart with their slot boxes, a job not listed yet in yellow (`option_states` pending); the
+		# board stays up, the answered row marked, under the job's description and its YES / NO (the kept choice).
 		guild = next(e for e in self.spec["window_groups"]["Event"]["entries"] if e["id"] == "Event.$B")
 		gx, gy, gw = (guild["rect"]["px"][k] for k in ("x", "y", "w"))
-		board = self.window("board", gx, gy, gw, "{16} * len(options) + {32}", visible="has_choice && choice_header != ''", elements=[
-			self.text("choice_header", 8, 8, max_width=gw - 16, ellipsis=False), self.options("options", "cursor", 8, 24)])
+		active = "has_choice && choice_header != ''"
+		rows = f"({active}) ? option_rows : kept_rows"
+		chosen = f"({active}) ? cursor : kept_cursor"
+		board = self.window("board", gx, gy, gw, f"{{16}} * len({rows}) + {{8}}", visible=f"({active}) || kept_visible", elements=[
+			{"type": "repeater", "items": rows, "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
+				self.slot(0, 0), self.red(0, 0, visible=f"i == ({chosen})"),
+				{"type": "text", "value": "text", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]}])
 		# convert_assets.py's story panels are whole-screen pictures, each clear but for its own cells: the stack of
 		# those up, bottom first, at the origin under the windows, as the original's planes are.
 		picture = {"name": "picture", "visible": "len(pictures) > 0", "x": 0, "y": 0, "w": "W", "h": "H", "frame": "none", "elements": [
@@ -340,7 +348,8 @@ class Builder:
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
 		# A dialogue opens with the selection sound (the captures, INTEGRATION.md 98).
 		params["dialogue_open_sound"] = "sfx_selection"
-		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "windows": [picture, placename, box, portrait, choice, board, self.narration_window()]}
+		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "option_states": {"pending": "pending"},
+			"windows": [picture, placename, board, box, portrait, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
 		"""The boxless text (screens.narration): four 8x16 lines straight on plane A, three rows apart from row 8, 32
@@ -753,7 +762,7 @@ class Builder:
 		mx, my, mw, mh = self.rect("system.save", "System.$6")
 		full = "area_w >= W"
 		wide = self.e("!(area_w >= W)")
-		return {"version": 1, "windows": [
+		return {"version": 1, "flow": ["slots", "confirm", "saved"], "params": {"over_page": 1}, "windows": [
 			self.window("slots", f"{full} ? {{{x}}} : area_x", f"{full} ? {{{y}}} : area_y", f"{full} ? {{{w}}} : area_w",
 				f"{full} ? {{16}} * min(len(slots), 3) + {{8}} : area_h", elements=[
 				{"type": "list", "items": "slots", "state": "list", "active": "active", "x": self.n(8), "y": self.n(8), "w": "cw - " + str(self.n(8)),
@@ -767,8 +776,18 @@ class Builder:
 						line_height=8),
 					{"type": "text", "visible": f"{wide} && empty", "key": "ui.saves.empty", "x": self.n(32), "size": self.size, "color": "dim"},
 					{"type": "text", "visible": f"{wide} && damaged", "key": "ui.saves.damaged", "x": self.n(32), "size": self.size, "color": "bad"}]}]),
-			self.window("question", mx, my, mw, mh, visible=f"{full} && active", elements=[{"type": "role", "role": "dialogue"},
-				{"type": "text", "key": "ui.system.save_question", "x": self.n(8), "y": self.n(8), "size": self.size}, {"type": "role", "role": "menu"}]),
+			# The message window (System.$6): the question while a slot is chosen, the overwrite question with YES / NO
+			# (System.$5), then "1-File has been saved." with the slot's number (`flow`), the system page kept behind
+			# (`over_page`).
+			self.window("question", mx, my, mw, mh, visible=f"{full} && (flow_step == 'slots' || flow_step == 'confirm' || flow_step == 'saved')", elements=[
+				{"type": "role", "role": "dialogue"},
+				{"type": "text", "visible": "flow_step == 'slots'", "key": "ui.system.save_question", "x": self.n(8), "y": self.n(8), "size": self.size},
+				self.text("message", 8, 8, visible="flow_step == 'confirm' || (flow_step == 'saved' && !message_ok)", wrap=True, max_width=mw - 16, lines=2,
+					line_height=16, color="message_ok ? 'text' : 'bad'"),
+				{"type": "repeater", "visible": "flow_step == 'saved' && message_ok", "items": "slots", "x": self.n(8), "y": self.n(8), "dy": 0, "template": [
+					{"type": "text", "visible": "selected", "key": "ui.system.saved", "args": ["number"], "size": self.size}]},
+				{"type": "role", "role": "menu"}]),
+			self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("system.save", "System.$5"), visible=f"{full} && flow_step == 'confirm'"),
 		]}
 
 	def state_window(self, chosen: int) -> dict:
@@ -821,6 +840,8 @@ class Builder:
 			self.window("abilities", lx, ly, width, f"{{16}} * clamp(len(abilities), 1, {rows}) + {{16}}", visible="view == 'list' && len(abilities) > 0",
 				elements=[listing]),
 			self.message_window("none", "", "view == 'list' && len(abilities) == 0", key="ui.status.no_abilities"),
+			# A travel technique refused (Ryuka, Hinas) in the message window, as the cartridge's.
+			self.message_window("result", "result_text", "result_text != ''"),
 			self.who("targets", "targets", "target_list", self.rect("field_menu.tech", "Menu.$61"), "picking", caption="ui.menu.caption.to"),
 		]}
 
@@ -1061,9 +1082,11 @@ class Builder:
 		item list and USE / LOOK / DSCD stay up): the towns' names two cells apart,
 		TO? five cells in on the bottom frame row, no Cancel row (`cancel_row` 0, Back cancels), even for one town; the
 		way out of a dungeon goes at once. Win_ItemTeleportMsg's message (`leave_key`) stays in the message window
-		(Menu.$35) until a button; the original says nothing on arriving."""
+		(Menu.$35) until a button; the original says nothing on using it or arriving (`used_toast` 0), and a refusal shows
+		in the page's message window (`refusal` "page")."""
 		x, y, w, _ = self.rect("field_menu.items", "Menu.$36")
-		params = {"one_destination": "go", "cancel_row": 0, "leave_key": "ui.travel.leaving", "message_ms": 0, "over_menu": 1, "over_page": 1}
+		params = {"one_destination": "go", "cancel_row": 0, "leave_key": "ui.travel.leaving", "message_ms": 0, "over_menu": 1, "over_page": 1,
+			"used_toast": 0, "refusal": "page"}
 		# The Telepipe and Ryuka always list their towns (TO?), the Escapipe and Hinas go at once; over the menu's windows.
 		return {"version": 1, "params": params, "one_destination_for": {"town": "list", "dungeon_exit": "go"}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
