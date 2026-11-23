@@ -2003,6 +2003,27 @@ def main() -> int:
 					a.hooks.append({"id": f"guard_{x}_{y}", "trigger": "interact", "event": f"npc.{a.id}.{n}", "at": [x, y],
 						"block_flag": flags[flag], "solid": "while_active"})
 	events = list(door_events)
+	for a in areas.values():
+		if a.name not in STREAM_STOPS:
+			continue
+		# The map's loader clears the flag and sets it when the leader arrives inside its bounds; a script knows no
+		# position, so the first step off an arrival there sets it (the arrival's own cell or the door it came through).
+		symbol, inside = STREAM_STOPS[a.name]
+		flag = flags[symbol]
+		exit_cells = {tuple(e["at"]) for e in a.exits}
+		arrivals = [m for m in a.markers.values() if inside(m[0] * 16, (m[1] - 1) * 16) or any(
+			inside(c[0] * 16, (c[1] - 1) * 16) for c in neighbours(m) if c in exit_cells)]
+		taken = a.solids() | exit_cells | set(a.markers.values())
+		cells = sorted({c for m in arrivals for c in neighbours(m) if a.floor(c) and c not in taken})
+		if not cells:
+			continue
+		event = f"map.stream_stop.{a.id}"
+		a.hooks.append({"id": "stream_stop_clear", "trigger": "load", "event": f"{event}.clear"})
+		a.hooks += [{"id": f"stream_stop_{x}_{y}", "trigger": "step", "at": [x, y], "event": event, "block_flag": flag} for x, y in cells]
+		events.append(f"# {a.name}'s loader clears {symbol} and sets it on an arrival inside its bounds; it stops Garuberk Tower's\n"
+			f"# streamed tiles (MapUpdate_GaruberkTowerPart4).\nevent {event}.clear unskippable\n\tclear {flag}\nend\n"
+			f"event {event} unskippable\n\tset {flag}\nend\n")
+		report["stream_stops"] = report.get("stream_stops", []) + [f"{a.id}: {flag} on the first step off {[list(m) for m in arrivals]}"]
 	for base, target, cell, flag in redirects:
 		event = f"map.redirect.{base.id}"
 		base.hooks.append({"id": f"redirect_{target.id}", "trigger": "load", "event": event, "require_flag": flags[flag]})
@@ -2167,6 +2188,12 @@ OPEN_DOORS = os.environ.get("PSIV_IMPORT_OPEN_DOORS") == "1"
 # The sliding doors' flags as game.json flag entries with `reset` `area` (R146). The sample's GameData reads every
 # flag entry as a name, so it stops on them; off, each area's load hook `doors_shut` clears its doors' flags instead.
 AREA_RESET_FLAGS = False
+# The map data managers that clear a temporary flag at load and set it when the leader arrives inside these bounds
+# (curr_x_pos, curr_y_pos in pixels): the flags MapUpdate_GaruberkTowerPart4 tests to stop Garuberk Tower's streamed tiles.
+STREAM_STOPS = {
+	"GaruberkTower_Part4": ("TempEveFlag_GrbkTwMoonSlshrRoom", lambda x, y: x >= 0x3C0 and y >= 0x3C0),  # MapDataMan_GaruberkTowerPart4
+	"GaruberkTower_Part5": ("TempEveFlag_GrbkTwEyeball2Door", lambda x, y: x >= 0x3E0 and y <= 0x180),  # MapDataMan_GaruberkTowerPart5
+}
 DOOR_FLAG = "import.door.{area}.{k}"
 
 
