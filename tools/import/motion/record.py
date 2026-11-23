@@ -130,10 +130,10 @@ def load_map(e: Emu, a: Asm, mid: int, flags: list[tuple[str, int]], spawn) -> b
 	return e.r16(GAME_MODE) == 0x0C and e.r16(FIELD_MAP) == mid and e.r16(FIELD_ROUTINE) == 0
 
 
-def record(e: Emu, vdp: Vdp, frames: int) -> list[dict]:
+def record(e: Emu, vdp: Vdp, frames: int, pad: str = "") -> list[dict]:
 	out = []
 	for _ in range(frames):
-		e.run(1, "")
+		e.run(1, pad)
 		out.append({"fc": e.r16(FRAME_COUNT), "mode": e.r16(GAME_MODE), "routine": e.r16(FIELD_ROUTINE), "map": e.r16(FIELD_MAP),
 			"cram": vdp.colors(), "vsram": [int(v) & 0x3FF for v in vdp.vsram[:40]],
 			"hscroll": vdp.hscroll(), "camera": [e.r16(CAMERA_X_FG), e.r16(CAMERA_Y_FG), e.r16(CAMERA_X_BG), e.r16(CAMERA_Y_BG)],
@@ -164,11 +164,16 @@ def main():
 		e.lib.retro_unserialize(snap, base)
 		mid = int(t["map_id"][1:], 16)
 		spawn = tuple(t["spawn"]) if t.get("spawn") else door_into(a, mid) or (32, 32, 0)
-		flags = [(k, v) for k, v in t.get("flag_ids", [])]
+		ids = t.get("flag_ids")
+		if ids is None:
+			# a target written by hand names its flags; the constants give their numbers
+			prefixes = (("EventFlag_", "event"), ("TempEveFlag_", "temp"), ("ChestFlag_", "chest"))
+			ids = [[kind, a.constants[f]] for f in t.get("flags", []) for prefix, kind in prefixes if f.startswith(prefix)]
+		flags = [(k, v) for k, v in ids]
 		settled = load_map(e, a, mid, flags, spawn)
 		# an arrival event that never ends still leaves the map on screen (some events run the map updates)
 		ok = e.r16(GAME_MODE) == 0x0C and e.r16(FIELD_MAP) == mid
-		rec = record(e, vdp, args.frames) if ok else []
+		rec = record(e, vdp, args.frames, t.get("pad", "")) if ok else []
 		doc = {"target": t, "spawn": list(spawn), "loaded": ok, "event_running": ok and not settled,
 			"start_frame": e.frames - len(rec), "frames": rec}
 		with gzip.open(OUT / f"{t['name']}.json.gz", "wt") as f:

@@ -5,7 +5,7 @@ Usage:
 	python3 -I tools/import/build_all.py --disasm PS4DISASM [--dump PSIV-DUMP] [--rom ROM]
 		[--retranslation dialogue_full.json] [--names names-usa.tsv] [--merge-only] [--no-check]
 
-Runs convert_text.py, convert_battle.py, convert_maps.py and convert_events.py into their default folders
+Runs convert_text.py, convert_battle.py, convert_maps.py, motion/build.py and convert_events.py into their default folders
 under source-material/import/, then writes source-material/import/game_full/: the converted areas, scripts,
 text, flags, actors, vehicles, hooks and journal (party talk and the guild's jobs), with none of the placeholder
 adventure left, and core_data
@@ -385,6 +385,7 @@ def main():
 	ap.add_argument("--merge-only", action="store_true", help="skip the text and battle converters and the first maps run")
 	ap.add_argument("--no-audio", action="store_true", help="skip convert_audio.py; merge the audio already rendered")
 	ap.add_argument("--no-art", action="store_true", help="skip convert_assets.py and convert_ui.py; merge the art already drawn")
+	ap.add_argument("--no-motion", action="store_true", help="skip motion/build.py; the maps and art read the motion.json already decoded, if any")
 	ap.add_argument("--builtin", type=Path, help="the sample's --export-placeholders directory, for convert_ui.py")
 	ap.add_argument("--no-check", action="store_true")
 	args = ap.parse_args()
@@ -408,6 +409,14 @@ def main():
 		run(py + [TOOLS / "convert_battle.py", "--dump", handoff, "--rom", args.rom], logs / "battle.log")
 		run(py + [TOOLS / "convert_maps.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
 			"--core", core, "--text", text], logs / "maps.log")
+
+	# The field motion (motion/build.py) needs the maps' extras; the maps scratch run (walkers, platforms) and the art
+	# (palette tracks, layers, belts, streamed tiles) read its motion.json.
+	if not args.no_motion:
+		if (areas / "meta" / "extras.json").exists():
+			run(py + [TOOLS / "motion" / "build.py"], logs / "motion.log")
+		else:
+			print("motion/build.py skipped: no maps extras yet (run without --merge-only once)")
 
 	battle_game = OUT / "game"
 	base_game(battle_game, BUILD / "base")

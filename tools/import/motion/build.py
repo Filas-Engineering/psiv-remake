@@ -149,6 +149,10 @@ def per_map(d: dict, checks: dict) -> dict:
 					keys = sorted({k for st in states for k in st})
 					rec["palette_combined"]["_sim"] = {"slots": [list(updates.palette_slot(k)) for k in keys],
 						"frames": [tuple(f"${st.get(k, 0):04X}" for k in keys) for st in states]}
+					# over the longer run the joint period shows (the least common multiple of the routines')
+					joint = updates.reduce_track(states, updates.START, "entry")
+					if joint and joint.get("kind") != "irregular":
+						rec["palette_combined"]["track"] = joint
 		if scroll:
 			rec["scroll"] = scroll
 		if other:

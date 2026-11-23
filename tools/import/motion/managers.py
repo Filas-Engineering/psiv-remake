@@ -29,6 +29,7 @@ from asm import Asm  # noqa: E402
 TABLE = "MapDataManagerJmpTbl"
 # RAM the constants file leaves unnamed: what the code that reads it does.
 RAM_NOTES = {0xECF4: "sprite_order ($FFECF4: Field_UpdateObjects builds sprites with Field_LoadSprites, not 2)"}
+FIELD_SHARED_PALETTE = 0x296300
 OBJ_FIELDS = {0x00: "type", 0x06: "facing", 0x14: "dialogue", 0x16: "art", 0x30: "x", 0x34: "y"}
 
 
@@ -40,6 +41,13 @@ def context(a: Asm, mp: dict) -> dict:
 		ram[r[name]] = ("b", v)
 	if mp.get("palette_ptr_at"):
 		ram[r["Map_Palettes_Addr"]] = ("l", int(mp["palette_ptr_at"][1:], 16))
+	if mp.get("palette"):
+		# the palette buffer as the loader leaves it (lines 0, 1 and 3 from the map, line 2 shared, loc_53F14), so a
+		# manager that copies a line shows the colors it copies
+		src = int(mp["palette"][1:], 16)
+		blob = a.rom[src : src + 64] + a.rom[FIELD_SHARED_PALETTE : FIELD_SHARED_PALETTE + 32] + a.rom[src + 64 : src + 96]
+		for k in range(0, len(blob) - 1, 2):
+			ram[r["Palette_Table_Buffer"] + k] = ("w", blob[k] << 8 | blob[k + 1])
 	ram[r["Camera_X_Pos_BG"]] = ("w", 0x358)          # a camera somewhere; see bg_position
 	ram[r["Camera_Y_Pos_BG"]] = ("w", 0x358)
 	base = r["Field_Obj_Secondary"]

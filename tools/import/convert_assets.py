@@ -351,10 +351,13 @@ def tile_anim_frames(rom: bytes, map_id: int, anims: list[dict]) -> list[tuple[i
 	return out
 
 
-def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_patch: list | None = None) -> tuple[Image, Image]:
+def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_patch: list | None = None,
+		lines: list | None = None, info: dict | None = None) -> tuple[Image, Image]:
 	"""The map's two planes drawn as the original draws them (Plane B, then Plane A), and its high-priority pixels.
-	`vram_patch` replaces tiles (a tile animation's frame), `chunk_patch` writes chunks into a world map's planes
-	((plane, chunk x, chunk y, chunk), a flag's band patch)."""
+	`vram_patch` replaces tiles (a tile animation's frame), `chunk_patch` writes chunks into the planes ((plane,
+	chunk x, chunk y, chunk), a flag's band patch or a belt's frame), `lines` replaces the map's four palette lines
+	(16 RGBA colors each). `info`, when given, receives each plane alone (`planes`) and its high-priority pixels
+	(`above_planes`), the planes with high-priority tiles (`priority`) and the backdrop color."""
 	import map_vram
 	from layout_export import iter_layout_cells, load_layout_layer
 	from map_chunks import load_chunk_table
@@ -367,7 +370,7 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 	vram = vram_art(rom, map_id)
 	if vram_patch:
 		vram = {**vram, **vram_patch}
-	lines = map_vram.load_map_palette(rom, map_id)
+	lines = lines or map_vram.load_map_palette(rom, map_id)
 	pm = parse_map(rom, map_id)
 	layers = []
 	if map_id in WORLD_MAPS:
@@ -382,7 +385,14 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 		for name in ("bg", "fg"):
 			loaded = load_layout_layer(rom, map_id, name)
 			if loaded and loaded[1] > 0 and loaded[2] > 0 and loaded[0]:
-				layers.append((name, *loaded))
+				layout, stride, nrows = loaded
+				if chunk_patch:
+					layout = bytearray(layout)
+					for plane, cx, cy, chunk in chunk_patch:
+						if plane == name and 0 <= cx < stride and 0 <= cy < nrows:
+							layout[cy * stride + cx] = chunk
+					layout = bytes(layout)
+				layers.append((name, layout, stride, nrows))
 	width = max(stride for _, _, stride, _ in layers) * 32
 	height = max(rows for _, _, _, rows in layers) * 32
 	cache: dict[tuple, list[bytes]] = {}
@@ -417,7 +427,14 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 				if rows is None:
 					continue
 				ox, oy = (cx * 4 + local % 4) * 8, (cy * 4 + local // 4) * 8
-				target = [img] + ([above] if cell.word & 0x8000 else [])
+				# MapDataMan_UseAlternateColors (data manager 8) reloads plane B on line 0 at low priority.
+				high = cell.word & 0x8000 and not alt_bg
+				target = [img] + ([above] if high else [])
+				if info is not None and high:
+					info.setdefault("priority", set()).add(name)
+					if name not in info.setdefault("above_planes", {}):
+						info["above_planes"][name] = Image(width, height)
+					target.append(info["above_planes"][name])
 				for t in target:
 					for y in range(8):
 						o = ((oy + y) * width + ox) * 4
@@ -429,6 +446,9 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 	for name in ("bg", "fg"):
 		if name in planes:
 			out.paste(planes[name], 0, 0, over=True)
+	if info is not None:
+		info["planes"] = planes
+		info["backdrop"] = (*backdrop[:3], 255)
 	return out, above
 
 
@@ -460,18 +480,30 @@ def cell_blocks(img: Image, w: int, h: int) -> list[list[bytes]]:
 
 
 def map_job(job: tuple) -> dict:
-	rom_path, dump, area_id, map_id, grid, special, out_dir, patches = job
+	rom_path, dump, area_id, map_id, grid, special, out_dir, patches, motion = job
 	sys.path.insert(0, str(dump))
 	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	sys.path.insert(0, str(Path(__file__).resolve().parent / "motion"))
 	rom = Path(rom_path).read_bytes()
 	w, h = len(grid[0]), len(grid)
+	# An area with field motion is drawn with the colors its palette tracks name (motion/assets_motion.py).
+	lines = (motion or {}).get("lines")
+	moving = None
 	try:
 		from map_parse import parse_map
 
 		anims = tile_anim_frames(rom, map_id, parse_map(rom, map_id).tile_animations)
 		first = {k: v for _ms, frames in anims for k, v in frames[0].items()}
-		full, above = render_map(rom, map_id, vram_patch=first)
+		# A plane B that may become a layer is drawn apart too.
+		info: dict | None = {} if (motion or {}).get("layer") else None
+		full, above = render_map(rom, map_id, vram_patch=first, lines=lines, info=info)
 		full, above = (img.crop(0, 0, w * 16, h * 16) for img in (full, above))
+		if motion:
+			import assets_motion
+
+			moving = assets_motion.render(rom, map_id, area_id, w, h, motion, Path(out_dir), render_map, first, full, info)
+			full = moving.pop("ground", full)
+			above = moving.pop("above", above)
 	except Exception as e:  # a map the decoders cannot read keeps the kind's tileset
 		return {"area": area_id, "error": f"{type(e).__name__}: {e}"}
 	full.save(Path(out_dir) / "maps" / f"{area_id}.png")
@@ -480,6 +512,8 @@ def map_job(job: tuple) -> dict:
 	result = build_tileset(full, grid, special)
 	result["area"] = area_id
 	result["size"] = [full.w, full.h]
+	if moving is not None:
+		result["motion"] = moving
 	if special.get("chest"):
 		closed, opened = chest_pictures(rom, map_id, special.get("plant", False))
 		result["chest"] = [closed.px, opened.px]
@@ -491,14 +525,14 @@ def map_job(job: tuple) -> dict:
 	if anims:
 		base = cell_blocks(full, w, h)
 		for ms, frames in anims:
-			pictures = [cell_blocks(render_map(rom, map_id, vram_patch={**first, **f})[0].crop(0, 0, w * 16, h * 16), w, h) for f in frames]
+			pictures = [cell_blocks(render_map(rom, map_id, vram_patch={**first, **f}, lines=lines)[0].crop(0, 0, w * 16, h * 16), w, h) for f in frames]
 			for y in range(h):
 				for x in range(w):
 					if any(p[y][x] != base[y][x] for p in pictures):
 						result["animated"].append({"at": [x, y], "ms": ms, "frames": [p[y][x] for p in pictures]})
 	# The world maps' chunk patches by flag: the map as it looks once each flag of the area's changes is set.
 	for flag, writes in patches.items():
-		patched, _ = render_map(rom, map_id, vram_patch=first, chunk_patch=writes)
+		patched, _ = render_map(rom, map_id, vram_patch=first, chunk_patch=writes, lines=lines)
 		patched.crop(0, 0, w * 16, h * 16).save(Path(out_dir) / "maps" / f"{area_id}@{flag}.png")
 	return result
 
@@ -663,6 +697,8 @@ def main() -> int:
 	ap.add_argument("--areas", type=Path, default=REPO / "source-material/import/areas", help="convert_maps.py's output (meta/extras.json)")
 	ap.add_argument("--ui", type=Path, default=REPO / "source-material/import/ui", help="extract_ui.py's output (original-ui.json)")
 	ap.add_argument("--events", type=Path, default=REPO / "source-material/import/events", help="convert_events.py's output (hooks.json)")
+	ap.add_argument("--motion", type=Path, default=REPO / "source-material/import/motion/motion.json",
+		help="motion/build.py's motion.json (the field's palette cycles, scrolling planes, belts and streamed tiles); without it the maps stay still")
 	ap.add_argument("-o", type=Path, default=REPO / "source-material/import/assets")
 	ap.add_argument("--jobs", type=int, default=max(1, multiprocessing.cpu_count() - 1))
 	ap.add_argument("--only", default="", help="comma list of sections to rebuild (maps, backdrops, figures, people, ui, pictures); the rest is read back from the existing assets.json")
@@ -689,11 +725,29 @@ def main() -> int:
 	manifest: dict = {"version": 1}
 	want = lambda section: not only or section in only  # noqa: E731
 
-	# ---- field maps, tilesets and the objects the maps place
+	# ---- field maps, tilesets and the objects the maps place, with the field motion of the original
+	motion_areas, motion_field = [], {}
 	if want("maps"):
-		manifest["tilesets"], manifest["objects"] = build_tilesets(args, rom, dump, out, area_files, extras, report)
+		motion_plan = {}
+		if args.motion.exists():
+			import convert_maps
+
+			sys.path.insert(0, str(Path(__file__).resolve().parent / "motion"))
+			import assets_motion
+
+			flags = convert_maps.flag_names(args.disasm / "ps4.constants.asm")
+			game_flags = {f if isinstance(f, str) else f.get("id") for f in game.get("flags", [])}
+			motion_plan = assets_motion.plan(args.motion, rom, extras, area_files, flags, game_flags)
+		else:
+			report["notes"].append(f"no {args.motion}: the maps are drawn still (run motion/build.py)")
+		(out / "motion").mkdir(exist_ok=True)
+		manifest["tilesets"], manifest["objects"], moving = build_tilesets(args, rom, dump, out, area_files, extras, report, motion_plan)
+		if motion_plan:
+			motion_areas, motion_field = assets_motion.entries(moving, motion_plan, out / "maps", report)
 	else:
 		manifest["tilesets"], manifest["objects"] = previous.get("tilesets", []), previous.get("objects", [])
+		motion_areas = previous.get("maps", {}).get("areas", [])
+		motion_field = previous.get("field", {}).get("areas", {})
 	# An object on a point stands on a chest, hook, shop, rest point, port or helm of its area's data: one whose point
 	# the data no longer has (read back from a run against other data) goes.
 	points = {}
@@ -705,8 +759,13 @@ def main() -> int:
 		report["notes"].append(f"{o['area']}: object on {o['point']} left out: the area has no such point")
 	manifest["objects"] = [o for o in manifest["objects"] if o not in dropped]
 	manifest["maps"] = {"enabled": True, "cell": 16}
-	# The original draws no shadows under walls, no foam on water edges and no marks on step triggers.
+	if motion_areas:
+		manifest["maps"]["areas"] = motion_areas
+	# The original draws no shadows under walls, no foam on water edges and no marks on step triggers; belts whose
+	# frame runs the motion draws are not marked again.
 	manifest["field"] = {"wall_shadows": False, "water_foam": False, "tile_hooks": False}
+	if motion_field:
+		manifest["field"]["areas"] = motion_field
 
 	# ---- people, portraits, vehicles, party figures, vehicle overlays
 	if want("people"):
@@ -848,8 +907,10 @@ def points_of(area: dict) -> set[tuple[int, int]]:
 	return cells
 
 
-def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, extras: dict, report: dict) -> tuple[list, list]:
+def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, extras: dict, report: dict,
+		motion: dict | None = None) -> tuple[list, list, dict]:
 	patches = flag_patches(args.disasm)
+	motion = motion or {}
 	jobs = []
 	areas = {}
 	for area_id, path in area_files.items():
@@ -866,13 +927,14 @@ def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, ex
 		mine = {f: w for f, w in patches.get(map_id, {}).items() if f in flags}
 		for f in sorted(flags - set(mine)):
 			report["missing"].append(f"map {area_id}@{f}: no band patch for the change; its cells are drawn from the tileset")
-		jobs.append((str(args.rom.resolve()), dump, area_id, map_id, grid, special, str(out), mine))
+		jobs.append((str(args.rom.resolve()), dump, area_id, map_id, grid, special, str(out), mine, motion.get(area_id)))
 	ctx = multiprocessing.get_context("fork")
 	with ctx.Pool(args.jobs) as pool:
 		# The world maps are the slowest jobs; start them first.
 		results = pool.map(map_job, sorted(jobs, key=lambda j: -len(j[4]) * len(j[4][0])), chunksize=1)
 	tilesets = []
 	objects = []
+	moving = {r["area"]: r["motion"] for r in results if "motion" in r}
 	clear = Image(16, 16)
 	for result in sorted(results, key=lambda r: r["area"]):
 		area_id = result["area"]
@@ -930,7 +992,7 @@ def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, ex
 				for a in cells:
 					objects.append({"area": area_id, "at": a["at"], "image": name, "frames": list(range(k, k + len(a["frames"]))), "ms": a["ms"]})
 					k += len(a["frames"])
-	return tilesets, objects
+	return tilesets, objects, moving
 
 
 def window_tiles(rom: bytes, disasm: Path, labels: dict[str, str]) -> list[bytes]:

@@ -1,0 +1,11 @@
+[
+	{"name": "plate_system_f3_walk", "map_id": "$0BD", "area": "plate_system_f3", "flags": [], "pad": "R", "why": "plane B at half the camera's rate, walking"},
+	{"name": "zio_fort_f3_walk", "map_id": "$08A", "area": "zio_fort_f3", "flags": [], "pad": "D", "why": "plane B at 15/16 and 3/4, walking"},
+	{"name": "bio_plant_b2_walk", "map_id": "$0A7", "area": "bio_plant_b2", "flags": [], "pad": "R", "why": "plane B at 3/4, walking"},
+	{"name": "zio_fort_west_tunnel_walk", "map_id": "$086", "area": "zio_fort_west_tunnel", "flags": [], "pad": "R", "why": "plane B in two bands, walking"},
+	{"name": "jut_after", "map_id": "$136", "area": "jut", "flags": ["EventFlag_DarkForce2"], "why": "the Dezolis towns' colors after the flag"},
+	{"name": "plate_system_f1_engine", "map_id": "$0BB", "area": "plate_system_f1", "flags": ["EventFlag_PlateEngine"], "why": "the lights held by a flag"},
+	{"name": "wreckage_f2_part4_off", "map_id": "$0B6", "area": "wreckage_f2_part4", "flags": [], "why": "the engine room before its flag"},
+	{"name": "zema_after", "map_id": "$024", "area": "zema", "flags": ["EventFlag_IgglanovaZema"], "why": "a load-time recolor by flag"},
+	{"name": "nurvus_b1_after", "map_id": "$0CE", "area": "nurvus_b1", "flags": ["EventFlag_MotaSpaceport"], "why": "the cycles a flag stops"}
+]
