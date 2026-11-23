@@ -986,6 +986,11 @@ private:
 					a.error("script.expected_found", {"north, east, south, west or same", "name '" + s.ins.action.facing + "'"});
 				}
 			}
+			if (a.keyword("followers")) {
+				if (a.name(s.ins.action.followers, "stay or stacked") && s.ins.action.followers != "stay" && s.ins.action.followers != "stacked") {
+					a.error("script.expected_found", {"stay or stacked", "name '" + s.ins.action.followers + "'"});
+				}
+			}
 		} else if (cmd == "move" || cmd == "place") {
 			s = action(cmd == "move" ? ActionType::move : ActionType::place_actor);
 			a.name(s.ins.action.subject, "an actor name");

@@ -387,3 +387,22 @@ end
 	CHECK(s.mode() == Mode::Field);
 	CHECK(s.world().position == (Cell{1, 4}));
 }
+
+TEST(placeLeaderAtAnActorWithFollowersStayLeavesTheFollowersWhereTheyStood) {
+	const GameData d = test::actorDataWithScript("events/hollow.ev", R"(event hollow_keeper unskippable
+	place hollow_drifter west_post facing east
+	place leader at hollow_drifter facing same followers stay
+	say tallykeeper "Here."
+end
+)");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "wren_hollow", "counter_front", Facing::North);
+	s.world().lineup = {"fighter", "mystic"};
+	s.pollActions();
+	const Cell before = s.world().position;
+	CHECK(s.interact().empty());
+	s.pollActions();
+	CHECK(s.world().position == (Cell{1, 4}));
+	const std::vector<FollowerView> followers = s.followers();
+	CHECK(followers.size() == 1u && followers[0].cell == before);
+}

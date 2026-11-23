@@ -1798,13 +1798,22 @@ std::optional<events::Action> Session::placeLeaderAt(const events::Action& actio
 	if (!found) {
 		return refuse("not an actor in this area");
 	}
+	const Cell from = world_.position;
 	world_.position = found->cell;
 	if (action.facing == "same") {
 		world_.facing = found->facing;
 	} else if (!action.facing.empty()) {
 		parseFacing(action.facing, world_.facing);
 	}
-	world_.trail.clear();
+	// `followers stay`: the old leader's cell leads the trail, so the first follower stands there and the rest where they were.
+	if (action.followers == "stay" && from != found->cell) {
+		world_.trail.insert(world_.trail.begin(), from);
+		if (world_.trail.size() > kTrailCells) {
+			world_.trail.resize(kTrailCells);
+		}
+	} else {
+		world_.trail.clear();
+	}
 	events::Action shown;
 	shown.type = events::ActionType::place_actor;
 	shown.subject = world_.lineup.front();

@@ -405,6 +405,18 @@ end
 	CHECK(!plain.code[0].choice.back);
 }
 
+TEST(place_leader_at_an_actor_takes_followers_stay_or_stacked) {
+	Program p = test::compile_ok(R"(event a skippable
+	place leader at keeper facing same followers stay
+	place leader at keeper followers stacked
+	place leader at keeper
+end
+)");
+	CHECK(p.code[0].action.followers == "stay" && p.code[1].action.followers == "stacked" && p.code[2].action.followers.empty());
+	CHECK_EQ(events::describe(p.code[0].action), std::string("place leader at keeper facing same followers stay"));
+	CHECK_EQ(events::describe(p.code[2].action), std::string("place leader at keeper"));
+}
+
 TEST(place_leader_at_an_actor_is_game_state_the_host_applies_even_while_skipping) {
 	const char* const scene = R"(event a skippable
 	party add drifter

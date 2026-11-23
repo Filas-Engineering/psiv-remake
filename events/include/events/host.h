@@ -105,7 +105,8 @@ struct Action {
 	// music_play: `fade <ms>` (above 0) or `cut` (0); -1 when the script gives neither and the game's own rule holds.
 	int fade_ms = -1;
 	// warp: `followers <placement>` (stacked, behind, up, down, left or right), where the game stands the followers on
-	// arrival; empty for the game's own rule.
+	// arrival; empty for the game's own rule. place_leader: `followers stay` leaves the followers where they stand (the old
+	// leader's cell becomes the first follower's), `stacked` or empty stacks them on the leader.
 	std::string followers;
 	// show_actor, hide_actor: `target` may name a transition (`show <actor> with <animation>`), played for `seconds`.
 	// Reach the end state at once, with no transition, and report done

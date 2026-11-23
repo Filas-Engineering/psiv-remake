@@ -205,6 +205,9 @@ std::string describe(const Action& action) {
 		if (!action.facing.empty()) {
 			out += " facing " + action.facing;
 		}
+		if (!action.followers.empty()) {
+			out += " followers " + action.followers;
+		}
 		break;
 	case ActionType::camera_move:
 		out += " " + action.subject + " " + num(action.seconds);
