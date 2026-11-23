@@ -115,6 +115,12 @@ public sealed partial class SampleController
 				return _soundTestTrack;
 			}
 			// After the intro: the title's track goes on (`keep`), stops, or gives way to the named track.
+			// Once Start has opened the menu, `start_music` ("keep", "stop" or a track id) says what plays.
+			string menuMusic = _titleStarted ? Ui.ParamText("title", "start_music", UiData(), "keep") : "keep";
+			if (menuMusic != "keep")
+			{
+				return menuMusic == "stop" ? "" : menuMusic;
+			}
 			// A skipped intro reads `intro_skip_music`, falling back to `intro_end_music`; one that played out reads `intro_end_music`.
 			string endMusic = Ui.ParamText("title", "intro_end_music", UiData(), "keep");
 			string afterIntro = !_introLeft ? "keep" : _introSkipped ? Ui.ParamText("title", "intro_skip_music", UiData(), endMusic) : endMusic;

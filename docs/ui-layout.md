@@ -1865,6 +1865,8 @@ Each optional as the flows above: a set without the two params plays and draws a
 
 `intro_skip_music` (param of `title.json`, same values as `intro_end_music`): what plays once a key skips the intro, where `intro_end_music` then covers only an intro that played to its end. Without it a skip reads `intro_end_music`.
 
+`start_music` (param of `title.json`, same values as `intro_end_music`): what plays once Start has opened the menu (past the press-start state); `"keep"` by default.
+
 `intro_skip_to` (param of `title.json`, `"start"` default or `"menu"`): where a key that skips the intro lands: the press-start state, or the menu at once.
 
 `intro_logo_step` (param of `title.json`, an intro step name): a key during that step skips only that step, and the intro goes on with the title's track (an opening logo, say); a key during any other step leaves the intro as before.

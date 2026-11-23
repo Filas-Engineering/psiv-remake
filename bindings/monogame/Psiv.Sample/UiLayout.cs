@@ -914,7 +914,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{step}'", out _)!;
 					}
 				}
-				else if (p.Name == "intro_end_music" || p.Name == "intro_skip_music")
+				else if (p.Name == "intro_end_music" || p.Name == "intro_skip_music" || p.Name == "start_music")
 				{
 					string? music = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					if (music is null || music.Length == 0 || !music.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_'))
