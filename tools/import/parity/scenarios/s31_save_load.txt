@@ -124,7 +124,7 @@ mark title_menu
 tap C
 wait 60
 mark continue_slots
-o: tap C
+tap C
 settle
 wait 60
 mark loaded

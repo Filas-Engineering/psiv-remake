@@ -40,6 +40,11 @@ TRACE = ["leader", "leaderpos", "pagetext", "dialoguepage", "reveal", "speaker",
 	"panels", "pictures", "dialogue", "camera", "walk", "battlephase", "battlemenu", "shown", "battlelog", "selected", "tab"]
 ALL_PROBES = list(TRACE)
 SCREENS = {"Title": "title", "Battle": "battle", "Field": "field"}
+INHERIT = {"LoadGame"}       # the file list opens over the title or over the field: it is the mode it was opened from
+
+
+def mode_of(screen, before):
+	return before or "field" if screen in INHERIT else SCREENS.get(screen, "field")
 PARTY_IDS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "raja", "kyra", "seth"]
 
 
@@ -301,7 +306,7 @@ def parse(log_text: str, tracks: dict[str, str]):
 				markers[at_marker] = f
 				kind = at_marker.split(":")[0]
 				if kind == "mark":
-					shots[at_marker[5:]] = {"state": dict(state), "screen": last.get("screen"), "frame": f}
+					shots[at_marker[5:]] = {"state": dict(state), "screen": last.get("screen"), "mode": last.get("mode", "field"), "frame": f}
 				if kind in ("mark", "watch", "step"):
 					emit(f, kind, at_marker.split(":", 1)[1].split(":") if kind == "watch" else (int(at_marker[5:]) if kind == "step" else at_marker[5:]))
 				continue
@@ -317,8 +322,9 @@ def parse(log_text: str, tracks: dict[str, str]):
 			emit(f, "fail", body[6:])
 		elif body.startswith("screen: "):
 			emit(f, "screen", body[8:])
-			if change("mode", SCREENS.get(body[8:], "field")):
-				emit(f, "mode", SCREENS.get(body[8:], "field"))
+			mode = mode_of(body[8:], last.get("mode"))
+			if change("mode", mode):
+				emit(f, "mode", mode)
 			last["screen"] = body[8:]
 		elif body.startswith("notice: "):
 			emit(f, "notice", body[8:])
@@ -462,7 +468,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 	events, markers, shots, statuses, dumps, actors_at = parse((out / "remake.log").read_text(errors="replace"), tracks)
 	marks, order = {}, []
 	for mark, s in shots.items():
-		st, snapshot = s["state"], {"frame": s["frame"], "screen": s["screen"], "mode": SCREENS.get(s["screen"], "field")}
+		st, snapshot = s["state"], {"frame": s["frame"], "screen": s["screen"], "mode": s["mode"]}
 		if st.get("leader", "-") != "-":
 			area, x, y = st["leader"].split()
 			px, py = (float(v) for v in st["leaderpos"].split()) if st["leaderpos"] != "-" else (None, None)

@@ -223,6 +223,13 @@ class Compare:
 			tb = [y for y in tb if "no way there" not in y]       # the second click of a walk's translation, already there
 			only_a = [x for x in ta if not any(similar(x, y) > 0.9 or norm(x) in norm(y) for y in tb)]
 			only_b = [y for y in tb if not any(similar(x, y) > 0.9 or norm(y) in norm(x) for x in ta)]
+			if "text" not in b:
+				# headless, the sample's draw list has a number and its unit, a name and its price as items of their own
+				drawn = {w for y in tb for w in norm(y).split()}
+				only_a = [x for x in only_a if not set(norm(x).split()) <= drawn]
+				# and the party window's HP and TP digits, which the reader of the original's pixels does not know
+				read = {w for x in ta for w in norm(x).split()}
+				only_b = [y for y in only_b if not (norm(y) and (set(norm(y).split()) <= read or norm(y).replace(" ", "").isdigit()))]
 			# the sample's arrival banner is the area's name
 			place = norm((b.get("area") or "").replace("_", " "))
 			only_b = [y + " [area banner]" if place and len(norm(y)) > 3 and place.startswith(norm(y)) else y for y in only_b]
@@ -239,7 +246,14 @@ class Compare:
 				wa, wb = [tuple(w) for w in a["windows"]], [tuple(w) for w in b["windows"]]
 			else:
 				wa = [tuple(w) for w in a["windows"]]
-				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16]
+				# headless: the rectangles the sample names, less a portrait's frame (no box of fill in the original's pixels)
+				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16 and not w[0].endswith("/keeper")]
+				# and two that touch are one box of fill in the original's pixels
+				for w in [w for w in wa if w not in wb]:
+					parts = [r for r in wb if r[0] >= w[0] and r[1] >= w[1] and r[0] + r[2] <= w[0] + w[2] and r[1] + r[3] <= w[1] + w[3]]
+					if len(parts) >= 2 and min(r[0] for r in parts) == w[0] and min(r[1] for r in parts) == w[1] \
+							and max(r[0] + r[2] for r in parts) == w[0] + w[2] and max(r[1] + r[3] for r in parts) == w[1] + w[3]:
+						wb = [x for x in wb if x not in parts] + [w]
 			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
 			# Two windows that touch read as one box of fill in the pixels (the interaction prompt over a message):
 			# such a box is taken apart by the rectangles the sample says it drew.
@@ -335,13 +349,19 @@ class Compare:
 			for x, y in people:
 				sx, sy = x - cam[0], y - cam[1]
 				mask[max(sy - 24, 0):max(sy + 24, 0), max(sx - 12, 0):max(sx + 28, 0)] = True
-		# the sample's prompt and arrival banner are one entry a scenario (notices), not a difference of every screen
+		# the sample's prompt, arrival banner and notice box are one entry a scenario (notices), not a difference of every screen
 		for name, x, y, w, h in (other or {}).get("windows_named", []):
-			if name.startswith(("field/prompt", "field/banner")):
+			if name.startswith(("field/prompt", "field/banner", "field/toasts")):
 				mask[max(y, 0):y + h, max(x, 0):x + w] = True
 		for it in screen.text_items(b):
 			if it["text"].startswith("DEV"):
 				mask[max(it["y"] - 8, 0):it["y"] + 16, max(it["x"] - 16, 0):it["x"] + 8 * len(it["text"]) + 16] = True
+		# the red cursor blinks on both sides and a checkpoint finds each in its own phase: cursor red on one side over
+		# window fill on the other is that, not a difference of the screen
+		red = lambda im: (im[..., 0] > 180) & (im[..., 2] < 120) & (im[..., 0].astype(int) - im[..., 2] > 100)       # its red and its highlight  # noqa: E731
+		fill = lambda im: (im[..., 0] < 30) & (im[..., 1] < 60) & (im[..., 2] > 80) & (im[..., 2] < 140)       # noqa: E731
+		if a.shape == b.shape:
+			mask |= (red(a) & fill(b)) | (red(b) & fill(a))
 		d = screen.diff(a, b, mask)
 		if d["share"] > 0.05 and snap["mode"] == "field":
 			self.shifted(where, a, b)

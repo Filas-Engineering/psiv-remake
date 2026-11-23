@@ -18,6 +18,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[3]
 FONTS = ROOT / "source-material/import/assets_full/fonts"
 FILLS = ((0, 36, 108), (0, 0, 108))   # window fill in the field and in battle, Mega Drive levels (0, 1, 3) and (0, 0, 3) x 36
+CURSOR = ((216, 0, 0), (252, 216, 36), (252, 36, 108))   # the red cursor and its highlight, in its grey outline
+OUTLINE = (180, 180, 180)
 LIGHT = 150                 # a text pixel: every channel at least this (white, and the grey of a disabled row)
 DAC = np.array([0, 52, 87, 116, 144, 172, 206, 255])   # the levels the import's pictures use for Mega Drive levels 0 to 7
 
@@ -129,8 +131,13 @@ def windows(rgb: np.ndarray) -> list[list[int]]:
 	fill = np.zeros(rgb.shape[:2], bool)
 	for colour in FILLS:
 		fill |= (rgb == np.array(colour, dtype=rgb.dtype)).all(axis=-1)
-	share = fill[:h * 8, :w * 8].reshape(h, 8, w, 8).transpose(0, 2, 1, 3).reshape(h, w, 64).mean(axis=-1)
-	inside = share >= 0.4
+	cells = lambda m: m[:h * 8, :w * 8].reshape(h, 8, w, 8).transpose(0, 2, 1, 3).reshape(h, w, 64).sum(axis=-1)       # noqa: E731
+	share = cells(fill) / 64
+	# a lit cursor fills its cell (36 px in a 24 px outline): the cell is its window's whichever phase of the blink it is in
+	lit = np.zeros(rgb.shape[:2], bool)
+	for colour in CURSOR:
+		lit |= (rgb == np.array(colour, dtype=rgb.dtype)).all(axis=-1)
+	inside = (share >= 0.4) | ((cells(lit) >= 30) & (cells((rgb == np.array(OUTLINE, dtype=rgb.dtype)).all(axis=-1)) >= 20))
 	seen = np.zeros_like(inside)
 	out = []
 	for r0 in range(h):
