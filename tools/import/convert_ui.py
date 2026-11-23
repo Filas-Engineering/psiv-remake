@@ -841,7 +841,7 @@ class Builder:
 				elements=[listing]),
 			self.message_window("none", "", "view == 'list' && len(abilities) == 0", key="ui.status.no_abilities"),
 			# A travel technique refused (Ryuka, Hinas) in the message window, as the cartridge's.
-			self.message_window("result", "result_text", "result_text != ''"),
+			self.message_window("result", "result_text", "view == 'list' && result_text != ''"),
 			self.who("targets", "targets", "target_list", self.rect("field_menu.tech", "Menu.$61"), "picking", caption="ui.menu.caption.to"),
 		]}
 
