@@ -492,8 +492,8 @@ class Builder:
 		x, _, w, _ = self.rect("title", "Other.$4")
 		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
 		# The first Start press skips the intro to the title picture (PRESS START BUTTON), the second opens the menu; the
-		# crawl's music stops when Start skips it (`intro_skip_music`) and plays on when it ends by itself.
-		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "keep", "intro_skip_music": "stop"}
+		# music plays on through the crawl and its skip and stops when Start opens the menu (`start_music`).
+		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "keep", "start_music": "stop"}
 		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": params, "options": options, "windows": [
 			self.title_art(),
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
