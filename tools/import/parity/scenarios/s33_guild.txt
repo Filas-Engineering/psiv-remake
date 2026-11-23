@@ -41,21 +41,30 @@ mark guild
 goto 29 26
 face U
 mark at_counter
-confirm 19 13              # the welcome, then the job list
+# the welcome, read through to the job list (the remake's is the choice window at its full height)
+upto 40 Any applicants | dialogue/choice 216 112 56x152
+wait 30
 mark job_list
-confirm 1 1                # The Ranch owner
-wait 20
+tap C                      # The Ranch owner
+wait 30
 mark job_chosen
-confirm 11 0               # the original reads out the request and the fee before it asks
+# the request and the fee, read through to YES / NO (the remake's two-row choice window)
+upto 30 Will you take | dialogue/choice 216 112 56x40
+wait 30
 mark take_prompt
 tap D
 wait 20
 tap C
 wait 40
 mark declined
-confirm 4 2                # back to the list
+# back to the list
+upto 12 Any applicants | dialogue/choice 216 112 56x152
+wait 30
 mark list_again
-confirm 12 1
+tap C
+wait 30
+upto 30 Will you take | dialogue/choice 216 112 56x40
+wait 30
 mark take_prompt_again
 tap C                      # YES
 wait 40

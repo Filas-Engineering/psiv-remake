@@ -181,6 +181,7 @@ class Compare:
 		self.shifts = {}
 		self.ignore = scenario.load(name).ignore
 		self._cycles, self.cycled_px = None, {}
+		self._moving, self.moving_px = {}, {}
 		self.skipped = {}       # check id -> why it could not be compared in this run
 
 	def ident(self, check, key) -> str:
@@ -371,6 +372,24 @@ class Compare:
 					self._cycles[entry["area"]] = {tuple(int(v) for v in row) for row in screen.normalize(rgb, "remake")}
 		return self._cycles.get(area, set())
 
+	def moving(self, area):
+		"""What of an area plays on a clock or an offset of its own (the asset manifest's `maps.areas[]`): the frame
+		runs' rectangles (belts, streamed tiles) and, where plane B is a scrolling layer, the ground picture's clear
+		pixels it shows through, both in the area's pixels (16 a cell)."""
+		if area not in self._moving:
+			import numpy as np
+			from PIL import Image
+			snap_assets = self.out.parent.parent / "snap/assets"
+			manifest = snap_assets / "assets.json"
+			areas = json.loads(manifest.read_text()).get("maps", {}).get("areas", []) if manifest.exists() else []
+			entry = next((e for e in areas if e["area"] == area), {})
+			rects = [[c * 16 for c in r["cells"]] for r in entry.get("animated", []) if "cells" in r]
+			clear = None
+			if any(l.get("place", "back") == "back" for l in entry.get("layers", [])) and entry.get("image"):
+				clear = np.asarray(Image.open(snap_assets / entry["image"]).convert("RGBA"))[..., 3] == 0
+			self._moving[area] = (rects, clear)
+		return self._moving[area]
+
 	def shot(self, where, pa: Path, pb: Path, snap, other=None):
 		a, b = screen.load(pa, "orig"), screen.load(pb, "remake")
 		import numpy as np
@@ -402,6 +421,23 @@ class Compare:
 			other_step = np.isin(packed(a), keys) & np.isin(packed(b), keys) & ~mask & (np.abs(a.astype(int) - b.astype(int)).max(axis=-1) > 24)
 			self.cycled_px[where] = int(other_step.sum())
 			mask |= other_step
+		# frame runs and scrolling layers: on another frame or offset when the two games took another path or time to
+		# get here; counted per shot like the cycled colors
+		if cam and snap["mode"] == "field" and a.shape == b.shape:
+			rects, clear = self.moving((other or {}).get("area"))
+			moving = np.zeros(a.shape[:2], bool)
+			for x, y, w, h in rects:
+				moving[max(y - cam[1], 0):max(y + h - cam[1], 0), max(x - cam[0], 0):max(x + w - cam[0], 0)] = True
+			if clear is not None:
+				hgt, wid = a.shape[:2]
+				ys, xs = np.mgrid[0:hgt, 0:wid]
+				wy, wx = ys + cam[1], xs + cam[0]
+				inside = (wy >= 0) & (wy < clear.shape[0]) & (wx >= 0) & (wx < clear.shape[1])
+				moving[inside] |= clear[wy[inside], wx[inside]]
+			moving &= ~mask & (np.abs(a.astype(int) - b.astype(int)).max(axis=-1) > 24)
+			if moving.any():
+				self.moving_px[where] = int(moving.sum())
+				mask |= moving
 		d = screen.diff(a, b, mask)
 		if d["share"] > 0.05 and snap["mode"] == "field":
 			self.shifted(where, a, b)
@@ -409,6 +445,7 @@ class Compare:
 			sheet = self.out / "diff" / f"{pa.stem.replace('.orig', '')}.png"
 			screen.side_by_side(a, b, sheet, mask)
 			note = f", {self.cycled_px[where]} px of cycled colors on another step left out" if self.cycled_px.get(where) else ""
+			note += f", {self.moving_px[where]} px of frame runs and scrolling layers left out" if self.moving_px.get(where) else ""
 			self.add("shot", where, "The screens differ outside the sprites", f"{d['share']:.0%} of the pixels{note}; {pa.relative_to(self.out)}",
 				str(pb.relative_to(self.out)) + f", box {d['box']}", sheet=str(sheet.relative_to(self.out.parent.parent)))
 
@@ -839,6 +876,7 @@ class Compare:
 		(self.out / "checks.json").write_text(json.dumps(self.checks(), indent="\t"))
 		# per screenshot, the differing pixels left out as cycled colors on another step
 		(self.out / "cycled.json").write_text(json.dumps(self.cycled_px, indent="\t"))
+		(self.out / "moving.json").write_text(json.dumps(self.moving_px, indent="\t"))
 		return self.findings
 
 	def checks(self) -> dict:

@@ -7,10 +7,18 @@
     give_item ID NAME [COUNT]  the original's item ID (hex) into the first empty Inventory slots; `dev give NAME COUNT`
     reset_title                the original: the console's reset button, then the SEGA logo and the intro to the
                                title's menu; the remake: `cmd title` and PRESS START
+    upto MAX WORDS [| STATE]   confirm pressed until the screen has the words (any window), MAX times at most: the
+                               original reads its screen before each press; the remake's count is found by playing
+                               it (one more first pass a step) and looking for the words in its traced state, or
+                               for STATE where its state says it another way (a window of the layout, as the
+                               `windows` probe names it)
     confirm N M                C pressed N times on the original, 50 frames apart; Enter M times on the remake, 41
                                frames apart: a conversation with a choice in it, where a run of presses until the
                                field returns would answer the choice
 """
+
+import re
+import sys
 
 FIELD_MAP, FIELD_MAP_2 = 0xEC28, 0xEC2A
 MAP_START = 0xEC44         # Map_Start_Facing_Dir, then _Char_Align, _X_Pos, _Y_Pos: a word each
@@ -106,5 +114,29 @@ def confirm_remake(build, step):
 		build.lines += ["press Enter", "wait 41"]
 
 
-ORIG = {"warp_to": warp_orig, "flag_on": flag_orig, "give_item": give_orig, "reset_title": reset_orig, "confirm": confirm_orig}
-REMAKE = {"warp_to": warp_remake, "flag_on": flag_remake, "give_item": give_remake, "reset_title": reset_remake, "confirm": confirm_remake}
+def upto_orig(run, a):
+	"""C until the screen has the words (in any window), at most MAX times: a conversation up to its next question."""
+	most, shown = int(a[0]), " ".join(a[1:]).split("|")[0]
+	what = re.sub(r"[^a-z0-9]+", " ", shown.lower()).strip()
+	for _ in range(most):
+		if what in re.sub(r"[^a-z0-9]+", " ", " ".join(run.emu.read_screen()[0]).lower()):
+			return
+		run.emu.tap("C", 4, 12)
+		run.emu.run(34, "")
+	print(f"  upto: the original never showed `{shown.strip()}` in {most} presses", file=sys.stderr)
+
+
+def upto_remake(build, step):
+	# as many presses as the first pass needed before its state had the words (remake.play cuts the run to them)
+	key, most, what = str(step.index), int(step.words[1]), " ".join(step.words[2:]).split("|")[-1].strip()
+	count = build.enc.get(key, most)
+	build.until[key] = (count, what)
+	for j in range(count):
+		build.marker(f"it:{key}:{j}")
+		build.lines += ["press Enter", "wait 20"]
+	build.marker(f"loopend:{key}")
+	build.lines.append("wait 10")
+
+
+ORIG = {"warp_to": warp_orig, "flag_on": flag_orig, "give_item": give_orig, "reset_title": reset_orig, "confirm": confirm_orig, "upto": upto_orig}
+REMAKE = {"warp_to": warp_remake, "flag_on": flag_remake, "give_item": give_remake, "reset_title": reset_remake, "confirm": confirm_remake, "upto": upto_remake}

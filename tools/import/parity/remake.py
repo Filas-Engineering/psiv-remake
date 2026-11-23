@@ -59,6 +59,7 @@ class Build:
 	def __init__(self, sc: scenario.Scenario, orig: dict | None, learned: dict | None, areas: Path, enc: dict | None = None, classic: bool = False):
 		self.sc, self.orig, self.learned, self.areas, self.enc = sc, orig, learned, areas, enc or {}
 		self.enc_loops = {}
+		self.until = {}         # step -> (presses written, the words they press up to): an extension's `upto` step
 		# Scripted keys go the way a key pressed in the window does, so a walk starts on the press as it does for a
 		# player; the script player's own default is the classic path, kept for `input: classic` and --classic.
 		self.lines = ([] if classic or sc.classic else ["fieldinput realtime"]) + list(sc.setup)
@@ -453,15 +454,26 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 		for old in (out / "shots").rglob("*.remake.png"):       # a headless run must not read an earlier window run's shots
 			old.unlink()
 	enc, events, markers, shots = {}, [], {"end": 0}, {}
-	for _ in range(0 if reparse else 6):
+	for _ in range(0 if reparse else 24):
 		first = Build(sc, orig, None, areas, enc, classic)
 		(out / "pass1.txt").write_text("\n".join(first.lines) + "\n")
 		run_sample(snap, out / "pass1.txt", out / "pass1.log", out / "saves", sc.seed, cost(first.lines) + 50, False, out, sc.dev)
-		events, markers, shots, *_ = parse((out / "pass1.log").read_text(errors="replace"), tracks)
-		todo = [k for k in first.enc_loops if k not in enc]
+		log = (out / "pass1.log").read_text(errors="replace")
+		events, markers, shots, *_ = parse(log, tracks)
+		todo = sorted((k for k in list(first.enc_loops) + list(first.until) if k not in enc), key=int)
 		if not todo:
 			break
 		key = todo[0]
+		if key in first.until:
+			# presses up to the words: as many as were made before the state first had them
+			count, what = first.until[key]
+			at = {markers[f"it:{key}:{j}"]: j for j in range(count) if f"it:{key}:{j}" in markers}
+			want = re.sub(r"[^a-z0-9]+", " ", what.lower()).strip()
+			enc[key] = next((at[f] for f, body in records(log) if f in at and body.startswith("trace|")
+				and want in re.sub(r"[^a-z0-9]+", " ", re.sub(r"\{[^}]*\}", " ", body).lower())), count)
+			if enc[key] == count:
+				print(f"  {sc.name}: the remake never showed `{what}` in {count} presses (step {key})", file=sys.stderr)
+			continue
 		start = markers.get(f"it:{key}:0", 0)
 		battle = next((e["f"] for e in events if e["k"] == "screen" and e["v"] == "Battle" and e["f"] >= start), None)
 		enc[key] = sum(1 for j in range(first.enc_loops[key]) if battle is None or markers.get(f"it:{key}:{j}", 1 << 30) < battle)
