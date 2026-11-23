@@ -74,6 +74,12 @@ GAME_RULES = {
 	# MapTransTile_MapChange: a door takes the leader only on a step from a cell that is no door (R161); the maps
 	# import marks the edge exits `always`.
 	"exit_fires": "from_floor",
+	# GameMode_LoadFieldMap after a battle restarts the poison and paralysis step counts and stands the members on the
+	# leader; FieldRoutine_VehicleControls never runs the status update (no poison, paralysis wear-off or machine heal
+	# aboard); a conveyor belt ride is an event and rolls no battle.
+	"restart_after_battle": True,
+	"field_steps_aboard": False,
+	"belt_steps": False,
 	# Map_Start_Char_Align (byte 9 of each transition record) puts the members on the leader's cell after most exits
 	# and behind it after north-facing doors; one rule for all is `stacked`, the rule of most (INTEGRATION.md, 71).
 	"followers_arrive": "stacked",

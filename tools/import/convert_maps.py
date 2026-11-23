@@ -1711,7 +1711,7 @@ def main() -> int:
 		# 10 again as every battle starts. The rates are the ones measured on the cartridge (verify/encounters.py:
 		# 1 in 37.3 per step on foot, 1 in 32.6 over the three vehicles).
 		rules = {"grace_steps": GRACE_STEPS, "grace_after_battle": True, "step_chance": STEP_CHANCE_FOOT,
-			"vehicle_step_chance": STEP_CHANCE_VEHICLE, "safe_near_exits": True}
+			"vehicle_step_chance": STEP_CHANCE_VEHICLE, "safe_near_exits": "doors_around"}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
 			grid = rom.group_grid(a.map_id)
