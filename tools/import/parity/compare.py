@@ -180,6 +180,7 @@ class Compare:
 		self.failed, self.universe, self.notices = set(), [], []
 		self.shifts = {}
 		self.ignore = scenario.load(name).ignore
+		self._cycles, self.cycled_px = None, {}
 
 	def ident(self, check, key) -> str:
 		return f"{self.name}/{check}/{slug(key)}"
@@ -339,6 +340,21 @@ class Compare:
 			self.add("mark.npcs", where, "Different people or objects standing in the area", f"{len(seen)} objects; not in the remake at: {missing}",
 				f"{len(nb)} drawn; not in the original at: {left}")
 
+	def cycled(self, area) -> set:
+		"""The colors an area's palette tracks step through (the asset manifest's `maps.areas[].palettes`), as the
+		screenshots are normalized. A checkpoint finds the two games on different steps of a cycle."""
+		if self._cycles is None:
+			import numpy as np
+			self._cycles = {}
+			manifest = self.out.parent.parent / "snap/assets/assets.json"
+			areas = json.loads(manifest.read_text()).get("maps", {}).get("areas", []) if manifest.exists() else []
+			for entry in areas:
+				colors = {c for t in entry.get("palettes", []) if len(t.get("steps", [])) > 1 for step in t["steps"] for c in step.values()}
+				if colors:
+					rgb = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in sorted(colors)], dtype=np.uint8)
+					self._cycles[entry["area"]] = {tuple(int(v) for v in row) for row in screen.normalize(rgb, "remake")}
+		return self._cycles.get(area, set())
+
 	def shot(self, where, pa: Path, pb: Path, snap, other=None):
 		a, b = screen.load(pa, "orig"), screen.load(pb, "remake")
 		import numpy as np
@@ -362,13 +378,22 @@ class Compare:
 		fill = lambda im: (im[..., 0] < 30) & (im[..., 1] < 60) & (im[..., 2] > 80) & (im[..., 2] < 140)       # noqa: E731
 		if a.shape == b.shape:
 			mask |= (red(a) & fill(b)) | (red(b) & fill(a))
+		# a pixel that is one of the area's cycled colors on both sides is the same water on another step
+		colors = self.cycled((other or {}).get("area")) if snap["mode"] == "field" and a.shape == b.shape else set()
+		if colors:
+			keys = np.array(sorted(c[0] << 16 | c[1] << 8 | c[2] for c in colors))
+			packed = lambda im: im[..., 0].astype(int) << 16 | im[..., 1].astype(int) << 8 | im[..., 2]       # noqa: E731
+			other_step = np.isin(packed(a), keys) & np.isin(packed(b), keys) & ~mask & (np.abs(a.astype(int) - b.astype(int)).max(axis=-1) > 24)
+			self.cycled_px[where] = int(other_step.sum())
+			mask |= other_step
 		d = screen.diff(a, b, mask)
 		if d["share"] > 0.05 and snap["mode"] == "field":
 			self.shifted(where, a, b)
 		if d["share"] > 0.02:
 			sheet = self.out / "diff" / f"{pa.stem.replace('.orig', '')}.png"
 			screen.side_by_side(a, b, sheet, mask)
-			self.add("shot", where, "The screens differ outside the sprites", f"{d['share']:.0%} of the pixels; {pa.relative_to(self.out)}",
+			note = f", {self.cycled_px[where]} px of cycled colors on another step left out" if self.cycled_px.get(where) else ""
+			self.add("shot", where, "The screens differ outside the sprites", f"{d['share']:.0%} of the pixels{note}; {pa.relative_to(self.out)}",
 				str(pb.relative_to(self.out)) + f", box {d['box']}", sheet=str(sheet.relative_to(self.out.parent.parent)))
 
 	def shifted(self, where, a, b):
@@ -781,6 +806,8 @@ class Compare:
 		self.findings.sort(key=lambda f: (SEVERITY[f["severity"]], f["check"]))
 		(self.out / "findings.json").write_text(json.dumps(self.findings, indent="\t"))
 		(self.out / "checks.json").write_text(json.dumps(self.checks(), indent="\t"))
+		# per screenshot, the differing pixels left out as cycled colors on another step
+		(self.out / "cycled.json").write_text(json.dumps(self.cycled_px, indent="\t"))
 		return self.findings
 
 	def checks(self) -> dict:
