@@ -40,6 +40,7 @@ TRACE = ["leader", "leaderpos", "pagetext", "dialoguepage", "reveal", "speaker",
 	"panels", "pictures", "dialogue", "camera", "walk", "battlephase", "battlemenu", "shown", "battlelog", "selected", "tab"]
 ALL_PROBES = list(TRACE)
 SCREENS = {"Title": "title", "Battle": "battle", "Field": "field"}
+MAPHOLD = False       # the sample has the map load's black hold and its probe (set by `supported`)
 INHERIT = {"LoadGame"}       # the file list opens over the title or over the field: it is the mode it was opened from
 
 
@@ -175,8 +176,11 @@ class Build:
 			pass
 		elif op == "settle":
 			# an event that starts on arrival is read through, as the original's walk does on its side
-			out += ["wait 20", "pressuntil Enter Field 3000", "wait 20"]
+			# and the map load's black hold and fade-in are over, as the original's walk waits for its own
+			out += ["wait 20"] + (["waitstate 400 maphold 0"] if MAPHOLD else []) + ["pressuntil Enter Field 3000", "wait 20"]
 		elif op == "mark":
+			# a checkpoint is of the area once shown, not of the black of its load
+			out += ["waitstate 400 maphold 0"] if MAPHOLD else []
 			self.marker(f"mark:{a[0]}")
 			out.append("dump")
 			out += ["audio log", "audio mark"]
@@ -388,7 +392,7 @@ def status(lines: list[str]):
 
 def supported(snap: Path):
 	"""Newer samples list their script verbs and probes (`--capabilities`) and refuse the rest: trace only what is listed."""
-	global TRACE, TRACE_RE
+	global TRACE, TRACE_RE, MAPHOLD
 	dll = snap / "bin/Psiv.Sample.dll"
 	if "--capabilities".encode("utf-16-le") not in dll.read_bytes():
 		return
@@ -401,11 +405,36 @@ def supported(snap: Path):
 	words = set(re.findall(r"[A-Za-z_][\w.]*", listed))
 	if len(words) < 20:
 		return
+	MAPHOLD = "maphold" in words
 	dropped = [k for k in TRACE if k not in words]
 	if dropped:
 		print(f"  this sample does not list the probes {', '.join(dropped)}: not traced", file=sys.stderr)
 		TRACE = [k for k in TRACE if k in words]
 		TRACE_RE = re.compile(r"^" + "  ".join(f"{k}=(?P<{k}>.*?)" for k in TRACE) + r"$", re.S)
+
+
+def window_sync(headless: str, drawn: str) -> dict:
+	"""Whether the window run of a script went the way its headless run did: the notices of both from the first
+	checkpoint on, in order, and how many frames apart the same notice falls, counted from that checkpoint (a setup
+	waits on the game, so its length may differ; a line's frame is the last stamped one)."""
+	def notices(text):
+		out, frame, start = [], 0, None
+		for line in text.split("\n"):
+			m = re.match(r"\[(\d+)\] ", line)
+			if m:
+				frame, line = int(m.group(1)), line[m.end():]
+			if start is None and "@@mark:" in line:
+				start = frame
+			if start is not None and line.startswith("notice: "):
+				out.append((frame - start, line[8:68]))
+		return out
+	a, b = notices(headless), notices(drawn)
+	first = next((f"at frame {x[0]} the headless run has `{x[1]}`, the window run `{y[1]}` (frame {y[0]})" for x, y in zip(a, b) if x[1] != y[1]), None)
+	if first is None and len(a) != len(b):
+		extra = (a[len(b):] or b[len(a):])[0]
+		first = f"the {'headless' if len(a) > len(b) else 'window'} run goes on with `{extra[1]}` at frame {extra[0]}"
+	drift = max((abs(x[0] - y[0]) for x, y in zip(a, b) if x[1] == y[1]), default=0)
+	return {"same": first is None, "first": first, "drift": drift, "notices": len(a)}
 
 
 def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, classic: bool = False):
@@ -499,6 +528,8 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 	result = {"side": "remake", "scenario": sc.name, "fps": 1000 / FRAME_MS, "frames": total, "events": events, "marks": marks,
 		"marks_order": order, "markers": markers, "reached_end": "end" in markers,
 		"crash": (crash.group(1) or crash.group(2)).split("\n")[0] if crash else None}
+	if any(m.get("shot") for m in marks.values()) and (out / "window.log").exists():
+		result["window_sync"] = window_sync((out / "remake.log").read_text(errors="replace"), (out / "window.log").read_text(errors="replace"))
 	(out / "remake.json").write_text(json.dumps(result))
 	print(f"{sc.name}: {total} frames, {len(events)} events, {len(marks)} marks, end reached: {'end' in markers} -> {out / 'remake.json'}")
 	return result

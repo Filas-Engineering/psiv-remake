@@ -7,7 +7,7 @@ seed: 7
 # side, so what they show (damage, rewards, sounds, music, the time taken, where the walk ends) is not compared, only
 # the rate of battles per step (encounter.rate). The capture stands one step from a roll (the counter at $ECE4 is 1),
 # the remake has just arrived
-ignore: notices mark.stats mark.items mark.money mark.party mark.leader battle.damage battle.reward sfx order.music timing
+ignore: notices mark.stats mark.items mark.money mark.party mark.leader battle.damage battle.reward sfx order.music timing camera shot
 setup:
 	wait 30
 	press Enter

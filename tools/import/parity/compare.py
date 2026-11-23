@@ -181,6 +181,7 @@ class Compare:
 		self.shifts = {}
 		self.ignore = scenario.load(name).ignore
 		self._cycles, self.cycled_px = None, {}
+		self.skipped = {}       # check id -> why it could not be compared in this run
 
 	def ident(self, check, key) -> str:
 		return f"{self.name}/{check}/{slug(key)}"
@@ -215,7 +216,15 @@ class Compare:
 			if a.get("area") != b.get("area") and not (a["mode"] == "title" and b["mode"] == "title"):       # at the title the sample still names the last area
 				self.add("mark.area", where, "Different area", a.get("area"), b.get("area"))
 			la, lb = a.get("leader"), b.get("leader")
-			if la and lb and a.get("area") == b.get("area") and la["cell"] != lb["cell"]:
+			# A wandering person on the cell a walk aimed at stops the remake's leader a cell short: where the people are
+			# is random on both sides, so the place and the view of this checkpoint say nothing in this run.
+			blocked = bool(la and lb and a.get("area") == b.get("area") and la["cell"] != lb["cell"]
+				and abs(la["cell"][0] - lb["cell"][0]) + abs(la["cell"][1] - lb["cell"][1]) == 1
+				and any(n.startswith("obj.") and [round(x), round(y)] == la["cell"] for n, (x, y) in b.get("actors", {}).items()))
+			if blocked:
+				for k in ("mark.leader", "mark.followers", "mark.npcs", "shot"):
+					self.skipped[self.ident(k, name)] = f"a wandering person stood on the walk's target cell {la['cell']}"
+			elif la and lb and a.get("area") == b.get("area") and la["cell"] != lb["cell"]:
 				self.add("mark.leader", where, "The leader stands on another cell", la["cell"], lb["cell"])
 			if a["mode"] == "field" and a["party"] != b["party"]:
 				self.add("mark.party", where, "Different party or party order", a["party"], b["party"])
@@ -239,7 +248,7 @@ class Compare:
 			def notice(y):
 				piece = norm(y.rstrip(".… "))
 				return bool(NOTICE.search(y)) or (len(piece) >= 4 and piece in said)
-			self.notices += [y for y in only_b if notice(y)]
+			self.notices += [y for y in only_b if notice(y)] if not blocked else []       # (the prompt to talk to who is in the way)
 			only_b = [y for y in only_b if not notice(y)]
 			if only_a or only_b:
 				self.add("mark.text", where, "Different text on screen", only_a or "(all of the original's is there)", only_b or "(nothing more)")
@@ -263,9 +272,12 @@ class Compare:
 				if len(parts) >= 2 and min(r[0] for r in parts) == w[0] and min(r[1] for r in parts) == w[1] \
 						and max(r[0] + r[2] for r in parts) == w[0] + w[2] and max(r[1] + r[3] for r in parts) == w[1] + w[3]:
 					wb = [x for x in wb if x != w] + parts
+			prompts = [r for r, n in named.items() if n.startswith("field/prompt")]
 			furniture = [w for w in wb if w not in wa and (named.get(w, "").startswith(("field/toasts", "field/banner", "field/prompt")) or (w[1] == 168 and w[3] == 40 and w not in named)
-				or (w[1] == 56 and w[3] == 24))]
-			self.notices += [f"{named.get(w, 'notice box')} {list(w)}" for w in furniture]
+				or (w[1] == 56 and w[3] == 24)
+				# the prompt over a notice that is fading out: no longer named, its box still in the pixels
+				or any(w[:3] == r[:3] and w[3] == r[3] + 40 for r in prompts))]
+			self.notices += [f"{named.get(w, 'notice box')} {list(w)}" for w in furniture] if not blocked else []
 			wb = [w for w in wb if w not in furniture]
 			if a["mode"] != "title" and sorted(wa) != sorted(wb):
 				self.add("mark.windows", where, "Different windows open", [list(w) for w in sorted(set(wa) - set(wb))] or "(none that the remake lacks)",
@@ -291,10 +303,10 @@ class Compare:
 					self.add("mark.money", where, "Different money", a["money"], b["money"])
 				if len(a["items"]) != sum(int(i.rsplit(" x", 1)[1]) for i in b.get("items", [])):
 					self.add("mark.items", where, "Different number of items carried", a["items"], b.get("items"))
-			if la and lb and a.get("area") == b.get("area"):
+			if la and lb and a.get("area") == b.get("area") and not blocked:
 				self.followers(where, a, b)
 				self.npcs(where, a, b)
-			if b.get("shot") and a.get("shot"):
+			if b.get("shot") and a.get("shot") and not blocked:
 				self.shot(where, self.out / a["shot"], self.out / b["shot"], a, b)
 
 	def said(self) -> str:
@@ -328,14 +340,18 @@ class Compare:
 		nb = {n: (round(p[0]), round(p[1])) for n, p in b.get("actors", {}).items() if n not in b["party"] and near((p[0], p[1]), b["leader"]["cell"])}
 		# Wanderers (object $803C) are away from their home cells by now, which the entry on people walking about covers:
 		# here each one only has to have somebody within its range. Everything else has to stand within a cell.
-		left, missing = dict(nb), []
-		for n in sorted(seen, key=lambda n: n["kind"] == "803C"):
+		# A person at the edge of the view on one side is past it on the other after a random step, so each one seen is
+		# looked for among everyone the other side places, and only those in view have to be found.
+		everyone = {n: (round(p[0]), round(p[1])) for n, p in b.get("actors", {}).items() if n not in b["party"]}
+		left, missing = dict(everyone), []
+		for n in sorted((n for n in a.get("npcs", []) if n["kind"] in PEOPLE), key=lambda n: n["kind"] == "803C"):
 			reach = 5 if n["kind"] == "803C" else 1
-			hit = next((k for k, p in left.items() if abs(p[0] - n["cell"][0]) <= reach and abs(p[1] - n["cell"][1]) <= reach), None)
-			if hit:
-				del left[hit]
-			else:
+			within = [k for k, p in left.items() if abs(p[0] - n["cell"][0]) <= reach and abs(p[1] - n["cell"][1]) <= reach]
+			if within:
+				del left[min(within, key=lambda k: abs(left[k][0] - n["cell"][0]) + abs(left[k][1] - n["cell"][1]))]
+			elif n in seen:
 				missing.append(list(n["cell"]))
+		left = {k: p for k, p in left.items() if k in nb}
 		if missing or left:
 			self.add("mark.npcs", where, "Different people or objects standing in the area", f"{len(seen)} objects; not in the remake at: {missing}",
 				f"{len(nb)} drawn; not in the original at: {left}")
@@ -452,6 +468,8 @@ class Compare:
 				continue          # a scroll's fragments
 			if not xa and all(len(y) < 16 for y in xb):
 				continue          # a short line the original shows for less than the glyph match needs to call it a page
+			if not xa and all(norm(y) in self.orig_lines() for y in xb):
+				continue          # the original shows them in another window than the dialogue box (the guild's, under its header)
 			near = ta[i1 - 1] if i1 else (ta[i2] if i2 < len(ta) else "start")
 			cause = None
 			if xa and not xb:
@@ -461,6 +479,11 @@ class Compare:
 					else "The line is not in the text table as the original draws it (convert_text.py), or the glyph match misread it.")
 			self.add("text", f"after '{near[:40]}'", "The original shows lines the remake does not" if xa and not xb else
 				"The remake shows lines the original does not" if xb and not xa else "The lines shown differ", xa or "(nothing)", xb or "(nothing)", cause=cause, key=(xa or xb)[0][:40])
+
+	def orig_lines(self) -> set:
+		if not hasattr(self, "_orig_lines"):
+			self._orig_lines = {norm(line) for e in self.o.of("text") for line in e["v"]}
+		return self._orig_lines
 
 	def string_keys(self, line: str) -> list[str]:
 		if not hasattr(self, "strings"):
@@ -703,12 +726,13 @@ class Compare:
 			who = names[h["v"]["actor"] - 1] if 1 <= h["v"]["actor"] <= len(names) else "enemy"
 			by_a.setdefault(who, []).extend(-v for v in h["v"]["change"].values() if v < 0)
 		mine = {p for e in self.r.of("party") for p in e["v"]}
-		for line in lines:
+		for line, after in zip(lines, lines[1:] + [""]):
 			m = re.match(r"(.+?) uses (\S+)", line)
 			if m:
 				attacker = m.group(1).lower() if m.group(1).lower() in mine else "enemy"
 			m = re.match(r"(.+?) takes (\d+) damage", line)
-			if m and attacker:
+			# the blow that fells its target is logged as the HP that was left, not as what the hit would do
+			if m and attacker and not after.endswith("falls."):
 				by_b.setdefault(attacker, []).append(int(m.group(2)))
 
 		def rng(v):
@@ -789,6 +813,13 @@ class Compare:
 			crash = self.r.d.get("crash")
 			self.add("run", "", "The sample stopped with an exception" if crash else "The remake's script did not reach its end", "ended",
 				crash or "stuck: see runs/%s/remake.log" % self.name, key="end")
+		sync = self.r.d.get("window_sync")
+		if sync and (not sync["same"] or sync["drift"] > 4):
+			self.add("run", "", "In a window the same presses play another way than headless", "one script, two runs of the sample",
+				sync["first"] or f"the same notices up to {sync['drift']} frames apart", severity="major", owner="sample/engine", key="window",
+				cause="The screenshots are of the window run, the other checks of the headless run of the same script: the sample has to play both alike. "
+				"Seen so far: the opening's `place chaz 35 0 27` right after the warp into Chaz's house is not shown in a window (the leader is drawn at the "
+				"warp's spawn 34,29 and walks from there), so the scene's first walk ends 8 frames sooner and later presses land on other pages.")
 		self.marks()
 		self.sequences()
 		self.transcript()
@@ -837,6 +868,8 @@ class Compare:
 			ids += [self.ident(k, "all") for k in ("text", "page.box", "page.lines", "page.area", "timing.text")]
 		if any(m.get("shot") for m in r["marks"].values()):
 			ids += [self.ident("camera", "view"), self.ident("shot", "pages")]
+		if r.get("window_sync"):
+			ids += [self.ident("run", "window")]
 		if self.o.of("battle"):
 			ids += [self.ident("battle.missing", "all")]
 			ids += [self.ident("battle.damage", "battle"), self.ident("battle.reward", "all")] if getattr(self, "same_enemies", False) else []
@@ -847,6 +880,8 @@ class Compare:
 			f = by_id.get(i)
 			if f:
 				out[i] = {"status": "fail", "check": f["check"], "severity": f["severity"], "owner": f["owner"], "title": f["title"]}
+			elif i in self.skipped:
+				out[i] = {"status": "skip", "check": i.split("/")[1], "title": self.skipped[i]}
 			elif i not in self.failed and i.split("/")[1] not in self.ignore:
 				out[i] = {"status": "pass", "check": i.split("/")[1]}
 		return out

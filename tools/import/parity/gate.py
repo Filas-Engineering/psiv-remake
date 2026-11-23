@@ -102,9 +102,12 @@ def main():
 			raise SystemExit(f"not accepted: {'label ' + kept['label'] if kept['label'] != label else 'did not play to the end: ' + ', '.join(bad)}")
 		path = Path(args.baseline) if args.baseline else out / "baseline.json"
 		store = json.loads(path.read_text()) if path.exists() else {"labels": {}}
+		before = store["labels"].get(line, {"passing": [], "failing": {}})
+		skip = {i for i, c in kept["checks"].items() if c["status"] == "skip"}
 		store["labels"][line] = {"accepted": kept["generated"], "build": kept["build"],
-			"passing": sorted(i for i, c in kept["checks"].items() if c["status"] == "pass"),
-			"failing": {i: {k: c[k] for k in ("check", "owner", "severity", "title")} for i, c in kept["checks"].items() if c["status"] == "fail"}}
+			"passing": sorted({i for i, c in kept["checks"].items() if c["status"] == "pass"} | (skip & set(before["passing"]))),
+			"failing": {i: {k: c[k] for k in ("check", "owner", "severity", "title")} for i, c in kept["checks"].items() if c["status"] == "fail"}
+				| {i: c for i, c in before["failing"].items() if i in skip}}
 		path.write_text(json.dumps(store, indent="\t"))
 		print(f"gate: baseline of {line} written from {args.accept_results}: {len(store['labels'][line]['passing'])} pass, {len(store['labels'][line]['failing'])} fail")
 		return
@@ -143,11 +146,13 @@ def main():
 	old = store["labels"].get(line)
 	passing = sorted(i for i, c in checks.items() if c["status"] == "pass")
 	failing = {i: {k: c[k] for k in ("check", "owner", "severity", "title")} for i, c in checks.items() if c["status"] == "fail"}
+	# a check that could not be compared in this run ("skip") is neither: it keeps the baseline's word
+	skipped = {i: c["title"] for i, c in checks.items() if c["status"] == "skip"}
 	played_names = {n for n, s in scenarios.items() if s["status"] == "played"}
 	lost = fixed = new = []
 	if old:
 		scope = lambda i: not partial or i.split("/")[0] in names
-		lost = sorted(i for i in old["passing"] if scope(i) and i not in passing)
+		lost = sorted(i for i in old["passing"] if scope(i) and i not in passing and i not in skipped)
 		fixed = sorted(i for i in old["failing"] if i in passing)
 		new = sorted(i for i in failing if i not in old["failing"] and i not in old["passing"])
 	errors = sorted(n for n, s in scenarios.items() if s["status"] == "error")
@@ -157,7 +162,9 @@ def main():
 	if args.accept and not accepted:
 		print(f"gate: not accepted as a baseline: {'a partial run' if partial else 'did not play to the end: ' + ', '.join(broken)}", file=sys.stderr)
 	if accepted:
-		store["labels"][line] = {"accepted": results["generated"], "build": info, "passing": passing, "failing": failing}
+		kept_pass = set(skipped) & set(old["passing"]) if old else set()
+		store["labels"][line] = {"accepted": results["generated"], "build": info, "passing": sorted(set(passing) | kept_pass),
+			"failing": failing | ({i: c for i, c in old["failing"].items() if i in skipped} if old else {})}
 		path.write_text(json.dumps(store, indent="\t"))
 
 	groups = {}
@@ -179,6 +186,8 @@ def main():
 					else "" if i in checks else ": the check was not made") for i in ids[:60]] + ([f"* and {len(ids) - 60} more"] if len(ids) > 60 else []) + [""]
 	else:
 		L += [f"No baseline for `{line}` in `{path}`: nothing compared. `--accept` writes this run as the baseline.", ""]
+	if skipped:
+		L += ["## Not comparable in this run (the baseline's word is kept)", ""] + [f"* `{i}`: {why}" for i, why in sorted(skipped.items())] + [""]
 	L += ["## Scenarios", "", "| Scenario | Pass | Fail | Reached its end |", "| --- | --- | --- | --- |"]
 	L += [f"| `{n}` | {s.get('pass', '-')} | {s.get('fail', '-')} | {'yes' if s.get('reached_end') else '**no**' if s['status'] == 'played' else '**not played**'} |" for n, s in scenarios.items()]
 	crashes = sorted({s["crash"] for s in scenarios.values() if s.get("crash")})
