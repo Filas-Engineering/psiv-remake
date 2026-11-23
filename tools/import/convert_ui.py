@@ -189,7 +189,9 @@ class Builder:
 				"accent": ink,
 				"bad": ladder(field[12]["hex"]),
 				"good": ladder(field[7]["hex"]),
-				# The guild board's jobs not listed yet (the window palette's colour 11).
+				# The guild board (loc_71A96) inks a paid job with $A000 and a job not listed yet with $E000: colour 15 of
+				# the guild map's ($57) lines 1 and 3. Line 3's is the window palette's colour 11.
+				"done": "#ff3474",
 				"pending": ladder(field[11]["hex"]),
 				"tp": ladder(field[9]["hex"]),
 				"track": fill,
@@ -227,6 +229,8 @@ class Builder:
 			"cursors": {
 				"pointer": {"type": "image", "image": "ui/cursor.png", "size": 8 * k},
 				"red": {"type": "image", "image": "ui/cursor.png", "size": 8 * k, "blink_ms": blink_ms},
+				# A list's red box stays drawn, steady, while a window it opened takes the cursor.
+				"red_still": {"type": "image", "image": "ui/cursor.png", "size": 8 * k},
 				"slot": {"type": "image", "image": "ui/slot.png", "size": 8 * k},
 				"slot_battle": {"type": "image", "image": "ui/slot_battle.png", "size": 8 * k},
 				"slot_vehicle": {"type": "image", "image": "ui/slot_vehicle.png", "size": 8 * k},
@@ -316,7 +320,7 @@ class Builder:
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
 		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible="has_choice && choice_header == ''")
 		# A choice with a header (the Hunters' Guild's board) opens in Event.$B's place, 160 wide from cell (16, 2), its
-		# options two cells apart with their slot boxes, a job not listed yet in yellow (`option_states` pending); the
+		# options two cells apart with their slot boxes, a paid job in red and one not listed yet in yellow (`option_states`); the
 		# board stays up, the answered row marked, under the job's description and its YES / NO (the kept choice).
 		guild = next(e for e in self.spec["window_groups"]["Event"]["entries"] if e["id"] == "Event.$B")
 		gx, gy, gw = (guild["rect"]["px"][k] for k in ("x", "y", "w"))
@@ -348,7 +352,7 @@ class Builder:
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
 		# A dialogue opens with the selection sound (the captures, INTEGRATION.md 98).
 		params["dialogue_open_sound"] = "sfx_selection"
-		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "option_states": {"pending": "pending"},
+		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "option_states": {"done": "done", "pending": "pending"},
 			"windows": [picture, placename, board, box, portrait, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
@@ -582,9 +586,12 @@ class Builder:
 			{"page": "status", "label": "ui.menu.tab.state", "children": [{"page": "status"}, {"page": "order"}]}, {"page": "party_talk", "immediate": True}, {"page": "macros"}]
 		# The system menu (and a page the Extras menu opens) comes up alone, without the field menu's windows.
 		whole = "len(tabs) > 1"
+		tabs = self.options("tabs", "tab", 8, 8)
+		tabs["template"][1]["visible"] = "i == tab && !page_open"
+		tabs["template"].insert(2, self.red(0, 0, cursor="red_still", visible="i == tab && page_open"))
 		return {"version": 1, "params": {"navigation": "list"}, "entries": entries, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
-			self.window("box", x, y, w, 16 * len(entries) + 8, visible=whole, elements=[self.options("tabs", "tab", 8, 8)]),
+			self.window("box", x, y, w, 16 * len(entries) + 8, visible=whole, elements=[tabs]),
 			self.window("money", mx, my, mw, mh, visible=whole, elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.party_panel(), "visible": whole},
 			{"name": "page", "elements": [{"type": "slot", "slot": "page", "x": 0, "y": 0, "w": self.n(320), "h": self.n(224)}]},
@@ -848,22 +855,19 @@ class Builder:
 
 	def menu_system(self) -> dict:
 		"""System.$0's SAVE, MESSAGE and BTL SPD as the save, text speed and battle speed rows in the cartridge's words,
-		then the sample's quit (to the title, which the original has no row for), SYS on the bottom frame row. The value
-		stands on the row (the original sets a speed in System.$2's selector), so the window is six cells wider. The
-		slots draw through save_slots."""
+		96 wide, SYS on the bottom frame row; no quit (the original has none). A speed's value is not on its row: the
+		original picks it in a selector (System.$2) under its question in the message window, which shows here with
+		the speed row highlighted (the row's `description`: convert_text.py gives the speed settings' help those
+		questions). The slots draw through save_slots."""
 		x, y, w, _ = self.rect("system.menu", "System.$0")
-		w += 48
 		words = {"save": "ui.menu.tab.save", "text_speed": "ui.system.row.text_speed", "battle_speed": "ui.system.row.battle_speed"}
 		label = [{"type": "text", "visible": f"id == '{row}'", "key": key, "x": self.n(16), "size": self.size} for row, key in words.items()]
-		known = " && ".join(f"id != '{row}'" for row in words)
-		return {"version": 1, "params": {"system_action": 1}, "rows": ["save", "text_speed", "battle_speed", "quit"], "windows": [
+		return {"version": 1, "params": {"system_action": 1}, "rows": list(words), "windows": [
 			self.window("page", x, y, w, "{16} * len(rows) + {16}", elements=[
 				{"type": "list", "items": "rows", "state": "list", "x": self.n(8), "y": self.n(8), "w": self.n(w - 8), "h": "len(rows) * " + str(self.n(16)),
-					"row_height": self.n(16), "row": [
-					self.slot(0, 0), self.red(0, 0, visible="selected"), *label,
-					self.text("label", 16, 0, visible=known, max_width=w - 32, ellipsis=False),
-					self.text("value", 88, 0, max_width=w - 104, ellipsis=False)]},
+					"row_height": self.n(16), "row": [self.slot(0, 0), self.red(0, 0, visible="selected"), *label]},
 				*self.caption("ui.menu.caption.system", 16, "len(rows)")]),
+			self.message_window("question", "description", "description != ''"),
 		]}
 
 	def extras(self) -> dict:

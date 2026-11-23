@@ -729,6 +729,9 @@ UI_WORDS = {
 	# CONTINUE's slot block (loc_43B18): an empty one, and the hero's level's label (Chaz's, whoever leads).
 	"ui.saves.no_data": ("loc_2A9F0E", 0, "{}"),
 	"ui.saves.hero_level": ("loc_2A9F04", 0, "{}"),
+	# A chest's find (the item's name first; the original holds one a slot) and a chest opened again.
+	"game.chest_empty": ("loc_2AA70A", 0, "{}"),
+	"game.found": ("loc_2AA73A", 0, "{{1}} {}"),
 	# The system menu's save: its question and its outcome (the slot's number first).
 	"ui.system.save_question": ("loc_2AA4C8", 0, "{}"),
 	"ui.system.saved": ("loc_2AA50C", 0, "{{0}}{}"),
@@ -748,6 +751,9 @@ UI_WORDS = {
 	"ui.system.row.text_speed": ("SystemTileData", 1, "{}"),
 	"ui.system.row.battle_speed": ("SystemTileData", 2, "{}"),
 	"ui.menu.caption.system": ("SYSTileData", 0, "{}"),
+	# The questions over the system menu's speed selectors (Win_MessageSpeed, Win_BattleSpeed), as the speed rows' help.
+	"ui.options.battle_speed_help": ("loc_2AA574", 0, "{}"),
+	"ui.options.text_speed_help": ("loc_2AA55E", 0, "{}"),
 	"ui.common.money": ("WinTiles_Meseta", 0, "{{0}} {}"),
 	"ui.status.exp": ("loc_2AA422", 0, "{} {{0}}"),
 	"ui.stat.strength": ("loc_2AA3E6", 0, "{}"),
