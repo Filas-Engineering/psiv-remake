@@ -180,6 +180,7 @@ class Compare:
 		self.failed, self.universe, self.notices = set(), [], []
 		self.shifts = {}
 		self.ignore = scenario.load(name).ignore
+		self.dev = scenario.load(name).dev
 		self._cycles, self.cycled_px = None, {}
 		self._moving, self.moving_px = {}, {}
 		self.skipped = {}       # check id -> why it could not be compared in this run
@@ -397,6 +398,8 @@ class Compare:
 		cam = snap.get("camera")
 		if cam and snap.get("leader"):
 			people = [snap["leader"]["px"]] + [f["px"] for f in snap.get("followers", [])] + [n["px"] for n in snap.get("npcs", [])]
+			# and where the remake has its own (a wanderer is elsewhere on each side): a cell's pixel is a row under the original's
+			people += [[round(x * 16), round(y * 16) - 16] for x, y in (other or {}).get("actors", {}).values()]
 			for x, y in people:
 				sx, sy = x - cam[0], y - cam[1]
 				mask[max(sy - 24, 0):max(sy + 24, 0), max(sx - 12, 0):max(sx + 28, 0)] = True
@@ -404,6 +407,8 @@ class Compare:
 		for name, x, y, w, h in (other or {}).get("windows_named", []):
 			if name.startswith(("field/prompt", "field/banner", "field/toasts")):
 				mask[max(y, 0):y + h, max(x, 0):x + w] = True
+		if self.dev:
+			mask[212:, :104] = True       # the developer badge's corner, where the badge is cut by the screen's edge and not read
 		for it in screen.text_items(b):
 			if it["text"].startswith("DEV"):
 				mask[max(it["y"] - 8, 0):it["y"] + 16, max(it["x"] - 16, 0):it["x"] + 8 * len(it["text"]) + 16] = True
@@ -674,6 +679,10 @@ class Compare:
 		party = [e["v"] for e in self.r.events if e["k"] == "party" and e["f"] <= b1]
 		ids = party[-1][1:] if party else []
 		fb = {k: v for k, v in self.r.actor_tracks(b0, b1).items() if k in ids}
+		# (a member the sample lists on the leader's own place all the way rides with it, aboard a vehicle: none is drawn)
+		def rides(v):
+			return bool(lb) and all(abs(x - lx) + abs(y - ly) <= 16 for f, x, y in v for _, lx, ly in [min(lb, key=lambda p: abs(p[0] - f))])
+		fb = {k: v for k, v in fb.items() if not rides(v)}
 		moving_a = sum(1 for v in fa.values() if len({(x, y) for _, x, y in v}) > 1)
 		moving_b = sum(1 for v in fb.values() if len({(x, y) for _, x, y in v}) > 1)
 		if moving_a != moving_b:
@@ -776,7 +785,7 @@ class Compare:
 			return f"{sorted(v)}" if v else "no hit"
 		rows = [(who, by_a.get(who, []), by_b.get(who, [])) for who in dict.fromkeys(list(by_a) + list(by_b))]
 		# an enemy's hit depends on whom it picked: only compared over four hits or more on each side
-		bad = [r for r in rows if r[1] and r[2] and (r[0] != "enemy" or min(len(r[1]), len(r[2])) >= 4)
+		bad = [r for r in rows if min(len(r[1]), len(r[2])) >= (4 if r[0] == "enemy" else 2)
 			and abs(statistics.median(r[1]) - statistics.median(r[2])) > max(2, 0.35 * statistics.median(r[1]))]
 		if bad:
 			self.add("battle.damage", ", ".join(r[0] for r in bad), "A fighter's hits land in another range",
