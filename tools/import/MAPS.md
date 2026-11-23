@@ -68,7 +68,7 @@ game/build/game_cli --check SP/full
 | Map type | `kind`: Motavia, Dezolis and Rykros `field`; random battles or an Escapipe exit in the header (`Dungeon_Teleport_Index`) `dungeon`; else `town` |
 | World map a map is reached from | `region` (`motavia` or `dezolis`) |
 | Door of a world map into a town | the town's `arrival` |
-| Treasure chests | `chests`: item (by `--core` name, else the snake_case `ItemID` name; ids $7D and up are items, below equipment), or money `item_id × 100`; flag `chest.<hex>` |
+| Treasure chests | `chests`: item (by `--core` name, else the snake_case `ItemID` name; ids $7D and up are items, below equipment), or money `item_id × 100`; flag `chest.<hex>`; `kind` `box` for a white chest (one in plants, the record's first byte), else `chest`, the word the chest window says (0.22) |
 | Shop table at `$68394` (map, keeper position, type, index) | the counter in front of the keeper becomes floor and holds the `shops` entry (type 1 and 2, stock from `ShopInventories`) or the `rests` entry (type 0, `cost` = the price per party member at `$68112`) |
 | Interaction areas of type 5 (market stalls) | `shops` on the counter the party faces |
 | `Battle_EnemyFormationIndexes`, `Battle_FormationIndexes`, the Motavia and Dezolis group grids | `zones`: one zone over the map, or on the world maps one zone per rectangle of equal 64 px squares; `table` weights are the number of the group's 32 slots each formation fills; encounter ids `formation_<nnn>` (bank × 128 + slot), the battle converter's names |

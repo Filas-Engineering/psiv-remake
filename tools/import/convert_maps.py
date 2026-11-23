@@ -1593,7 +1593,8 @@ def main() -> int:
 				report["approximated"].append(f"{cid}: chest flag {c['chest_flag']:#04x} is shared with {flag_owner[flag]}; this one uses {flag}.{a.id}")
 				flag = f"{flag}.{a.id}"
 			flag_owner[flag] = cid
-			chest = {"id": cid, "at": list(at), "flag": flag}
+			# The chest window names a white chest (one found in plants, the record's first byte) a box (loc_66B80).
+			chest = {"id": cid, "at": list(at), "flag": flag, "kind": "box" if c.get("white") else "chest"}
 			if c["item_type"]:
 				chest["money"] = c["item_id"] * 100
 			else:

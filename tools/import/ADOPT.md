@@ -73,6 +73,8 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | `GAME_RULES` | `interact` `faced`, `interact_across` false, `arrive_notice` `walked`, `step_timing` `exact`, `party_talk_ambient` false, `random_encounters_everywhere` true, `leave_equipment` `keep` | `game.json` |
 | `GAME_RULES` `followers_on_exits` | true | the member behind the leader stands on the door's own cell after a building's door (R189) |
 | `start_towns`, actor flags | from `game_areas.json` `start_towns`, `game_events.json` `actor_flags` | `game.json` `start_towns` (R190), flags on those `game.json` actors (R194) |
+| `OPTION_LEVELS` | text speed 60, 30, 20, 15, 12 characters a second; battle speed 300, 150, 100, 75, 60 percent; default `3` | `game.json` `presentation.options` (0.22) |
+| `CHEST_OPENED_NOTICE` | `True` | `presentation.chest_opened_notice`, on once `game.chest_opened.<kind>` texts exist for every chest kind |
 | `FIELD_SOUNDS` | `chest` `sfx_chest_opened`, `travel` `sfx_telepipe`, `travel_things` Ryuka and Hinas `sfx_teleport`, vehicles' `move` (`sfx_hydrofoil`, `sfx_land_rover`) | `game.json` `presentation.sounds` (0.20), the ids added to `presentation.audio` |
 | `PRESENTATION_RULES` `map_load_hold_ms`, `map_load_hold_on_load` | 750, true | `game.json` `presentation`: RefreshMap's black while a map loads (0.20) |
 | `PRESENTATION_RULES` | `flash_default` `original` | `game.json` `presentation` (`flashing.json` is gone) |

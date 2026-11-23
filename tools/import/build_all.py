@@ -99,6 +99,16 @@ MUSIC_FADE_MS = ("fade_ms", 0)
 # map loads, before the handler's own waits, the fade and the music (the capture's academy arrival: music at frame 77,
 # the remake's 32), on a save's load too.
 PRESENTATION_RULES = {"flash_default": "original", "map_load_hold_ms": 750, "map_load_hold_on_load": True}
+# The original's MESSAGE and BTL SPD settings: five cursor positions each, the third at a new game (loc_44414). A
+# character waits Message_Speed frames plus one (RunText), and a battle message (speed + 1) * 12 frames ($FFFFEE66),
+# as a percentage of the default's 36. The labels are text keys (`ui.text_speed.<id>`, `ui.battle_speed.<id>`).
+OPTION_LEVELS = {
+	"text_speed": {"levels": [{"id": str(n + 1), "value": round(60 / (n + 1))} for n in range(5)], "default": "3"},
+	"battle_speed": {"levels": [{"id": str(n + 1), "value": round(100 * 36 / (12 * (n + 1)))} for n in range(5)], "default": "3"},
+}
+# The chest window's line as a notice before the find (`game.chest_opened.<kind>`); on once the text import writes
+# a text for every chest kind the maps import uses.
+CHEST_OPENED_NOTICE = True
 # Sounds outside events: the chest's (loc_66B34), the travel items' on their message (Win_ItemTeleportMsg) and the
 # techniques' (Win_TechTeleportMsg), and the engine sound each step aboard (loc_579FA: the Hydrofoil's own, the Land
 # Rover's for the other vehicles); boarding and leaving play none.
@@ -255,6 +265,19 @@ def finish(full, events_out):
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)
 	config["presentation"]["sounds"] = FIELD_SOUNDS
+	config["presentation"]["options"] = OPTION_LEVELS
+	table = load(full / "text" / "en.json")
+	texts = table["text"]
+	# The settings windows show the levels as the cursor's five positions: their numbers, unless the text import words them.
+	for setting, o in OPTION_LEVELS.items():
+		for level in o["levels"]:
+			texts.setdefault(f"ui.{setting}.{level['id']}", level["id"])
+	dump(full / "text" / "en.json", table)
+	kinds = {c.get("kind") for path in (full / "areas").glob("*.json") for c in load(path).get("chests", [])} - {None}
+	opened = [f"game.chest_opened.{k}" for k in sorted(kinds)]
+	config["presentation"]["chest_opened_notice"] = CHEST_OPENED_NOTICE and all(k in texts for k in opened)
+	if CHEST_OPENED_NOTICE and not config["presentation"]["chest_opened_notice"]:
+		print(f"chest opened notice off until the text table has {', '.join(k for k in opened if k not in texts)}")
 	played = {FIELD_SOUNDS["chest"], *FIELD_SOUNDS["travel"].values(), *FIELD_SOUNDS["travel_things"].values()} | {
 		v["move"] for v in FIELD_SOUNDS["vehicles"].values()}
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | played)

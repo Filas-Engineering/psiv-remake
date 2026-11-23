@@ -2490,7 +2490,8 @@ def guild_script(asm, const, names, messages, sc):
 					"\t\tgoto guild_list", "\tend"]
 			out += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}", "\tchoice clear"]
 		# The board stays up under a job's description and its YES / NO (a kept choice) until the party leaves it.
-		return [f"choice{prompt} keep"] + out + ["option @choice.no", "\tchoice clear", f"\tcall {msg(0x13)}", "end"]
+		# Cancel leaves the board with the keeper's farewell (loc_71B92): the back option, which draws no row.
+		return [f"choice{prompt} keep"] + out + ["option back", "\tchoice clear", f"\tcall {msg(0x13)}", "end"]
 
 	# The flags that list jobs come in story order, so the board's rows follow the last one set.
 	stages = list(dict.fromkeys(j["listed"] for j in jobs))
