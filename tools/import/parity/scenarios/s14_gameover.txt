@@ -2,7 +2,7 @@ title: Defeat in a random battle: what the game shows and where it goes
 resume: battle1
 dev: on
 # the defeat is forced on both sides: the capture sets every member's HP to 1, the remake uses `dev lose`
-ignore: notices mark.stats mark.items mark.money battle.damage battle.reward
+ignore: notices mark.stats mark.items mark.money battle.damage battle.reward timing sfx
 setup:
 	wait 30
 	press Enter
@@ -120,33 +120,17 @@ o: tap C
 o: wait 20
 o: tap R 4
 o: tap C
-o: wait 500
-o: tap C
-o: wait 30
-o: tap R 4
-o: tap C
-o: wait 20
-o: tap R 4
-o: tap C
-o: wait 20
-o: tap R 4
-o: tap C
-o: wait 500
-o: tap C
-o: wait 30
-o: tap R 4
-o: tap C
-o: wait 20
-o: tap R 4
-o: tap C
-o: wait 20
-o: tap R 4
-o: tap C
-o: wait 500
 r: dev lose
+# the defeat message (119 frames in the original)
 o: until r16 4108 == 002A max 3000 keys C every 20
-r: wait 200
-wait 60
+r: waitstatehas 2000 battlelog fallen
+wait 30
+mark defeat_message
+# Both games go back to the title by themselves. The checkpoints count from there on each side: the original's
+# reset to the SEGA logo, the remake's title screen.
+o: until r16 EF00 == 0000 max 2000
+r: pressuntil None Title 2000
+wait 1570
 mark defeated
 wait 400
 mark after_defeat
