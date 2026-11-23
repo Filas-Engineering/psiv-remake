@@ -468,9 +468,10 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 			# presses up to the words: as many as were made before the state first had them
 			count, what = first.until[key]
 			at = {markers[f"it:{key}:{j}"]: j for j in range(count) if f"it:{key}:{j}" in markers}
-			want = re.sub(r"[^a-z0-9]+", " ", what.lower()).strip()
+			# (parts joined by `&` all have to be in the state: a window and no page up, `dialoguepage=- reveal=-`)
+			wants = [re.sub(r"[^a-z0-9]+", " ", w.lower()).strip() for w in what.split("&")]
 			enc[key] = next((at[f] for f, body in records(log) if f in at and body.startswith("trace|")
-				and want in re.sub(r"[^a-z0-9]+", " ", re.sub(r"\{[^}]*\}", " ", body).lower())), count)
+				and all(w in re.sub(r"[^a-z0-9]+", " ", re.sub(r"\{[^}]*\}", " ", body).lower()) for w in wants)), count)
 			if enc[key] == count:
 				print(f"  {sc.name}: the remake never showed `{what}` in {count} presses (step {key})", file=sys.stderr)
 			continue

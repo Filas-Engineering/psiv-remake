@@ -11,7 +11,7 @@
                                original reads its screen before each press; the remake's count is found by playing
                                it (one more first pass a step) and looking for the words in its traced state, or
                                for STATE where its state says it another way (a window of the layout, as the
-                               `windows` probe names it)
+                               `windows` probe names it; parts joined by `&` all have to be there)
     confirm N M                C pressed N times on the original, 50 frames apart; Enter M times on the remake, 41
                                frames apart: a conversation with a choice in it, where a run of presses until the
                                field returns would answer the choice
