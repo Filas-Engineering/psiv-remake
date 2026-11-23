@@ -34,9 +34,9 @@ GAME_CLI = REPO / "game" / "build" / "game_cli"
 
 TITLE = "Phantasy Star IV"
 # New game (loc_44414): Chaz and Alys in the slots and 500 meseta; Event_GameStart then plays the opening with
-# both and leaves Chaz alone at the academy. Starting with Chaz alone lets that event add Alys at her own
-# join level, as the roster's join levels say.
-START = {"lineup": ["chaz"], "level": 1, "money": 500, "items": {}}
+# both and leaves Chaz alone at the academy. Each starts at the level of the original's initial stats table, the
+# battle import's join levels (`start.lineup` entries with a level, 0.23).
+START = {"lineup": ["chaz", "alys"], "level": 1, "money": 500, "items": {}}
 # Battle_VictoryMessage: members outside the party share experience until EventFlag_Reunion.
 OUTSIDE_EXPERIENCE_UNTIL = "story.reunion"
 # Cutscene_Ending runs once EventFlag_ProfoundDarkness is set.
@@ -162,6 +162,8 @@ def base_game(battle_game, dest):
 		"durations": [d for d in presentation.get("durations", []) if "subject" not in d],
 	}
 	config["start"] = dict(config["start"], **START)
+	joins = config.get("join_levels", {})
+	config["start"]["lineup"] = [{"id": m, "level": joins[m]} if m in joins else m for m in START["lineup"]]
 	dump(dest / "game.json", config)
 	dump(dest / "journal.json", {"objectives": [], "jobs": [], "encyclopedia": [], "party_talk": []})
 	(dest / "text" / "glossary.txt").write_text(

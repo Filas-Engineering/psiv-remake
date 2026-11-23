@@ -132,7 +132,6 @@ PARTY_SAVE = "party save"
 PARTY_RESTORE = "party restore"
 PARTY_ORDER = "party order {members}"
 PARTY_REMOVE_SILENT = "party remove {member} silent"
-PARTY_ADD_SILENT = "party add {member} silent"
 # Whether the front end draws the dialogue box above a script fade (the sample does from b1a43fb): a scene the
 # original shows over cleared planes is then `fade out 0` held over its lines. False is for a front end that
 # draws the box under the fade: such a scene is a warp to BLANK_AREA when the handler warps before it returns,
@@ -793,11 +792,9 @@ class Translator:
 			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
 			"area": self.start_areas.get(name)}
 		if label == "Event_GameStart":
-			# Title_StartOption stops the title's music and the new game (loc_44414) has Chaz and Alys in the party
-			# before the first line; the start lineup is Chaz alone, so Alys joins here at her join level.
+			# Title_StartOption stops the title's music; the new game (loc_44414) has Chaz and Alys in the party before
+			# the first line, which game.json's start lineup gives (build_all.py).
 			sc.add("cmd", "music stop")
-			sc.add("cmd", PARTY_ADD_SILENT.format(member="alys"))
-			st["added"].add("alys")
 
 		def anon(i, ref):
 			step = 1 if ref[0] == "+" else -1
@@ -851,6 +848,12 @@ class Translator:
 			self.party_scan(sc, *PARTY_SCANS[label])
 		if label == "Event_GameStart" and NEXT_PUSH:
 			self.prologue_picture(sc)
+		if label in LEADER_ON_OBJECT:
+			spec = LEADER_ON_OBJECT[label]
+			k = next((k for k, it in enumerate(sc.items) if it[0] == "cmd" and it[1].startswith("party order ")), None)
+			if k is not None:
+				sc.items.insert(k + 1, ("cmd", f"place leader at obj.{spec['area']}.{spec['object']} facing {spec['facing']}"))
+				self.stats["leaders placed on an object"] += 1
 		if label in ENDINGS:
 			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
 			# screen: the game rolls the credits, then ends.
@@ -1926,6 +1929,10 @@ RYKROS_LANDING = "le_roof_room"
 PICK_TABLE = "loc_72182"
 PICK_TREE = 39
 
+# Handlers that make a joining member the leader on the map object's cell (Event_AlysFound: Character_1 takes Alys's
+# position, facing left, Chaz behind on his own), after the object stepped to the leader's row when it stood on
+# another: `place leader at` (0.23) after the lineup's order, and per trigger row a step of the object first.
+LEADER_ON_OBJECT = {"Event_AlysFound": {"area": "piata_academy_f1", "object": 7, "facing": "west", "run": "run.finding_alys"}}
 FIELD_OBJECT_FLIGHTS = [
 	{"routine": "FieldObj_Xanafalgue", "area": "academy_basement", "object": 0, "trigger_row": 18, "to": (25, 19), "speed": 2,
 		"flag": "temp.xanafalgue", "event": "xanafalgue_flees", "manager": "MapDataMan_NearPiataBasement",
@@ -2998,6 +3005,18 @@ def main():
 	# Field objects whose routine moves them and sets a flag (FieldObj_*): their step hooks and events.
 	path = args.out / "events" / "field_objects.ev"
 	text = []
+	for label, spec in LEADER_ON_OBJECT.items():
+		actor = f"obj.{spec['area']}.{spec['object']}"
+		x, row = areas.extras[spec["area"]]["npcs"][spec["object"]]["at"]
+		written = set()
+		for h in run_hooks.get(spec["area"], []):
+			if h.get("event") == spec["run"] and h.get("at") and h["at"][1] != row:
+				event = f"{spec['run']}.row_{h['at'][1]}"
+				h["event"] = event
+				if event not in written:
+					written.add(event)
+					text.append(f"# {label}: the object steps to the row of the leader who walked in on row {h['at'][1]}\n"
+						f"event {event} unskippable\n\tif not {h['block_flag']}\n\t\tmove {actor} to {x} 0 {h['at'][1]}\n\tend\n\tcall {spec['run']}\nend\n")
 	for f in FIELD_OBJECT_FLIGHTS:
 		data = areas.data.get(f["area"])
 		if not data:

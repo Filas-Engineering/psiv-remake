@@ -35,7 +35,7 @@ enemy and vehicle stats). `status_resist` is no longer written: every roll names
 | `GUILD_STATES` | paid `done`, not listed `pending` | the guild board's rows as a kept choice (`choice keep`, option `state`, `choice clear`; 0.21), the layout's `option_states` words |
 | `ACTOR_FLAGS` | `True` | `game_events.json` `actor_flags`: a cleared actor whose talk point a flag hides for good gets those flags in `game.json` (R194) and a `remove ... until reload`; `False` removes it for good |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`, then `camera reset` at the event's end) and `presentation.pictures` (`PRESENTATION_PICTURES`: every `panel_N` the scripts and the text name, with `PROLOGUE_PICTURE`) |
-| `PARTY_ADD_SILENT` | `party add {member} silent` | Alys in the new game's party before its first line |
+| `LEADER_ON_OBJECT` | `Event_AlysFound`: Alys's object, facing west | `place leader at` after the lineup's order, the object stepping to the trigger's row first (0.23) |
 | `PARTY_SIZE_VAR`, `TILE_TERRAIN` | `import.party_size`; codes 0, 1 `floor`, 9 `water`, $A `soft`, $B `barrier`, $C `counter` | the party's size counted for a slot test; the `tile` condition by the collision code (R147: `leader`, `music`, `area` and `tile` tests) |
 | `MAP_CONVEYORS` | the two belt run-events | left to convert_maps.py's conveyors |
 

@@ -1995,9 +1995,7 @@ def main() -> int:
 			guards = [n for n, o in enumerate(a.npcs) if o["object"] == kind]
 			if len(guards) == 2 and a.npcs[guards[0]]["at"][1] == a.npcs[guards[1]]["at"][1]:
 				(x0, y), (x1, _) = sorted(tuple(a.npcs[n]["at"]) for n in guards)
-				held = set(a.markers.values()) | {tuple(e["at"]) for e in a.exits}
-				if any((x, y) in held for x in range(x0 + 1, x1)):
-					y -= 1  # the party lands on the gate's row: the guards block the row inside it
+				# The arrival from the field lands on the gate's row, on a talk point solid only until the flag (0.23).
 				for x in range(x0 + 1, x1):
 					n = guards[0] if x - x0 <= x1 - x else guards[1]
 					a.hooks.append({"id": f"guard_{x}_{y}", "trigger": "interact", "event": f"npc.{a.id}.{n}", "at": [x, y],
