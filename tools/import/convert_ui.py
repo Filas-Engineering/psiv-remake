@@ -319,16 +319,18 @@ class Builder:
 		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
 		# Every question of the original but the Hunters' Guild's board is a YES / NO (`ask`); the board is the one list
-		# (`choice`, more than two options). It opens in Event.$B's place, 160 wide from cell (16, 2), its options two
-		# cells apart with their slot boxes, a paid job in red and one not listed yet in yellow (`option_states`), and
-		# stays up, the answered row marked, under the job's description and its YES / NO (the kept choice).
-		active = "has_choice && len(options) > 2"
-		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible=f"has_choice && !({active})")
+		# (`choice`, more than two options). It opens in Event.$B's place, 160 wide from cell (16, 2), with its prompt's
+		# first page (the cursor comes with the last, `prompt_pages`), its options two cells apart with their slot boxes,
+		# a paid job in red and one not listed yet in yellow (`option_states`), and stays up, the answered row marked,
+		# under the job's description and its YES / NO (the kept choice).
+		listed = "len(option_rows) > 2"
+		active = f"has_choice && {listed}"
+		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible=f"has_choice && !({listed})")
 		guild = next(e for e in self.spec["window_groups"]["Event"]["entries"] if e["id"] == "Event.$B")
 		gx, gy, gw = (guild["rect"]["px"][k] for k in ("x", "y", "w"))
-		rows = f"({active}) ? option_rows : kept_rows"
-		chosen = f"({active}) ? cursor : kept_cursor"
-		board = self.window("board", gx, gy, gw, f"{{16}} * len({rows}) + {{8}}", visible=f"({active}) || kept_visible", elements=[
+		rows = f"({listed}) ? option_rows : kept_rows"
+		chosen = f"({active}) ? cursor : ({listed}) ? -1 : kept_cursor"
+		board = self.window("board", gx, gy, gw, f"{{16}} * len({rows}) + {{8}}", visible=f"({listed}) || kept_visible", elements=[
 			{"type": "repeater", "items": rows, "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
 				self.slot(0, 0), self.red(0, 0, visible=f"i == ({chosen})"),
 				{"type": "text", "value": "text", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]}])
@@ -855,20 +857,36 @@ class Builder:
 		]}
 
 	def menu_system(self) -> dict:
-		"""System.$0's SAVE, MESSAGE and BTL SPD as the save, text speed and battle speed rows in the cartridge's words,
-		96 wide, SYS on the bottom frame row; no quit (the original has none). A speed's value is not on its row: the
-		original picks it in a selector (System.$2) under its question in the message window, which shows here with
-		the speed row highlighted (the row's `description`: convert_text.py gives the speed settings' help those
-		questions). The slots draw through save_slots."""
+		"""System.$0's SAVE, MESSAGE, BTL SPD and BUTTONS (the save, text speed, battle speed and controls rows) in the
+		cartridge's words without their values, 96 wide, SYS on the bottom frame row; no quit (the original has none).
+		Confirm on a speed opens its selector (System.$2, System.$3: `FST 1 2 3 4 5 SLW` over five slot boxes, the red
+		box on the level) under its question in the message window (System.$6); Confirm sets the level and closes the
+		menu, Back only the selector (Win_MessageSpeed). The slots draw through save_slots."""
 		x, y, w, _ = self.rect("system.menu", "System.$0")
-		words = {"save": "ui.menu.tab.save", "text_speed": "ui.system.row.text_speed", "battle_speed": "ui.system.row.battle_speed"}
+		words = {"save": "ui.menu.tab.save", "text_speed": "ui.system.row.text_speed", "battle_speed": "ui.system.row.battle_speed",
+			"controls": "ui.system.row.controls"}
 		label = [{"type": "text", "visible": f"id == '{row}'", "key": key, "x": self.n(16), "size": self.size} for row, key in words.items()]
-		return {"version": 1, "params": {"system_action": 1}, "rows": list(words), "windows": [
+		px, py, pw, ph = self.rect("system.options", "System.$2")
+		# The levels' digits from cell 4, two cells apart, the slot boxes a row under them. A list draws one row under
+		# another: rows a pixel high, each drawn back up to the first and across by its index.
+		level = {"x": f"{self.n(32)} + i * {self.n(16)}", "y": f"-i * {self.n(1)}"}
+		picker = self.window("picker", px, py, pw, ph, visible="picking", elements=[
+			{"type": "text", "key": "ui.system.speed_fast", "x": self.n(8), "y": self.n(8), "size": self.size},
+			{"type": "text", "key": "ui.system.speed_slow", "x": self.n(120), "y": self.n(8), "size": self.size},
+			{"type": "list", "items": "picker_rows", "state": "picker_list", "active": "picking", "x": self.n(8), "y": self.n(8),
+				"w": self.n(pw - 16), "h": self.e(f"len(picker_rows) * {self.n(1)}"), "row_height": self.n(1), "row": [
+				{"type": "text", "value": "text", "size": self.size, **level},
+				{**self.slot(0, 0), **level, "y": f"{self.n(8)} - i * {self.n(1)}"},
+				{**self.red(0, 0, visible="selected"), **level, "y": f"{self.n(8)} - i * {self.n(1)}"}]}])
+		return {"version": 1, "params": {"system_action": 1, "settings": "picker", "picker_confirm": "close", "row_value": "hide"},
+			"rows": list(words), "windows": [
 			self.window("page", x, y, w, "{16} * len(rows) + {16}", elements=[
-				{"type": "list", "items": "rows", "state": "list", "x": self.n(8), "y": self.n(8), "w": self.n(w - 8), "h": "len(rows) * " + str(self.n(16)),
-					"row_height": self.n(16), "row": [self.slot(0, 0), self.red(0, 0, visible="selected"), *label]},
+				{"type": "list", "items": "rows", "state": "list", "active": "!picking", "x": self.n(8), "y": self.n(8), "w": self.n(w - 8),
+					"h": "len(rows) * " + str(self.n(16)), "row_height": self.n(16), "row": [self.slot(0, 0), self.red(0, 0, cursor="red_still", visible="selected && picking"),
+					self.red(0, 0, visible="selected && !picking"), *label]},
 				*self.caption("ui.menu.caption.system", 16, "len(rows)")]),
-			self.message_window("question", "description", "description != ''"),
+			picker,
+			self.message_window("question", "picker_prompt", "picking"),
 		]}
 
 	def extras(self) -> dict:
@@ -1255,13 +1273,17 @@ class Builder:
 		lists = "list_kind == 'technique' || list_kind == 'skill' || list_kind == 'item' || (list_kind == 'command' && len(vehicle) > 0)"
 		ability_list = {"type": "group", "visible": lists, "x": f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
 			"y": self.n(tech_rects[0]["rect"]["y"] * 8), "elements": [{"type": "box", "frame": "battle", "w": width, "h": self.n(ch)}, rows]}
-		mw_ = item["rect"]["px"]["w"]
-		macro_list = {"type": "group", "visible": "list_kind == 'macro'", "x": self.n(ox), "y": self.n(oy), "elements": [
-			{"type": "box", "frame": "battle", "w": self.n(mw_), "h": self.e("{16} * min(4, len(menu_items)) + {16}")},
-			{**self.list_rows("menu_items", "list", 8, 8, mw_ - 16, 64), "type": "repeater", "layout": "column", "dy": self.n(16), "count": "min(4, len(menu_items))",
-				"template": [self.slot(0, 0, True), self.red(0, 0, visible="i == cursor"), self.text("text", 16, 0, max_width=mw_ - 32, ellipsis=False)]}]}
-		for k_ in ("state", "w", "h", "row_height", "row"):
-			macro_list["elements"][1].pop(k_, None)
+		# MACR's letters (Battle_OpenMacroLetters: a 5x17-cell window at cell (4, 4), a slot box and a letter every two
+		# rows from cell (1, 1)), the highlighted macro's lines beside them (Battle_OpenMacroChar: 17x11 cells at (10, 9),
+		# a member's step a line every two rows from cell (1, 1)).
+		macro_list = {"type": "group", "visible": "list_kind == 'macro'", "elements": [
+			{"type": "box", "frame": "battle", "x": self.n(32), "y": self.n(32), "w": self.n(40), "h": self.n(136)},
+			{"type": "repeater", "items": "menu_items", "x": self.n(40), "y": self.n(40), "layout": "column", "dy": self.n(16), "template": [
+				self.slot(0, 0, True), self.red(0, 0, visible="i == cursor"),
+				{"type": "text", "value": "slot_label", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]},
+			{"type": "box", "frame": "battle", "x": self.n(80), "y": self.n(72), "w": self.n(136), "h": self.n(88)},
+			{"type": "repeater", "items": "macro_lines", "x": self.n(88), "y": self.n(80), "layout": "column", "dy": self.n(16), "template": [
+				self.text("text", 0, 0, max_width=120, ellipsis=False)]}]}
 		command = self.window("command", 0, 0, 1, ch, frame="none", visible="menu_shown", elements=[
 			command_icons, ability_list, macro_list, {"type": "slot", "slot": "target_pointer"}])
 		# A one-line message (loc_4928's 18x3 window on row 18) as wide as its words need, 38 letters at most, centered by
@@ -1358,7 +1380,9 @@ class Builder:
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
 		result_sequence = [{"phase": "victory", "ms": 0}, {"phase": "result", "ms": 0}, {"phase": "level_ups", "ms": 0}]
-		return {"version": 1, "params": params, "command_rows": command_rows, "statuses": statuses, "result_sequence": result_sequence, "windows": windows}
+		# The eight macro letters, an empty one in battle line 2's ink ($C000: colour 15, $62E), a set one in the text's.
+		return {"version": 1, "params": params, "command_rows": command_rows, "macro_slots": list("ABCDEFGH"),
+			"option_states": {"empty": "fallen", "set": "text"}, "statuses": statuses, "result_sequence": result_sequence, "windows": windows}
 
 
 def vehicle_battle(front: dict, k: int) -> dict:

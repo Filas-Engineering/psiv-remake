@@ -751,9 +751,10 @@ UI_WORDS = {
 	"ui.system.row.text_speed": ("SystemTileData", 1, "{}"),
 	"ui.system.row.battle_speed": ("SystemTileData", 2, "{}"),
 	"ui.menu.caption.system": ("SYSTileData", 0, "{}"),
-	# The questions over the system menu's speed selectors (Win_MessageSpeed, Win_BattleSpeed), as the speed rows' help.
-	"ui.options.battle_speed_help": ("loc_2AA574", 0, "{}"),
-	"ui.options.text_speed_help": ("loc_2AA55E", 0, "{}"),
+	# The system menu's BUTTONS row, and the questions over its speed selectors (Win_MessageSpeed, Win_BattleSpeed).
+	"ui.system.row.controls": ("SystemTileData", 3, "{}"),
+	"ui.options.battle_speed_prompt": ("loc_2AA574", 0, "{}"),
+	"ui.options.text_speed_prompt": ("loc_2AA55E", 0, "{}"),
 	"ui.common.money": ("WinTiles_Meseta", 0, "{{0}} {}"),
 	"ui.status.exp": ("loc_2AA422", 0, "{} {{0}}"),
 	"ui.stat.strength": ("loc_2AA3E6", 0, "{}"),
@@ -967,6 +968,18 @@ def ui_words(rom, charset):
 		found = strings.get(label, [])
 		if index < len(found) and found[index].strip(" :"):
 			words[key] = template.format(found[index].strip(" :"))
+	# The speed selectors' line (loc_2AA53E, `FST 1 2 3 4 5 SLW`): its two ends, and the five levels' names for both
+	# settings (the ids game.json's presentation.options gives them, UI.md).
+	scale = rom_label_strings(rom, "loc_2AA53E")[0].split()
+	words["ui.system.speed_fast"], words["ui.system.speed_slow"] = scale[0], scale[-1]
+	for level in scale[1:-1]:
+		words[f"ui.text_speed.{level}"] = words[f"ui.battle_speed.{level}"] = level
+	# A chest's opening line (Win_TreasureChest): the container's word (loc_2AA71E Chest, loc_2AA724 Box) before
+	# loc_2AA728's; a chest without a kind is a chest.
+	opened = rom_label_strings(rom, "loc_2AA728")[0]
+	for kind, label in (("chest", "loc_2AA71E"), ("box", "loc_2AA724")):
+		words[f"game.chest_opened.{kind}"] = rom_label_strings(rom, label)[0] + opened
+	words["game.chest_opened"] = words["game.chest_opened.chest"]
 	if "ui.inn.offer" in words:
 		words["ui.inn.cost"] = words["ui.inn.offer"]
 	# DSCD's lines (the item's name, then the code's string after it on the next line): the question, the outcome and
