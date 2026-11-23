@@ -447,6 +447,15 @@ struct GameConfig {
 	InteractReach interactReach = InteractReach::Faced;
 	// Every point is used across a counter, as a hook with `across` is.
 	bool interactAcross = false;
+	// game.json `interact_after_step`: interact during the leader's unfinished step waits until the step ends, then acts
+	// from where the leader stands; a refusal then comes as a notice.
+	bool interactAfterStep = false;
+	// game.json `actors_avoid_party`: a wandering or patrolling actor steps neither onto a follower's cell nor onto the
+	// cell the leader is stepping into.
+	bool actorsAvoidParty = false;
+	// game.json `actor_steps_first`: a wandering or patrolling actor takes its next cell as its step starts and walks it
+	// for the step's time before its pause, instead of taking the cell once that time has passed.
+	bool actorStepsFirst = false;
 	// The leader's speed on foot while running against walking: 200 crosses a cell in half the step time. 0: no running.
 	int runSpeedPercent = 0;
 	VehicleOpening vehicleOpening = VehicleOpening::Roll;

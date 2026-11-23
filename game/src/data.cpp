@@ -831,6 +831,9 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	reader.boolean(json, "restart_after_battle", c.restartAfterBattle, false);
 	reader.boolean(json, "field_steps_aboard", c.fieldStepsAboard, false);
 	reader.boolean(json, "belt_steps", c.beltSteps, false);
+	reader.boolean(json, "interact_after_step", c.interactAfterStep, false);
+	reader.boolean(json, "actors_avoid_party", c.actorsAvoidParty, false);
+	reader.boolean(json, "actor_steps_first", c.actorStepsFirst, false);
 	std::string reach = "faced";
 	reader.text(json, "interact", reach, false);
 	if (const int index = gameEnumIndex("interact", reach); index >= 0) {

@@ -85,6 +85,9 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `restart_after_battle` | false | a battle's end counts the field steps (field poison and paralysis) from 0 and stands the followers on the leader |
 | `field_steps_aboard` | true | whether steps aboard a vehicle count toward field poison and paralysis and heal machine members |
 | `belt_steps` | true | whether a cell a conveyor carries the party counts as a step (grace, battle roll, field status, machine heal) |
+| `interact_after_step` | false | interact during the leader's unfinished step waits until the step ends |
+| `actors_avoid_party` | false | wanderers and patrols keep off the followers' cells and the cell the leader is stepping into |
+| `actor_steps_first` | false | wanderers and patrols take their next cell as the step starts and walk it before pausing |
 | `interact`, `interact_across` | `faced`, false | what interact reaches |
 | `run_speed_percent` | none (no running) | running speed |
 | `vehicle_opening` | `roll` | how battles aboard open |

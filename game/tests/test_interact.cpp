@@ -61,6 +61,26 @@ TEST(withTheInteractionRulesOffOnlyTheFacedCellAnswers) {
 	CHECK(!s.interactTarget());
 }
 
+// game.json interact_after_step: interact during the leader's unfinished step waits for the step to land, then reads the
+// notice ahead; by default it acts at once from the cell the leader is leaving, where nothing answers.
+TEST(interactCanWaitForTheLeadersStep) {
+	for (bool waits : {false, true}) {
+		GameData d = cellarWith(InteractReach::Faced);
+		d.config.interactAfterStep = waits;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "wren_cellar", "notice_side", Facing::North);
+		s.world().position = {5, 4};
+		const FieldInput north{true, Facing::North};
+		s.update(100, north);
+		CHECK(s.world().position == (Cell{5, 4}));
+		CHECK_EQ(s.interact().key, std::string(waits ? "" : "game.refuse.nothing_there"));
+		CHECK(!s.linePending());
+		s.update(150, north);
+		CHECK(s.world().position == (Cell{5, 3}));
+		CHECK_EQ(s.linePending(), waits);
+	}
+}
+
 TEST(nearbyInteractionTurnsTheLeaderToTheFirstNeighborThatAnswers) {
 	GameData d = test::interactData();
 	{

@@ -1176,6 +1176,8 @@ private:
 	// milliseconds under `step_timing` `ticks`).
 	std::int64_t stepProgressUs_ = 0;
 	std::int64_t conveyorUs_ = 0;
+	// The area where interact waits for the leader's step to end (game.json `interact_after_step`); empty for none.
+	std::string interactQueuedArea_;
 	// The area entry under way came from walking through an exit or a gangway, and whether the last one announced itself.
 	bool arrivalWalked_ = false;
 	void moveSceneCamera(const events::Action& action, int ms);

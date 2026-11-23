@@ -1999,6 +1999,16 @@ bool Session::actorMayEnter(const Area& here, const std::string& terrain, Cell n
 		const std::vector<Cell> cells = pathCells(*def, a.home, place == world_.actors.end() ? 0 : place->second.pathTick);
 		return std::find(cells.begin(), cells.end(), next) != cells.end();
 	});
+	if (data_.config.actorsAvoidParty) {
+		if (stepProgressUs_ > 0 && next == stepFrom(world_.position, world_.facing)) {
+			return false;
+		}
+		for (const FollowerView& follower : followers()) {
+			if (follower.cell == next) {
+				return false;
+			}
+		}
+	}
 	return here.inside(next) && terrain.find(here.rows[next.y][next.x]) != std::string::npos && !here.closed.count(next) && !objectThere && !standingThere &&
 		!solidThere;
 }
@@ -2053,12 +2063,15 @@ void Session::wanderActors(int ms, TickViews& views) {
 		}
 		// Progress in milliseconds times percent: a step is the area's step time times 100 (to the hundredth of a millisecond
 		// under `exact`, which carries the rest).
-		place.wanderProgress += ms * rules.speedPercent;
 		const int wanderStep = data_.config.exactSteps ? static_cast<int>(std::max<std::int64_t>(1, here->stepUs / 10)) : here->stepMs * 100;
-		if (place.wanderProgress < wanderStep) {
-			continue;
+		// Under actor_steps_first the step's time is spent after the move, as part of the pause.
+		if (!data_.config.actorStepsFirst) {
+			place.wanderProgress += ms * rules.speedPercent;
+			if (place.wanderProgress < wanderStep) {
+				continue;
+			}
+			place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - wanderStep, wanderStep - 1) : 0;
 		}
-		place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - wanderStep, wanderStep - 1) : 0;
 		if (rules.standPercent > 0 && world_.encounterStream.range(1, 100) <= rules.standPercent) {
 			place.wanderPauseMs = rules.pauseMaxMs > rules.pauseMinMs ? world_.encounterStream.range(rules.pauseMinMs, rules.pauseMaxMs) : rules.pauseMinMs;
 			continue;
@@ -2089,6 +2102,9 @@ void Session::wanderActors(int ms, TickViews& views) {
 		const auto distance = [&](Cell c) { return std::abs(c.x - home.x) + std::abs(c.y - home.y); };
 		if (actorMayEnter(*here, rules.terrain, next, standing) && (rules.covers(home, next) || distance(next) < distance(from))) {
 			place.cell = next;
+			if (data_.config.actorStepsFirst) {
+				place.wanderPauseMs += wanderStep / std::max(1, rules.speedPercent);
+			}
 		}
 	}
 }
@@ -2153,12 +2169,14 @@ void Session::patrolActors(int ms, TickViews& views) {
 		if (!next) {
 			continue;
 		}
-		place.wanderProgress += ms * def.patrol->speedPercent;
 		const int stepLength = data_.config.exactSteps ? static_cast<int>(std::max<std::int64_t>(1, here->stepUs / 10)) : here->stepMs * 100;
-		if (place.wanderProgress < stepLength) {
-			continue;
+		if (!data_.config.actorStepsFirst) {
+			place.wanderProgress += ms * def.patrol->speedPercent;
+			if (place.wanderProgress < stepLength) {
+				continue;
+			}
+			place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - stepLength, stepLength - 1) : 0;
 		}
-		place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - stepLength, stepLength - 1) : 0;
 		if (const std::optional<Facing> toward = facingToward(place.cell, *next)) {
 			place.facing = *toward;
 		}
@@ -2181,6 +2199,9 @@ void Session::patrolActors(int ms, TickViews& views) {
 			++place.patrolWalked;
 		}
 		settlePatrol(def, place);
+		if (data_.config.actorStepsFirst) {
+			place.wanderPauseMs += stepLength / std::max(1, def.patrol->speedPercent);
+		}
 	}
 }
 
@@ -3463,6 +3484,18 @@ void Session::tickField(const FieldInput& input) {
 	} else {
 		stepProgressUs_ = 0;
 	}
+	if (!interactQueuedArea_.empty() && stepProgressUs_ == 0) {
+		const bool sameArea = interactQueuedArea_ == world_.area;
+		interactQueuedArea_.clear();
+		if (sameArea && world_.playerControl) {
+			if (const rules::Message refused = interact(); !refused.empty()) {
+				emit(OutputKind::Notice, refused.key, refused.params);
+			}
+			if (mode() != Mode::Field) {
+				return;
+			}
+		}
+	}
 	// After the leader's step, in this order: wandering actors, patrols, paths, platforms, visible enemies, background events.
 	wanderActors(tick, views);
 	if (mode() != Mode::Field) {
@@ -4348,6 +4381,10 @@ rules::Message Session::interact() {
 	}
 	if (!world_.aboard.empty()) {
 		return refusal("aboard", {world_.aboard});
+	}
+	if (data_.config.interactAfterStep && stepProgressUs_ > 0) {
+		interactQueuedArea_ = world_.area;
+		return {};
 	}
 	const std::optional<InteractTarget> target = interactTarget();
 	if (!target) {

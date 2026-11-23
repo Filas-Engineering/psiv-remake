@@ -5,6 +5,7 @@
 #include "game/session.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -244,6 +245,57 @@ TEST(theParalysisRuleShakesItOffBy) {
 	CHECK(test::outputHas(s.drainOutput(), "can move again"));
 	CHECK(s.devWarp("wren_mill", "mill_door").empty());
 	CHECK_EQ(s.world().fieldSteps, 0);
+}
+
+// game.json actors_avoid_party: a patrol keeps off a follower's cell and the cell the leader is stepping into; by default
+// it walks onto both.
+TEST(aPatrolCanKeepOffTheParty) {
+	for (bool avoid : {false, true}) {
+		GameData data = test::motionData();
+		data.config.actorsAvoidParty = avoid;
+		{
+			Session s(data, SessionOptions());
+			inMill(s);
+			s.world().position = {5, 3};
+			s.world().trail = {{4, 3}};
+			s.world().follower = "mill_cat";
+			CHECK(!s.followers().empty() && s.followers()[0].cell == (Cell{4, 3}));
+			s.update(250);
+			CHECK(actorOf(s, "mill_hand").cell == (avoid ? Cell{4, 4} : Cell{4, 3}));
+		}
+		Session s(data, SessionOptions());
+		inMill(s);
+		s.world().position = {3, 3};
+		s.world().trail.clear();
+		s.update(200);
+		CHECK(actorOf(s, "mill_hand").cell == (Cell{4, 4}));
+		s.update(50, FieldInput{true, Facing::East});
+		CHECK(actorOf(s, "mill_hand").cell == (avoid ? Cell{4, 4} : Cell{4, 3}));
+	}
+}
+
+// game.json actor_steps_first: a patrol or wanderer takes its next cell as its step starts and spends the step's time
+// before the next; by default the cell is taken once that time has passed.
+TEST(actorsCanTakeTheirCellAsTheStepStarts) {
+	for (bool first : {false, true}) {
+		GameData data = test::motionData();
+		data.config.actorStepsFirst = first;
+		ActorDef& cat = *std::find_if(data.config.actorDefs.begin(), data.config.actorDefs.end(), [](const ActorDef& a) { return a.id == "mill_cat"; });
+		cat.wander->standPercent = 0;
+		cat.wander->pauseMinMs = cat.wander->pauseMaxMs = 0;
+		Session s(data, SessionOptions());
+		inMill(s);
+		s.update(50);
+		CHECK(actorOf(s, "mill_hand").cell == (first ? Cell{4, 3} : Cell{4, 4}));
+		CHECK_EQ(actorOf(s, "mill_cat").cell != (Cell{3, 1}), first);
+		s.update(250);
+		CHECK(actorOf(s, "mill_hand").cell == (Cell{4, 3}));
+		CHECK_EQ(std::abs(actorOf(s, "mill_cat").cell.x - 3), 1);
+		s.update(50);
+		CHECK(actorOf(s, "mill_hand").cell == (first ? Cell{4, 2} : Cell{4, 3}));
+		s.update(150);
+		CHECK(actorOf(s, "mill_hand").cell == (Cell{4, 2}));
+	}
 }
 
 // game.json restart_after_battle: a battle's end counts the field steps from 0 again and empties the followers' trail;
