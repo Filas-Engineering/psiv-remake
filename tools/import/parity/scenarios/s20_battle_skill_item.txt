@@ -128,7 +128,7 @@ mark after_round
 top macr
 mark macro
 o: tap C
-r: press Up
+r: press X
 r: wait 12
 fight
 settle

@@ -41,9 +41,9 @@ mark guild
 goto 29 26
 face U
 mark at_counter
-# the welcome, read through to the job list (the remake's: the board up and no page in the box)
-upto 40 Any applicants | dialogue/board 128 16 160x136 & dialoguepage=- reveal=-
-wait 30
+# the welcome, read through to the job list's question (the remake's: the board up with the question drawn)
+upto 40 Any applicants | dialogue/board 128 16 160x136 & Any applicants
+wait 60
 mark job_list
 tap C                      # The Ranch owner
 wait 30
@@ -58,8 +58,8 @@ tap C
 wait 40
 mark declined
 # back to the list
-upto 12 Any applicants | dialogue/board 128 16 160x136 & dialoguepage=- reveal=-
-wait 30
+upto 12 Any applicants | dialogue/board 128 16 160x136 & Any applicants
+wait 60
 mark list_again
 tap C
 wait 30

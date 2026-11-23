@@ -470,8 +470,11 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 			at = {markers[f"it:{key}:{j}"]: j for j in range(count) if f"it:{key}:{j}" in markers}
 			# (parts joined by `&` all have to be in the state: a window and no page up, `dialoguepage=- reveal=-`)
 			wants = [re.sub(r"[^a-z0-9]+", " ", w.lower()).strip() for w in what.split("&")]
-			enc[key] = next((at[f] for f, body in records(log) if f in at and body.startswith("trace|")
-				and all(w in re.sub(r"[^a-z0-9]+", " ", re.sub(r"\{[^}]*\}", " ", body).lower()) for w in wants)), count)
+			seen = {}       # press -> its frame's traced state and drawn text
+			for f, body in records(log):
+				if f in at and body.startswith(("trace|", "| ")):
+					seen[at[f]] = seen.get(at[f], "") + " " + re.sub(r"[^a-z0-9]+", " ", re.sub(r"\{[^}]*\}", " ", body).lower())
+			enc[key] = next((j for j in sorted(seen) if all(w in seen[j] for w in wants)), count)
 			if enc[key] == count:
 				print(f"  {sc.name}: the remake never showed `{what}` in {count} presses (step {key})", file=sys.stderr)
 			continue

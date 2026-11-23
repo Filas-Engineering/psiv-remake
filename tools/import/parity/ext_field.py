@@ -9,9 +9,9 @@
                                title's menu; the remake: `cmd title` and PRESS START
     upto MAX WORDS [| STATE]   confirm pressed until the screen has the words (any window), MAX times at most: the
                                original reads its screen before each press; the remake's count is found by playing
-                               it (one more first pass a step) and looking for the words in its traced state, or
-                               for STATE where its state says it another way (a window of the layout, as the
-                               `windows` probe names it; parts joined by `&` all have to be there)
+                               it (one more first pass a step) and looking for the words in its traced state and
+                               drawn text, or for STATE where its state says it another way (a window of the
+                               layout, as the `windows` probe names it; parts joined by `&` all have to be there)
     confirm N M                C pressed N times on the original, 50 frames apart; Enter M times on the remake, 41
                                frames apart: a conversation with a choice in it, where a run of presses until the
                                field returns would answer the choice
@@ -133,7 +133,8 @@ def upto_remake(build, step):
 	build.until[key] = (count, what)
 	for j in range(count):
 		build.marker(f"it:{key}:{j}")
-		build.lines += ["press Enter", "wait 20"]
+		# what is drawn (a choice's question is in no traced probe) and the cues since the last press, then the press
+		build.lines += ["dump", "audio log", "audio mark", "press Enter", "wait 20"]
 	build.marker(f"loopend:{key}")
 	build.lines.append("wait 10")
 
