@@ -1135,11 +1135,12 @@ def npc_kind_for_object(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.
 
 
 def map_object_sprites(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.Path | None = None) -> dict:
-	"""{(map_id, object index): {"width", "height", "frames", "walk", "facing"}}: each map object as the game draws it,
+	"""{(map_id, object index): {"width", "height", "frames", "walk", "facing", ["idle"]}}: each map object as the game draws it,
 	its art from the map's sprite uploads with its routine's mappings and the map's palette. `walk` is per facing
 	[stand, walk1, walk2] for walkers; an object without walk frames stands on its first frame of the facing it is
 	placed with, every facing. `facing` is the one it is placed with. Frames share a canvas whose middle column is the
-	sprite's origin. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out.
+	sprite's origin. `idle`: the animation (frames, ticks each) a non-walker with more than one frame plays on its
+	placed facing. Objects with no art in the uploads (handlers, invisible blocks) or nothing to draw are left out.
 
 	Routines that set a RAM art_ptr and animate with FieldObj_Animate (FieldObj_NPCType27/28, the Aiedo supermarket's
 	shoppers) DMA each frame's tiles from the map's RAM art (its Kosinski list, loc_51A5C) to their VRAM slot
@@ -1184,23 +1185,25 @@ def _object_entry(ctx: FieldCtx, tiles: list[bytes], x: int, tile: int, pal_byte
 		keep = facing if ctx.table_len(x) == 4 else None
 		rom = ctx.rom
 		fs = FrameSet()
-		seqs = {}
+		seqs, ticks = {}, {}
 		n = ctx.table_len(x)
 		for f in range(n):
-			maps, _durs = anim_list(rom, _l(rom, x + 4 * f))
+			maps, durs = anim_list(rom, _l(rom, x + 4 * f))
 			pieces = [(m, [(y, s, ((a + tile) & 0x7FF) | (a & 0xF800) | (pal_byte << 8), xx) for y, s, a, xx in field_pieces(rom, m)]) for m in maps]
 			if keep is not None and f != keep:
 				complete = all(vram.get((a & 0x7FF) + j) is not None for _m, pcs in pieces for _y, s, a, _x in pcs for j in range((((s >> 2) & 3) + 1) * ((s & 3) + 1)))
 				if not complete:
 					continue
 			seqs[FACINGS[f] if n == 4 else f"a{f}"] = [fs.add(m, pcs, lambda t: vram.get(t), pals) for m, pcs in pieces]
+			ticks[FACINGS[f] if n == 4 else f"a{f}"] = durs
 		w, h, frames, (x0, y0) = fs.render()
 	except Exception:
 		return None
 	if not seqs or w <= 0 or h <= 0:
 		return None
 	name = FACINGS[facing]
-	own = seqs.get(name) or next(iter(seqs.values()))
+	key = name if name in seqs else next(iter(seqs))
+	own = seqs[key]
 	if not any(any(frames[i][3::4]) for i in own):
 		return None
 	walker = len(seqs) == 4 and all(len(s) == 4 and s[0] == s[2] for s in seqs.values())
@@ -1220,6 +1223,9 @@ def _object_entry(ctx: FieldCtx, tiles: list[bytes], x: int, tile: int, pal_byte
 			cv[(y * W + ox) * 4 : (y * W + ox + w) * 4] = px[y * w * 4 : (y + 1) * w * 4]
 		padded.append(bytes(cv))
 	entry = {"width": W, "height": H, "frames": padded, "walk": walk, "facing": name}
+	if not walker and len(set(own)) > 1:
+		# the animation FieldObj_Animate2 plays on the placed facing: frames and ticks each
+		entry["idle"] = {"frames": own, "ticks": ticks[key]}
 	if ground < H:
 		entry["foot"] = max(1, ground)
 	return entry

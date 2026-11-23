@@ -1,67 +1,129 @@
 {
-	"engine_docs": "docs/assets.md \"Motion\" and Psiv.Sample --capabilities (maps.areas[] palettes, animated, layers; tilesets and sprites palettes), game/README.md (actors' wander, patrol, path; area platforms). Written by hand.",
+	"engine_docs": "docs/assets.md \"Motion\" at engine f914e41e (library 0.21.0) and Psiv.Sample --capabilities: maps.areas[] palettes (targets incl. layers and actors, people, delay, random step lengths, flag lists), animated, layers (name, bands in lines), idle; game/README.md (actors' wander, patrol, path; area platforms). Written by hand.",
 	"features": [
-		{"feature": "palette_cycle", "status": "now",
-			"today": "`maps.areas[].palettes`: each routine's track per flag case (a first-match list of one `flag` and one `unless_flag` each), the steps in 60 Hz `ticks`, `clock` global or entry. motion/assets_motion.py draws every cycled slot in a color of its own so the exact-color recolor touches only it. An entry track starts on arrival; the original starts it on the first frame with Main_Frame_Count % 8 == 0 (up to 7 frames later).",
-			"request": "R-M6"},
-		{"feature": "palette_set_on_load", "status": "now",
+		{
+			"feature": "palette_cycle",
+			"status": "now",
+			"today": "`maps.areas[].palettes`: each routine's track per flag case (a first-match list, `flag` / `unless_flag`), steps in 60 Hz `ticks`, `clock` global or entry, `delay` where the routine's first write comes frames after entry. Where the original aligns an entry track to Main_Frame_Count % 8 (0 to 7 frames after arrival, by the frame count) it starts on arrival.",
+			"request": "R-M13"
+		},
+		{
+			"feature": "palette_set_on_load",
+			"status": "now",
 			"today": "Unconditional data manager writes are drawn into the pictures; flag-gated ones are one-step tracks with `flag` / `unless_flag`.",
-			"request": null},
-		{"feature": "palette_flash", "status": "partial",
-			"today": "The Rykros crystals' flash holds its last color for a random 1-256 frames: a fixed 128-frame step.",
-			"request": "R-M7"},
-		{"feature": "tile_stream", "status": "partial",
-			"today": "`maps.areas[].animated` frame runs over each group of cells the streamed art changes, 0 1 2 2 1 0 at 8 ticks, global clock. The stream stops on either of two temporary flags the game data does not declare; a run takes one `unless_flag`.",
-			"request": "R-M8"},
-		{"feature": "scroll_rate", "status": "now",
-			"today": "Plane B as a `back` layer at the routine's `scroll`, plane A as the ground picture; `at` lines it up where the first exit into the area puts the leader (the original's BG camera starts where the FG camera does, or where a data manager puts it).",
-			"request": null},
-		{"feature": "scroll_bands", "status": "partial",
-			"today": "Layer `bands` are picture rows; the original's are screen lines. The rows on screen on arrival are used.",
-			"request": "R-M9"},
-		{"feature": "line_wave", "status": "partial",
-			"today": "Layer `wave` over lines (amplitude, wavelength, speed). Where plane B also draws cycled colors (the final tower's maps) plane B stays in the ground picture, without its wave.",
-			"request": "R-M10"},
-		{"feature": "scroll_layer_with_cycled_colors", "status": "needs_engine",
-			"today": "Palette tracks recolor the ground, above, change pictures and frame runs, not layers: a plane B that draws cycled colors (12 maps over 2% of its pixels) stays in the ground picture, and under 2% keeps a cycled color's first step.",
-			"request": "R-M10"},
-		{"feature": "conveyor", "status": "now",
+			"request": null
+		},
+		{
+			"feature": "palette_flash",
+			"status": "now",
+			"today": "The Rykros crystals' hold is a `{\"min\": 1, \"max\": 256}` step, drawn from the session's seed (not the original's RNG).",
+			"request": null
+		},
+		{
+			"feature": "tile_stream",
+			"status": "partial",
+			"today": "Frame runs over the cells the streamed art changes, 0 1 2 2 1 0 at 8 ticks; the two temporary flags that stop it (an `unless_flag` list) are not in the game data yet, so it always runs.",
+			"request": null
+		},
+		{
+			"feature": "scroll_rate",
+			"status": "partial",
+			"today": "Plane B as a `back` layer at the routine's `scroll`, recolored by the area's tracks (`targets` with `layers`). `at` lines it up for the first exit into the area; the original lines it up wherever the party arrives.",
+			"request": "R-M14"
+		},
+		{
+			"feature": "scroll_bands",
+			"status": "now",
+			"today": "Layer `bands` in screen `lines`, as the original's cell-row scroll.",
+			"request": null
+		},
+		{
+			"feature": "line_wave",
+			"status": "now",
+			"today": "Layer `wave` over lines, the final tower's maps included now that tracks recolor layers.",
+			"request": null
+		},
+		{
+			"feature": "scroll_layer_with_cycled_colors",
+			"status": "now",
+			"today": "Tracks name `layers` in `targets`: every scrolling map draws plane B as a layer.",
+			"request": null
+		},
+		{
+			"feature": "conveyor",
+			"status": "now",
 			"today": "Area `conveyors` (convert_maps.py) for the motion; `maps.areas[].animated` runs per belt chunk for the original's chunk frames (one per terminal flag state), with `field.areas.AREA.conveyors` false.",
-			"request": null},
-		{"feature": "moving_platform", "status": "now",
+			"request": null
+		},
+		{
+			"feature": "moving_platform",
+			"status": "now",
 			"today": "Area `platforms` (convert_maps.py, from motion.json).",
-			"request": null},
-		{"feature": "npc_random_walk", "status": "now",
+			"request": null
+		},
+		{
+			"feature": "npc_random_walk",
+			"status": "now",
 			"today": "Actor `wander` with `stand_percent` and `axis` (convert_maps.py, from motion.json).",
-			"request": null},
-		{"feature": "npc_course", "status": "now",
+			"request": null
+		},
+		{
+			"feature": "npc_course",
+			"status": "now",
 			"today": "Actor `patrol` (convert_maps.py, from motion.json).",
-			"request": null},
-		{"feature": "npc_fixed_facing", "status": "now", "today": "An actor's `facing`; the talk event's `face`.", "request": null},
-		{"feature": "object_idle_animation", "status": "needs_engine",
-			"today": "Map objects whose routine animates them in place (static_animated) stand on their first frame: a character sheet has walk frames and poses a script plays, no loop while standing.",
-			"request": "R-M11"},
-		{"feature": "sprite_palette_by_area", "status": "needs_engine",
-			"today": "Tracks and load-time recolors on palette lines 2 and 3 also change the people drawn with those lines in the original; character sheets have no palette tracks.",
-			"request": "R-M12"},
-		{"feature": "weather", "status": "covered_by_palette",
+			"request": null
+		},
+		{
+			"feature": "npc_fixed_facing",
+			"status": "now",
+			"today": "An actor's `facing`; the talk event's `face`.",
+			"request": null
+		},
+		{
+			"feature": "object_idle_animation",
+			"status": "partial",
+			"today": "`maps.areas[].idle` loops for the object actors whose routine animates them in place (fires, fireplaces, torches), their placed facing's frames on the entry clock; one frame list for every facing (these objects do not turn).",
+			"request": null
+		},
+		{
+			"feature": "sprite_palette_by_area",
+			"status": "partial",
+			"today": "Tracks on palette line 3 have a copy with `targets: [\"actors\"]` and `people` the area's object actors, from the line's colors as the loader leaves it. Exact color: where two line-3 colors are equal on the sheets both change.",
+			"request": "R-M16"
+		},
+		{
+			"feature": "weather",
+			"status": "covered_by_palette",
 			"today": "The field's weather is palette work (the Dezolis snowstorm cycles line 1 colors 3-6, 8 frames a step); the overworld sea is a palette cycle too, not a scroll.",
-			"request": null}
+			"request": null
+		},
+		{
+			"feature": "plane_b_priority",
+			"status": "needs_engine",
+			"today": "Plane B's high-priority tiles go over the people in the original; as a layer they move with plane B, so the converter draws them under the people (two maps).",
+			"request": "R-M15"
+		}
 	],
 	"requests": [
-		{"id": "R-M6", "title": "A delay before an entry track's first step",
-			"text": "`maps.areas[].palettes[].first_ticks` (0 to 3600): with `clock: entry`, the picture's own colors show for that many ticks after arrival, then step 0 starts and the steps loop without it."},
-		{"id": "R-M7", "title": "A step of random length",
-			"text": "A track's `ticks` entry may be `[min, max]`: each time the step is reached it lasts a whole number of ticks drawn in that range from the session's seeded random source (headless runs repeat)."},
-		{"id": "R-M8", "title": "Several flags on a piece of motion",
-			"text": "`flag` and `unless_flag` on palette tracks, frame runs and layers also take a list: shown while every listed `flag` is set and none of the listed `unless_flag` is."},
-		{"id": "R-M9", "title": "Layer bands in screen rows",
-			"text": "A layer's `bands` take `\"space\": \"screen\"` (default `\"picture\"`): `rows` then count the view's rows at the entry's scale, so a band stays at the same height of the screen while the camera moves up and down."},
-		{"id": "R-M10", "title": "Palette tracks over layers",
-			"text": "An area's palette tracks recolor its layers' pictures as they do the ground picture (exact color, first showing track wins); or per layer `\"palettes\": true` to opt in."},
-		{"id": "R-M11", "title": "An idle loop on a character sheet",
-			"text": "`characters[].idle`: `{\"frames\": {FACING: [..]}, \"ms\" | \"ticks\"}` played while the person stands (not walking, no pose playing), from the controller's clock, the walk frames taking over while it moves."},
-		{"id": "R-M12", "title": "Palette tracks on character sheets by area",
-			"text": "`maps.areas[].sprite_palettes`: tracks of the same shape as `palettes`, recoloring by exact color the sheets of every person drawn in that area (actors, nameless actors, the party), with the same flags and clocks."}
+		{
+			"id": "R-M13",
+			"title": "A random delay",
+			"text": "`delay` on the entry clock also takes `{\"min\": N, \"max\": N}` milliseconds, drawn as random step lengths are, for a start the original aligns to a frame count (0 to 7 frames after arrival)."
+		},
+		{
+			"id": "R-M14",
+			"title": "A layer lined up on arrival",
+			"text": "Layer `anchor: \"arrival\"`: on each entry the layer's offset is set so that it stands where `at` puts it with the camera where the party arrives, then moves at `scroll` from there (the original's BG camera starts where the FG camera does, so its plane B lines up with the ground at every way in)."
+		},
+		{
+			"id": "R-M15",
+			"title": "The part of a layer drawn over the people",
+			"text": "Layer `above` (a picture the layer's size): its opaque pixels are drawn with the layer's offset after everyone on the field, under the above picture, as a plane's high-priority tiles are."
+		},
+		{
+			"id": "R-M16",
+			"title": "Recolor of sheets by palette index",
+			"text": "`characters[].palette` (as figures take it: the sheet's colors in order) and a palette track's `indexes` (`{\"NAME\": index}`) for the `actors` target, so a track recolors one palette entry of a sheet even where two entries share a color."
+		}
 	]
 }

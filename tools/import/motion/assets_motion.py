@@ -25,10 +25,10 @@ STREAM_BYTES = 0x9E0
 STREAM_TILE = 0x4060 // 32
 STREAM_ORDER = [0, 1, 2, 2, 1, 0]
 STREAM_TICKS = 8
-# Plane B scrolls as a layer unless more of it than this cycles its colors (layers take no palette tracks).
-LAYER_CYCLED_SHARE = 0.02
-# The Rykros crystals' flash holds its last color for 1 to 256 random frames; the mean stands for it.
-FLASH_HOLD_TICKS = 128
+# The Rykros crystals' flash holds its last color for 1 to 256 random frames (UpdateRNGSeed2's low byte, 0 = 256).
+FLASH_HOLD_TICKS = {"min": 1, "max": 256}
+# People are drawn with palette line 3 of the map as the loader leaves it (assets_people.map_object_sprites).
+PEOPLE_LINE = 3
 
 
 def name_of(slot) -> str:
@@ -90,10 +90,12 @@ def decision_list(outcomes: dict, tested: list[str]) -> list[tuple[dict, object]
 
 # ---------------------------------------------------------------- the plan
 
-def plan(motion_path: Path, rom: bytes, extras: dict, area_files: dict, flag_names: dict, game_flags: set) -> dict:
+def plan(motion_path: Path, rom: bytes, extras: dict, area_files: dict, flag_names: dict, game_flags: set,
+		people: dict | None = None) -> dict:
 	"""Per area with motion: `lines` (the RGBA palette its pictures are drawn with), `palettes` (the tracks, as
 	the manifest takes them), `layer` (the plane B layer's settings, when it scrolls apart), `belts` and `stream`
-	(frame runs `render` draws). Areas without motion are left out."""
+	(frame runs `render` draws). Areas without motion are left out. `people`: per area, the ids of the actors that
+	stand for its map objects, whose sheets the tracks on palette line 3 recolor too."""
 	import convert_assets as ca
 	from layout_export import load_layout_layer
 
@@ -115,6 +117,7 @@ def plan(motion_path: Path, rom: bytes, extras: dict, area_files: dict, flag_nam
 			return game if game in game_flags else None
 
 		words = palette_words(rom, map_id)
+		loaded = [line[:] for line in words]
 		gated = []
 		for load in mp.get("on_load", []):
 			for e in load["effects"]:
@@ -173,16 +176,20 @@ def plan(motion_path: Path, rom: bytes, extras: dict, area_files: dict, flag_nam
 			tracks.append(([tuple(e["slot"])], [(flags, track)], label))
 
 		spec: dict = {"map_id": map_id, "notes": notes}
-		if tracks:
-			spec["lines"], spec["palettes"], sources = palette_tracks(words, tracks, notes, ca.cram)
-			spec["sources"] = sources
-			sprite_lines = sorted({s[0] for slots, _, _ in tracks for s in slots if s[0] in (2, 3)})
-			if sprite_lines:
-				spec["sprite_lines"] = sprite_lines
-
 		layer = scroll_layer(mp, map_id, rom, entries_into.get(area_id) or (doors.get(map_id) or [None])[0], load_layout_layer, notes)
 		if layer:
 			spec["layer"] = layer
+		if tracks:
+			spec["lines"], spec["palettes"], sources = palette_tracks(words, tracks, notes, ca.cram)
+			spec["sources"] = sources
+			if layer:
+				# plane B is drawn as a layer with the same colors: the tracks recolor it too
+				for entry in spec["palettes"]:
+					entry["targets"] = ["ground", "above", "runs", "layers"]
+			who = sorted((people or {}).get(area_id, []))
+			spec["palettes"] += people_tracks(loaded, words, tracks, who, notes, ca.cram)
+			if any(s[0] == 2 for slots, _, _ in tracks for s in slots):
+				notes.append("tracks on palette line 2, which the party is drawn with too; its sheets keep their colors")
 		belts = mp.get("conveyors")
 		if belts:
 			spec["belts"] = []
@@ -204,9 +211,7 @@ def plan(motion_path: Path, rom: bytes, extras: dict, area_files: dict, flag_nam
 				spec["stream"] = {"unless": [b for b in blocks if b]}
 				for f, b in zip(other["detail"]["block_flags"], blocks):
 					if not b:
-						notes.append(f"{other['label']}: {f} (stops the stream) is no flag of the game data; it always runs")
-				if len(spec["stream"]["unless"]) > 1:
-					notes.append(f"{other['label']}: stops on either of two flags; the run takes the first only")
+						notes.append(f"{other['label']}: {f} (stops the stream) is no flag of the game data; it runs regardless")
 		if len(spec) > 2 or notes:
 			out[area_id] = spec
 	return out
@@ -238,36 +243,79 @@ def palette_tracks(words, tracks, notes, cram):
 	out = []
 	for slots, rules, label in tracks:
 		names = {s: name_of(s) for s in slots if s in sources}
-
-		def colors_of(pairs):
-			return {names[tuple(s)]: hexrgb(cram(word(c))) for s, c in pairs if tuple(s) in names}
-
-		for cond, whole in rules:
-			for track in split_track(whole):
-				entry = {"colors": {names[tuple(s)]: hexrgb(sources[tuple(s)]) for s in (track["slots"] if track else slots) if tuple(s) in names}}
-				if track is None:
-					entry["steps"] = [{}]
-				elif track["kind"] == "fixed":
-					entry["steps"] = [colors_of(zip(track["slots"], track["colors"]))]
-				elif track["kind"] in ("cycle", "flash"):
-					steps = [colors_of(zip(track["slots"], step)) for step in track["steps"]]
-					if track["kind"] == "flash":
-						ticks = [4] * len(steps) + [FLASH_HOLD_TICKS]
-						steps.append(colors_of((s, track["hold_color"]) for s in track["slots"]))
-						notes.append(f"{label}: the flash's random hold (1-256 frames) is {FLASH_HOLD_TICKS} frames every time")
-					else:
-						ticks = track["step_lengths"]
-					entry["steps"] = steps
-					entry["ticks"] = ticks[0] if len(set(ticks)) == 1 else ticks
-					entry["clock"] = track.get("clock") or "entry"
-				else:
-					notes.append(f"{label}: a {track['kind']} track; left still")
-					continue
-				if not entry["colors"]:
-					continue
-				entry.update(cond)
-				out.append(entry)
+		out += track_entries(rules, slots, names, {s: hexrgb(rgb) for s, rgb in sources.items()}, {}, label, notes, cram)
 	return lines, out, {name_of(s): list(v) for s, v in sources.items()}
+
+
+def track_entries(rules, slots, names, source, fill, label, notes, cram) -> list[dict]:
+	"""The manifest's tracks for one routine's rules: `names` and `source` per slot, `fill` the color a slot takes in
+	a step that leaves it out (none: the picture's own)."""
+	out = []
+
+	for cond, whole in rules:
+		for track in split_track(whole):
+			mine = [tuple(s) for s in (track["slots"] if track else slots) if tuple(s) in names]
+
+			def colors_of(pairs):
+				got = {tuple(s): hexrgb(cram(word(c))) for s, c in pairs if tuple(s) in mine}
+				return {names[s]: got.get(s, fill.get(s)) for s in mine if s in got or s in fill}
+
+			entry = {"colors": {names[s]: source[s] for s in mine}}
+			if track is None:
+				entry["steps"] = [{names[s]: fill[s] for s in mine if s in fill}]
+			elif track["kind"] == "fixed":
+				entry["steps"] = [colors_of(zip(track["slots"], track["colors"]))]
+			elif track["kind"] in ("cycle", "flash"):
+				steps = [colors_of(zip(track["slots"], step)) for step in track["steps"]]
+				if track["kind"] == "flash":
+					ticks = [4] * len(steps) + [FLASH_HOLD_TICKS]
+					steps.append(colors_of((s, track["hold_color"]) for s in track["slots"]))
+				else:
+					ticks = track["step_lengths"]
+				entry["steps"] = steps
+				entry["ticks"] = ticks[0] if all(t == ticks[0] for t in ticks) else ticks
+				entry["clock"] = track.get("clock") or "entry"
+				if entry["clock"] == "entry" and track.get("first_step_rule") == "frames after entry" and track.get("first_step_frame"):
+					# the map's own colors show until the routine's first write
+					entry["delay"] = round(track["first_step_frame"] * 1000 / 60)
+			else:
+				notes.append(f"{label}: a {track['kind']} track; left still")
+				continue
+			if not entry["colors"]:
+				continue
+			entry.update(cond)
+			out.append(entry)
+	return out
+
+
+def people_tracks(loaded, words, tracks, who, notes, cram) -> list[dict]:
+	"""The tracks again for the people standing for the map's objects, whose sheets are drawn with palette line 3 as
+	the loader leaves it: each line-3 slot a track writes, and each a data manager writes at every load, recolored
+	from that color (the `actors` target, `people` the area's object actors)."""
+	if not who:
+		return []
+	touched = {s for slots, _, _ in tracks for s in slots if s[0] == PEOPLE_LINE and s[1]}
+	touched |= {(PEOPLE_LINE, i) for i in range(1, 16) if words[PEOPLE_LINE][i] != loaded[PEOPLE_LINE][i]}
+	if not touched:
+		return []
+	source = {s: hexrgb(cram(loaded[PEOPLE_LINE][s[1]])) for s in touched}
+	shared = {s for s in touched for i in range(1, 16) if i != s[1] and cram(loaded[PEOPLE_LINE][i]) == cram(loaded[PEOPLE_LINE][s[1]])}
+	if shared:
+		notes.append(f"people: line {PEOPLE_LINE} colors {sorted(i for _, i in shared)} share their color with another; a track recolors both on the sheets")
+	names = {s: f"p{s[1]}" for s in touched}
+	base = {s: hexrgb(cram(words[PEOPLE_LINE][s[1]])) for s in touched}
+	out = []
+	for slots, rules, label in tracks:
+		mine = {s: names[s] for s in slots if s in names}
+		if mine:
+			out += track_entries(rules, slots, mine, source, base, label, notes, cram)
+	loads = {names[s]: base[s] for s in sorted(touched) if base[s] != source[s]}
+	if loads:
+		out.append({"colors": {n: source[s] for s, n in names.items() if n in loads}, "steps": [loads]})
+	for entry in out:
+		entry["targets"] = ["actors"]
+		entry["people"] = who
+	return out
 
 
 def split_track(track):
@@ -364,7 +412,8 @@ def scroll_layer(mp: dict, map_id: int, rom: bytes, spawn, load_layout_layer, no
 					continue
 				times = 2 if row["bg"].startswith("-2") else 1
 				first, last = row["rows"]
-				layer["bands"].append({"rows": [first * 8, last * 8 + 7], "scroll": k * times})
+				# cell-row scroll: one entry per 8 screen lines
+				layer["bands"].append({"lines": [first * 8, min(last * 8 + 7, SCREEN[1] - 1)], "scroll": k * times})
 		elif kind == "line_wave":
 			d = s["detail"]
 			per_line = int(d["phase_per_line"].split("/")[0]) / 256
@@ -388,11 +437,6 @@ def scroll_layer(mp: dict, map_id: int, rom: bytes, spawn, load_layout_layer, no
 	if spawn is None:
 		notes.append("plane B layer: no way into the map found; lined up for the camera at the top left")
 	at = layer_at(mp, layer["scroll"], (fg_w, fg_h), (bg_w, bg_h), spawn)
-	if "bands" in layer:
-		# The original's bands are screen lines; the sample's are picture rows, here the rows on screen on arrival.
-		top = entry_cameras(mp, (fg_w, fg_h), (bg_w, bg_h), spawn)[1][1]
-		for band in layer["bands"]:
-			band["rows"] = [band["rows"][0] + top, min(band["rows"][1], SCREEN[1] - 1) + top]
 	if "wave_offset" in layer:
 		at[0] = layer.pop("wave_offset")  # the wave is plane B's whole horizontal scroll
 	if at != [0, 0]:
@@ -450,19 +494,9 @@ def render(rom: bytes, map_id: int, area_id: str, w: int, h: int, spec: dict, ou
 	layer = spec.get("layer")
 	if layer:
 		bg = info["planes"].get("bg")
-		cycled = {tuple(v) for v in (spec.get("sources") or {}).values()}
-		share = 0.0
-		if bg is not None and cycled:
-			px = bg.px
-			opaque = [tuple(px[i : i + 3]) for i in range(0, len(px), 4) if px[i + 3]]
-			share = sum(c in cycled for c in opaque) / max(1, len(opaque))
 		if bg is None:
 			out["notes"].append("plane B layer: nothing drawn on plane B")
-		elif share > LAYER_CYCLED_SHARE:
-			out["notes"].append(f"plane B layer: {share:.1%} of plane B's pixels are colors a palette track cycles, and tracks do not recolor layers; drawn with the ground")
 		else:
-			if share:
-				out["notes"].append(f"plane B layer: {share:.2%} of its pixels keep a cycled color's first step (tracks do not recolor layers)")
 			bw, bh = layer["size"]
 			back = Image(bw, bh)
 			back.px[:] = bytes(info["backdrop"]) * (bw * bh)
@@ -563,7 +597,7 @@ def render(rom: bytes, map_id: int, area_id: str, w: int, h: int, spec: dict, ou
 					if plane == "above":
 						run["layer"] = "above"
 					if stream["unless"]:
-						run["unless_flag"] = stream["unless"][0]
+						run["unless_flag"] = stream["unless"] if len(stream["unless"]) > 1 else stream["unless"][0]
 					out["animated"].append(run)
 	return out
 
@@ -599,19 +633,36 @@ def entries(results: dict, plan_: dict, maps_dir: Path, report: dict) -> tuple[l
 		res = results.get(area_id, {})
 		for line in spec.get("notes", []) + res.get("notes", []):
 			report["notes"].append(f"motion {area_id}: {line}")
-		if spec.get("sprite_lines"):
-			report["notes"].append(f"motion {area_id}: tracks on palette line {', '.join(map(str, spec['sprite_lines']))}, which people are drawn with too; their sheets keep the first colors")
 		parts = {k: v for k, v in (("palettes", spec.get("palettes")), ("animated", res.get("animated")), ("layers", res.get("layers"))) if v}
 		if not parts or not (maps_dir / f"{area_id}.png").exists():
 			continue
-		entry = {"area": area_id, "image": f"maps/{area_id}.png"}
-		if (maps_dir / f"{area_id}_above.png").exists():
-			entry["above"] = f"maps/{area_id}_above.png"
-		changes = {p.stem.split("@", 1)[1]: f"maps/{p.name}" for p in sorted(maps_dir.glob(f"{area_id}@*.png"))}
-		if changes:
-			entry["changes"] = changes
+		entry = picture_entry(area_id, maps_dir)
 		entry.update(parts)
 		areas.append(entry)
 		if res.get("belt_cells"):
 			field[area_id] = {"conveyors": False}
 	return areas, field
+
+
+def add_idle(areas: list, idle: dict, maps_dir: Path) -> list:
+	"""`areas` (the `maps.areas` entries) with each area's idle loops, an area without an entry getting one that
+	names its pictures."""
+	by_area = {e["area"]: {k: v for k, v in e.items() if k != "idle"} for e in areas}
+	for area_id, loops in sorted(idle.items()):
+		if area_id not in by_area:
+			if not (maps_dir / f"{area_id}.png").exists():
+				continue
+			by_area[area_id] = picture_entry(area_id, maps_dir)
+		by_area[area_id]["idle"] = loops
+	return [by_area[a] for a in sorted(by_area)]
+
+
+def picture_entry(area_id: str, maps_dir: Path) -> dict:
+	"""An explicit entry replaces the file convention for its area: it names the ground, above and change pictures."""
+	entry = {"area": area_id, "image": f"maps/{area_id}.png"}
+	if (maps_dir / f"{area_id}_above.png").exists():
+		entry["above"] = f"maps/{area_id}_above.png"
+	changes = {p.stem.split("@", 1)[1]: f"maps/{p.name}" for p in sorted(maps_dir.glob(f"{area_id}@*.png"))}
+	if changes:
+		entry["changes"] = changes
+	return entry

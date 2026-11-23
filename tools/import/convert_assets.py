@@ -737,7 +737,7 @@ def main() -> int:
 
 			flags = convert_maps.flag_names(args.disasm / "ps4.constants.asm")
 			game_flags = {f if isinstance(f, str) else f.get("id") for f in game.get("flags", [])}
-			motion_plan = assets_motion.plan(args.motion, rom, extras, area_files, flags, game_flags)
+			motion_plan = assets_motion.plan(args.motion, rom, extras, area_files, flags, game_flags, object_actors(game))
 		else:
 			report["notes"].append(f"no {args.motion}: the maps are drawn still (run motion/build.py)")
 		(out / "motion").mkdir(exist_ok=True)
@@ -767,16 +767,28 @@ def main() -> int:
 	if motion_field:
 		manifest["field"]["areas"] = motion_field
 
-	# ---- people, portraits, vehicles, party figures, vehicle overlays
+	# ---- people, portraits, vehicles, party figures, vehicle overlays, and the idle loops of map objects that animate
+	# in place
 	if want("people"):
-		people_section(rom, args.disasm, dump, out, args.data, game, core_dir, extras, manifest, report)
+		idle_types = set()
+		if args.motion.exists():
+			idle_types = {int(o["type"].lstrip("$"), 16) for o in json.loads(args.motion.read_text())["routines"]["object_types"]
+				if (o.get("movement") or {}).get("behavior") == "static_animated"}
+		idle = people_section(rom, args.disasm, dump, out, args.data, game, core_dir, extras, manifest, report, idle_types)
 	else:
+		idle = {e["area"]: e["idle"] for e in previous.get("maps", {}).get("areas", []) if e.get("idle")}
 		for key in ("characters", "portraits", "vehicles", "vehicle_overlays", "keepers"):
 			manifest[key] = previous.get(key, {} if key in ("portraits", "keepers") else [])
 		manifest["figures"] = [f for f in previous.get("figures", []) if f["side"] == "party"]
 		# The keepers behind their counters are the people section's objects.
 		manifest["objects"] = [o for o in manifest["objects"] if not o.get("image", "").startswith("objects/keepers/")] + \
 			[o for o in previous.get("objects", []) if o.get("image", "").startswith("objects/keepers/")]
+	sys.path.insert(0, str(Path(__file__).resolve().parent / "motion"))
+	import assets_motion
+
+	manifest["maps"]["areas"] = assets_motion.add_idle(manifest["maps"].get("areas", []), idle, out / "maps")
+	if not manifest["maps"]["areas"]:
+		del manifest["maps"]["areas"]
 
 	# ---- enemy figures
 	if want("figures"):
@@ -831,6 +843,16 @@ def main() -> int:
 	for line in report["notes"]:
 		print("note:", line)
 	return 0
+
+
+def object_actors(game: dict) -> dict[str, list[str]]:
+	"""Per area, the nameless actors the map import stands for its map objects (obj.AREA.N)."""
+	out: dict[str, list[str]] = {}
+	for a in game.get("actors", []):
+		parts = (a if isinstance(a, str) else a.get("id", "")).split(".")
+		if len(parts) == 3 and parts[0] == "obj" and parts[2].isdigit():
+			out.setdefault(parts[1], []).append(".".join(parts))
+	return out
 
 
 def flag_patches(disasm: Path) -> dict[int, dict[str, list]]:
@@ -1162,9 +1184,13 @@ def title_art(rom: bytes, disasm: Path, labels: dict[str, str], out: Path) -> di
 	return {"background": "ui/title.png", "logo": "title/logo.png", "traveler": clear, "creature": clear, "reference_height": REFERENCE_HEIGHT}
 
 
-def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, game: dict, core_dir: Path, extras: dict, manifest: dict, report: dict) -> None:
+def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, game: dict, core_dir: Path, extras: dict, manifest: dict, report: dict,
+		idle_types: set | None = None) -> dict:
+	"""Returns per area the idle loops of the object actors whose routine animates them in place (`idle_types`, the
+	object type words motion.json calls static_animated)."""
 	import assets_people as people
 
+	idle: dict[str, list] = {}
 	field = people.field_sprites(rom, disasm, dump)
 	known = character_ids(game, core_dir)
 	characters = []
@@ -1219,6 +1245,11 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 		if "foot" in o:
 			entry["foot"] = o["foot"]
 		characters.append(entry)
+		mo = ctx.maps[int(extra["map_id"].lstrip("$"), 16)][0].objects[int(parts[2])]
+		if o.get("idle") and mo.type_id in (idle_types or ()):
+			ticks = o["idle"]["ticks"]
+			idle.setdefault(parts[1], []).append({"actor": cid, "frames": o["idle"]["frames"],
+				"ticks": ticks[0] if len(set(ticks)) == 1 else ticks, "clock": "entry"})
 	if missing_objects:
 		report["notes"].append(f"{missing_objects} object actors drawn as nothing (no art in the map's uploads): "
 			+ ", ".join(f"{r} x{n}" for r, n in unseen.most_common()))
@@ -1283,6 +1314,7 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 	manifest["vehicle_overlays"] = overlays
 	report["notes"].append(f"{len(field)} field sprite sets, {len(shots)} portraits, {len(objects)} map objects with a picture, "
 		f"{len(written)} object sheets")
+	return idle
 
 
 PORTRAIT_EXPRESSIONS = {"xe_a_thoul": {"2": "xe_a_thoul_2"}}

@@ -36,7 +36,23 @@ def snap(c: tuple) -> tuple:
 
 
 def shows(track: dict, flags: set) -> bool:
-	return ("flag" not in track or track["flag"] in flags) and ("unless_flag" not in track or track["unless_flag"] not in flags)
+	need = track.get("flag", [])
+	block = track.get("unless_flag", [])
+	need, block = ([x] if isinstance(x, str) else x for x in (need, block))
+	return all(f in flags for f in need) and not any(f in flags for f in block)
+
+
+def slot_of(name: str) -> tuple[int, int]:
+	"""A track's color name: `lLcI` (palette line L, color I) on the pictures, `pI` (line 3) on the people."""
+	if name.startswith("p"):
+		return 3, int(name[1:])
+	line, idx = (int(x) for x in name[1:].split("c"))
+	return line, idx
+
+
+def random_length(track: dict) -> bool:
+	ticks = track.get("ticks", 1)
+	return any(isinstance(t, dict) for t in (ticks if isinstance(ticks, list) else [ticks]))
 
 
 def step_at(track: dict, t: int) -> int:
@@ -53,19 +69,23 @@ def step_at(track: dict, t: int) -> int:
 	return n - 1
 
 
-def check_palettes(entry: dict, frames: list, flags: set) -> list[dict]:
-	"""Per clock, the best phase and how many (frame, color) pairs match there."""
+def check_palettes(entry: dict, frames: list, flags: set, people: bool = False) -> list[dict]:
+	"""Per clock, the best phase and how many (frame, color) pairs match there: the tracks on the pictures, or with
+	`people` those on the people's sheets (against palette line 3). A step of random length is not predicted."""
 	owner = {}
 	for k, track in enumerate(entry.get("palettes", [])):
+		if ("actors" in track.get("targets", [])) != people or random_length(track):
+			continue
 		if not shows(track, flags):
 			continue
 		for name in track["colors"]:
 			owner.setdefault(name, k)
 	out = []
 	tracks = entry.get("palettes", [])
+	group = [t for t in tracks if ("actors" in t.get("targets", [])) == people and not random_length(t)]
 	# Colors no track shows for these flags: the picture's own, as the console has them.
 	off = {}
-	for track in tracks:
+	for track in group:
 		for name, color in track["colors"].items():
 			if name not in owner:
 				off[name] = snap(rgb(color))
@@ -73,7 +93,7 @@ def check_palettes(entry: dict, frames: list, flags: set) -> list[dict]:
 		hits = 0
 		for f in frames:
 			for name, want in off.items():
-				line, idx = (int(x) for x in name[1:].split("c"))
+				line, idx = slot_of(name)
 				hits += cram(f["cram"][line * 16 + idx]) == want
 		out.append({"clock": "off", "colors": len(off), "frames": len(frames), "matching": hits, "of": len(frames) * len(off),
 			"ok": hits == len(frames) * len(off)})
@@ -95,7 +115,7 @@ def check_palettes(entry: dict, frames: list, flags: set) -> list[dict]:
 		for f in frames:
 			row = {}
 			for n in names:
-				line, idx = (int(x) for x in n[1:].split("c"))
+				line, idx = slot_of(n)
 				row[n] = cram(f["cram"][line * 16 + idx])
 			obs.append((f["fc"] - fc0 if clock == "entry" else f["fc"], row))
 		best = (-1, 0)
@@ -142,12 +162,11 @@ def check_layer(entry: dict, rec: dict, frames: list, offset) -> list[dict]:
 			moved = last[0] - cam[0]
 			bands = layer.get("bands", [])
 			for band in bands if abs(moved) >= 32 else []:
-				# the original's bands are screen lines: the first band starts at the top of the screen
-				line = band["rows"][0] - bands[0]["rows"][0] + 4
+				line = band["lines"][0] + 4  # the bands are screen lines, as the original's line scroll
 				if 0 <= line < 224:
 					a, b = frames[0]["hscroll"][line][1], frames[-1]["hscroll"][line][1]
 					shift = -(((b - a) + 512) % 1024 - 512)
-					res.setdefault("band_rates", []).append([band["rows"], round(shift / moved, 4), band["scroll"]])
+					res.setdefault("band_rates", []).append([band["lines"], round(shift / moved, 4), band["scroll"]])
 					res["ok"] = res["ok"] and abs(shift / moved - band["scroll"]) < 0.02
 		else:
 			w = layer["wave"]
@@ -202,7 +221,9 @@ def main() -> int:
 			frames = [f for f in rec["frames"] if f["mode"] == 0x0C]
 		flags = {names.get(f) for f in rec["target"]["flags"]}
 		res = {"recording": path.name.split(".")[0], "area": area, "flags": sorted(f for f in flags if f)}
-		res["palettes"] = check_palettes(entries[area], frames, flags)
+		res["palettes"] = check_palettes(entries[area], frames, flags) + \
+			[dict(p, clock="people " + p["clock"]) for p in check_palettes(entries[area], frames, flags, people=True)]
+		res["random"] = sum(random_length(t) for t in entries[area].get("palettes", []))
 		mid = int(rec["target"]["map_id"].lstrip("$"), 16)
 		fg, bg = load_layout_layer(rom, mid, "fg"), load_layout_layer(rom, mid, "bg")
 		sizes = [(lay[1] * 32, lay[2] * 32) if lay and lay[1] else None for lay in (fg, bg)]
@@ -214,6 +235,8 @@ def main() -> int:
 	bad = 0
 	for r in results:
 		parts = [f"{p['clock']} {p['matching']}/{p['of']}" + ("" if p["ok"] else " MISMATCH") for p in r["palettes"]]
+		if r["random"]:
+			parts.append(f"{r['random']} with a random step not played")
 		for l in r["layers"]:
 			if "wave_lines_within_1px" in l:
 				parts.append(f"wave {l['wave_lines_within_1px']}/{l['of']}" + ("" if l["ok"] else " OFF"))

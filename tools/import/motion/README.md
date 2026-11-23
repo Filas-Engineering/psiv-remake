@@ -34,8 +34,8 @@ python3 -I tools/import/motion/verify_assets.py source-material/import/assets   
 * `transport.py`: the conveyor belts (animated chunk cells, the run-event's trigger boxes, the directions and the terminal flags that reverse them) and the moving platforms' tables.
 * `record.py`: loads each target map from a field checkpoint as a door does (map id, start position from a door into it, `Game_Mode_Index` 8), sets the flags its routines need, clears any arrival dialogue and records CRAM, VSRAM, the horizontal scroll table, the camera and every object slot per frame.
 * `verify.py`: the recordings against the decoding: every palette track frame by frame (global tracks at one fixed offset from the frame counter, entry tracks at some phase; routines that write the same slots played together), the waves' spread over lines, the movers' frames per step.
-* `assets_motion.py`: `motion.json` as `maps.areas[]` palette tracks, layers and frame runs (called by `convert_assets.py`).
-* `verify_assets.py`: the manifest's tracks, layer offsets, rates, bands and waves against the recordings.
+* `assets_motion.py`: `motion.json` as `maps.areas[]` palette tracks (on the pictures, layers and people), layers, frame runs and idle loops (called by `convert_assets.py`).
+* `verify_assets.py`: the manifest's tracks (the people's against palette line 3), layer offsets, rates, bands and waves against the recordings.
 * `capabilities.json`: what the engine can express today and the generic requests for the rest (read from the engine's docs; written by hand).
 * `spec.py`: SPEC.md.
 
