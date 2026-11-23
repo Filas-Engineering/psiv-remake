@@ -650,7 +650,7 @@ class Area:
 		self.conveyors: list[dict] = []
 		self.platforms: list[dict] = []
 		self.reset_flags: list[str] = []
-		self.keeps_facing: set[int] = set()  # objects whose message holds $F3: the dialogue does not turn them
+		self.turning: set[int] = set()  # objects whose dialogue always turns them toward the leader, whatever the flags
 		self.name_from: set[int] = set()  # map ids FieldRoutine_PlaceName names this map on arrival from
 		self.registers_from: set[int] = set()  # map ids an arrival from registers this town (TownFlags_Set)
 		self.registered_at_start = False
@@ -1214,7 +1214,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 	counts = talk["counts"]
 	counts["ways_by_marked_counter"] += counts_across[0]
 	for hook, ways, _ in placed:
-		kind = "objects" if hook["id"].startswith("npc_") else "spots"
+		kind = "objects" if hook["id"].startswith("npc_") else "tiles" if hook["id"].startswith("tile_") else "spots"
 		pairs = {(f, p, across) for f, p, across in ways if stand(p)}
 		mine = {tuple(hook["at"])} | set(copies.get(hook["id"], []))
 		counts[kind] += 1
@@ -1913,7 +1913,10 @@ def main() -> int:
 	report["hooks_not_placed"] = []
 	report["talk_reach"] = {"counts": Counter(), "keepers": [], "copies": [], "missed": [], "off_reach": [], "unreached_in_original": []}
 	report["hooks_without_talk"] = 0
-	messages = json.loads((args.text / "keymap.json").read_text())["messages"] if (args.text / "keymap.json").is_file() else None
+	keymap = json.loads((args.text / "keymap.json").read_text()) if (args.text / "keymap.json").is_file() else {}
+	messages = keymap.get("messages")
+	tile_messages = keymap.get("tile_messages") or {"table": {}, "messages": {}}
+	report["tile_hooks"] = {"hooks": 0, "walkable_cells_left_out": 0}
 	trees = {e["rom"].lower(): int(e["label"].removeprefix("DialogueTree")) for e in json.loads((handoff / "dialogue" / "catalogue.json").read_text())}
 
 	def says(tree: int | None, index: int) -> bool:
@@ -1946,8 +1949,8 @@ def main() -> int:
 				continue
 			at = tuple(npc["at"])
 			m = messages.get(f"t{tree:02d}:{npc['dialogue']:03d}") if messages is not None and tree else None
-			if m and any(op.get("op") == "keep_facing" for op in m.get("ops", [])):
-				a.keeps_facing.add(n)
+			if m and m.get("turns") == "always":
+				a.turning.add(n)
 			ways = object_reach(a, *a.npc_px[n])
 			# The object's own cell, the other cell it stands between, then a counter in front of it.
 			cells = [at] + list(dict.fromkeys(f for f, _, across in ways if f != at and not across))
@@ -1985,8 +1988,21 @@ def main() -> int:
 			# Interaction_ChkMapAreas: the point 16 px ahead of the leader inside the box.
 			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
-		place_hooks(a, spots + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"],
+		# Interaction_ChkTiles comes after the interaction areas and before the objects: the block ahead of the leader
+		# shows its message. A walkable cell stays out, since a talk point is solid.
+		tiles = []
+		blocks = tile_messages["table"].get(str(a.record["general_var"]), [])
+		chunks = rom.walk_chunks(a.map_id) if blocks else []
+		for block, address in blocks:
+			found = [(x, y) for y, row in enumerate(chunks) for x, chunk in enumerate(row) if chunk == block]
+			cells = [c for c in found if not a.floor(c)]
+			report["tile_hooks"]["walkable_cells_left_out"] += len(found) - len(cells)
+			if cells:
+				tiles.append(({"id": f"tile_{block:02x}", "trigger": "interact", "event": f"tile.{address}"}, cells,
+					[(c, side, False) for c in cells for side in neighbours(c)]))
+		place_hooks(a, spots + tiles + wanted, report["hooks_not_placed"], report["approximated"], report["talk_reach"],
 			frozenset(f"npc_{n}" for n, o in enumerate(a.npcs) if o["object"] in walking_types))
+		report["tile_hooks"]["hooks"] += sum(1 for h in a.hooks if h["id"].startswith("tile_"))
 		if a.name in GATE_GUARDS:
 			# FieldObj_NPCType6 (loc_49C18): until the flag, the gate's guards step in front of the leader, so the party
 			# never passes and they answer where they stand: a talk point of the nearer guard on each gate cell
@@ -2141,6 +2157,7 @@ def main() -> int:
 		"hooks": sum(len(h) for h in hooks.values()),
 		"hooks_not_placed": len(report["hooks_not_placed"]),
 		"hook_cells": len(report["talk_reach"]["copies"]),
+		"tile_hooks": report["tile_hooks"]["hooks"],
 		"ways_by_marked_counter": report["talk_reach"]["counts"]["ways_by_marked_counter"],
 		"keepers_behind_their_counter": len(report["talk_reach"]["keepers"]),
 		"hooks_without_talk": report["hooks_without_talk"],
@@ -2572,13 +2589,12 @@ def build_scratch(args, ordered: list[Area], names: dict[str, str], game: dict, 
 				for key in (HOOK_CELLS, "solid"):
 					h.pop(key, None)
 				h.update(id=actor_id, at=list(a.npcs[n]["at"]), **{HOOK_TALK_AT: "actor"})
-				if n not in a.keeps_facing:
+				if n in a.turning:
 					h[HOOK_TURNS] = True
 				walk_counts[walk["move"]] += 1
 			elif n is not None and a.npcs[n]["object"] not in INVISIBLE_OBJECTS and h.get("at") == a.npcs[n]["at"]:
 				h["id"] = f"obj.{a.id}.{n}"
-				if n not in a.keeps_facing:
-					# The dialogue turns the object toward the leader unless its message holds $F3 (keep_facing).
+				if n in a.turning:
 					h[HOOK_TURNS] = True
 				actors.append(h["id"])
 				if walk:

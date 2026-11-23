@@ -1072,6 +1072,79 @@ def join_lines(strings, keymap, deliveries, deliveries_ja, problems):
 				r["codes"] = codes_in(r["text"])
 
 
+# Interaction_ChkTiles: the faced block's message, by the map's Map_General_Var. A table of word offsets (one a
+# tileset) leads to rows of block id, a pad byte and the message's address, each list ended by a zero byte.
+TILE_TABLE = 0x58F12
+
+
+def tile_messages(rom, charset, portraits, flag_names, strings, speakers, stats, problems):
+	"""The examined blocks' messages: the rows of every tileset and one text key set per message, `tile.<address>.<k>`."""
+	table, messages = {}, {}
+	for var in range(int.from_bytes(rom[TILE_TABLE:TILE_TABLE + 2], "big") // 2):
+		pos = TILE_TABLE + int.from_bytes(rom[TILE_TABLE + 2 * var:TILE_TABLE + 2 * var + 2], "big")
+		rows = []
+		while rom[pos]:
+			rows.append((rom[pos], int.from_bytes(rom[pos + 2:pos + 6], "big")))
+			pos += 6
+		if rows:
+			table[str(var)] = [[block, f"{address:06x}"] for block, address in rows]
+	for address in sorted({int(a, 16) for rows in table.values() for _, a in rows}):
+		name = f"{address:06x}"
+		raw = rom[address:rom.index(0xFF, address)]
+		tokens = tokenize(raw, False, charset, f"tile message {name}", problems)
+		segments, ops = build_segments(tokens, 0, 0, False, portraits, flag_names, stats)
+		entry = {"keys": [], "ops": []}
+		for k, seg in enumerate(segments, 1):
+			key = f"tile.{name}.{k}"
+			strings.append((key, tidy(seg.text, stats, key=key)))
+			entry["keys"].append(key)
+			if seg.speaker:
+				speakers.add(seg.speaker)
+		for op in ops:
+			if op["op"] != "say":
+				problems.append(f"tile message {name}: unexpected {op['op']}")
+				continue
+			seg = segments[op["segment"] - 1]
+			entry["ops"].append({"op": "say", "key": f"tile.{name}.{op['segment']}", "speaker": seg.speaker})
+		messages[name] = entry
+	stats["examined block messages"] = len(messages)
+	return {"table": table, "messages": messages}
+
+
+# What the talked-to object does when its message starts (Interaction_ProcessDialogueTree): the $FA flag tests
+# first, each leading to another message when its flag is set; the first byte after them then decides. An event
+# ($F6) runs at once and a message that opens with $F3 leaves the object as it is; any other start turns it
+# toward the leader first. A message past the end of its tree is empty, which turns the object too.
+def turn_classes(keymap):
+	"""Per message: `own_turn` (what its own start does once its flag tests fail) and `turns`: "always", "never" or
+	"by_flag" over every message its leading flag tests can lead to."""
+	def start(entry):
+		ops = entry["ops"]
+		i = 0
+		while i < len(ops) and ops[i]["op"] == "if_flag_goto" and "else" not in ops[i]:
+			i += 1
+		first = ops[i]["op"] if i < len(ops) else None
+		return ops[:i], first not in ("event", "keep_facing")
+
+	def leaves(ref, seen):
+		entry = keymap.get(ref)
+		if not entry or entry.get("empty") or not entry["ops"] or ref in seen:
+			return {True}
+		branches, own = start(entry)
+		out = {own}
+		for op in branches:
+			if op["goto"] != "self":
+				out |= leaves(op["goto"], seen | {ref})
+		return out
+
+	for ref, entry in keymap.items():
+		if entry.get("empty") or not entry["ops"]:
+			continue
+		entry["own_turn"] = start(entry)[1]
+		turns = leaves(ref, frozenset())
+		entry["turns"] = "always" if turns == {True} else "never" if turns == {False} else "by_flag"
+
+
 # Lines the cartridge writes wider than its 32-cell box takes, moved at a space onto the next box.
 REFLOW = {"dlg.t15.038.1": ("Dezolisian sense{page}of humor", "Dezolisian{page}sense of humor")}
 
@@ -1251,6 +1324,7 @@ def main():
 			keymap[ref] = entry
 
 	join_lines(strings, keymap, deliveries, deliveries_ja, problems)
+	turn_classes(keymap)
 	for ref, entry in keymap.items():
 		for op in entry["ops"]:
 			for t in (op.get("goto"), op.get("yes"), op.get("no")):
@@ -1285,6 +1359,7 @@ def main():
 					rec["branches"].append(value)
 
 	rom = args.rom.read_bytes() if args.rom and args.rom.exists() else None
+	tiles = tile_messages(rom, charset, portraits, flag_names, strings, speakers_used, stats, problems) if rom is not None else None
 	words = ui_words(rom, charset) if rom is not None else {}
 	jobs = guild_jobs(args.disasm, rom) if args.disasm and rom is not None else []
 	for job in jobs:
@@ -1362,6 +1437,7 @@ def main():
 		"talk_area": load_talk_area(args.disasm),
 		"guild_jobs": jobs,
 		"credits": credits,
+		"tile_messages": tiles,
 		"messages": keymap,
 	}
 	(args.out / "keymap.json").write_text(json.dumps(keymap_doc, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")

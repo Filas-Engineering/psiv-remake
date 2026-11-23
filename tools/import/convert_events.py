@@ -37,6 +37,8 @@ REPO = Path(__file__).resolve().parents[2]
 CHARACTERS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "raja", "kyra", "seth"]
 TALK_TREES = (31, 32)
 ANSWER_FLAG = "ui.answered_yes"
+# A `face` toward a character turns the actor toward the party's leader (game/README.md, "Actors").
+FACED_LEADER = "chaz"
 # Never set: a branch on a condition scripts cannot test stays in the script, behind this flag, so it reads
 # as "not taken" while its target code stays for a person to finish.
 UNKNOWN_FLAG = "import.unknown_condition"
@@ -2768,6 +2770,24 @@ def main():
 		picks[(x // 16, y // 16 + 1)] = {"member": CHARACTERS[const.num(const.resolve("#" + char))],
 			"dialogue": const.num(const.resolve("#" + dialogue)), "flag": names.flag("EventFlag_", const.num(const.resolve("#" + flag)))}
 
+	def turn_lines(ref, actor, seen):
+		"""Interaction_ProcessDialogueTree turns the object toward the leader only when the message that ends up showing
+		starts with dialogue, so the turn goes where the flag tests lead there (a hook's `turns` turns it first)."""
+		lines = []
+		for op in messages.msgs[ref]["ops"]:
+			if op["op"] != "if_flag_goto" or "else" in op:
+				break
+			target = op["goto"]
+			if target == "self" or target in seen or not messages.exists(target):
+				continue
+			flag = names.flag("EventFlag_", op["flag_name"] or op["flag"])
+			turn = [f"face {actor} {FACED_LEADER}"] if messages.msgs[target]["turns"] == "always" else \
+				turn_lines(target, actor, seen | {ref}) if messages.msgs[target]["turns"] == "by_flag" else []
+			lines += [f"if {flag}"] + [f"\t{x}" for x in turn] + [f"\tcall {message_event(target)}", "\treturn", "end"]
+		if messages.msgs[ref]["own_turn"]:
+			lines.append(f"face {actor} {FACED_LEADER}")
+		return lines
+
 	# NPCs and interaction areas.
 	area_scripts, wanted = [], defaultdict(list)
 	for area, extra in sorted(areas.extras.items()):
@@ -2794,6 +2814,9 @@ def main():
 					sc.add("cmd", f"clear {other['flag']}")
 				sc.add("cmd", f"set {pick['flag']}")
 				stats["fifth member picks"] += 1
+			elif messages.msgs[ref]["turns"] == "by_flag" and (area, n) in tr.object_actors:
+				sc.add("block", turn_lines(ref, f"obj.{area}.{n}", set()) + [f"call {message_event(ref)}"])
+				stats["talk events that turn the object by flag"] += 1
 			else:
 				sc.add("call", message_event(ref))
 			area_scripts.append(sc)
@@ -2840,6 +2863,14 @@ def main():
 			bw, bh = RANGE_BOXES.get(it["range"], (1, 1))
 			wanted[area].append((hook, [(it["at"][0] + dx, it["at"][1] + dy) for dy in range(bh) for dx in range(bw)]))
 			stats["interaction events"] += 1
+
+	# Interaction_ChkTiles: the message of an examined block (convert_maps.py puts the hooks on the blocks).
+	for address, m in (keymap.get("tile_messages") or {}).get("messages", {}).items():
+		sc = Script(f"tile.{address}", False, [f"Interaction_ChkTiles: the message at ${address.upper()}"])
+		for op in m["ops"]:
+			messages.say(sc, op)
+		area_scripts.append(sc)
+		stats["examined block events"] += 1
 
 	# Party talk: the first set flag of TalkOption_DialogueIDs picks the message.
 	talk = Script("party_talk", True, ["The Talk command: the first listed flag that is set picks the message (TalkOption_DialogueIDs)"])
@@ -2958,6 +2989,8 @@ def main():
 			files["npcs"].append(s)
 		elif s.name.startswith("spot."):
 			files["spots"].append(s)
+		elif s.name.startswith("tile."):
+			files["tiles"].append(s)
 		elif s.name.startswith("upd."):
 			files["map_updates"].append(s)
 		else:
