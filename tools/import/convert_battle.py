@@ -659,6 +659,9 @@ FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance":
 # picked (an android, a fallen member for a Monomate), and Character_DoItem clears a disposable item's slot as the turn
 # starts: an item that changes nothing is spent, on a member it cannot reach too.
 ITEM_USE = {"consume_when_no_effect": True, "item_no_reach": "consume"}
+# A macro round only reorders the turns to the macro's sequence and skips a member who cannot act: it never stops on a
+# step in trouble, so the auto macro goes on.
+MACRO_TROUBLE = {"auto_macro_on_trouble": "continue"}
 
 
 class Converter:
@@ -712,7 +715,7 @@ class Converter:
 				"affinity_divisor": AFFINITY_DIVISOR, "neutral_affinity": NEUTRAL_AFFINITY, "defend_affinity": DEFEND_AFFINITY,
 				"defend_elements": ["physical"], "magic_defense": True, "elements": PROPERTIES,
 				# The ROM's normal property is 2 (100 over 200): an elemental hit reads weak or resisted against it.
-				EFFECTIVENESS_BASELINE[0]: EFFECTIVENESS_BASELINE[1], **ROM_ARITHMETIC, **FIELD_STEPS, **ITEM_USE},
+				EFFECTIVENESS_BASELINE[0]: EFFECTIVENESS_BASELINE[1], **ROM_ARITHMETIC, **FIELD_STEPS, **ITEM_USE, **MACRO_TROUBLE},
 			"statuses.json": {"statuses": STATUSES},
 			"abilities.json": {"abilities": self.abilities},
 			"items.json": {"items": self.items},
