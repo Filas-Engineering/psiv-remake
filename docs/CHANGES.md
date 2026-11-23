@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* data check (library): a town's `return` destination counts as reached once the town is (`check.area_not_reached`); an area whose only way in was a return landing was reported before.
 * script `place leader at <actor> ... followers stay|stacked` (script syntax, `Action::followers` on `place_leader`, `Session::placeLeaderAt`): `stay` leaves the followers where they stand with the old leader's cell leading the trail, so the first follower stands there; default `stacked` unchanged; old scripts keep their fingerprint.
 * script `place leader at <actor> [facing <direction>|facing same]` (script syntax, `events::ActionType::place_leader`, `Session::placeLeaderAt`): the party leader stands on the actor's current cell for good, turned as given (`same`: the actor's facing), the followers stacked on it; game state like `warp` (applies while skipping, refused in `together`, `race` and background events); hosts see a `place` of the leader's member at that cell; refused with a warning aboard, with no lineup or with the actor away; scripts without it keep their fingerprint; library 0.23.0, ABI 23 unchanged.
 * game.json `start.lineup` entries `{"id", "level"}` (data key, `GameConfig::startLevels`): a member who starts at a level of its own, beside plain ids at `start.level`; problems `data.start_level_twice`, `data.bad_start_lineup_entry`.
