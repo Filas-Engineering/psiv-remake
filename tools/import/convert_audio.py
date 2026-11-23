@@ -60,7 +60,7 @@ SAMPLE_CUES = {
 	"heal": "SFXID_Recovery",
 	"status": "SFXID_BuffCast",
 	"enemy_down": "SFXID_EnemyKilled",
-	"victory": "MusicID_Winners",                # loc_2FAC, a jingle that ends
+	"victory": None,                             # the fanfare is presentation.music.victory (build_all.py), a track
 	"game_over": None,                           # Battle_DefeatedMsg goes back to the title in silence
 	"level_up": None,
 }

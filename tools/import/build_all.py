@@ -87,7 +87,7 @@ GAME_RULES = {
 }
 STAFF_ROLL_MUSIC = "music.staff_roll"
 VICTORY_MUSIC = "music.winners"
-VICTORY_FANFARE_IN_DATA = False
+VICTORY_FANFARE_IN_DATA = True
 # A game.json flag entry's reset kind (R146): cleared whenever the party enters an area.
 FLAG_RESET = ("reset", "area")
 # The engine's next rules pass froze these names; NEXT_PUSH turns them on once game_cli --check accepts them:
@@ -260,8 +260,8 @@ def finish(full, events_out):
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | played)
 	if NEXT_PUSH:
 		config["presentation"].setdefault("music", {})[MUSIC_FADE_MS[0]] = MUSIC_FADE_MS[1]
-	# A won battle's fanfare (the results routine plays MusicID_Winners): the sample's own `winners` id already maps to
-	# it in the audio manifest, and naming it here as well played it twice (parity s07), so it is left to the sample.
+	# A won battle's fanfare (the results routine plays MusicID_Winners) is music, as the original's Sound_Index write is;
+	# the sample's `victory` cue stays silent in the audio manifest, so it plays once.
 	if VICTORY_FANFARE_IN_DATA:
 		config["presentation"].setdefault("music", {})["victory"] = VICTORY_MUSIC
 		if VICTORY_MUSIC not in config["presentation"]["audio"]:
