@@ -2403,7 +2403,9 @@ ACTOR_FLAGS = True
 GUILD = "Event_HuntersGuild"
 GUILD_TREES = (26, 27)  # a message index under $1F is in tree 26, else tree 27
 GUILD_NEVER = "EventFlag_GuildPlaceholder"
-GUILD_CHOICE_HEADER = True
+# The board rows' state words for the layout (loc_71A96's palettes): a paid job's row ($A000), a job not listed yet
+# ($E000, which the original also gives a withdrawn job, beside its paid one; one state a row here).
+GUILD_STATES = {"paid": "done", "not_listed": "pending"}
 GUILD_PENDING = "job.listing_pending"  # the text import's GuildText_ListingPending, when it writes one  # the "withdrawn" flag of jobs that are never withdrawn
 
 
@@ -2463,28 +2465,32 @@ def guild_script(asm, const, names, messages, sc):
 		lines += ["\treturn", "end"]
 	lines += [f"if {' and '.join(j['paid'] for j in jobs)}", f"\tcall {msg(0x12)}", "\treturn", "end",
 		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list"]
-	# The board's intro sits in the list's own window above the rows: the choice's header (R191), when it is one line
-	# of text; otherwise it is said before the list comes up.
+	# The board's intro stays in the message box while the board's eight rows are up in their own window: the choice's
+	# prompt, when it is one line of text; otherwise it is said before the board comes up.
 	intro = messages.ref(GUILD_TREES[0], 0x10)
 	says = [op["key"] for op in messages.msgs.get(intro, {}).get("ops", []) if op["op"] == "say"] if messages.exists(intro) else []
-	header = f" header @{says[0]}" if GUILD_CHOICE_HEADER and len(says) == 1 else ""
-	if not header:
+	prompt = f" @{says[0]}" if len(says) == 1 else ""
+	if not prompt:
 		lines.append(f"call {msg(0x10)}")
 
 	def options(open_jobs):
 		out = []
 		for k, j in enumerate(jobs):
 			# The board draws every row: a job not listed yet reads "Listing Pending" (GuildText_ListingPending).
-			title = titles[k] if k in open_jobs or GUILD_PENDING not in messages.strings else GUILD_PENDING
+			listed = k in open_jobs or GUILD_PENDING not in messages.strings
+			title = titles[k] if listed else GUILD_PENDING
+			# loc_71A96 draws a paid job's row in one palette and a job not listed yet in another (GUILD_STATES).
+			state = f" state {GUILD_STATES['paid']} if {j['paid']}" if listed else f" state {GUILD_STATES['not_listed']}"
 			# The original's selection sound on choosing a job is the choice's own confirm cue here.
-			out += [f"option @{title}",
+			out += [f"option @{title}{state}",
 				f"\tif {j['paid']}", f"\t\tcall {msg(0x11)}", "\t\tgoto guild_list", "\tend",
 				f"\tif not {j['listed']}", f"\t\tcall {msg(0x12)}", "\t\tgoto guild_list", "\tend"]
 			if j["withdrawn"]:
 				out += [f"\tif {j['withdrawn']}", f"\t\tcall {msg(0x19) if k == 0 else message_event(messages.ref(GUILD_TREES[1], 0x3A))}",
 					"\t\tgoto guild_list", "\tend"]
-			out += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}"]
-		return [f"choice{header}"] + out + ["option @choice.no", f"\tcall {msg(0x13)}", "end"]
+			out += [f"\tcall {j['offer']}", f"\tif not {ANSWER_FLAG}", "\t\tgoto guild_list", "\tend", f"\tset {j['accepted']}", "\tchoice clear"]
+		# The board stays up under a job's description and its YES / NO (a kept choice) until the party leaves it.
+		return [f"choice{prompt} keep"] + out + ["option @choice.no", "\tchoice clear", f"\tcall {msg(0x13)}", "end"]
 
 	# The flags that list jobs come in story order, so the board's rows follow the last one set.
 	stages = list(dict.fromkeys(j["listed"] for j in jobs))

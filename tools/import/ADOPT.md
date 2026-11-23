@@ -32,7 +32,7 @@ enemy and vehicle stats). `status_resist` is no longer written: every roll names
 | `ENDINGS`, `END_GAME` | `Cutscene_Ending` -> `credits staff_roll`, `end game` | the last story event |
 | `WARP_FOLLOWERS` | 4 `down`, 8 `up`, $C `left`, $10 `right` | a handler's warp with its `Map_Start_Char_Align`: `warp ... followers <placement>` (R195) |
 | `MUSIC_VEHICLES`, `MUSIC_AREAS` | `vehicles`, `areas` | `presentation.music` (battle and field tracks by vehicle, `VEHICLE_BATTLE_MUSIC` and `VEHICLE_FIELD_MUSIC` as `{"battle", "field"}`, R193; area track by flag) |
-| `GUILD_CHOICE_HEADER` | `True` | the guild board's intro as the list's `choice ... header` (R191); `False` says it before the list |
+| `GUILD_STATES` | paid `done`, not listed `pending` | the guild board's rows as a kept choice (`choice keep`, option `state`, `choice clear`; 0.21), the layout's `option_states` words |
 | `ACTOR_FLAGS` | `True` | `game_events.json` `actor_flags`: a cleared actor whose talk point a flag hides for good gets those flags in `game.json` (R194) and a `remove ... until reload`; `False` removes it for good |
 | `NEXT_PUSH` | `True` (f5ec424) | turns on `NEXT_PUSH_COMMANDS` (`picture show {name}`, `picture hide`, `picture clear`, `camera to {x} {y}`, then `camera reset` at the event's end) and `presentation.pictures` (`PRESENTATION_PICTURES`: every `panel_N` the scripts and the text name, with `PROLOGUE_PICTURE`) |
 | `PARTY_ADD_SILENT` | `party add {member} silent` | Alys in the new game's party before its first line |
@@ -47,7 +47,7 @@ Follower walks (`follow_leader`) write `together` blocks with `sequence`; a clea
 | Constant | Value | Where it goes |
 | --- | --- | --- |
 | `COUNTER_TILE` | `=` | every collision $C cell in the map rows |
-| `WANDERER_HOMES_FREE` | `False` | a walking townsperson's talk point may take its own cell whatever it would cut off; waits for INTEGRATION.md 105 |
+| `WANDERER_HOMES_FREE` | `True` | a walking townsperson's talk point may take its own cell whatever it would cut off (0.21) |
 | `TOWN_RETURNS`, `TELEPORT_TABLES` | `True`; the three worlds' town-place tables | each town's `return` (R192): its Telepipe landing on its world map |
 | `HOOK_CELLS`, `HOOK_ACTOR_AT` | `cells`, `actor_at` | a talk point's other faced cells; a keeper's own cell behind its counter only with `KEEPERS_BY_ACTOR_AT` (off: keepers are homed actors with `solid` false, since any solid actor slows `game_cli`'s walks, INTEGRATION.md 66) |
 | `POINT_KEEPER`, `POINT_VOICE`, `REST_PER_MEMBER` | `keeper`, `voice`, `per_member` | shops and rest points |

@@ -2376,9 +2376,9 @@ WALK_SPEED_PERCENT = 25
 # its way, so the chapter scripts are measured with this off).
 WANDERING_TOWNSPEOPLE = os.environ.get("PSIV_IMPORT_STILL_TOWNSPEOPLE") != "1"
 # A townsperson who walks about may take its own cell even where its talk point stood would cut off a wall spot (the
-# academy's first floor: one in front of a bookshelf), since it walks off. Off while the data check counts the cell of
-# a talk point that follows its actor as a wall (INTEGRATION.md, 105).
-WANDERER_HOMES_FREE = False
+# academy's first floor: one in front of a bookshelf), since it walks off and the data check walks through the cell
+# of a talk point that follows its actor (0.21).
+WANDERER_HOMES_FREE = True
 ACTOR_WANDER = "wander"
 # A moving object's talk point answers on the actor where it stands (R186) and turns it to the leader.
 HOOK_TALK_AT, HOOK_TURNS = "talk_at", "turns"
