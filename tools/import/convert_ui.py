@@ -498,7 +498,7 @@ class Builder:
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
 			{"name": "logo", "visible": "start && logo >= 0", "elements": [
 				{"type": "image", "image": "logo", "x": f"(W - {self.n(320)}) / 2 + {self.n(40)}", "y": self.n(logo[1] * 8), "w": "logo_w", "h": "logo_h"}]},
-			self.window("box", x, "{104} - {8} * len(options)", w, "{16} * len(options) + {8}", visible="!start",
+			self.window("box", x, "{104} - {8} * len(options)", w, "{16} * len(options) + {8}", visible="!start && !intro",
 				elements=[self.options("options", "cursor", 8, 8)]),
 			self.intro_window(),
 			{"name": "toasts", "elements": [{"type": "slot", "slot": "toasts"}]},
