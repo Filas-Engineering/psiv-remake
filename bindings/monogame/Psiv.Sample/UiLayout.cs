@@ -690,6 +690,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					"dev_scale" => Int(ps, p.Name, "params", 100, 10, 100),
 					"dev_draw" or "dev_scale_bitmap" => Int(ps, p.Name, "params", p.Name == "dev_draw" ? 1 : 0, 0, 1),
 					"field_camera_pull" => Int(ps, p.Name, "params", 0, 0, 1),
+					"field_interact_faced" => Int(ps, p.Name, "params", 0, 0, 1),
 					"dev_badge_x" => Int(ps, p.Name, "params", -1, -1, 4096),
 					_ => Int(ps, p.Name, "params", 0, 0, 4096),
 				};

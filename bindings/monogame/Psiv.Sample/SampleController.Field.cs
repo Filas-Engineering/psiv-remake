@@ -416,7 +416,7 @@ public sealed partial class SampleController
 			return null;
 		}
 		Direction facing = f.Facing;
-		foreach (int quarters in new[] { 0, 1, 3, 2 })
+		foreach (int quarters in Layout.Styles.Param("field_interact_faced") == 1 ? new[] { 0 } : new[] { 0, 1, 3, 2 })
 		{
 			Direction d = (Direction)(((int)facing + quarters) % 4);
 			(int x, int y) = StepFrom(f.LeaderX, f.LeaderY, d);

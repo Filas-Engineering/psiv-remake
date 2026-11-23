@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* styles param `field_interact_faced` (0 default, 1): the sample's Confirm, Interact key and prompt act only on the faced cell and never turn the leader to a neighbor, as game.json `interact` `faced` does in the session.
 * game.json `interact_after_step`, `actors_avoid_party` and `actor_steps_first` (data keys, `GameConfig::interactAfterStep`, `actorsAvoidParty`, `actorStepsFirst`): interact during the leader's unfinished step can wait for it to end (a refusal then comes as a notice); wanderers and patrols can keep off the followers and the cell the leader is stepping into, and can take their next cell as the step starts and walk it before pausing; defaults unchanged.
 * game.json `restart_after_battle`, `field_steps_aboard`, `belt_steps` and zone `random` `safe_near_exits: "doors_around"` (data keys, `GameConfig::restartAfterBattle`, `fieldStepsAboard`, `beltSteps`, `RandomRules::safeAroundDoors`): a battle's end can restart the field steps and stack the followers on the leader; steps aboard can count toward no field status or machine heal; a belt ride can count no step; the safe cells can be the eight around an exit, exits that fire always and pits apart; problem `data.bad_safe_near_exits`; defaults unchanged.
 * data check (library): a town's `return` destination counts as reached once the town is (`check.area_not_reached`); an area whose only way in was a return landing was reported before.

@@ -449,6 +449,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_small_camera_pull_saves --assets $(BUILD)/small_camera_pull_assets --script $(SAMPLE_SCRIPTS)/small_camera_pull.txt \
 		--frames 600 > $(BUILD)/sample_small_camera_pull_headless.txt || (cat $(BUILD)/sample_small_camera_pull_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_small_camera_pull_headless.txt
+	# Confirm and the prompt only on the faced cell (field_interact_faced), beside the shipped data's stall.
+	rm -rf $(BUILD)/sample_small_interact_faced_saves $(BUILD)/small_interact_faced_assets
+	cp -R $(BUILD)/small_assets $(BUILD)/small_interact_faced_assets
+	cp $(BUILD)/small_interact_faced_assets/alt/styles_faced.json $(BUILD)/small_interact_faced_assets/ui/styles.json
+	$(SAMPLE_RUN) --saves $(BUILD)/sample_small_interact_faced_saves --assets $(BUILD)/small_interact_faced_assets --script $(SAMPLE_SCRIPTS)/small_interact_faced.txt \
+		--frames 400 > $(BUILD)/sample_small_interact_faced_headless.txt || (cat $(BUILD)/sample_small_interact_faced_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_small_interact_faced_headless.txt
 	# The example battle animation set (make_anim_assets.py: every track type on the placeholder abilities and figures) on
 	# the front data copy with --dev, on a copy of its directory since the run swaps in the 59.92 Hz file; then over the
 	# 640x480 and 320x224 layout sets.

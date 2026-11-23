@@ -1411,6 +1411,8 @@ def main_small(export, fonts, test, out):
 	(out / "alt/styles_dev_off.json").write_text(json.dumps(dict(styles, params=dict(styles["params"], dev_draw=0)), indent="\t") + "\n")
 	# The camera that moves only when the leader passes the view's center (small_camera_pull.txt).
 	(out / "alt/styles_pull.json").write_text(json.dumps(dict(styles, params=dict(styles["params"], field_camera_pull=1)), indent="\t") + "\n")
+	# Confirm and the prompt only on the faced cell (small_interact_faced.txt).
+	(out / "alt/styles_faced.json").write_text(json.dumps(dict(styles, params=dict(styles["params"], field_interact_faced=1)), indent="\t") + "\n")
 	# Smaller small text, which every screen's notices take (small_toasts.txt).
 	(out / "alt/styles_small10.json").write_text(json.dumps(dict(styles, sizes=dict(styles["sizes"], small=10)), indent="\t") + "\n")
 	# The smallest frames the logs are laid out in by the built-in files (small_logs.txt): 192x144 with the developer

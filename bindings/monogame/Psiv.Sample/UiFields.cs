@@ -65,6 +65,7 @@ public static class UiFields
 	{
 		["field_cell"] = Art.Tile,
 		["field_camera_pull"] = 0,
+		["field_interact_faced"] = 0,
 		["dev_draw"] = 1,
 		["dev_scale"] = 100,
 		["dev_scale_bitmap"] = 0,
