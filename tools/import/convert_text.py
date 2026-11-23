@@ -726,8 +726,12 @@ UI_WORDS = {
 	"ui.title.continue": ("WinTiles_ContStartEraseString", 0, "{}"),
 	"ui.title.new_game": ("WinTiles_ContStartEraseString", 1, "{}"),
 	"ui.title.erase": ("WinTiles_ContStartEraseString", 2, "{}"),
-	# CONTINUE's empty slot block (loc_43B18).
+	# CONTINUE's slot block (loc_43B18): an empty one, and the hero's level's label (Chaz's, whoever leads).
 	"ui.saves.no_data": ("loc_2A9F0E", 0, "{}"),
+	"ui.saves.hero_level": ("loc_2A9F04", 0, "{}"),
+	# The system menu's save: its question and its outcome (the slot's number first).
+	"ui.system.save_question": ("loc_2AA4C8", 0, "{}"),
+	"ui.system.saved": ("loc_2AA50C", 0, "{{0}}{}"),
 	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD).
 	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
 	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
@@ -774,6 +778,7 @@ ROM_WORDS = {
 	"ui.battle.top.run": (0x27E6E8, 2, "{}"),
 	# A vehicle battle's main options (ATTAC, OPTIN, RUN): OPTIN opens the vehicle's weapons.
 	"ui.battle.command.options": (0x27E75E, 1, "{}"),
+	"ui.battle.vehicle.attack": (0x27E75E, 0, "{}"),
 }
 # Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
 ROM_PAIRS = {"ui.battle.result.experience": (0x27E5BA, 0x27E5C3)}
