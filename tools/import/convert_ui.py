@@ -318,13 +318,14 @@ class Builder:
 		# The portrait window opens instantly above the box (TextCtrlCode_Portrait): its own art fills the 6x6 cells.
 		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
-		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible="has_choice && choice_header == ''")
-		# A choice with a header (the Hunters' Guild's board) opens in Event.$B's place, 160 wide from cell (16, 2), its
-		# options two cells apart with their slot boxes, a paid job in red and one not listed yet in yellow (`option_states`); the
-		# board stays up, the answered row marked, under the job's description and its YES / NO (the kept choice).
+		# Every question of the original but the Hunters' Guild's board is a YES / NO (`ask`); the board is the one list
+		# (`choice`, more than two options). It opens in Event.$B's place, 160 wide from cell (16, 2), its options two
+		# cells apart with their slot boxes, a paid job in red and one not listed yet in yellow (`option_states`), and
+		# stays up, the answered row marked, under the job's description and its YES / NO (the kept choice).
+		active = "has_choice && len(options) > 2"
+		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible=f"has_choice && !({active})")
 		guild = next(e for e in self.spec["window_groups"]["Event"]["entries"] if e["id"] == "Event.$B")
 		gx, gy, gw = (guild["rect"]["px"][k] for k in ("x", "y", "w"))
-		active = "has_choice && choice_header != ''"
 		rows = f"({active}) ? option_rows : kept_rows"
 		chosen = f"({active}) ? cursor : kept_cursor"
 		board = self.window("board", gx, gy, gw, f"{{16}} * len({rows}) + {{8}}", visible=f"({active}) || kept_visible", elements=[
