@@ -182,6 +182,8 @@ The rules options of ae44b48 are used ([README.md](README.md), "Measured rules")
 88. (Sample) **The load screen's slot blocks.** Landed in da180cfb and used (three blocks side by side, `navigation` "row", `show_empty`, the members' field figures, NO DATA). Still missing from the save summary: the party's money, which the original's block shows under the leader (`Decimal_TenDigits` from `$E223`, seven digits and M). A `money` field on the save summary (and so on `slots`) would match.
 89. ~~(Sample) **The shop's question before its YES / NO.**~~ landed in da180cfb and used: `question` before `confirm`.
 90. ~~(Sample) **Travel by the thing used, over the menu.**~~ landed in da180cfb and used: `one_destination_for` town list, dungeon_exit go (the Telepipe and Ryuka list, the Escapipe and Hinas go), `over_menu` 1.
+91. (Sample) **Travel over the open page too.** With `over_menu` the travel list stands over the field menu's own windows, but the Items page's (the item list and USE / LOOK / DSCD) have closed; the original keeps them up under the Telepipe's TO? list and its message. Keeping the open page's windows under the travel screen would match (2 pipe marks).
+92. (Sample, game) **The defeat's message by the last member.** The original's lost battle shows `<name> defeated...!` (the member who fell last) alone in the results window before the reset; the remake shows the outcome banner `game.fallen`. A defeat outcome with the last fallen member's name as a parameter, shown through `result_sequence`'s `victory` phase as the victory's is, would match (3 game-over marks).
 
 #### Evidence for 31 and 33
 
