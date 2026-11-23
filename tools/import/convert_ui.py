@@ -492,7 +492,7 @@ class Builder:
 		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
 		# A press during the opening dark (the original's logo) skips only that step; the crawl's music stops when Start skips
 		# the crawl (`intro_skip_music`) and plays on when the crawl ends by itself.
-		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "keep", "intro_logo_step": "dark", "intro_skip_music": "stop"}
+		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "keep", "intro_logo_step": "dark", "intro_skip_music": "stop", "intro_skip_to": "menu"}
 		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": params, "options": options, "windows": [
 			self.title_art(),
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
