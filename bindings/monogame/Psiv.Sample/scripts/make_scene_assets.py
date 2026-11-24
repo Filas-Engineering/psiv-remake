@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Writes the two asset directories the scene presentation runs play, from the sample's built-in layouts in UI. SCENE
-(scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt and map_fade_out.txt):
+(scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt and
+map_fade_out.txt):
 
 * pictures/: the four story pictures the scene data's scripts show (harbor_dawn, storm, beacon, farewell) and one only
   the dialogue's `picture` tag shows (tag_card), each a plain generated pattern.
@@ -12,6 +13,8 @@
 * alt/styles_present.json (battle_results.txt, map_fade_out.txt): the built-in styles with the timings
   `victory_field_music_ms` 500, `music_stop_ms` 300 and `map_fade_out_ms` 200; alt/battle_front_results.json: the built-in
   front layout with `result_back` "page", `result_advance_sound` "confirm" and the `result_sequence` victory, result.
+* alt/battle_front_kept.json (battle_cursor_kept.txt): the built-in front layout with `command_top` 1 and
+  `command_cursor` "kept".
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
 * alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm).
 
@@ -91,6 +94,9 @@ def main():
 	layout["params"] = dict(layout.get("params", {}), result_back="page", result_advance_sound="confirm")
 	layout["result_sequence"] = [{"phase": "victory", "ms": 0}, {"phase": "result", "ms": 0}]
 	save(out / "alt" / "battle_front_results.json", layout)
+	layout = json.loads((ui / "battle_front.json").read_text())
+	layout["params"] = dict(layout.get("params", {}), command_top=1, command_cursor="kept")
+	save(out / "alt" / "battle_front_kept.json", layout)
 	field = json.loads((ui / "field.json").read_text())
 	field["params"] = dict(field.get("params", {}), followers_arrive="behind")
 	save(out / "alt" / "field_behind.json", field)

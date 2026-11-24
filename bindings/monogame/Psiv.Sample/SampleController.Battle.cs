@@ -38,6 +38,15 @@ public sealed partial class SampleController
 	private bool MacroFlowRemember => Ui.ParamText(BattleScreen, "macro_flow", UiData(), "reset") == "remember";
 	private string _lastMacro = "";
 	private string _probeMacroLines = "-";
+
+	// The battle layout's `command_cursor` "kept": the main options and each member's command row open where their cursor
+	// was last in this battle (one place for the main options, one per party combatant); "first" (the default) opens both
+	// at their first row.
+	private bool CommandCursorKept => Ui.ParamText(BattleScreen, "command_cursor", UiData(), "first") == "kept";
+	private int _topCursor;
+	private readonly Dictionary<int, int> _commandCursors = [];
+
+	private int KeptCommandCursor(int actor) => CommandCursorKept ? _commandCursors.GetValueOrDefault(actor) : 0;
 	private bool _macroRound;
 
 	// The battle layout's `macro_failed`: what a macro picked from the menu does with a step that cannot run (`automatic`,
@@ -322,6 +331,8 @@ public sealed partial class SampleController
 		_battle.CommandWaitMs = 0;
 		_battle.CommandsOpened = false;
 		_battle.Labels = _s.Combatants().Select(c => c.Label).ToList();
+		_topCursor = 0;
+		_commandCursors.Clear();
 		_battle.Log.Clear();
 		_battle.Auto = false;
 		_timeline.Clear();
@@ -382,7 +393,7 @@ public sealed partial class SampleController
 			if (from == 0 && _battle.Phase != BattlePhase.Top && LayoutSwitch("command_top"))
 			{
 				_battle.Phase = BattlePhase.Top;
-				_cursor = _macroRound && MacroFlowRemember ? Math.Max(0, Array.IndexOf(TopMenu, "macro")) : 0;
+				_cursor = _macroRound && MacroFlowRemember ? Math.Max(0, Array.IndexOf(TopMenu, "macro")) : CommandCursorKept ? _topCursor : 0;
 				_macroRound = false;
 				return;
 			}
@@ -393,7 +404,7 @@ public sealed partial class SampleController
 				{
 					_battle.Actor = i;
 					_battle.Phase = BattlePhase.Command;
-					_cursor = from == 0 && _macroRound && MacroFlowRemember ? Math.Max(0, CommandRows().FindIndex(r => r.Command == "macro")) : 0;
+					_cursor = from == 0 && _macroRound && MacroFlowRemember ? Math.Max(0, CommandRows().FindIndex(r => r.Command == "macro")) : KeptCommandCursor(i);
 					_macroRound = false;
 					return;
 				}
@@ -585,6 +596,7 @@ public sealed partial class SampleController
 		case BattlePhase.Top:
 			string[] top = TopMenu;
 			Move(input, top.Length);
+			_topCursor = _cursor;
 			if (!input.Confirm)
 			{
 				break;
@@ -620,10 +632,11 @@ public sealed partial class SampleController
 			{
 				Move(input, rows.Count);
 			}
+			_commandCursors[b.Actor] = _cursor;
 			if (input.Back && LayoutSwitch("command_top") && FirstActor() == b.Actor)
 			{
 				b.Phase = BattlePhase.Top;
-				_cursor = 0;
+				_cursor = CommandCursorKept ? _topCursor : 0;
 				break;
 			}
 			if (!input.Confirm)
@@ -668,6 +681,7 @@ public sealed partial class SampleController
 				if (b.Options.Count == 0)
 				{
 					b.Log.Add(T("ui.battle.log.nothing_to_use." + b.MenuChoice));
+					_cursor = KeptCommandCursor(b.Actor);
 				}
 				break;
 			// A vehicle's grouped row (`command_rows.vehicle` "weapons" or "options"): its skills as a list of their own.
@@ -719,8 +733,8 @@ public sealed partial class SampleController
 			if (input.Back)
 			{
 				b.Phase = BattlePhase.Command;
-				// Back from a vehicle's grouped list lands on its row.
-				if (b.MenuChoice is "weapons" or "options")
+				// Back from a vehicle's grouped list lands on its row, as from any list under `command_cursor` "kept".
+				if (b.MenuChoice is "weapons" or "options" || CommandCursorKept)
 				{
 					_cursor = b.MenuIndex;
 				}
@@ -735,6 +749,10 @@ public sealed partial class SampleController
 			if (input.Back || b.Targets.Count == 0)
 			{
 				b.Phase = BattlePhase.Command;
+				if (CommandCursorKept)
+				{
+					_cursor = KeptCommandCursor(b.Actor);
+				}
 			}
 			else if (input.Confirm && b.Refused.Contains(b.Targets[_cursor]))
 			{
@@ -759,6 +777,10 @@ public sealed partial class SampleController
 			if (input.Back || macros.Count == 0)
 			{
 				b.Phase = b.FromTop ? BattlePhase.Top : BattlePhase.Command;
+				if (CommandCursorKept)
+				{
+					_cursor = b.FromTop ? _topCursor : KeptCommandCursor(b.Actor);
+				}
 			}
 			else if (input.Confirm && macros[_cursor].Length == 0)
 			{

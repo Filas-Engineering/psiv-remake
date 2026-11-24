@@ -1,0 +1,49 @@
+# The front battle layout with `command_top` 1 and `command_cursor` "kept" (make_scene_assets.py's
+# alt/battle_front_kept.json): a member's command row opens where that member's cursor was last in the battle, Back
+# from a list or the macro list lands on the row that opened it, and the top-level step opens where its cursor was.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/battle_front.json alt/battle_front_kept.json
+dev battle training
+waitstate 600 battlephase Top
+expect state battlemenu [Fight] | Macro | Run
+press Enter
+waitstate 60 battlephase Command
+expect state battlemenu [Attack] | Technique | Skill | Item | Defend | Escape | Macro | Auto
+press Down
+wait 4
+press Enter
+waitstate 60 battlephase Option
+# Back from the technique list: the row stays on Technique.
+press Escape
+waitstate 60 battlephase Command
+expect state battlemenu Attack | [Technique] | Skill | Item | Defend | Escape | Macro | Auto
+press Down
+wait 4
+press Down
+wait 4
+press Down
+wait 4
+press Enter
+# The round plays out (the training party is one member); the next opens on the top-level step where it was, then
+# the member on its last row.
+waitstate 3000 battlephase Top
+expect state battlemenu [Fight] | Macro | Run
+press Enter
+waitstate 60 battlephase Command
+expect state battlemenu Attack | Technique | Skill | Item | [Defend] | Escape | Macro | Auto
+# Back to the top-level step from the first member: it opens where it was.
+press Escape
+waitstate 60 battlephase Top
+expect state battlemenu [Fight] | Macro | Run
+# Back from the macro list: the top-level step on Macro again.
+press Down
+wait 4
+press Enter
+waitstate 60 battlephase Macro
+press Escape
+waitstate 60 battlephase Top
+expect state battlemenu Fight | [Macro] | Run

@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* battle layout param `command_cursor` (`first`, `kept`; sample): with `kept` the top-level step and each party combatant's command row open where their cursor was last in the battle, and Back from a list, the macro list, the target cursor or an empty list lands on the row that opened it; default unchanged. `scripts/battle_cursor_kept.txt`.
 * sample `show <member>` and `hide <member>` (sample behavior): a scene's hide of a party member (by name or `party.<n>`) leaves it undrawn wherever it stands until a show or the end of the event; the rebuild after a skip or a restore brings it back. `scripts/member_hide.txt` over `make_member_hide_data.py`.
 * script `move <actor> by <x> <y> <z>` and `move <actor> [via ...] to <marker or actor> by <x> <y> <z>` (script syntax, `Action::has_offset`, `Action::offset`; `psiv_action.has_offset`, `offset_x`, `offset_y`, `offset_z`, C# `PresentationAction.HasOffset`, `OffsetX`, `OffsetY`, `OffsetZ`; `PSIV_ABI_VERSION` 26, library 0.26.0; `events-save 8`, `ActorState::has_offset`, `offset`; game, sample): a move that ends a shift away from the target, or from where the actor stands when it starts; a skip or restore puts the actor there once; scripts without it keep their fingerprint.
 * `bag_full_choice` chest (game behavior under the option): a chest that leaves a find waiting gives its opening notice (`chest_opened_notice`) before `game.bag_full`, as one opened.
