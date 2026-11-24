@@ -143,6 +143,11 @@ public sealed partial class SampleController
 
 	private void UpdateMacros(ActionInput input)
 	{
+		if (Alone)
+		{
+			RefuseAlone("ui.macros.alone");
+			return;
+		}
 		IReadOnlyList<Macro> macros = _s.MacroList();
 		Macro? macro = _list.Cursor < macros.Count ? macros[_list.Cursor] : null;
 		if (_macroStage == MacroStage.Name)

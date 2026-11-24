@@ -604,6 +604,7 @@ Fields:
 - `money_value` (int): the money as a number (a `text` element's `format` can group it, `N0`).
 - `hint` (string): the key hints for the page.
 - `page_ids` (list of strings): each tab's page id (below, "Menu entries").
+- Param `alone` (menu, default 0): 1, with one member in the lineup, skips the member lists of the Status, technique, skill and ability pages and the target list of a single-ally item, technique or skill (that member is used; Back leaves the page), and Order and Macros refuse with `ui.order.alone` and `ui.macros.alone`.
 - `party` (list of items): the lineup in marching order; item fields `name` (string), `level`, `hp`, `max_hp`, `tp`, `max_tp` (int), `portrait` (image), `alive` (bool, HP above 0), `status` (string: `dead` for a fallen member, else the id of a status that stops it acting, else of its first status; `''` when healthy). The built-in file draws none of the last three fields.
 
 ```json
@@ -681,6 +682,8 @@ Fields:
 - `result_text` (string), `result_ok` (bool): the last use's outcome, the session's notice (the last one when it gives several) or its refusal, and whether the use went through. A file that reads `result_text` takes the uses' outcomes there instead of the notices, as the shop does.
 
 Param `actions` (an expression, default 0): not 0, Confirm on an item opens its actions instead of using it. `use` goes on as Confirm did before (the target choice for an item used on one ally, the travel choice for a travel item, else the use); `look` shows the description until Confirm or Back; Back closes the actions, as does the item running out. A file that turns `actions` on with a number but draws no element that reads `actions` is a problem (the list would not show). The page's `page` probe reads `actions` and `look` for the two steps.
+
+Param `discard_flow` (default `''`): `yes_no` lists `discard` for every item (the session's `game.refuse.not_discardable` answers one the data keeps), skips the count (one copy) and makes the confirm a YES / NO choice that starts on NO (field `discard_cursor`, 0 YES, 1 NO; Up and Down switch; Confirm on NO or Back cancels).
 
 Param `discard` (an expression, default 0): not 0, the actions of a discardable item end with `discard`. For a stack it asks how many first (`discard_step` `count`: Up and Right one more, Down and Left one fewer, 1 to the count held; Confirm goes on, Back returns to the actions), then for a confirm (`confirm`: Confirm throws them away through `Discard(id, count)`, Back returns to the count, or to the actions for a single item). The session's notice (`game.discarded`) or refusal (`game.refuse.discard_not_held` and the others) goes to `result_text` when the file reads it, else to the notices, as a use's does. A file that turns `discard` on with a number but draws no element that reads `discard_text` is a problem. The `page` probe reads `discard_count` and `discard_confirm` for the two steps. `make_host_assets.py` draws them:
 

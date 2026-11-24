@@ -609,6 +609,7 @@
 
 		"ui.macros.add_step": "+ Add step",
 		"ui.macros.aimed_at": "Aimed at?",
+		"ui.macros.alone": "Macros need more than one member.",
 		"ui.macros.auto_mark": "(auto)",
 		"ui.macros.change": "Change",
 		"ui.macros.count": "Macros ({0})",
@@ -744,6 +745,8 @@
 		"ui.options.text_speed": "Text speed",
 		"ui.options.text_speed_help": "How fast dialogue text appears. Confirm shows the rest of a line at once.",
 		"ui.options.title": "Options",
+
+		"ui.order.alone": "There is no one to change places with.",
 
 		"ui.pause.hint": "{0}/{1} choose   {2} confirm   {3} resume",
 		"ui.pause.options": "Options",

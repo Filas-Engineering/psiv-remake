@@ -41,6 +41,13 @@ public sealed partial class SampleController
 	private void UpdateStatus(ActionInput input)
 	{
 		List<Member> lineup = LineupMembers();
+		if (_pickMember is null && Alone)
+		{
+			_pickMember = lineup[0].Id;
+			_statusPage = 0;
+			_sub.Reset();
+			return;
+		}
 		if (_pickMember is null)
 		{
 			_list.Move(input, lineup.Count);
@@ -68,6 +75,12 @@ public sealed partial class SampleController
 				Report(_s.UseAbility(_pickMember, _pickAction, lineup[_third.Cursor].Id));
 				_pickAction = null;
 			}
+			return;
+		}
+		if (input.Back && Alone)
+		{
+			_pickMember = null;
+			LeaveAlonePage();
 			return;
 		}
 		if (input.Back)

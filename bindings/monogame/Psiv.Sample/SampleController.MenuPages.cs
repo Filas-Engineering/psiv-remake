@@ -34,6 +34,21 @@ public sealed partial class SampleController
 	private void UpdateAbilitiesPage(ActionInput input)
 	{
 		List<Member> lineup = LineupMembers();
+		if (_pickMember is null && Alone)
+		{
+			if (FieldAbilityRefusal(lineup[0]) is { } alone)
+			{
+				Say(alone);
+				_refused = true;
+				LeaveAlonePage();
+			}
+			else
+			{
+				_pickMember = lineup[0].Id;
+				_sub.Reset();
+			}
+			return;
+		}
 		if (_pickMember is null)
 		{
 			_list.Move(input, lineup.Count);
@@ -70,6 +85,10 @@ public sealed partial class SampleController
 		if (input.Back)
 		{
 			_pickMember = null;
+			if (Alone)
+			{
+				LeaveAlonePage();
+			}
 			return;
 		}
 		List<AbilityInfo> abilities = PageAbilities(_pickMember);
@@ -87,6 +106,10 @@ public sealed partial class SampleController
 			else if (ability.Travel is { } kind)
 			{
 				PickTravel(kind, _pickMember, ability.Id);
+			}
+			else if (ability.Field && ability.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly && Alone)
+			{
+				Report(_s.UseAbility(_pickMember, ability.Id, lineup[0].Id));
 			}
 			else if (ability.Field && ability.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly)
 			{

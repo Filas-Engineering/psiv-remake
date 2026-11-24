@@ -96,8 +96,13 @@ public sealed partial class SampleController
 	private ItemSort _itemSort = ItemSort.Id;
 	// The menu_items layout's `actions` 1: Confirm on an item opens these for it instead of using it; with its `discard` 1
 	// also Discard, for an item the data lets the bag throw away.
-	private string[] ItemActions(InventoryEntry? item) => item is { Discardable: true } && Ui.Param("menu_items", "discard", UiData(), 0) != 0
+	private string[] ItemActions(InventoryEntry? item) => item is not null && (item.Discardable || DiscardOriginal) && Ui.Param("menu_items", "discard", UiData(), 0) != 0
 		? ["use", "look", "discard"] : ["use", "look"];
+
+	// The menu_items layout's `discard_flow` "yes_no": Discard is listed for every item (the session refuses one it keeps),
+	// throws one away with no count step, and asks YES / NO with the cursor on NO.
+	private bool DiscardOriginal => Ui.ParamText("menu_items", "discard_flow", UiData(), "") == "yes_no";
+	private bool _discardYes;
 	// Discard's steps: `count` (how many, for a stack) and `confirm`; null while the actions are listed.
 	private string? _discardStep;
 	private int _discardCount;
@@ -182,6 +187,31 @@ public sealed partial class SampleController
 	// The menu layout's `navigation` "list": the entries are a list chosen with Up, Down and Confirm, and a page shows only
 	// once confirmed.
 	private bool MenuListMode => Ui.ParamText("menu", "navigation", UiData(), "tabs") == "list";
+
+	// The menu layout's `alone` 1: with one member in the lineup the member and target lists are skipped (that member is
+	// used), and Order and Macros refuse (`ui.order.alone`, `ui.macros.alone`).
+	private bool Alone => Ui.Param("menu", "alone", UiData(), 0) != 0 && LineupMembers().Count == 1;
+
+	// Back out of a page whose member list was skipped: to the menu list, or out of the menu in tabs mode.
+	private void LeaveAlonePage()
+	{
+		if (MenuListMode && _menuOnly is null)
+		{
+			_menuPageOpen = false;
+			ResetMenuPage();
+		}
+		else
+		{
+			Report(_s.CloseMenu());
+		}
+	}
+
+	private void RefuseAlone(string key)
+	{
+		Say(T(key));
+		_refused = true;
+		LeaveAlonePage();
+	}
 
 	// In list mode, whether the highlighted entry's page is open; a page Extras or the System action opens is open from the
 	// start.
@@ -381,6 +411,10 @@ public sealed partial class SampleController
 		{
 			PickTravel(kind, null, item.Id);
 		}
+		else if (item.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly && Alone)
+		{
+			ItemReport(_s.UseItem(item.Id, LineupMembers()[0].Id));
+		}
 		else if (item.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly)
 		{
 			_pickAction = item.Id;
@@ -399,6 +433,23 @@ public sealed partial class SampleController
 		if (_itemLooking)
 		{
 			_itemLooking = !input.Confirm && !input.Back;
+			return;
+		}
+		if (_discardStep == "confirm" && DiscardOriginal)
+		{
+			if (input.Pressed(GameAction.Up) || input.Pressed(GameAction.Down))
+			{
+				_discardYes = !_discardYes;
+			}
+			if (input.Confirm && _discardYes)
+			{
+				ItemReport(_s.Discard(_itemActing!, 1));
+				_itemActing = null;
+			}
+			if (input.Confirm || input.Back)
+			{
+				_discardStep = null;
+			}
 			return;
 		}
 		if (_discardStep == "confirm")
@@ -433,6 +484,16 @@ public sealed partial class SampleController
 		{
 			_itemLooking = true;
 		}
+		else if (input.Confirm && actions[_itemActionList.Cursor] == "discard" && DiscardOriginal && !item.Discardable)
+		{
+			ItemReport(_s.Discard(item.Id, 1));
+		}
+		else if (input.Confirm && actions[_itemActionList.Cursor] == "discard" && DiscardOriginal)
+		{
+			_discardCount = 1;
+			_discardYes = false;
+			_discardStep = "confirm";
+		}
 		else if (input.Confirm && actions[_itemActionList.Cursor] == "discard")
 		{
 			_discardCount = 1;
@@ -464,6 +525,11 @@ public sealed partial class SampleController
 
 	private void UpdateOrder(ActionInput input)
 	{
+		if (Alone)
+		{
+			RefuseAlone("ui.order.alone");
+			return;
+		}
 		List<Member> lineup = LineupMembers();
 		_list.Move(input, lineup.Count);
 		if (input.Back)
@@ -756,6 +822,7 @@ public sealed partial class SampleController
 			.Set("action_ids", actions.ToList())
 			.Set("discarding", _discardStep is not null)
 			.Set("discard_step", _discardStep ?? "")
+			.Set("discard_cursor", _discardYes ? 0 : 1)
 			.Set("discard_count", _discardCount)
 			.Set("discard_max", acting?.Count ?? 0)
 			.Set("discard_name", acting?.Name ?? "")

@@ -605,6 +605,7 @@
 
 		"ui.macros.add_step": "+ 手順を追加",
 		"ui.macros.aimed_at": "狙いは？",
+		"ui.macros.alone": "マクロは一人では使えない。",
 		"ui.macros.auto_mark": "（オート）",
 		"ui.macros.change": "変更",
 		"ui.macros.count": "マクロ（{0}）",
@@ -740,6 +741,8 @@
 		"ui.options.text_speed": "文字の速さ",
 		"ui.options.text_speed_help": "会話の文字が出る速さ。決定で残りをすぐに表示する。",
 		"ui.options.title": "オプション",
+
+		"ui.order.alone": "並べ替える仲間がいない。",
 
 		"ui.pause.hint": "{0}/{1} 選択   {2} 決定   {3} 再開",
 		"ui.pause.options": "オプション",
