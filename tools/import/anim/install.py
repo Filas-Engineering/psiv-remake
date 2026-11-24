@@ -89,7 +89,12 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 		changed += 1
 	base_path.parent.mkdir(parents=True, exist_ok=True)
 	base_path.write_text(json.dumps(base, indent="\t") + "\n")
-	shutil.copyfile(anim / "battle_animation.json", out / "battle_animation.json")
+	# Battle_Speed sets $FFFFEE66 = 12 * (speed + 1) frames once (GameMode_LoadBattle), which only the action's name
+	# window (loc_4A94), the damage window's hold (Fighter_OpenDamageWindow) and the transient windows (the surprise,
+	# Battle_ShowTransientWindow) count: the `banner`, `result` and `opening` steps follow the speed, the motion does not.
+	doc = json.loads((anim / "battle_animation.json").read_text())
+	doc["settings"]["speed_steps"] = ["banner", "opening", "result"]
+	(out / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
 	manifest["battle_animation"] = "battle_animation.json"
 	return {"effects": len(plan["effects"]), "figures": changed, "skipped": skipped}
 
