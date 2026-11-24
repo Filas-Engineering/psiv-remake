@@ -1006,9 +1006,34 @@ public:
 		}
 		if (std::find(w.lineup.begin(), w.lineup.end(), member) == w.lineup.end() && w.lineup.size() < static_cast<std::size_t>(rules::kMaxPartySize)) {
 			w.lineup.push_back(member);
+			macroJoin(member);
 			if (notice) {
 				s_.emit(OutputKind::Notice, "game.joins", {member});
 			}
+		}
+	}
+
+	// game.json `join_macro_steps`: an attack step for the member at the end of every macro with steps and none of its.
+	void macroJoin(const std::string& member) {
+		if (!s_.data_.config.joinMacroSteps) {
+			return;
+		}
+		for (rules::Macro& macro : s_.world_.macros) {
+			if (!macro.steps.empty() && std::none_of(macro.steps.begin(), macro.steps.end(), [&](const rules::MacroStep& step) { return step.member == member; })) {
+				rules::MacroStep step;
+				step.member = member;
+				macro.steps.push_back(step);
+			}
+		}
+	}
+
+	// game.json `join_macro_steps`: the member's steps out of every macro.
+	void macroLeave(const std::string& member) {
+		if (!s_.data_.config.joinMacroSteps) {
+			return;
+		}
+		for (rules::Macro& macro : s_.world_.macros) {
+			macro.steps.erase(std::remove_if(macro.steps.begin(), macro.steps.end(), [&](const rules::MacroStep& step) { return step.member == member; }), macro.steps.end());
 		}
 	}
 
@@ -1023,6 +1048,7 @@ public:
 			return;
 		}
 		w.lineup.erase(it);
+		macroLeave(member);
 		if (notice) {
 			s_.emit(OutputKind::Notice, "game.leaves", {member});
 		}
@@ -1101,6 +1127,8 @@ public:
 		}
 		const std::string replaced = w.lineup[slot];
 		w.lineup[slot] = swap.member;
+		macroLeave(replaced);
+		macroJoin(swap.member);
 		if (!swap.silent) {
 			s_.emit(OutputKind::Notice, "game.party_swapped", {replaced, swap.member});
 		}

@@ -426,6 +426,9 @@ struct GameConfig {
 	// game.json `bag_counts_equipment`: unworn pieces take slots of `bag_slots` as items do; taking a piece off needs a free
 	// slot, and putting one on that sends two back needs room for the second.
 	bool bagCountsEquipment = false;
+	// game.json `join_macro_steps`: a member a script adds to the lineup gets an attack step at the end of every macro that
+	// has steps and none of its own, and one a script takes out of the lineup loses its steps in every macro.
+	bool joinMacroSteps = false;
 	RestHeals restHeals = RestHeals::Roster;
 	// game.json `field_use_summary`: an item, technique or skill used in the field reports its outcome in one notice
 	// (`game.field_use.*`) instead of one per member it reached.

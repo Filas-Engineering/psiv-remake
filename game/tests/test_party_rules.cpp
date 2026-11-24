@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <utility>
+#include <vector>
 
 using namespace game;
 
@@ -24,6 +25,48 @@ void addMember(Session& s, const std::string& id, bool active) {
 	}
 }
 
+}
+
+// game.json join_macro_steps: a member a script adds gets an attack step at the end of every macro with steps (not an
+// empty one, nor one that has a step of its own); a member taken out or swapped out loses its steps. Off, macros stay.
+TEST(joinMacroStepsFollowTheLineup) {
+	const char* const script = R"(event cove_join unskippable
+	party add mystic
+	party add scout
+	party remove fighter
+	party swap scout medic
+end
+)";
+	for (bool on : {false, true}) {
+		GameData d = test::withScript("events/join_cove.ev", script);
+		d.config.joinMacroSteps = on;
+		Session s(d, SessionOptions());
+		toField(s);
+		addMember(s, "medic", false);
+		rules::MacroStep fighter;
+		fighter.member = "fighter";
+		rules::MacroStep scout;
+		scout.member = "scout";
+		scout.kind = rules::CommandKind::Defend;
+		s.world().macros = {{"first", {fighter}}, {"empty", {}}, {"own", {fighter, scout}}};
+		CHECK(s.devRunEvent("cove_join").empty());
+		test::confirmLines(s);
+		const auto members = [&](std::size_t i) {
+			std::vector<std::string> out;
+			for (const rules::MacroStep& step : s.world().macros[i].steps) {
+				out.push_back(step.member + (step.kind == rules::CommandKind::Attack ? "" : "*"));
+			}
+			return out;
+		};
+		if (on) {
+			CHECK(members(0) == std::vector<std::string>({"mystic", "medic"}));
+			CHECK(members(1).empty());
+			CHECK(members(2) == std::vector<std::string>({"mystic", "medic"}));
+		} else {
+			CHECK(members(0) == std::vector<std::string>({"fighter"}));
+			CHECK(members(2) == std::vector<std::string>({"fighter", "scout*"}));
+		}
+	}
 }
 
 // game.json rest_heals lineup: the inn heals the lineup only; by default every member who has joined.

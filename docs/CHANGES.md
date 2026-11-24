@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `join_macro_steps` (data key, `GameConfig::joinMacroSteps`): a member a script adds to the lineup gets an attack step at the end of every macro that has steps and none of its own, and one it takes out loses its steps; default unchanged.
 * sample script verb `dump` (sample behavior): leaves out a text whose middle and one end a later opaque fill or picture covers (a window opened over another's words), as the screen shows it; `expect notext` still reads every text drawn. `scripts/dump_covered.txt`.
 * battle layout param `command_cursor` (`first`, `kept`; sample): with `kept` the top-level step and each party combatant's command row open where their cursor was last in the battle, and Back from a list, the macro list, the target cursor or an empty list lands on the row that opened it; default unchanged. `scripts/battle_cursor_kept.txt`.
 * sample `show <member>` and `hide <member>` (sample behavior): a scene's hide of a party member (by name or `party.<n>`) leaves it undrawn wherever it stands until a show or the end of the event; the rebuild after a skip or a restore brings it back. `scripts/member_hide.txt` over `make_member_hide_data.py`.

@@ -80,6 +80,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `item_cap`, `money_cap` | 99, 999999 | how many of an item, and how much money, the party holds |
 | `bag_slots`, `bag_stacking` | 0 (no limit), `stacks` | the bag's slots and whether each item is a slot |
 | `bag_counts_equipment` | false | unworn pieces take bag slots as items do; taking one off needs a free slot, putting on one that sends two back needs room for the second |
+| `join_macro_steps` | false | a member a script adds to the lineup gets an attack step at the end of every macro that has steps and none of its own; one a script takes out (or swaps out) loses its steps in every macro |
 | `rest_heals` | `roster` | who a rest heals: every member who has joined, or `lineup` (the party only) |
 | `bag_full_choice` | false | a chest of one thing, or a battle's drop, that the full bag has no room for waits (`Session::pendingFind`) for a swap with a bag thing, a use on a member, or leaving it (the chest stays shut, the drop is lost) |
 | `field_use_summary` | false | an item, technique or skill used in the field reports its outcome in one notice (`game.field_use.healed`, `healed_full`, `healed_all`, `revived`, else the first status taken off) instead of one per member |
