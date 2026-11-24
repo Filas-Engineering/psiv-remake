@@ -256,6 +256,15 @@ class Builder:
 				"list_repeat_ms": 0,
 				# The sound driver starts a track at once: the original cuts.
 				"music_fade_ms": 0,
+				# Sound_StopMusic is the driver's FadeOut: 15 volume steps, one each 2 frames.
+				"music_stop_ms": round(30 * 1000 / 59.92),
+				# An exit fades the screen out before the map loads (PalFadeOut_ClrSpriteTbl: every color nibble down 1 a
+				# frame, black within 14 frames).
+				"map_fade_out_ms": round(14 * 1000 / 59.92),
+				# BattleObj_BattleEnd counts 120 frames after a win and 60 after the party runs, then loc_44CA plays the
+				# field's track again (Saved_Sound_Index) under the result window.
+				"victory_field_music_ms": round(120 * 1000 / 59.92),
+				"escape_field_music_ms": round(60 * 1000 / 59.92),
 				# A lost battle's message waits 120 frames before the game goes back to the Sega screen.
 				"game_over_return_ms": round(120 * 1000 / 59.92),
 			},
@@ -308,16 +317,25 @@ class Builder:
 			{"type": "role", "role": "dialogue"},
 			{"type": "group", "visible": "has_line", "elements": [
 				self.text("line", 8, 8, name="line", wrap=True, max_width=256, lines=2, line_height=16, reveal="revealed"),
-				# The page arrow blinks from the moment the box is all shown: 26 frames shown, then 26 hidden and 16 shown.
-				{"type": "image", "name": "arrow", "visible": f"all_shown && (shown_ms < {round(26000 / 60)} || (shown_ms - {round(26000 / 60)}) % {round(42000 / 60)} >= {round(26000 / 60)})",
+				# The page arrow blinks from the moment the box is all shown, when more of the line follows (TextCtrlCode_Interrupt
+				# draws none before $FF or $F7): 26 frames shown, then 26 hidden and 16 shown.
+				{"type": "image", "name": "arrow", "visible": f"all_shown && more && (shown_ms < {round(26000 / 60)} || (shown_ms - {round(26000 / 60)}) % {round(42000 / 60)} >= {round(26000 / 60)})",
 					"image": "page_arrow",
 					"x": self.n(arrow["x"]), "y": self.n(arrow["y"]), "w": self.n(16), "h": self.n(8)},
 			]},
 			{"type": "group", "visible": "has_choice", "elements": [self.text("prompt", 8, 8, wrap=True, max_width=256, lines=2, line_height=16)]},
 			{"type": "role", "role": "menu"},
 		])
-		# The portrait window opens instantly above the box (TextCtrlCode_Portrait): its own art fills the 6x6 cells.
-		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0", elements=[
+		# Interaction_DisplayDialogue slides the box with Window_Render_Mode bit 1, two steps a frame: half the frames.
+		steps = -(-bw // 16)
+		for way in ("open", "close"):
+			box[way]["ms"] = round(-(-steps // 2) * 1000 / 59.92)
+		# The portrait window opens instantly above the box (TextCtrlCode_Portrait): its own art fills the 6x6 cells. In a
+		# panel cutscene it is Event.$4, on the box's top edge (portrait.window_cutscene).
+		cutscene = self.screens["dialogue"]["facts"]["portrait.window_cutscene"]["value"]["screen_px"]
+		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0 && len(pictures) == 0", elements=[
+			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
+		portrait_panels = self.window("portrait_cutscene", cutscene["x"], cutscene["y"], pw, ph, frame="none", visible="box_visible && portrait >= 0 && len(pictures) > 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
 		# Every question of the original but the Hunters' Guild's board is a YES / NO (`ask`); the board is the one list
 		# (`choice`, more than two options). It opens in Event.$B's place, 160 wide from cell (16, 2), with its prompt's
@@ -356,8 +374,14 @@ class Builder:
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
 		# A dialogue opens with the selection sound (the captures, INTEGRATION.md 98).
 		params["dialogue_open_sound"] = "sfx_selection"
+		# A question is part of its message: RunText types it out with its portraits and staging codes, its pages wait
+		# with the arrow and no sound, and TextCtrlCode_YesNo opens over its last page (`prompt_reveal`).
+		params.update({"prompt_reveal": 1, "prompt_advance_sound": ""})
+		# B, C and A go on and speed up the text, Start too before the last page (RunText, loc_6A428); B answers NO with no
+		# sound (loc_6A32E).
+		params.update({"back_advances": 1, "yes_no_back": 1})
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "option_states": {"done": "done", "pending": "pending"},
-			"windows": [picture, placename, board, box, portrait, choice, self.narration_window()]}
+			"windows": [picture, placename, board, box, portrait, portrait_panels, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
 		"""The boxless text (screens.narration): four 8x16 lines straight on plane A, three rows apart from row 8, 32
@@ -382,7 +406,8 @@ class Builder:
 		# music number ($81 on) plays that track as the scene's music, the driver's Sound_StopMusic ($FB) and
 		# Sound_StopAll ($FE) stop it, its effect stops ($FC, $FD) do nothing here, and the effects the audio import
 		# gives a cue for play it. `{panel:N}` puts convert_assets.py's picture of panel N on the stack and
-		# `{panel_hide:N}` takes it off. The palette, effect and music pause codes have no action.
+		# `{panel_hide:N}` takes it off. TextAction_PauseMusic and TextAction_ResumeMusic pause and resume the music. The
+		# palette and effect codes have no action.
 		sound = {"action": "cue", "values": self.sound_values["cues"], "cases": self.sound_cases()}
 		return {
 			"sound": sound,
@@ -394,8 +419,8 @@ class Builder:
 			"portrait_off": {"action": "portrait_off"},
 			"palette": {"action": "log"},
 			"fx": {"action": "log"},
-			"music_pause": {"action": "log"},
-			"music_resume": {"action": "log"},
+			"music_pause": {"action": "music_pause"},
+			"music_resume": {"action": "music_resume"},
 			"music": {"action": "music"},
 			"music_stop": {"action": "music_stop"},
 		}
@@ -438,7 +463,10 @@ class Builder:
 			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
 		# The original says nothing on arriving in an area, and an arrival's event waits for the map load's black hold and
 		# its fade-in (`map_hold_events`).
-		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait"}, "windows": [placename, prompt, toasts]}
+		# Field notices' sounds (`notice_cues`): the Ice Digger breaking a block plays SFXID_IceBroken (TileColl_IceBlock);
+		# poison, paralysis wearing off and a machine standing up play none.
+		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "notice_cues": "game.barrier_broken=ice_broken"},
+			"windows": [placename, prompt, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
 		"""The shop's and travel screen's `toasts` slot, whose `x` is the margin from the screen's right edge and `y` the

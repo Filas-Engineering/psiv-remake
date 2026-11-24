@@ -63,6 +63,7 @@ SAMPLE_CUES = {
 	"victory": None,                             # the fanfare is presentation.music.victory (build_all.py), a track
 	"game_over": None,                           # Battle_DefeatedMsg goes back to the title in silence
 	"level_up": None,
+	"ice_broken": "SFXID_IceBroken",             # TileColl_IceBlock, the field layout's notice_cues
 }
 SILENCE = "silence"
 # A sound that loops in the driver, played as a cue: its loop repeated up to this long.
