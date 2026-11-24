@@ -1480,6 +1480,9 @@ class Builder:
 			# Every worn piece in its equipment byte (both hands, head, body), then the bag's things, unworn pieces included
 			# (Battle_FillItemList), each pickable.
 			"item_list": "all", "worn_order": "weapon left_hand head body",
+			# The lists show four rows a window; Right and Left open the next or the previous four on its first row
+			# (loc_2310, loc_235C).
+			"option_page": 4,
 			# The main options start opening 12 frames after the enemy groups' names (the captures).
 			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2,
 			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results
