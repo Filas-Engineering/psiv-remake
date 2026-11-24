@@ -227,7 +227,8 @@ TEST(damagedAndNewerSavesAreRefused) {
 	CHECK(!parseSave(text.substr(0, text.size() / 2)).ok());
 }
 
-// game.json restart_on_load: a load counts the area's grace steps and the field steps from 0; by default they are kept.
+// game.json restart_on_load: a load counts the area's grace steps and the field steps from 0 and empties the followers'
+// trail; by default all three are kept.
 TEST(aLoadCanRestartTheStepCounts) {
 	for (bool restart : {false, true}) {
 		GameData d = test::data();
@@ -236,12 +237,14 @@ TEST(aLoadCanRestartTheStepCounts) {
 		test::placeParty(s, "tidewater", "start", Facing::East);
 		s.world().areaSteps = 5;
 		s.world().fieldSteps = 7;
+		s.world().trail = {s.world().position};
 		std::string text;
 		CHECK(s.saveText(text).empty());
 		Session loaded(d, SessionOptions());
 		CHECK(loaded.loadSaveText(text).empty());
 		CHECK_EQ(loaded.world().areaSteps, restart ? 0 : 5);
 		CHECK_EQ(loaded.world().fieldSteps, restart ? 0 : 7);
+		CHECK_EQ(loaded.world().trail.empty(), restart);
 	}
 }
 

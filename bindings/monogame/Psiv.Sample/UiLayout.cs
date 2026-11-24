@@ -891,6 +891,18 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{pairs}'", out _)!;
 					}
 				}
+				else if (p.Name == "quiet_notices")
+				{
+					string? keys = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (keys is null || !keys.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.' or ' '))
+					{
+						Problem($"params.{p.Name}", "must be notice keys split by spaces (game.loaded ui.field.no_way)");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{keys}'", out _)!;
+					}
+				}
 				else if (UiFields.DialogueCues.ContainsKey(p.Name) && fields!.Screen == "dialogue")
 				{
 					// Several cues play together; kept as one string, the ids split by spaces.

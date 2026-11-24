@@ -2148,6 +2148,25 @@ const ActorView* Session::viewOf(const TickViews& views, const ActorDef& def) co
 	return at == kAway ? nullptr : &views.views[at];
 }
 
+void Session::setView(int x, int y, int width, int height, int cell) {
+	if (width <= 0 || height <= 0 || cell <= 0) {
+		hostView_.reset();
+		return;
+	}
+	hostView_ = HostView{world_.area, x, y, width, height, cell};
+}
+
+bool Session::movesInView(Cell cell) const {
+	if (data_.config.actorsMoveInView < 0 || !hostView_ || hostView_->area != world_.area) {
+		return true;
+	}
+	const HostView& v = *hostView_;
+	const int margin = data_.config.actorsMoveInView * v.cell / std::max(1, data_.config.cellPixels);
+	const int px = cell.x * v.cell - v.x;
+	const int py = cell.y * v.cell - v.y;
+	return px >= -margin && px <= v.width + margin && py >= -margin && py <= v.height + margin;
+}
+
 void Session::wanderActors(int ms, TickViews& views) {
 	const Area* here = area();
 	if (!here) {
@@ -2162,7 +2181,7 @@ void Session::wanderActors(int ms, TickViews& views) {
 		refreshViews(views, *here);
 		const std::vector<ActorView>& standing = views.views;
 		const ActorView* view = viewOf(views, def);
-		if (!view || !view->wanders) {
+		if (!view || !view->wanders || !movesInView(view->cell)) {
 			continue;
 		}
 		const ActorWander& rules = *def.wander;
@@ -2268,7 +2287,7 @@ void Session::patrolActors(int ms, TickViews& views) {
 		refreshViews(views, *here);
 		const std::vector<ActorView>& standing = views.views;
 		const ActorView* view = viewOf(views, def);
-		if (!view || !view->patrols) {
+		if (!view || !view->patrols || !movesInView(view->cell)) {
 			continue;
 		}
 		ActorPlace& place = touchActor(def.id);
@@ -3389,6 +3408,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	if (data_.config.restartOnLoad) {
 		world_.areaSteps = 0;
 		world_.fieldSteps = 0;
+		world_.trail.clear();
 	}
 	// Data that changed since the save may have lowered a maximum.
 	for (rules::PartyMember& m : world_.roster) {

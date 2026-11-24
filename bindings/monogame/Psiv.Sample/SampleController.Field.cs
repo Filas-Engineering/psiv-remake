@@ -52,7 +52,11 @@ public sealed partial class SampleController
 			WalkStatus status = _clickActor is { } actor ? ApproachStep(actor) : _s.WalkStep();
 			if (status != WalkStatus.Walking)
 			{
-				if (status == WalkStatus.NoPath)
+				if (status == WalkStatus.NoPath && QuietNotice("ui.field.no_way"))
+				{
+					_log("notice: " + T("ui.field.no_way"));
+				}
+				else if (status == WalkStatus.NoPath)
 				{
 					Say(T("ui.field.no_way"));
 				}
@@ -653,6 +657,7 @@ public sealed partial class SampleController
 		_field.Track(view, _clockMs, lineup);
 		(float X, float Y)? focus = SceneFocus(lineup) ?? (_camera is null ? null : CameraFocus(view));
 		_field.Draw(s, art, view, _clockMs, lineup, focus, ShakeOffset(), Layout.Styles.Param("field_cell"));
+		_s.SetFieldView(_field.CameraX, _field.CameraY, s.Width, s.Height, _field.Cell);
 		_lastFocus = focus ?? _field.PulledFocus ?? _field.Leader(lineup);
 		if (_clickWalk is { } goal)
 		{

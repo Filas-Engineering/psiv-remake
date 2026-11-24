@@ -354,6 +354,9 @@ public sealed unsafe class GameSession : IDisposable
 	public void Update(int dtMs, Direction held = Direction.None) => Must(Native.Update(_handle, dtMs, (int)held));
 	// With the run input: the leader runs on foot while it is held (walks with the profile's AlwaysRun) when game.json
 	// gives run_speed_percent.
+	// The part of the area the host shows, in its pixels, `cell` of them a cell; game.json actors_move_in_view holds the
+	// wanderers and patrols outside it.
+	public void SetFieldView(int x, int y, int width, int height, int cell) => Must(Native.FieldSetView(_handle, x, y, width, height, cell));
 	public void Update(int dtMs, Direction held, bool running) => Must(Native.UpdateInput(_handle, dtMs, new PsivFieldInput { Direction = (int)held, Running = running ? 1 : 0 }));
 	// Whether a step that way would move the leader now (player control, no belt, a cell it can enter, no enemy on it).
 	public bool CanStep(Direction direction) => Native.CanStep(_handle, (int)direction) != 0;

@@ -436,7 +436,8 @@ struct GameConfig {
 	// game.json `bag_full_choice`: a chest of one thing or a battle's drop that the bag has no room for waits as a
 	// PendingFind for a swap, a use or leaving it, instead of the chest staying shut or the drop being lost.
 	bool bagFullChoice = false;
-	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0, as entering the area does.
+	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0 and stands the followers on
+	// the leader, as entering the area does.
 	bool restartOnLoad = false;
 	// game.json `dungeon_exit_fallback`: a dungeon area without `dungeon_exit` leads back to where the party went in; false:
 	// it has no way out.
@@ -493,6 +494,10 @@ struct GameConfig {
 	// game.json `actor_steps_first`: a wandering or patrolling actor takes its next cell as its step starts and walks it
 	// for the step's time before its pause, instead of taking the cell once that time has passed.
 	bool actorStepsFirst = false;
+	// game.json `actors_move_in_view`: a wandering or patrolling actor moves only while its cell is inside the view the host
+	// last reported (Session::setView) in the party's area, widened by this many pixels at `cell_pixels` on each side; it
+	// holds still, its pause and progress too, while outside. -1 (left out): every actor moves wherever it is.
+	int actorsMoveInView = -1;
 	// The leader's speed on foot while running against walking: 200 crosses a cell in half the step time. 0: no running.
 	int runSpeedPercent = 0;
 	VehicleOpening vehicleOpening = VehicleOpening::Roll;

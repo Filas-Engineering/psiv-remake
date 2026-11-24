@@ -549,6 +549,7 @@ public static unsafe partial class Native
 
 	[LibraryImport(Library, EntryPoint = "psiv_update")] public static partial int Update(SessionHandle s, int dtMs, int direction);
 	[LibraryImport(Library, EntryPoint = "psiv_update_input")] public static partial int UpdateInput(SessionHandle s, int dtMs, in PsivFieldInput input);
+	[LibraryImport(Library, EntryPoint = "psiv_field_set_view")] public static partial int FieldSetView(SessionHandle s, int x, int y, int width, int height, int cell);
 	[LibraryImport(Library, EntryPoint = "psiv_can_step")] public static partial int CanStep(SessionHandle s, int direction);
 	[LibraryImport(Library, EntryPoint = "psiv_walk")] public static partial int Walk(SessionHandle s, int direction);
 	[LibraryImport(Library, EntryPoint = "psiv_face")] public static partial int Face(SessionHandle s, int direction);

@@ -600,6 +600,10 @@ typedef struct psiv_field_input {
 
 /* MUTATES. psiv_update with the whole field input: a NULL input holds nothing and does not run. */
 PSIV_API psiv_status psiv_update_input(psiv_session* session, int32_t dt_ms, const psiv_field_input* input);
+/* MUTATES. The part of the party's area the host shows: the top-left corner `x`, `y` and the `width` and `height`, in the
+ * host's pixels, `cell` of them a cell (a width, height or cell of 0 or less forgets the view). Under game.json
+ * actors_move_in_view the wanderers and patrols outside it stand still. It counts for the area the party is in now. */
+PSIV_API psiv_status psiv_field_set_view(psiv_session* session, int32_t x, int32_t y, int32_t width, int32_t height, int32_t cell);
 /* 1 when a step in `direction` (a psiv_direction) would move the leader now: the field under player control, no belt
  * carrying the party, and a cell it can enter with no visible enemy on it (bumping one starts its battle instead). 0
  * otherwise, also for a NULL session or a direction out of range. */

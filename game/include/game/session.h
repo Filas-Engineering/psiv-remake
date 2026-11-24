@@ -651,6 +651,10 @@ public:
 	// The pause overlay's Quit to Title (FLOW-022). Not a transition: it resets the machine.
 	void quitToTitle();
 
+	// The part of the party's area the host shows: `x`, `y` (its top-left corner), `width` and `height` in the host's
+	// pixels, `cell` of them a cell. game.json `actors_move_in_view` holds wanderers and patrols outside it; the view
+	// counts for the area the party is in when it is set, until the host sets another.
+	void setView(int x, int y, int width, int height, int cell);
 	// Advances the active mode by `ms`. In Field, `input` is the held direction.
 	void update(int ms, const FieldInput& input = FieldInput());
 	// Holds `direction` until the leader enters the next cell or something stops the field.
@@ -1075,6 +1079,8 @@ private:
 	};
 	void refreshViews(TickViews& views, const Area& here) const;
 	const ActorView* viewOf(const TickViews& views, const ActorDef& def) const;
+	// Whether an actor on `cell` may move now under game.json `actors_move_in_view`: always without it or a view.
+	bool movesInView(Cell cell) const;
 	// Steps every wandering actor of the party's area by one tick, after the leader's step.
 	void wanderActors(int ms, TickViews& views);
 	// Then the patrols, the paths and the platforms.
@@ -1271,6 +1277,12 @@ private:
 	mutable std::string indexedId_;
 	mutable const AreaIndex* indexed_ = nullptr;
 	mutable SessionStats stats_;
+	// The host's view (setView) and the area it was set in.
+	struct HostView {
+		std::string area;
+		int x = 0, y = 0, width = 0, height = 0, cell = 0;
+	};
+	std::optional<HostView> hostView_;
 	// The route of the actor action being started, for its presented record.
 	std::vector<Cell> actionRoute_;
 

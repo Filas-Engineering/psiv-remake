@@ -205,6 +205,10 @@ public sealed partial class SampleController
 
 	private int Px(int value) => (int)MathF.Round(value * _scale);
 
+	// The field layout's `quiet_notices`: notice keys, split by spaces, that are logged and never shown.
+	private bool QuietNotice(string key) =>
+		Ui.ParamText("field", "quiet_notices", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(key);
+
 	private void Say(string text)
 	{
 		text = Shown(text);
@@ -263,9 +267,9 @@ public sealed partial class SampleController
 				_itemResult = Shown(n.Text);
 				_log("notice: " + _itemResult);
 			}
-			else if (n.Key == "game.arrive" && Ui.Param("field", "arrive_toast", UiData(), 1) == 0)
+			else if ((n.Key == "game.arrive" && Ui.Param("field", "arrive_toast", UiData(), 1) == 0) || QuietNotice(n.Key))
 			{
-				// The field layout's `arrive_toast` 0: the arrival is logged as ever but shows no notice.
+				// The field layout's `arrive_toast` 0 and `quiet_notices`: the notice is logged as ever but not shown.
 				_log("notice: " + n.Text);
 			}
 			else

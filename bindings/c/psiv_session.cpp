@@ -1414,6 +1414,13 @@ psiv_status psiv_update_input(psiv_session* session, int32_t dt_ms, const psiv_f
 	});
 }
 
+psiv_status psiv_field_set_view(psiv_session* session, int32_t x, int32_t y, int32_t width, int32_t height, int32_t cell) {
+	return guard(session, true, [&] {
+		session->session->setView(x, y, width, height, cell);
+		return PSIV_OK;
+	});
+}
+
 int32_t psiv_can_step(const psiv_session* session, int32_t direction) {
 	if (!session || direction < PSIV_DIRECTION_NORTH || direction > PSIV_DIRECTION_WEST) {
 		return 0;

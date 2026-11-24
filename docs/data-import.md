@@ -84,7 +84,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `rest_heals` | `roster` | who a rest heals: every member who has joined, or `lineup` (the party only) |
 | `bag_full_choice` | false | a chest of one thing, or a battle's drop, that the full bag has no room for waits (`Session::pendingFind`) for a swap with a bag thing, a use on a member, or leaving it (the chest stays shut, the drop is lost) |
 | `field_use_summary` | false | an item, technique or skill used in the field reports its outcome in one notice (`game.field_use.healed`, `healed_full`, `healed_all`, `revived`, else the first status taken off) instead of one per member |
-| `restart_on_load` | false | a load counts the area's grace steps and the field steps from 0, as entering the area does |
+| `restart_on_load` | false | a load counts the area's grace steps and the field steps from 0 and stands the followers on the leader, as entering the area does |
 | `dungeon_exit_fallback` | true | a dungeon area without `dungeon_exit` leads back to where the party went in; false: it has no way out |
 | `tick_ms` | 50 | the field's tick: every step lands on one |
 | `grace_ms` | 3000 | visible enemies' grace after a battle or an area entry |
@@ -106,6 +106,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `interact_after_step` | false | interact during the leader's unfinished step waits until the step ends |
 | `actors_avoid_party` | false | wanderers and patrols keep off the followers' cells and the cell the leader is stepping into |
 | `actor_steps_first` | false | wanderers and patrols take their next cell as the step starts and walk it before pausing |
+| `actors_move_in_view` | left out | wanderers and patrols move only inside the host's view (`psiv_field_set_view`) widened by this many pixels at `cell_pixels`, and stand still outside it |
 | `interact`, `interact_across` | `faced`, false | what interact reaches |
 | `run_speed_percent` | none (no running) | running speed |
 | `vehicle_opening` | `roll` | how battles aboard open |

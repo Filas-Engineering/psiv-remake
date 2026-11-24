@@ -2,6 +2,9 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `restart_on_load` (data key, `GameConfig::restartOnLoad`): true now also empties the followers' trail, so after a load they stand on the leader as after `restart_after_battle`; default unchanged.
+* field layout param `quiet_notices` (sample): notice keys, split by spaces, that the sample logs and never shows, its own `ui.field.no_way` included; default empty.
+* game.json `actors_move_in_view` (data key, `GameConfig::actorsMoveInView`), `Session::setView`, C `psiv_field_set_view`, C# `GameSession.SetFieldView` (session, C API, C#, sample; library 0.27.0, ABI 26 unchanged): wanderers and patrols can move only while inside the view the host reports, widened by a margin in pixels, and stand still, pause included, outside it; the sample reports its camera every frame it draws the field; defaults unchanged.
 * game.json `join_macro_steps` (data key, `GameConfig::joinMacroSteps`): a member a script adds to the lineup gets an attack step at the end of every macro that has steps and none of its own, and one it takes out loses its steps; default unchanged.
 * sample script verb `dump` (sample behavior): leaves out a text whose middle and one end a later opaque fill or picture covers (a window opened over another's words), as the screen shows it; `expect notext` still reads every text drawn. `scripts/dump_covered.txt`.
 * battle layout param `command_cursor` (`first`, `kept`; sample): with `kept` the top-level step and each party combatant's command row open where their cursor was last in the battle, and Back from a list, the macro list, the target cursor or an empty list lands on the row that opened it; default unchanged. `scripts/battle_cursor_kept.txt`.

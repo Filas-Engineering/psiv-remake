@@ -275,6 +275,29 @@ TEST(aPatrolCanKeepOffTheParty) {
 	}
 }
 
+// game.json actors_move_in_view: wanderers and patrols outside the host's view, widened by the margin, stand still, and
+// move again once the view takes them in; without the option or a view they move wherever they are.
+TEST(actorsCanHoldOutsideTheHostsView) {
+	for (int option : {-1, 16}) {
+		GameData data = test::motionData();
+		data.config.actorsMoveInView = option;
+		ActorDef& cat = *std::find_if(data.config.actorDefs.begin(), data.config.actorDefs.end(), [](const ActorDef& a) { return a.id == "mill_cat"; });
+		cat.wander->standPercent = 0;
+		cat.wander->pauseMinMs = cat.wander->pauseMaxMs = 0;
+		Session s(data, SessionOptions());
+		inMill(s);
+		// Two host pixels a cell: a view of cells 6 to 9 across, and the margin of 16 pixels at 16 a cell is one cell, 2 pixels.
+		s.setView(12, 0, 6, 40, 2);
+		s.update(300);
+		const bool held = option >= 0;
+		CHECK_EQ(actorOf(s, "mill_hand").cell == (Cell{4, 4}), held);
+		CHECK_EQ(actorOf(s, "mill_cat").cell == (Cell{3, 1}), held);
+		s.setView(0, 0, 20, 20, 2);
+		s.update(300);
+		CHECK(actorOf(s, "mill_hand").cell != (Cell{4, 4}));
+	}
+}
+
 // game.json actor_steps_first: a patrol or wanderer takes its next cell as its step starts and spends the step's time
 // before the next; by default the cell is taken once that time has passed.
 TEST(actorsCanTakeTheirCellAsTheStepStarts) {
