@@ -958,6 +958,9 @@ private:
 				}
 				a.name(s.ins.name, "a party member name");
 				s.ins.number = a.keyword("silent") ? 1 : 0;
+				if (s.ins.op == Op::party_add && a.keyword("macro")) {
+					s.ins.number += 2;
+				}
 			}
 		} else if (cmd == "lock" || cmd == "unlock") {
 			s = simple(cmd == "lock" ? Op::lock_player : Op::unlock_player);

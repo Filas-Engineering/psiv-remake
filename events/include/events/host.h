@@ -271,6 +271,9 @@ public:
 	// without the notice that the member joined or left. The defaults call those.
 	virtual void add_party_member_silently(const std::string& member);
 	virtual void remove_party_member_silently(const std::string& member);
+	// `party add <member> ... macro`, after the member is added: the game gives it its steps in the macros. The default
+	// does nothing.
+	virtual void add_macro_steps(const std::string& member);
 	// `party order`: the named lineup members lead the lineup in that order and the others follow in their own order,
 	// with no notice. Returns false, which stops the script with a runtime error, when a name is not in the lineup;
 	// the default changes nothing and accepts only names in_party knows.

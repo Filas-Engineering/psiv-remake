@@ -432,10 +432,13 @@ void Interpreter::execute(Thread& thread) {
 		host_.take_item(ins.name, static_cast<int>(ins.number));
 		break;
 	case Op::party_add:
-		if (ins.number == 1) {
+		if (ins.number & 1) {
 			host_.add_party_member_silently(ins.name);
 		} else {
 			host_.add_party_member(ins.name);
+		}
+		if (ins.number & 2) {
+			host_.add_macro_steps(ins.name);
 		}
 		break;
 	case Op::party_remove:

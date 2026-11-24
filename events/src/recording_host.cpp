@@ -320,6 +320,10 @@ void RecordingHost::add_party_member_silently(const std::string& member) {
 	}
 }
 
+void RecordingHost::add_macro_steps(const std::string& member) {
+	trace.push_back("macro steps " + member);
+}
+
 void RecordingHost::remove_party_member_silently(const std::string& member) {
 	trace.push_back("party remove " + member + " silent");
 	party.erase(std::remove(party.begin(), party.end(), member), party.end());

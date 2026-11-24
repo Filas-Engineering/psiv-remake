@@ -112,7 +112,7 @@ struct Instruction {
 	// remove_actor: the actor, with `number` 1 for `until reload`. party_save, party_restore: the snapshot
 	// (`default` when the script names none). party_swap uses `swap` alone. spawn: the background event. actor_look: the
 	// actor, with action.subject `enemy` and action.target the enemy, action.target alone the look, or both empty for the
-	// game's own figure. party_add, party_remove: the member, with `number` 1 for `silent`. party_order: `names` alone. credits: the credits id.
+	// game's own figure. party_add, party_remove: the member, with `number` 1 for `silent`, plus 2 for `macro` (party_add). party_order: `names` alone. credits: the credits id.
 	// picture: the picture, with `number` 0 for show, 1 for hide (an empty name hides the top one) and 2 for clear.
 	// register_town: the area, with `number` 1 for `unregister town`.
 	std::string name;

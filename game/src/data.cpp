@@ -810,6 +810,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	}
 	reader.boolean(json, "bag_counts_equipment", c.bagCountsEquipment, false);
 	reader.boolean(json, "join_macro_steps", c.joinMacroSteps, false);
+	reader.boolean(json, "leave_macro_steps", c.leaveMacroSteps, false);
 	std::string restHeals = "roster";
 	reader.text(json, "rest_heals", restHeals, false);
 	if (const int index = gameEnumIndex("rest_heals", restHeals); index >= 0) {

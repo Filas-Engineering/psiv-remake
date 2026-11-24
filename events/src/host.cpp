@@ -437,6 +437,8 @@ void Host::remove_party_member_silently(const std::string& member) {
 	remove_party_member(member);
 }
 
+void Host::add_macro_steps(const std::string&) {}
+
 bool Host::order_party(const std::vector<std::string>& members) {
 	return std::all_of(members.begin(), members.end(), [this](const std::string& member) { return in_party(member); });
 }

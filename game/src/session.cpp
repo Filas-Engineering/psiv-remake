@@ -993,6 +993,12 @@ public:
 	}
 
 	void add_party_member(const std::string& member) override { join(member, true); }
+	// `party add <member> macro`: the member's attack step as join_macro_steps gives it, whatever that key says.
+	void add_macro_steps(const std::string& member) override {
+		if (std::find(s_.world_.lineup.begin(), s_.world_.lineup.end(), member) != s_.world_.lineup.end()) {
+			addMacroSteps(member);
+		}
+	}
 	void add_party_member_silently(const std::string& member) override { join(member, false); }
 	void remove_party_member(const std::string& member) override { leave(member, true); }
 	void remove_party_member_silently(const std::string& member) override { leave(member, false); }
@@ -1015,9 +1021,12 @@ public:
 
 	// game.json `join_macro_steps`: an attack step for the member at the end of every macro with steps and none of its.
 	void macroJoin(const std::string& member) {
-		if (!s_.data_.config.joinMacroSteps) {
-			return;
+		if (s_.data_.config.joinMacroSteps) {
+			addMacroSteps(member);
 		}
+	}
+
+	void addMacroSteps(const std::string& member) {
 		for (rules::Macro& macro : s_.world_.macros) {
 			if (!macro.steps.empty() && std::none_of(macro.steps.begin(), macro.steps.end(), [&](const rules::MacroStep& step) { return step.member == member; })) {
 				rules::MacroStep step;
@@ -1027,9 +1036,9 @@ public:
 		}
 	}
 
-	// game.json `join_macro_steps`: the member's steps out of every macro.
+	// game.json `join_macro_steps` or `leave_macro_steps`: the member's steps out of every macro.
 	void macroLeave(const std::string& member) {
-		if (!s_.data_.config.joinMacroSteps) {
+		if (!s_.data_.config.joinMacroSteps && !s_.data_.config.leaveMacroSteps) {
 			return;
 		}
 		for (rules::Macro& macro : s_.world_.macros) {

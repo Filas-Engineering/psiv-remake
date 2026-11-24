@@ -105,6 +105,7 @@ public:
 	// The replaced member leaves `party`; `member` takes its place unless it is already in the party.
 	void swap_party_member(const PartySwap& swap) override;
 	void add_party_member_silently(const std::string& member) override;
+	void add_macro_steps(const std::string& member) override;
 	void remove_party_member_silently(const std::string& member) override;
 	bool order_party(const std::vector<std::string>& members) override;
 	// Logged as `spawn <event>` and kept in `spawned`, in order; nothing runs.

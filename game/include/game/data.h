@@ -429,6 +429,8 @@ struct GameConfig {
 	// game.json `join_macro_steps`: a member a script adds to the lineup gets an attack step at the end of every macro that
 	// has steps and none of its own, and one a script takes out of the lineup loses its steps in every macro.
 	bool joinMacroSteps = false;
+	// game.json `leave_macro_steps`: a member a script takes out loses its steps in every macro.
+	bool leaveMacroSteps = false;
 	RestHeals restHeals = RestHeals::Roster;
 	// game.json `field_use_summary`: an item, technique or skill used in the field reports its outcome in one notice
 	// (`game.field_use.*`) instead of one per member it reached.

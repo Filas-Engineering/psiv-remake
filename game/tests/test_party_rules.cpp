@@ -69,6 +69,32 @@ end
 	}
 }
 
+// `party add <member> macro` gives that join its attack steps without join_macro_steps; a plain join adds none, and
+// leave_macro_steps takes a member's steps out as it leaves.
+TEST(markedJoinGetsMacroSteps) {
+	const char* const script = R"(event cove_join unskippable
+	party add mystic silent macro
+	party add scout
+	party remove fighter
+end
+)";
+	GameData d = test::withScript("events/join_cove.ev", script);
+	d.config.leaveMacroSteps = true;
+	Session s(d, SessionOptions());
+	toField(s);
+	rules::MacroStep fighter;
+	fighter.member = "fighter";
+	s.world().macros = {{"first", {fighter}}, {"empty", {}}};
+	CHECK(s.devRunEvent("cove_join").empty());
+	test::confirmLines(s);
+	std::vector<std::string> first;
+	for (const rules::MacroStep& step : s.world().macros[0].steps) {
+		first.push_back(step.member);
+	}
+	CHECK(first == std::vector<std::string>({"mystic"}));
+	CHECK(s.world().macros[1].steps.empty());
+}
+
 // game.json rest_heals lineup: the inn heals the lineup only; by default every member who has joined.
 TEST(aRestCanHealTheLineupOnly) {
 	for (RestHeals heals : {RestHeals::Roster, RestHeals::Lineup}) {

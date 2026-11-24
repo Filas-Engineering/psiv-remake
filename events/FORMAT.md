@@ -342,7 +342,7 @@ end
 | --- | --- |
 | `give <item> [count]` | `give lantern_oil 2` |
 | `take <item> [count]` | `take coin_pouch` |
-| `party add <member> [silent]` | `party add guide` (`silent`: no notice that the member joined) |
+| `party add <member> [silent] [macro]` | `party add guide` (`silent`: no notice that the member joined; `macro`: the game gives the member its steps in the macros, [`../game`](../game/README.md) an attack step at the end of each macro with steps and none of its own; scripts without it keep their fingerprint) |
 | `party remove <member> [silent]` | `party remove guide` (`silent`: no notice that the member left) |
 | `party order <member> <member> ...` | `party order warden guide` (the named lineup members lead the lineup in that order; the others follow in their own order; no notice) |
 | `party save [<name>]` | `party save before_split` (a snapshot of who is in the lineup and the reserve, each in order; without a name, `default`) |

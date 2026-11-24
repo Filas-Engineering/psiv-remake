@@ -37,7 +37,7 @@ const std::vector<CommandInfo>& script_commands() {
 		{"name", {"name entry <member>"}, false, false},
 		{"narrate", {"narrate <text> [auto]"}, false, false},
 		{"panel", {"panel show <id> camera <camera> layout <slot> [nowait]", "panel hide <id> [nowait]", "panel clear [nowait]"}, false, true},
-		{"party", {"party add <member> [silent]", "party remove <member> [silent]", "party order <member>...", "party save [<name>]", "party restore [<name>]",
+		{"party", {"party add <member> [silent] [macro]", "party remove <member> [silent]", "party order <member>...", "party save [<name>]", "party restore [<name>]",
 					  "party swap <slot|member> <member> [equipment keep|bag] [silent]"},
 			false, false},
 		{"picture", {"picture show <picture>", "picture hide [<picture>]", "picture clear"}, false, false},
