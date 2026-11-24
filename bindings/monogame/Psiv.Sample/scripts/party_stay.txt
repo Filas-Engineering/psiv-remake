@@ -1,0 +1,42 @@
+# The board's scene under the field layout's `scene_members` "stay" (party.txt's start on a copy of the export with
+# the param): when the scene ends the engineer and the scout stand where it left them, below and above the leader,
+# until the leader sets off; then the trail takes them over and the line trails all four followers as in party.txt.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 400
+cmd walk guide_front
+press Up
+wait 3
+press Enter
+pressuntil Enter Field 400
+cmd walk 7 3
+hold Left 100
+expect actor fighter 2 3 west
+press Enter
+wait 2
+expect screen Dialogue
+press Enter
+wait 240
+expect screen Dialogue
+press Enter
+wait 2
+expect actor scout 2 2 south
+wait 70
+expect screen Dialogue
+press Enter
+wait 2
+expect screen Field
+wait 60
+expect actor engineer 2 4
+expect actor scout 2 2
+expect actor mystic 3 3
+expect actor medic 4 3
+hold Down 40
+wait 40
+expect actor fighter 2 5 south
+expect actor mystic 2 4
+expect actor medic 2 3
+expect actor scout 3 3
+expect actor engineer 4 3

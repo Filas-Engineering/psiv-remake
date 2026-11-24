@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* field layout param `scene_members` (`return` default, `stay`; sample): under `stay` the members a scene moved stand where it left them until the leader sets off; `party_stay.txt`.
 * `Session::devExperienceTo`, C `psiv_dev_experience_to`, C# `DevExperienceTo`, game_cli `dev experience MEMBER LEVEL`, sample console `experience MEMBER LEVEL` (session, C API, C#, sample; additive): a member keeps its level and gets the experience from it to LEVEL, so the next experience it earns levels it up through them; marks the game.
 * battle layout param `playback_confirm` (`hurry` default, `ignore`; sample): under `ignore` Confirm cuts no step of a round's playback; `battle_anim_more.txt`.
 * travel field `listed` (sample): the `leave` message follows a pick from the list, so a layout can keep the list drawn under it; `flows.txt`.

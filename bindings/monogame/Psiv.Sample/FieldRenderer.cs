@@ -659,6 +659,10 @@ public sealed class FieldRenderer
 	// can be walked, the rest stacked; the session's trail then grows in front of those cells.
 	public bool FollowersBehind { get; set; }
 
+	// The field layout's `scene_members` "stay": a member a scene left out of its place in the line stands there after the
+	// scene until the leader sets off, when the trail takes it over, instead of walking back at once.
+	public bool MembersStayAfterScene { get; set; }
+
 	private void Arrive(FieldView view, IReadOnlyList<string> lineup)
 	{
 		FieldInfo f = view.Info;
@@ -842,6 +846,10 @@ public sealed class FieldRenderer
 				// Back in line, it turns the way the leader faces.
 				g.Facing = _leader.Facing;
 				_returns.Remove(id);
+			}
+			else if (!w.Walking && MembersStayAfterScene)
+			{
+				continue;
 			}
 			else if (!w.Walking)
 			{

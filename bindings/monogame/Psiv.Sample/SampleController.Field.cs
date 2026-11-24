@@ -652,6 +652,7 @@ public sealed partial class SampleController
 		// game.json's `followers_arrive` places the session's followers; the field layout's param is the fallback without it.
 		_field.FollowersBehind = !_data.FollowersArriveSet && Ui.ParamText("field", "followers_arrive", UiData(), "stacked") == "behind";
 		_field.SessionFollowers = _s.Followers();
+		_field.MembersStayAfterScene = Ui.ParamText("field", "scene_members", UiData(), "return") == "stay";
 		_field.Platforms = _s.Platforms();
 		_field.CameraPull = Layout.Styles.Param("field_camera_pull") == 1;
 		_field.Track(view, _clockMs, lineup);

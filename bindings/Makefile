@@ -1090,6 +1090,14 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/late_flows_data/game/data --dev --saves $(BUILD)/sample_late_flows_saves --assets $(BUILD)/late_flows_run \
 		--script $(SAMPLE_SCRIPTS)/late_flows.txt --frames 2400 > $(BUILD)/sample_late_flows_headless.txt || { cat $(BUILD)/sample_late_flows_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_late_flows_headless.txt
+	# The board's scene with the field layout's `scene_members` "stay" on a copy of the export: the members stand where the
+	# scene left them until the leader sets off.
+	rm -rf $(BUILD)/sample_party_stay_saves $(BUILD)/party_stay_assets
+	cp -R $(BUILD)/export $(BUILD)/party_stay_assets
+	python3 -I -c "import json, sys; p = sys.argv[1]; d = json.load(open(p)); d.setdefault('params', {})['scene_members'] = 'stay'; json.dump(d, open(p, 'w'), indent='\t')" $(BUILD)/party_stay_assets/ui/field.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_party_stay_saves --assets $(BUILD)/party_stay_assets \
+		--script $(SAMPLE_SCRIPTS)/party_stay.txt --frames 900 > $(BUILD)/sample_party_stay_headless.txt || { cat $(BUILD)/sample_party_stay_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_party_stay_headless.txt
 	# Followers with a cell from the frame the party lands (make_arrival_data.py, a party of two, followers stacked): a
 	# Homing Shell's landing on a town's `return`, a load hook's warps with and without `followers`, a dialogue, a step,
 	# a developer's warp, a save and a load and a battle's end, the follower in the draw list after every frame; the music
