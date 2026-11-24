@@ -1,7 +1,7 @@
-# A choice's prompt as a line (make_keep_data.py's keep_cues; make_keep_assets.py's alt/dialogue_prompt_reveal.json with
-# `prompt_reveal`, `back_advances` and `yes_no_back`), with --dev: the prompt types out page by page with the page arrow's
-# `more` while a page follows, Back going on as Confirm does; the options come with the last page all shown, `more` off;
-# the nested yes/no's prompt the same, and Back answers its No with no cue.
+# A yes/no question's prompt as a line (make_keep_data.py's keep_cues; make_keep_assets.py's alt/dialogue_prompt_reveal.json with
+# `prompt_reveal`, `back_advances` and `yes_no_back`), with --dev: the kept choice's prompt pages as before (prompt_page),
+# Back going on as Confirm does; the nested yes/no's prompt types out page by page as a line, the page arrow's `more`
+# while a page follows, its options with the last page all shown, `more` off; Back answers its No with no cue.
 
 cmd set text normal
 expect screen Title
@@ -20,32 +20,30 @@ expect screen Field
 press Enter
 wait 2
 expect screen Dialogue
+expect state uifield.dialogue.prompt_page 1
+expect state uifield.dialogue.has_choice false
+press Escape
+wait 2
+expect state uifield.dialogue.prompt_page 2
+press Enter
+wait 2
+expect state uifield.dialogue.has_choice true
+expect state uifield.dialogue.prompt Which shall I tell you about?
+# The bell: the yes/no's prompt types out as a line, and Back answers No with no cue.
+press Enter
+wait 2
 expect state uifield.dialogue.has_line true
 expect state uifield.dialogue.has_choice false
-expect state uifield.dialogue.line The lamps are lit at dusk.
+expect state uifield.dialogue.line It is a long tale.
 expect state uifield.dialogue.all_shown false
-# Held, the reveal ends; the page arrow's `more` shows a page follows.
 waitstate 120 uifield.dialogue.all_shown true
 expect state uifield.dialogue.more true
 press Escape
-wait 2
-expect state uifield.dialogue.line The nets dry by noon.
-expect state uifield.dialogue.has_choice false
-waitstate 120 uifield.dialogue.all_shown true
-press Enter
 wait 2
 expect state uifield.dialogue.has_choice false
 waitstate 120 uifield.dialogue.has_choice true
 expect state uifield.dialogue.more false
 expect state uifield.dialogue.has_line false
-expect state uifield.dialogue.prompt Which shall I tell you about?
-# The bell: the yes/no's prompt types out too, and Back answers No with no cue.
-press Enter
-wait 2
-expect state uifield.dialogue.line It is a long tale.
-waitstate 120 uifield.dialogue.all_shown true
-press Enter
-waitstate 120 uifield.dialogue.has_choice true
 expect state uifield.dialogue.prompt Shall I tell it all?
 audio mark
 press Escape

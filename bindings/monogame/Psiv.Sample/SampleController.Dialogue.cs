@@ -566,7 +566,7 @@ public sealed partial class SampleController
 			}
 			else if (_promptPage < PromptPages(choice).Count - 1)
 			{
-				if (input.Confirm)
+				if (AdvancePressed(input, true))
 				{
 					_promptPage++;
 					PlayDialogueCues("prompt_advance_sound");
@@ -604,9 +604,10 @@ public sealed partial class SampleController
 	private string _promptKey = "";
 	private int _promptPage;
 
-	// The dialogue layout's `prompt_reveal`: a choice's prompt shows as a line of the box, typed out at the line's pace with
-	// its tags acted on (portraits, sounds, pictures), page by page, and the options come with its last box all shown.
-	private Line? PromptLine(Choice choice) => choice.Prompt.Length > 0 && DialogueParam("prompt_reveal", 0) != 0
+	// The dialogue layout's `prompt_reveal`: a yes/no question's prompt shows as a line of the box, typed out at the line's
+	// pace with its tags acted on (portraits, sounds, pictures), page by page, and the options come with its last box all
+	// shown.
+	private Line? PromptLine(Choice choice) => choice.YesNo && choice.Prompt.Length > 0 && DialogueParam("prompt_reveal", 0) != 0
 		? new Line("", "", "", choice.Prompt, "", "\u0001" + choice.Prompt + "\n" + string.Join("\n", choice.Options))
 		: null;
 
