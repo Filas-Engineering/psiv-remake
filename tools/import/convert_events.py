@@ -604,10 +604,11 @@ class Names:
 		if sym is None:
 			return None, None
 		kind, rest = sym.split("_", 1)
-		# ps4.constants.asm: only Sound_StopMusic and Sound_StopAll touch the music; Sound_StopSpcSFX ends the looping
+		# ps4.constants.asm: only Sound_StopMusic and Sound_StopAll touch the music, StopMusic as the driver's FadeOut
+		# (sound_driver.asm DoFadeOut) and StopAll at once; Sound_StopSpcSFX ends the looping
 		# special effect (radar, land rover, hydrofoil) and Sound_StopSFX the one-shot effects, which end on their own here.
 		if kind == "Sound":
-			return {"StopMusic": "stop", "StopAll": "stop", "StopSpcSFX": "ambient_stop"}.get(rest, "none"), sym
+			return {"StopMusic": "stop", "StopAll": "stop_cut", "StopSpcSFX": "ambient_stop"}.get(rest, "none"), sym
 		if kind == "SpcSFXID":
 			audio = f"sfx_{snake(rest)}"
 			self.audio.add(audio)
@@ -1365,6 +1366,8 @@ class Translator:
 				sc.add("cmd", f"sound {audio} nowait")
 			elif kind == "stop":
 				sc.add("cmd", "music stop")
+			elif kind == "stop_cut":
+				sc.add("cmd", "music stop cut")
 			elif kind == "ambient":
 				sc.add("cmd", f"ambient play {audio}")
 			elif kind == "ambient_stop":

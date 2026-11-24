@@ -124,7 +124,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `move.l #DialogueTreeN, d0` + `DialogueTreesToRAM` | Current tree = N |
 | `move.b #MusicID_X, (Sound_Index)`, also through a data register (`Event_StrippersAppearing`) | `music play music.x` |
 | `move.b #SFXID_X, (Sound_Index)` | `sound sfx_x nowait` |
-| `move.b #Sound_Stop…, (Sound_Index)` | `music stop` |
+| `move.b #Sound_Stop…, (Sound_Index)` | `music stop` for `Sound_StopMusic` (the driver's fade), `music stop cut` for `Sound_StopAll` |
 | `move.b #MusicID_X, (Saved_Sound_Index)` (the track the map plays after battles and menus until the next map loads) | `music area music.x` |
 | `move.b #n, (Event_Battle_Index)` + `bset #3, (Routine_Exit_Flags)` | `battle boss_NN` / `win` / `end`. No `lose` section: a lost boss battle is a game over, as in the original. A `flee` section when the party may run from the encounter (an escape rating under 240: the carnivorous trees, which grow back for good), so the event goes on after the escape. Zio's first battle (`boss_04`) ends on his third turn whatever happens (`EnemyAttack_Zio3`): `battle boss_04 until survive 2` with an empty `lose`, so the story goes on either way |
 | `move.w #n, (Event_Index)` | `call` that handler (bit 15: a cutscene) |

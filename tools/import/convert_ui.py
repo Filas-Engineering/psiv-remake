@@ -403,8 +403,8 @@ class Builder:
 
 	def dialogue_tags(self) -> dict:
 		# The text import's staging codes (TEXT.md). `{sound:N}` and `{sound_alt:N}` carry the ROM's sound number: a
-		# music number ($81 on) plays that track as the scene's music, the driver's Sound_StopMusic ($FB) and
-		# Sound_StopAll ($FE) stop it, its effect stops ($FC, $FD) do nothing here, and the effects the audio import
+		# music number ($81 on) plays that track as the scene's music, the driver's Sound_StopMusic ($FB) fades it
+		# out and Sound_StopAll ($FE) cuts it, its effect stops ($FC, $FD) do nothing here, and the effects the audio import
 		# gives a cue for play it. `{panel:N}` puts convert_assets.py's picture of panel N on the stack and
 		# `{panel_hide:N}` takes it off. TextAction_PauseMusic and TextAction_ResumeMusic pause and resume the music. The
 		# palette and effect codes have no action.
@@ -423,6 +423,7 @@ class Builder:
 			"music_resume": {"action": "music_resume"},
 			"music": {"action": "music"},
 			"music_stop": {"action": "music_stop"},
+			"music_cut": {"action": "music_cut"},
 		}
 
 	def sound_cases(self) -> list[dict]:
@@ -435,7 +436,7 @@ class Builder:
 			else:
 				cases.append({"from": n, "to": n, "action": "music", "ids": [track]})
 		return cases + [{"value": "251", "action": "music_stop"}, {"value": "252", "action": "log"},
-			{"value": "253", "action": "log"}, {"value": "254", "action": "music_stop"}]
+			{"value": "253", "action": "log"}, {"value": "254", "action": "music_cut"}]
 
 	def place_name_window(self) -> dict:
 		"""PlaceName.$0-$8: a 3-cell-tall window at y 56 as wide as the name and a cell each side, centered by whole
