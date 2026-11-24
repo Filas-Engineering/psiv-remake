@@ -1374,19 +1374,20 @@ class Builder:
 		# MACR's letters (Battle_OpenMacroLetters: a 5x17-cell window at cell (4, 4), a slot box and a letter every two
 		# rows from cell (1, 1)), the highlighted macro's lines beside them (Battle_OpenMacroChar: 17x11 cells at (10, 9),
 		# a member's step a line every two rows from cell (1, 1)).
-		macro_list = {"type": "group", "visible": "list_kind == 'macro'", "elements": [
-			{"type": "box", "frame": "battle", "x": self.n(32), "y": self.n(32), "w": self.n(40), "h": self.n(136)},
-			{"type": "repeater", "items": "menu_items", "x": self.n(40), "y": self.n(40), "layout": "column", "dy": self.n(16), "template": [
+		# Each is a window of its own (Battle_SetupWindow), drawn at once.
+		macro_shown = "menu_shown && list_kind == 'macro'"
+		macro_letters = self.window("macro_letters", 32, 32, 40, 136, frame="battle", grow=False, visible=macro_shown, elements=[
+			{"type": "repeater", "items": "menu_items", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
 				self.slot(0, 0, True), self.red(0, 0, visible="i == cursor"),
-				{"type": "text", "value": "slot_label", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]},
-			{"type": "box", "frame": "battle", "x": self.n(80), "y": self.n(72), "w": self.n(136), "h": self.n(88)},
-			{"type": "repeater", "items": "macro_lines", "x": self.n(88), "y": self.n(80), "layout": "column", "dy": self.n(16), "template": [
-				self.text("text", 0, 0, max_width=120, ellipsis=False)]}]}
+				{"type": "text", "value": "slot_label", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]}])
+		macro_lines = self.window("macro_lines", 80, 72, 136, 88, frame="battle", grow=False, visible=macro_shown, elements=[
+			{"type": "repeater", "items": "macro_lines", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
+				self.text("text", 0, 0, max_width=120, ellipsis=False)]}])
 		# The command window, each list and each enemy group's name are windows of their own (Battle_SetupWindow each), so a
 		# later one covers an earlier one where they meet; `command` keeps the macro windows and the target pointer, one
 		# pixel wide so the members do not step aside for it.
 		command = self.window("command", 0, 0, 1, ch, frame="none", visible="menu_shown", elements=[
-			macro_list, {"type": "slot", "slot": "target_pointer"}])
+			{"type": "slot", "slot": "target_pointer"}])
 		# A one-line message (loc_4928's 18x3 window on row 18) as wide as its words need, 38 letters at most, centered by
 		# whole cells: the sample's outcome and notices are longer than the original's 16 letters.
 		mx, my, mw, mh = win["battle.message"]["rect"]["px"].values()
@@ -1447,6 +1448,8 @@ class Builder:
 			top,
 			command_icons,
 			ability_list,
+			macro_letters,
+			macro_lines,
 			command,
 			# The original shows no description strip: only the sample's MACR without macros says so there, in the message
 			# window's place. The code places by the strip and the keys line.
