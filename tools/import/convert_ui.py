@@ -1333,12 +1333,11 @@ class Builder:
 		# The main options open as a window of their own each round (Battle_CreateWindow from its middle).
 		top = self.window("top", ox, oy, ow, oh, frame="battle", visible="menu_shown && list_kind == 'top'",
 			elements=[self.options("menu_items", "cursor", 8, 8, battle=True)])
-		command_icons = {"type": "group", "visible": icons,
-			"x": by_slot([self.n(v["rect"]["x"] * 8) for v in comd_rects]), "y": self.n(comd_rects[0]["rect"]["y"] * 8), "elements": [
-			{"type": "box", "frame": "battle", "w": self.n(kw), "h": self.n(kh)},
+		command_icons = self.window("command_icons", by_slot([self.n(v["rect"]["x"] * 8) for v in comd_rects]), comd_rects[0]["rect"]["y"] * 8, kw, kh,
+			frame="battle", grow=False, visible=f"menu_shown && {icons}", elements=[
 			{"type": "repeater", "items": "menu_items", "count": f"min({len(COMMAND_ICONS)}, len(menu_items))", "x": self.n(8), "y": self.n(8), "layout": "row",
 				"dx": self.n(24), "template": [{"type": "image", "image": "icon", "visible": "usable", "w": self.n(16), "h": self.n(16)}]},
-			{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}]}
+			{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}])
 		# A technique, skill or item list opens in its own window by the chooser's party slot (the three share the place,
 		# four rows two cells apart, each its own width: 96, 120, 112): a technique shows its TP cost at the right, a skill
 		# its uses. The macro list stands in the main options' place, as wide as the item list.
@@ -1364,8 +1363,8 @@ class Builder:
 			{"type": "text", "value": "count_text", "visible": f"{shown} && list_kind == 'item'", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 		]}
 		lists = "list_kind == 'technique' || list_kind == 'skill' || list_kind == 'item' || (list_kind == 'command' && len(vehicle) > 0)"
-		ability_list = {"type": "group", "visible": lists, "x": f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
-			"y": self.n(tech_rects[0]["rect"]["y"] * 8), "elements": [{"type": "box", "frame": "battle", "w": width, "h": self.n(ch)}, rows]}
+		ability_list = self.window("ability_list", f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
+			tech_rects[0]["rect"]["y"] * 8, width, ch, frame="battle", grow=False, visible=f"menu_shown && ({lists})", elements=[rows])
 		# MACR's letters (Battle_OpenMacroLetters: a 5x17-cell window at cell (4, 4), a slot box and a letter every two
 		# rows from cell (1, 1)), the highlighted macro's lines beside them (Battle_OpenMacroChar: 17x11 cells at (10, 9),
 		# a member's step a line every two rows from cell (1, 1)).
@@ -1377,8 +1376,11 @@ class Builder:
 			{"type": "box", "frame": "battle", "x": self.n(80), "y": self.n(72), "w": self.n(136), "h": self.n(88)},
 			{"type": "repeater", "items": "macro_lines", "x": self.n(88), "y": self.n(80), "layout": "column", "dy": self.n(16), "template": [
 				self.text("text", 0, 0, max_width=120, ellipsis=False)]}]}
+		# The command window, each list and each enemy group's name are windows of their own (Battle_SetupWindow each), so a
+		# later one covers an earlier one where they meet; `command` keeps the macro windows and the target pointer, one
+		# pixel wide so the members do not step aside for it.
 		command = self.window("command", 0, 0, 1, ch, frame="none", visible="menu_shown", elements=[
-			command_icons, ability_list, macro_list, {"type": "slot", "slot": "target_pointer"}])
+			macro_list, {"type": "slot", "slot": "target_pointer"}])
 		# A one-line message (loc_4928's 18x3 window on row 18) as wide as its words need, 38 letters at most, centered by
 		# whole cells: the sample's outcome and notices are longer than the original's 16 letters.
 		mx, my, mw, mh = win["battle.message"]["rect"]["px"].values()
@@ -1405,12 +1407,11 @@ class Builder:
 			{**arrow, "visible": "level_more"}])
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
-		group_names = {"type": "repeater", "items": "enemy_groups", "count": "min(2, len(enemy_groups))", "layout": "slots",
-			"slots": [[self.n(g["x"]), self.n(g["y"])] for g in groups], "template": [
-			{"type": "box", "frame": "battle", "w": self.n(groups[0]["w"]), "h": self.n(groups[0]["h"])},
-			self.text("name", 8, 8, max_width=groups[0]["w"] - 16, ellipsis=False)]}
 		# The group names come after the battle-in slide too.
-		enemies = {"name": "enemies", "visible": "len(enemy_groups) > 0 && phase != 'ended' && !transition_playing", "elements": [group_names]}
+		enemies = [self.window("enemies" if i == 0 else f"enemies_{i + 1}", g["x"], g["y"], g["w"], g["h"], frame="battle", grow=False,
+			visible=f"len(enemy_groups) > {i} && phase != 'ended' && !transition_playing", elements=[
+			{"type": "repeater", "items": "enemy_groups", "count": f"min({i + 1}, len(enemy_groups))", "template": [
+				self.text("name", 8, 8, visible=f"i == {i}", max_width=g["w"] - 16, ellipsis=False)]}]) for i, g in enumerate(groups)]
 		# loc_4A94: a member's technique, skill, item, combination or DEFENSE opens a 12x3-cell window on row 18 placed by its
 		# party slot (x 40, 136, 88, 88, 136), the name at cell (1, 1); a plain attack opens none (`action_chosen`). An
 		# enemy's ability name takes the first enemy group's window (the recordings).
@@ -1428,7 +1429,7 @@ class Builder:
 		windows = [
 			{"name": "stage", "elements": [{"type": "slot", "slot": "stage"}]},
 			strip,
-			enemies,
+			*enemies,
 			# Battle_DrawVehicleCommandIcons: the vehicle's SP in the cockpit's window, "SP:" from cell (6, 19), three digits.
 			{"name": "vehicle", "visible": "len(vehicle) > 0 && !transition_playing", "elements": [
 				{"type": "repeater", "items": "vehicle", "x": self.n(48), "y": self.n(152), "template": [self.text("'SP:'", 0, 0), *self.hp_number("hp", 48, 0, 3)]}]},
@@ -1438,6 +1439,8 @@ class Builder:
 				{"type": "repeater", "items": "log_lines", "x": self.n(8), "y": self.n(8), "dy": self.n(16), "template": [self.text("text", 0, 0, color="newest ? 'text' : 'dim'")]}]),
 			message,
 			top,
+			command_icons,
+			ability_list,
 			command,
 			# The original shows no description strip: only the sample's MACR without macros says so there, in the message
 			# window's place. The code places by the strip and the keys line.
@@ -1468,7 +1471,12 @@ class Builder:
 			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2,
 			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results
 			# window, no outcome banner, back to the title after 120 frames.
-			"defeat_message": "ui.battle.result.defeat"})
+			"defeat_message": "ui.battle.result.defeat",
+			# Battle_MainOptions and Battle_CharCommand keep their cursors in Battle_Main_Option_Index and
+			# Battle_Char_Comd_Index (a word per member), which only the battle's load clears ($FFFF4000-$47FF): each
+			# round's COMD / MACR / RUN and each member's icons open where they were, and Back from a list
+			# (Battle_BackFromTechs and the like) leaves the icon on it.
+			"command_cursor": "kept"})
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
