@@ -24,6 +24,8 @@ public sealed partial class SampleController
 	private readonly List<Animation> _animations = [];
 	// The screen's darkness after the last fade, 0 to 1.
 	private float _darkness;
+	// The last script fade was to or from white (`fade ... white`), so the darkness is drawn white.
+	private bool _fadeWhite;
 
 	// The labels sliding across the top, one per playing action that has no picture of its own.
 	public IEnumerable<string> Labels => _animations.Where(a => a.Labeled).Select(a => LabelOf(a.Action));
@@ -293,10 +295,12 @@ public sealed partial class SampleController
 		if (a.Type == ActionType.FadeOut)
 		{
 			_darkness = 1f;
+			_fadeWhite = a.Subject == "white";
 		}
 		else if (a.Type == ActionType.FadeIn)
 		{
 			_darkness = 0f;
+			_fadeWhite = a.Subject == "white";
 		}
 	}
 
@@ -317,17 +321,17 @@ public sealed partial class SampleController
 	}
 
 	// How dark the scripts' fades leave the screen now, 0 to 1.
-	private float Darkness()
+	private float Darkness(out bool white)
 	{
 		float darkness = _darkness;
+		white = _fadeWhite;
 		foreach (Animation a in _animations)
 		{
-			darkness = a.Action.Type switch
+			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut)
 			{
-				ActionType.FadeIn => 1f - a.Progress,
-				ActionType.FadeOut => a.Progress,
-				_ => darkness,
-			};
+				darkness = a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress;
+				white = a.Action.Subject == "white";
+			}
 		}
 		return darkness;
 	}
@@ -342,12 +346,12 @@ public sealed partial class SampleController
 	{
 		if (!_darknessDrawn)
 		{
-			float darkness = Darkness();
+			float darkness = Darkness(out bool white);
 			if (darkness > 0f)
 			{
-				s.Fill(0, 0, s.Width, s.Height, Color.Black * darkness);
+				s.Fill(0, 0, s.Width, s.Height, (white ? Color.White : Color.Black) * darkness);
 			}
-			_probeDarkness = darkness > 0f ? $"{darkness.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} under {under}" : "none";
+			_probeDarkness = darkness > 0f ? $"{darkness.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}{(white ? " white" : "")} under {under}" : "none";
 		}
 		_darknessDrawn = true;
 	}

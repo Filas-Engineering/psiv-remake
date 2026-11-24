@@ -114,7 +114,7 @@ Handles. `start_action`, `show_line`, `present_choice`, `start_battle`, `open_sh
 | panel_clear | | | | all panels gone |
 | camera_cut | camera | | | immediately |
 | camera_move | camera | | `seconds` | blend finished |
-| fade_in, fade_out | | | `seconds` | fade finished |
+| fade_in, fade_out | `white` for a white fade, else empty (black) | | `seconds` | fade finished |
 | shake | | | `seconds`, `strength` | shake finished |
 | music_play | track | | | playback started |
 | music_stop | | | | stopped |
@@ -211,7 +211,7 @@ Before that: a choice that stays on screen and option states ([FORMAT.md](FORMAT
 - `program.h`: `Op::choice_clear` (appended, name `choice clear`). A `switch` over `Op` needs the new case. `OptionState` (`word`, `has_condition`, `condition`) and `Instruction::option_states`, one per option or empty when no option has a state.
 - `host.h`: `ChoiceRequest::keep` and `ChoiceRequest::states` (each option's state word, "" for none, evaluated as the choice is presented; empty when no option has one). `describe(ChoiceRequest)` adds ` keep` after the header and ` state <word>` after an option that has one.
 - `interpreter.h`: `Interpreter::kept_choice(picked, states)`: the last answered `choice ... keep` of the running event, nullptr when none or after `choice clear` or the event's end.
-- `save_state.h`: `PresentationState::kept_choice` (the instruction, -1 for none), `kept_picked`, `kept_states`; `kSaveTextVersion` 6, the text form version 6 only when a state holds a kept choice, so every other state is written as before; versions 3 to 5 still load.
+- `save_state.h`: `PresentationState::kept_choice` (the instruction, -1 for none), `kept_picked`, `kept_states`; `kSaveTextVersion` 7 (version 7 only while a white fade stands, `PresentationState::fade_white`), the text form version 6 only when a state holds a kept choice, so every other state is written as before; versions 3 to 5 still load.
 - Scripts that use none of the new syntax keep their fingerprint and code.
 
 Before that: a warp's follower placement ([FORMAT.md](FORMAT.md), "Game state").

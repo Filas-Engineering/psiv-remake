@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* script `fade out|in [seconds] white` (script syntax, `Action::subject` `white` on `fade_in`/`fade_out`, `PresentationState::fade_white`): a fade to or from white; a state saved while one stands is `events-save 7` (3 to 6 load; capabilities `events_save` 7); the sample paints it white (probe `darkness` `... white under ...`); scripts without it keep their fingerprint.
 * styles timings `music_stop_ms`, `map_fade_out_ms`, `victory_field_music_ms` and `escape_field_music_ms` (sample): the music's stop fade (150 ms default); the area left dimmed to black before a map load hold (probe `mapfadeout`); the area's track back that long into a won or fled battle's result screen; defaults unchanged.
 * battle layout params `result_back` (`end`, `page`) and `result_advance_sound` (sample): Back can turn the result screen's pages and steps as Confirm does, and a press that turns one can play cues; defaults unchanged.
 * dialogue layout params `prompt_reveal`, `back_advances` and `yes_no_back`, field `more`; field layout param `notice_cues` (sample): a yes/no question's prompt typed out as a line with its tags and portrait, the options after its last box; Back (and Menu before the last page) going on through text; Back answering a yes/no's no; `more` for a page arrow only when more text follows; the field notices' cues by key (counted as played cues in the asset check); defaults unchanged.

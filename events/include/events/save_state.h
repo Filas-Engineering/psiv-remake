@@ -71,6 +71,8 @@ struct PresentationState {
 	std::string ambient;
 	bool fade_set = false;
 	bool faded_out = false;
+	// The last fade was to or from white (`fade ... white`) rather than black.
+	bool fade_white = false;
 	// The last camera cut or move; empty when unset, or when a `camera to` or `camera reset` came after it.
 	std::string camera;
 	// The last `camera to` (at camera_marker, or the cell in camera_position with camera_has_position) or `camera reset`
@@ -114,7 +116,7 @@ struct SaveState {
 };
 
 // The newest version of the text form (events-save N).
-constexpr int kSaveTextVersion = 6;
+constexpr int kSaveTextVersion = 7;
 
 // The text form ends with a checksum of everything before it, so damage is
 // detected (SAV-014): save_state_from_text rejects a text whose checksum

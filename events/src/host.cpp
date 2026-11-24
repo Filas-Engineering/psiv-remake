@@ -214,6 +214,8 @@ std::string describe(const Action& action) {
 		break;
 	case ActionType::fade_in:
 	case ActionType::fade_out:
+		out += " " + num(action.seconds) + (action.subject.empty() ? "" : " " + action.subject);
+		break;
 	case ActionType::music_fade:
 		out += " " + num(action.seconds);
 		break;

@@ -477,3 +477,32 @@ end
 	CHECK(compile_with(r, "event e unskippable\n\tplace leader at keeper\nend\n").empty());
 	CHECK(test::has_diagnostic(compile_with(r, "event e unskippable\n\tplace leader at stranger\nend\n"), 2, "unknown actor 'stranger'"));
 }
+
+// `fade ... white` fades to or from white: the action carries `white` as its subject, and a save while the screen is
+// white is written as events-save 7 and rebuilt as a white fade.
+TEST(white_fade_reaches_the_host_and_survives_a_save) {
+	Program p = test::compile_ok("event a unskippable\n\tfade out 0.5 white\n\twait 1\n\tfade in white\nend\n");
+	CHECK(p.code[0].action.type == ActionType::fade_out && p.code[0].action.subject == "white" && p.code[0].action.seconds == 0.5);
+	CHECK(p.code[2].action.type == ActionType::fade_in && p.code[2].action.subject == "white");
+	CHECK(test::compile_ok("event a unskippable\n\tfade out\nend\n").code[0].action.subject.empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	it.step(0);
+	host.advance(0.5);
+	it.step(0.5);
+	CHECK(with_prefix(host.trace, "action fade ") == (std::vector<std::string>{"action fade out 0.5 white"}));
+	const std::string text = events::save_state_to_text(it.save());
+	CHECK(text.rfind("events-save 7 ", 0) == 0);
+	SaveState loaded;
+	CHECK(events::save_state_from_text(text, loaded) && loaded.presentation.fade_white && loaded.presentation.faded_out);
+	RecordingHost resumed_host = host.reloaded();
+	Interpreter resumed(p, resumed_host);
+	std::string error;
+	CHECK(resumed.restore(loaded, error));
+	resumed.step(0);
+	CHECK(with_prefix(resumed_host.instant_calls, "fade ") == (std::vector<std::string>{"fade out 0 white"}));
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	CHECK(events::save_state_to_text(it.save()).rfind("events-save 7 ", 0) == 0);
+}

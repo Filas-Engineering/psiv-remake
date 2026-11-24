@@ -747,6 +747,7 @@ void Interpreter::record(const Action& action) {
 	case ActionType::fade_out:
 		p.fade_set = true;
 		p.faded_out = action.type == ActionType::fade_out;
+		p.fade_white = action.subject == "white";
 		break;
 	case ActionType::music_play:
 	case ActionType::music_stop:
@@ -880,7 +881,7 @@ void Interpreter::rebuild(bool everything) {
 		}
 	}
 	if (p.fade_set && wanted("fade") && (p.faded_out || !everything)) {
-		issue_instant(make(p.faded_out ? ActionType::fade_out : ActionType::fade_in));
+		issue_instant(make(p.faded_out ? ActionType::fade_out : ActionType::fade_in, p.fade_white ? "white" : ""));
 	}
 }
 

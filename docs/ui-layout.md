@@ -1298,7 +1298,7 @@ The script's story pictures (`picture show|hide|clear` in events, `GameSession.P
 
 ### Draw order: the scripts' fades
 
-A script's `fade out` and `fade in` paint black over the screen. The order, back to front: the field (map, people, overlays) and its comic panels; the fade; then, on the dialogue, name entry and text log screens, those screens' layouts (box, speaker plate, portrait, choices, the area banner, the entry grid, the log); then the confirm prompt and the developer tools. On every other screen (field HUD and notices, menus, shop, battle) the fade covers the whole screen as before. A fade of 0 seconds applies at once (before, at least 150 ms). Probe: `darkness` (`1.00 under dialogue`, `none`).
+A script's `fade out` and `fade in` paint black over the screen, or white for `fade ... white`. The order, back to front: the field (map, people, overlays) and its comic panels; the fade; then, on the dialogue, name entry and text log screens, those screens' layouts (box, speaker plate, portrait, choices, the area banner, the entry grid, the log); then the confirm prompt and the developer tools. On every other screen (field HUD and notices, menus, shop, battle) the fade covers the whole screen as before. A fade of 0 seconds applies at once (before, at least 150 ms). Probe: `darkness` (`1.00 under dialogue`, `1.00 white under nothing`, `none`).
 
 ### Field: arrival notice and banner
 

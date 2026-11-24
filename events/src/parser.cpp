@@ -1137,6 +1137,9 @@ private:
 			if (a.next_is_number()) {
 				a.number(s.ins.action.seconds, "a duration in seconds");
 			}
+			if (a.keyword("white")) {
+				s.ins.action.subject = "white";
+			}
 			action_options(ctx, a, s, false, false, false);
 		} else if (cmd == "shake") {
 			s = action(ActionType::shake);
