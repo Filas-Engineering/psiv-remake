@@ -210,6 +210,14 @@ TEST(music_play_takes_a_fade_or_a_cut) {
 	CHECK(test::has_diagnostic(d, 4, "a music fade is a whole number of milliseconds from 1 to 60000"));
 }
 
+TEST(music_stop_takes_a_cut) {
+	Program p = test::compile_ok("event a unskippable\n\tmusic stop\n\tmusic stop cut nowait\n\tsync\nend\n");
+	CHECK(p.code[0].action.type == ActionType::music_stop && p.code[0].action.fade_ms == -1);
+	CHECK(p.code[1].action.type == ActionType::music_stop && p.code[1].action.fade_ms == 0 && !p.code[1].wait);
+	CHECK_EQ(events::describe(p.code[0].action), std::string("music stop"));
+	CHECK_EQ(events::describe(p.code[1].action), std::string("music stop cut"));
+}
+
 TEST(the_command_table_is_what_the_parser_knows) {
 	for (const events::CommandInfo& c : events::script_commands()) {
 		const events::CompileResult result = events::compile({{"t.ev", "event a unskippable\n\t" + c.name + "\nend\n"}});

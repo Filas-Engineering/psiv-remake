@@ -222,8 +222,12 @@ std::string describe(const Action& action) {
 	case ActionType::shake:
 		out += " " + num(action.seconds) + " strength " + num(action.strength);
 		break;
-	case ActionType::panel_clear:
 	case ActionType::music_stop:
+		if (action.fade_ms == 0) {
+			out += " cut";
+		}
+		break;
+	case ActionType::panel_clear:
 	case ActionType::ambient_stop:
 		break;
 	}

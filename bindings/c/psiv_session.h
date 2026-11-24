@@ -1068,7 +1068,8 @@ typedef struct psiv_action {
 	int32_t route_count;
 	const psiv_route_cell* route;
 	/* PSIV_ACTION_MUSIC_PLAY: how long the change of track fades, in milliseconds: the script's `fade <ms>`, 0 for its
-	 * `cut`, else game.json's presentation.music.fade_ms; -1 when neither gives one and the host's own rule holds. */
+	 * `cut`, else game.json's presentation.music.fade_ms; -1 when neither gives one and the host's own rule holds.
+	 * PSIV_ACTION_MUSIC_STOP: 0 for the script's `cut` (the music stops at once), else -1 (the host's stop rule). */
 	int32_t fade_ms;
 } psiv_action;
 

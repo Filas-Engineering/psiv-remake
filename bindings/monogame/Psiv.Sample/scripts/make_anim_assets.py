@@ -369,6 +369,7 @@ def main():
 			"flash": {"action": "fx", "values": {"red": "ex.fx.red", "dusk": "ex.fx.dusk"}},
 			"hush": {"action": "music_pause"},
 			"resume": {"action": "music_resume"},
+			"cut": {"action": "music_cut"},
 		})
 		write(out / "alt/dialogue_fx.json", dialogue)
 		dialogue["tags"]["glow"] = {"action": "fx", "values": {"1": "turn.default", "2": "no.such_fx"}}

@@ -93,7 +93,7 @@ public sealed partial class SampleController
 			return 0;
 		case ActionType.MusicStop:
 			_scriptMusic = "";
-			_audio.StopMusic(a.Instant ? 0 : StopFadeMs);
+			_audio.StopMusic(a.Instant || a.FadeMs == 0 ? 0 : StopFadeMs);
 			return 0;
 		case ActionType.MusicFade:
 			_scriptMusic = "";

@@ -259,7 +259,7 @@ Pictures are still images over the scene, such as the story stills of a prologue
 | Command | Example |
 | --- | --- |
 | `music play <track> [fade <ms>\|cut] [nowait]` | `music play tide_theme`, `music play tide_theme fade 1200`, `music play storm cut` (`fade`: the change of track fades over that many milliseconds, 1 to 60000; `cut`: it changes at once; neither: the game's rule) |
-| `music stop [nowait]` | `music stop` |
+| `music stop [cut] [nowait]` | `music stop`, `music stop cut` (`cut`: the music stops at once; without it, the game's stop rule) |
 | `music fade <seconds> [nowait]` | `music fade 1.0` (fades out, then stops) |
 | `music area <track>` | `music area harbor_storm` (the area the party is in plays this track from now on, saved with the game, until the party leaves or a script changes it) |
 | `music area default` | goes back to the area's track (the game's: `game.json` `music.areas` by flag, else the area's own) |

@@ -1720,7 +1720,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 				}
 			}
 			string? fallback = Str(p.Value, "default", entry);
-			if ((values is not null || fallback is not null) && action is "music_stop" or "music_pause" or "music_resume" or "panel_clear" or "picture_clear" or "portrait_off" or "log")
+			if ((values is not null || fallback is not null) && action is "music_stop" or "music_cut" or "music_pause" or "music_resume" or "panel_clear" or "picture_clear" or "portrait_off" or "log")
 			{
 				Problem(entry, $"fields 'values' and 'default' are for an action that takes an id, not {action}");
 			}
@@ -1732,7 +1732,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		}
 	}
 
-	private static readonly string[] NoIdActions = ["music_stop", "music_pause", "music_resume", "panel_clear", "picture_clear", "portrait_off", "log"];
+	private static readonly string[] NoIdActions = ["music_stop", "music_cut", "music_pause", "music_resume", "panel_clear", "picture_clear", "portrait_off", "log"];
 
 	private List<UiTagCase> TagCases(JsonElement list, string entry)
 	{

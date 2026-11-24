@@ -32,7 +32,7 @@ const std::vector<CommandInfo>& script_commands() {
 		{"money", {"money give <amount> [silent]", "money take <amount> [silent]"}, false, false},
 		{"move", {"move <actor> [via <marker>...] to <marker> [speed <n>] [pathfind] [nowait]", "move <actor> [via <marker>...] to <x> <y> <z> [speed <n>] [pathfind] [nowait]"},
 			true, true},
-		{"music", {"music play <track> [fade <ms>|cut] [nowait]", "music stop [nowait]", "music fade <seconds> [nowait]", "music area <track>", "music area default"}, false, true},
+		{"music", {"music play <track> [fade <ms>|cut] [nowait]", "music stop [cut] [nowait]", "music fade <seconds> [nowait]", "music area <track>", "music area default"}, false, true},
 		{"name", {"name entry <member>"}, false, false},
 		{"narrate", {"narrate <text>"}, false, false},
 		{"panel", {"panel show <id> camera <camera> layout <slot> [nowait]", "panel hide <id> [nowait]", "panel clear [nowait]"}, false, true},

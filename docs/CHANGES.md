@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* script `music stop cut` (script syntax, `Action::fade_ms` 0 on `music_stop`, `psiv_action.fade_ms` on `PSIV_ACTION_MUSIC_STOP`) and dialogue tag action `music_cut` (sample): the music stops at once instead of over the host's stop fade; scripts without it keep their fingerprint.
 * sample layouts (fix): the layout check knows menu `party` `status` and param `alone`, menu_status `stats_shown`, menu_items `discard_flow` (word param `count`/`yes_no`), `reset_cursor`, `discard_cursor` and `confirm_options`, and save_slots flow step `close`.
 * sample items page: menu_items param `reset_cursor` puts the list's cursor on its first row after a use, a discard or a refusal.
 * sample menu: layout param `alone` skips member and target lists with one member and refuses Order and Macros (`ui.order.alone`, `ui.macros.alone` in `en` and `ja`); menu_items `discard_flow` `yes_no` lists Discard for every item, throws one copy away and asks YES / NO starting on NO (`discard_cursor`).

@@ -1166,6 +1166,9 @@ private:
 				}
 			} else if (a.keyword("stop")) {
 				s.ins.action.type = ActionType::music_stop;
+				if (a.keyword("cut")) {
+					s.ins.action.fade_ms = 0;
+				}
 			} else if (a.keyword("fade")) {
 				s.ins.action.type = ActionType::music_fade;
 				a.number(s.ins.action.seconds, "a fade time in seconds");

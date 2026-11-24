@@ -367,6 +367,10 @@ public sealed partial class SampleController
 			_scriptMusic = "";
 			_audio.StopMusic(StopFadeMs);
 			break;
+		case "music_cut":
+			_scriptMusic = "";
+			_audio.StopMusic(0);
+			break;
 		case "music_pause":
 			_audio.PauseMusic();
 			break;

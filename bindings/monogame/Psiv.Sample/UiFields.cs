@@ -83,9 +83,9 @@ public static class UiFields
 	};
 
 	// What a `tags` table may map a control tag to: an audio cue or a music track by id (the tag's value, or the entry's
-	// `id`), the music stopped, a live panel shown (on the entry's `slot`), hidden or all cleared, the speaker's portrait
+	// `id`), the music stopped (faded or at once), a live panel shown (on the entry's `slot`), hidden or all cleared, the speaker's portrait
 	// taken away, or only a transcript line.
-	public static readonly string[] TagActions = ["cue", "fx", "music", "music_pause", "music_resume", "music_stop", "panel_show", "panel_hide", "panel_clear", "picture", "picture_hide", "picture_clear",
+	public static readonly string[] TagActions = ["cue", "fx", "music", "music_pause", "music_resume", "music_stop", "music_cut", "panel_show", "panel_hide", "panel_clear", "picture", "picture_hide", "picture_clear",
 		"portrait_off", "log"];
 
 	// What a title layout's `options` may list, in the built-in order. A listed entry still shows only when it can be
