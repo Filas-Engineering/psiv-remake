@@ -576,6 +576,32 @@ TEST(aVehicleStepCanSpanSeveralCells) {
 	}
 }
 
+// vehicle_step_cells 2 with a move sound and no move_ms: one sound a vehicle step, on its second cell.
+TEST(aVehicleMoveSoundComesOnceAStep) {
+	GameData d = cogwayRolls(100, 0, 0, 0);
+	d.config.vehicleStepCells = 2;
+	d.config.presentation.sounds.vehicles["reed_skimmer"] = {"battle_marsh_ambush", 0, "", ""};
+	Session s(d, SessionOptions());
+	cogway(s, {6, 4}, Facing::South, true);
+	CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+	CHECK(s.board().empty());
+	const auto sounds = [&] {
+		int n = 0;
+		for (const PresentedAction& a : s.pollActions()) {
+			n += a.action.type == events::ActionType::sound;
+		}
+		return n;
+	};
+	sounds();
+	stepFor(s, Facing::East);
+	CHECK_EQ(sounds(), 0);
+	stepFor(s, Facing::East);
+	CHECK_EQ(sounds(), 1);
+	stepFor(s, Facing::East);
+	stepFor(s, Facing::East);
+	CHECK_EQ(sounds(), 1);
+}
+
 // R22: sand is the soft ground ':' already: only a vehicle that crosses soft ground goes over it.
 TEST(sandIsTheSoftGroundTerrain) {
 	const Area& moor = *test::data().area("fell_moor");

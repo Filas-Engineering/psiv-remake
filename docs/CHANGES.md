@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* a vehicle's move sound under `vehicle_step_cells` (fix): without `move_ms` it plays once a vehicle step, on the step's last cell; before, every cell played it, so a two-cell step played it twice. Default `vehicle_step_cells` 1 unchanged. `aVehicleMoveSoundComesOnceAStep`.
 * sample probe `reveal` (sample behavior): for a line the narration window takes it reads that window's reveal, as `narrationreveal` does, in place of the unused box's.
 * sample dialogue probes `pagetext`, `reveal`, `dialoguepage`, `lineportrait` and kin (sample behavior): under `map_hold_events` "wait" they read `-` while the line waits under the dark screen, as `line` does.
 * dialogue layout param `narration_press` (`advance`, `ignore`; sample): with `ignore` a narration line that goes on by itself (`narration_wait` "auto" or `{narration:nowait}`, the window not full) reads no button: a press neither hurries its reveal nor ends its hold; default unchanged.

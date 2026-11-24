@@ -3797,7 +3797,8 @@ void Session::arrive(Cell cell, bool belt) {
 	}
 	if (!world_.aboard.empty()) {
 		world_.vehicles[world_.aboard].cell = cell;
-		if (const VehicleSounds* sounds = vehicleSounds(world_.aboard); sounds && !sounds->move.empty()) {
+		// Without `move_ms` the sound comes once a vehicle step, on its last cell.
+		if (const VehicleSounds* sounds = vehicleSounds(world_.aboard); sounds && !sounds->move.empty() && (sounds->moveMs > 0 || stepEnds)) {
 			vehicleMoveMs_ += leaderStepMs(false);
 			if (sounds->moveMs <= 0 || vehicleMoveMs_ >= sounds->moveMs) {
 				vehicleMoveMs_ = sounds->moveMs <= 0 ? 0 : vehicleMoveMs_ - sounds->moveMs;
