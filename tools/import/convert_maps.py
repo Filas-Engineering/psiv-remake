@@ -71,6 +71,9 @@ SHIP_PORTS = {
 }
 SHIP_LANDINGS = "loc_64B5A"
 SHIP_PORT_CLOSES = {"AirCastle": "EventFlag_Lashiec"}
+# WinSystem_Main refuses SAVE while Dungeon_Teleport_Index is set and on these maps (ps4.asm, before loc_592C8).
+NO_SAVE_MAPS = {"AcademyBasement", "AcademyBasement_B1", "AcademyBasement_B2", "AngerTower_F2", "InnerSanctuary_B1"}
+AREA_SAVING = "saving"
 
 # Map variants the loader swaps in (AdjustReshelMap, AdjustMileMap): the base map, the variant and the flag,
 # in the order the loader tests them. Each is a load hook in the base map that warps to the variant.
@@ -639,6 +642,7 @@ class Area:
 		self.arrival: str | None = None
 		self.dungeon_exit: dict | None = None
 		self.town_travel = True
+		self.saving = True
 		self.named = True
 		self.ship_landing: tuple[int, int] | None = None
 		self.warp_targets: set[tuple[int, int]] = set()
@@ -1508,6 +1512,7 @@ def main() -> int:
 		# ProcessTownTeleportData refuses Ryuka and the Telepipe while Dungeon_Teleport_Index or the header's
 		# Town_Teleport_Flag is set.
 		a.town_travel = not (index or a.record["town_teleport"])
+		a.saving = not index and a.name not in NO_SAVE_MAPS
 		if dest:
 			# The place is the door the party leaves by; it lands on the floor beside it, as a warp there does.
 			door_cells = {c for e in dest.door_exits + dest.edge_exits for c in e["cells"]}
@@ -2388,6 +2393,8 @@ def area_json(a: Area) -> dict:
 		area[DUNGEON_EXIT] = a.dungeon_exit
 	if not a.town_travel and a.kind != "dungeon":
 		area[TOWN_TRAVEL] = False
+	if not a.saving:
+		area[AREA_SAVING] = False
 	if not a.named:
 		area[AREA_ARRIVE_NOTICE] = False
 	elif a.notice_from is not None:

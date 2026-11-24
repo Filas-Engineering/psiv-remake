@@ -735,6 +735,12 @@ UI_WORDS = {
 	# The system menu's save: its question and its outcome (the slot's number first).
 	"ui.system.save_question": ("loc_2AA4C8", 0, "{}"),
 	"ui.system.saved": ("loc_2AA50C", 0, "{{0}}{}"),
+	# The party window's status words (loc_583BE), by the status ids the battle import gives.
+	"ui.party.status.dead": ("DyingString", 0, "{}"),
+	"ui.party.status.paralysis": ("ParalyzedString", 0, "{}"),
+	"ui.party.status.poison": ("PoisonedString", 0, "{}"),
+	# MenuOptions_Item's message on an empty bag.
+	"ui.items.none": ("loc_2AA0E6", 0, "{}"),
 	# The field menu's item actions (Menu.$2F: USE, LOOK, DSCD).
 	"ui.items.action.use": ("WinTiles_ItemAction", 0, "{}"),
 	"ui.items.action.look": ("WinTiles_ItemAction", 1, "{}"),
@@ -818,7 +824,7 @@ def rom_strings(rom, address, count):
 # The named labels' addresses in the USA cartridge (the USA disassembly, revision 1, as original-ui.json cites them); a
 # loc_ label names its own. The words come from the cartridge's bytes whatever disassembly --disasm names (the
 # retranslation's rewrites some of them).
-LABEL_ROM = {"SYSTileData": 0x2AA4B2, "SystemTileData": 0x2AA48A, "WinTiles_ContStartEraseString": 0x2A9EE0,
+LABEL_ROM = {"DyingString": 0x2AA01C, "ParalyzedString": 0x2AA022, "PoisonedString": 0x2AA028, "SYSTileData": 0x2AA4B2, "SystemTileData": 0x2AA48A, "WinTiles_ContStartEraseString": 0x2A9EE0,
 	"WinTiles_ItemAction": 0x2AA0D6, "WinTiles_ItemString": 0x2AA0C8, "WinTiles_MACROString": 0x2AA2DE,
 	"WinTiles_MainOptions": 0x2A9F7E, "WinTiles_Meseta": 0x2A9FF6, "WinTiles_OrderString": 0x2AA436}
 # TitleText: the title's intro lines (Title_FadingTextData's eight), $FF-ended, in the dialogue charset (RunText2).
@@ -985,6 +991,10 @@ def ui_words(rom, charset):
 	# happened.`; the battle log's line is the second alone, after the use's own line.
 	used, nothing = (p.strip() for p in rom_label_strings(rom, "loc_2AA0FC"))
 	words["game.no_effect_used"] = "{0} " + used + "\n" + nothing
+	# An item or a field technique or skill used (Win_ItemUsedMsg; loc_60B32 puts WinTiles_IsUsedString, the same
+	# words, after the technique's name).
+	words["game.used"] = "{0} " + used
+	words["game.used_ability"] = "{1} " + used
 	words["ui.battle.log.no_effect_used"] = "  " + nothing
 	if "ui.inn.offer" in words:
 		words["ui.inn.cost"] = words["ui.inn.offer"]
@@ -995,6 +1005,12 @@ def ui_words(rom, charset):
 		parts = [p.strip() for p in strings.get(label, [])]
 		if parts:
 			words[key] = name + (" " + parts[0] + "\n" + parts[1] if len(parts) > 1 else "\n" + parts[0])
+	# Two-line messages: SAVE where the map refuses it (Win_SettingsMessage), ORDER and MACRO with one member
+	# (Win_OrderAloneMsg, Win_MacroAloneMsg).
+	for key, label in (("game.refuse.save_here", "loc_2AA522"), ("ui.order.alone", "loc_2AA470"), ("ui.macros.alone", "loc_2AA356")):
+		lines = [p.strip() for p in rom_label_strings(rom, label)]
+		if lines:
+			words[key] = "\n".join(lines)
 	# Win_ItemTeleportMsg's refusal (loc_5CB66's second message): a travel item or technique used where it cannot take
 	# the party anywhere.
 	refused = [p.strip() for p in strings.get("loc_2AA8BC", [])]

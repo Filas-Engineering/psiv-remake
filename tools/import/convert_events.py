@@ -99,6 +99,12 @@ ENGINE = {
 # Pal_FadeIn and PalFadeOut_ClrSpriteTbl move every colour channel one level a frame until it is there: 14 levels
 # and the frame that finds nothing left, 15 frames at 59.92 Hz.
 FADE_SECONDS = 0.25
+# Pal_IncreaseTone and loc_58666 move each channel by 2 of its $E every 4th frame (Main_Frame_Count & 3).
+WHITE_STEP_FRAMES = 4
+WHITE_STEPS = 7
+# A table-driven camera shake's repeated sound: the driver restarts it every 4th frame, which a player of whole
+# effects would stack; one play a half second stands in for it.
+SHAKE_SOUND_SECONDS = 0.5
 # Routines that wait d0 + 1 frames.
 WAITS = {"DoMainUpdatesLoop", "DoMapUpdateLoop", "DoMapUpdate_DMAPlane_A_Loop", "DoMapUpdate_DMAPlanes_Loop",
 	"DoDMAPlanesLoop", "VInt_PrepareLoop", "DoMapUpdate_JoypadLoop"}
@@ -593,12 +599,19 @@ class Names:
 		return CHARACTERS[n]
 
 	def music(self, value):
-		sym = self.const.name("MusicID_", value) or self.const.name("SFXID_", value) or self.const.name("Sound_", value)
+		sym = (self.const.name("MusicID_", value) or self.const.name("SFXID_", value) or self.const.name("SpcSFXID_", value)
+			or self.const.name("Sound_", value))
 		if sym is None:
 			return None, None
 		kind, rest = sym.split("_", 1)
+		# ps4.constants.asm: only Sound_StopMusic and Sound_StopAll touch the music; Sound_StopSpcSFX ends the looping
+		# special effect (radar, land rover, hydrofoil) and Sound_StopSFX the one-shot effects, which end on their own here.
 		if kind == "Sound":
-			return "stop", sym
+			return {"StopMusic": "stop", "StopAll": "stop", "StopSpcSFX": "ambient_stop"}.get(rest, "none"), sym
+		if kind == "SpcSFXID":
+			audio = f"sfx_{snake(rest)}"
+			self.audio.add(audio)
+			return "ambient", audio
 		# Effects take no dot: the sample's GameData reads a script's audio id only up to one.
 		audio = f"music.{snake(rest)}" if kind == "MusicID" else f"sfx_{snake(rest)}"
 		self.audio.add(audio)
@@ -1164,6 +1177,17 @@ class Translator:
 			if "Saved_Char_ID_Mem_5" in args[0]:
 				st["cc"] = None
 				return
+		if op == "move" and args == ["max_hp(a0)", "curr_hp(a0)"] and st["a0"] and st["a0"][0] == "char":
+			# HP and TP set to their maxima (Event_RuneLadaeTower's Rune): the max_tp line that follows needs nothing more.
+			sc.add("cmd", f"heal {st['a0'][1]}")
+			self.stats["heals"] += 1
+			return
+		if op == "move" and args == ["max_tp(a0)", "curr_tp(a0)"] and st["a0"] and st["a0"][0] == "char":
+			return
+		if op == "move" and len(args) == 2 and args[0] == "(a0)+" and "Camera_X_Step_Counter" in args[1]:
+			# A camera step read from a table in a loop: the dbf that closes it writes the shake.
+			st["shake_loop"] = st.get("shake_loop")
+			return
 		if op == "move" and len(args) == 2 and args[0].startswith("#"):
 			self.store(sc, st, args[0], args[1], ln)
 			st["cc"] = None
@@ -1176,7 +1200,7 @@ class Translator:
 		if op in ("addi", "subi", "add", "sub") and len(args) == 2 and "Current_Money" in args[1]:
 			amount = self.names.const.num(self.names.const.resolve(args[0])) if args[0].startswith("#") else None
 			if amount:
-				sc.add("cmd", f"money {'give' if op.startswith('add') else 'take'} {amount}")
+				sc.add("cmd", f"money {'give' if op.startswith('add') else 'take'} {amount} silent")
 				self.stats["money changes"] += 1
 			else:
 				self.note(sc, "money", f"{'+' if op.startswith('add') else '-'}{args[0]} meseta, an amount known at run time")
@@ -1253,6 +1277,20 @@ class Translator:
 			self.branch(sc, st, ln, i, target_of, label_name)
 			return
 		if op == "dbf":
+			shake = st.pop("shake_loop", None)
+			frames = self.loop_frames(i)
+			if shake is not None and frames:
+				# The camera stepped back and forth from a table each frame (Event_MonsenEarthquake): a shake as long as
+				# the loop, its sound again every SHAKE_SOUND_SECONDS (the driver restarts it every 4th frame).
+				seconds = round(frames / 60, 2)
+				sc.add("cmd", f"shake {seconds} nowait")
+				t = 0.0
+				while shake and t + SHAKE_SOUND_SECONDS < seconds:
+					sc.add("cmd", f"wait {SHAKE_SOUND_SECONDS}")
+					sc.add("cmd", f"sound {shake} nowait")
+					t += SHAKE_SOUND_SECONDS
+				sc.add("cmd", f"wait {round(seconds - t, 2)}")
+				self.stats["shakes"] += 1
 			return  # a counted loop back: drawing or waiting
 		if op in ("jsr", "jmp"):
 			self.call(sc, st, args[0], i, target_of, label_name, tail=op == "jmp")
@@ -1264,6 +1302,10 @@ class Translator:
 			sc.add("return")
 			return
 		if op in ("pushdlg", "popdlg"):
+			return
+		if op == "movem":
+			# Registers saved or restored around a call leave the condition codes as they were (RunEvent_PenguFeedStolen's
+			# `movem.l (sp)+` between GetItem and its bne), and a pop gives back the values pushed.
 			return
 		if re.fullmatch(r"d[0-7]", dest):
 			regs.pop(dest, None)
@@ -1314,17 +1356,26 @@ class Translator:
 			return
 		if "Sound_Index" in dst:
 			kind, audio = self.names.music(value)
+			if kind == "sound" and "shake_loop" in st:
+				st["shake_loop"] = audio
+			before = len(sc.items)
 			if kind == "music":
 				sc.add("cmd", f"music play {audio}")
 			elif kind == "sound":
 				sc.add("cmd", f"sound {audio} nowait")
 			elif kind == "stop":
 				sc.add("cmd", "music stop")
+			elif kind == "ambient":
+				sc.add("cmd", f"ambient play {audio}")
+			elif kind == "ambient_stop":
+				sc.add("cmd", "ambient stop")
+			elif kind == "none":
+				pass
 			else:
 				self.note(sc, "audio", f"sound {src}")
 			if re.search(r"\(Saved_Sound_Index\)", dst):
 				# The track the map plays from now on, after battles and menus, until the next map loads.
-				sc.items.pop()
+				del sc.items[before:]
 				if kind == "music":
 					sc.add("cmd", f"music area {audio}")
 					self.stats["area music changes"] += 1
@@ -1332,7 +1383,7 @@ class Translator:
 					self.note(sc, "audio", f"the area's music becomes {src}")
 			elif "Saved_Sound_Index" in dst:
 				# The battle sound effects' slots (Saved_Sound_Index_2 to _4).
-				sc.items.pop()
+				del sc.items[before:]
 			return
 		if "Event_Battle_Index" in dst:
 			st["battle"] = self.names.const.num(value)
@@ -1382,11 +1433,10 @@ class Translator:
 				self.note(sc, "ability", f"{sym} written to {st['a0'][1]}'s {dst}: no such ability in the battle import")
 			return
 		if "ItemID_" in src and ("(a0)" in dst) and st["a0"] and st["a0"][0] == "char":
-			# Equipment the event puts on a character. No script command equips; the piece goes to the bag.
+			# Equipment the event writes into a character's slot: put on from nowhere, what was there gone, no message.
 			item, sym = self.names.item(value)
 			if item:
-				sc.add("cmd", f"give {item}")
-				sc.add("cmd", f"equip {st['a0'][1]} {item}")
+				sc.add("cmd", f"equip {st['a0'][1]} {item} replace silent")
 				self.stats["equipment put on"] += 1
 			else:
 				self.note(sc, "equipment", f"{src.lstrip('#')} written to {st['a0'][1]}'s {dst}: no such equipment in the battle import")
@@ -1406,7 +1456,8 @@ class Translator:
 			return
 		st["added"].add(char)
 		self.lineup_change(st, add=[char])
-		sc.add("cmd", f"party add {char}")
+		# Event_AddMacro and the slot writes show nothing; the story text tells the join.
+		sc.add("cmd", f"party add {char} silent")
 		self.stats["party add"] += 1
 
 	def party_slots(self, sc, st, src, dst, ln):
@@ -1506,6 +1557,41 @@ class Translator:
 		sc.add("cmd", f"fade in {FADE_SECONDS}")
 		st["dark"] = st["blank_dark"] = False
 
+	def loop_frames(self, end):
+		"""N + 1 for the `dbf dn` at line end of the handler whose loop starts after `moveq #N,dn`, else None."""
+		lines = self.current_lines
+		if end >= len(lines) or lines[end].op != "dbf" or len(lines[end].args) != 2 or not re.fullmatch(r"d[0-7]", lines[end].args[0]):
+			return None
+		top = next((k for k in range(end, -1, -1) if lines[k].label == lines[end].args[1]), None)
+		if not top:
+			return None
+		count = next((ln for ln in reversed(lines[max(0, top - 3):top]) if ln.op), None)
+		if count is None or count.op not in ("moveq", "move") or len(count.args) != 2 or count.args[1] != lines[end].args[0]:
+			return None
+		n = self.names.const.num(self.names.const.resolve(count.args[0]))
+		return None if n is None else n + 1
+
+	def frame_loop(self, i):
+		"""(frames, only_wait) for the counted loop around line i of the handler: `moveq #N,dn` before its label and
+		`dbf dn` back to it after, N + 1 frames when each pass calls VInt_Prepare once; only_wait when VInt_Prepare is
+		the only call in it. None outside such a loop."""
+		lines = self.current_lines
+		end = next((k for k in range(i + 1, min(i + 16, len(lines))) if lines[k].op == "dbf"), None)
+		if end is None or len(lines[end].args) != 2 or not re.fullmatch(r"d[0-7]", lines[end].args[0]):
+			return None
+		reg = lines[end].args[0]
+		top = next((k for k in range(i, max(-1, i - 16), -1) if lines[k].label == lines[end].args[1]), None)
+		if top is None or top == 0:
+			return None
+		count = lines[top - 1]
+		if count.op not in ("moveq", "move") or len(count.args) != 2 or count.args[1] != reg:
+			return None
+		n = self.names.const.num(self.names.const.resolve(count.args[0]))
+		calls = [re.sub(r"[()]|\.[lw]$", "", ln.args[0]) for ln in lines[top:end] if ln.op in ("jsr", "bsr", "bsr.w", "bsr.s") and ln.args]
+		if n is None or calls.count("VInt_Prepare") != 1:
+			return None
+		return n + 1, calls == ["VInt_Prepare"]
+
 	def warps_before_return(self, i):
 		"""Whether the next map the handler loads is a warp this converter writes; not a reload of the map the party
 		is on (RefreshMap with no new map), and not a return to the caller, which reloads it."""
@@ -1535,10 +1621,23 @@ class Translator:
 			st["warp_item"] = len(sc.items) - 1
 			st["last_warp"] = (area, marker)
 			self.stats["warp"] += 1
-		else:
+		elif self.names.areas.floor_near(area, cell):
+			# No marker there yet: one is added on the floor cell nearest the original's (hooks.json markers_needed, which
+			# build_all.py and the scratch copy write into the area), so the warp lands where the original puts the party
+			# (Cutscene_CrashLanding, whose cell is inside the walls).
+			cell = self.names.areas.floor_near(area, cell)
 			wanted = f"spawn_{cell[0]}_{cell[1]}"
 			self.names.areas.needed[area].add((wanted, cell))
-			self.note(sc, "warp", f"warp {area} {wanted}: the area has no marker on that cell")
+			self.names.areas.markers.setdefault(area, {})[cell] = wanted
+			self.names.areas.markers_by_name.setdefault(area, {})[wanted] = cell
+			st["pos"] = {c: cell for c in st["lineup"] or []}
+			sc.add("cmd", f"warp {area} {wanted}")
+			st["warp_item"] = len(sc.items) - 1
+			st["last_warp"] = (area, wanted)
+			self.stats["warp"] += 1
+			self.stats["warp markers added"] += 1
+		else:
+			self.note(sc, "warp", f"warp {area} to {cell[0]} {cell[1]}: the cell is outside the area's map, which has no floor")
 
 	def show(self, sc, st, first, value=None):
 		tree = st["tree"]
@@ -1630,11 +1729,11 @@ class Translator:
 			elif ref == "loc_5A6E8":
 				old, new = self.names.character(d0), regs.get("d1")
 				if old and new is not None and self.names.const.num(new) is not None and self.names.const.num(new) < 0:
-					sc.add("cmd", f"party remove {old}")
+					sc.add("cmd", PARTY_REMOVE_SILENT.format(member=old))
 					self.lineup_change(st, remove=[old])
 					self.stats["party remove"] += 1
 				elif old and self.names.character(new):
-					sc.add("cmd", f"party remove {old}")
+					sc.add("cmd", PARTY_REMOVE_SILENT.format(member=old))
 					self.lineup_change(st, remove=[old])
 					self.party_add(sc, st, self.names.character(new))
 					self.stats["party remove"] += 1
@@ -1647,6 +1746,21 @@ class Translator:
 				done = True
 			elif ref in ("InitVRAMAndCRAM", "ClearPlanes_A_B_Buf"):
 				st["blank"] = True
+				done = True
+			elif ref in ("Pal_IncreaseTone", "loc_58666", "VInt_Prepare") and self.frame_loop(i) is not None:
+				# A counted loop of frames (`moveq #N,dn` / label / ... / `dbf dn`): Pal_IncreaseTone steps the palette
+				# toward white every 4th frame and loc_58666 back toward Palette_Table_Buffer_2, 7 steps each; a loop of
+				# VInt_Prepare alone waits its frames.
+				frames, only_wait = self.frame_loop(i)
+				if ref == "VInt_Prepare" and only_wait:
+					sc.add("cmd", f"wait {round(frames / 60, 2)}")
+					self.stats["frame loop waits"] += 1
+				elif ref != "VInt_Prepare":
+					fading = min(frames, WHITE_STEP_FRAMES * WHITE_STEPS)
+					sc.add("cmd", f"fade {'out' if ref == 'Pal_IncreaseTone' else 'in'} {round(fading / 60, 2)} white")
+					if frames > fading:
+						sc.add("cmd", f"wait {round((frames - fading) / 60, 2)}")
+					self.stats["white fades"] += 1
 				done = True
 			elif ref in ("Pal_FadeIn",):
 				# Planes cleared and no map loaded since: the original fades in a black scene (Event_GameStart's
@@ -1888,6 +2002,15 @@ class Areas:
 			if tree:
 				self.tree_of_map[m["id"]] = tree
 
+	def floor_near(self, area, cell):
+		"""The floor cell nearest `cell` in the area's map (the cell itself when it is floor), None for a cell outside it."""
+		rows = self.data.get(area, {}).get("map")
+		rows = rows if isinstance(rows, list) else []
+		if not (0 <= cell[1] < len(rows) and 0 <= cell[0] < len(rows[cell[1]])):
+			return None
+		floors = [(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch == "."]
+		return min(floors, key=lambda c: (abs(c[0] - cell[0]) + abs(c[1] - cell[1]), c[1], c[0]), default=None)
+
 	def marker_near(self, area, cell):
 		marks = self.markers.get(area, {})
 		if cell in marks:
@@ -2031,8 +2154,8 @@ FLAG_TESTS = {"EventFlags_Test": "EventFlag_", "TempEveFlags_Test": "TempEveFlag
 def run_event_conditions(asm, const, names, label):
 	"""A run-event trigger read as a conjunction: [(flag, must_be_set)], [(axis, relation, pixels)] and the
 	Event_Index it starts. A position test may branch to code of its own instead of RunEvent_NoEvent (another
-	trigger elsewhere on the map, not hooked); tests after the Event_Index are the script's. None when the code
-	is anything else (tile tests, range tables)."""
+	trigger elsewhere on the map, not hooked); tests after the Event_Index are the script's, and so is an item test,
+	which the started script makes again. None when the code is anything else (tile tests, range tables)."""
 	flags, pos, target, d0, pending, axis_reg = [], [], None, None, None, {}
 	i = asm.labels[label] + 1
 	while i < len(asm.lines):
@@ -2057,6 +2180,12 @@ def run_event_conditions(asm, const, names, label):
 			pending = ("flag", flag)
 		elif op == "lea" and args[0].startswith("(Character_1)"):
 			continue
+		elif op == "jsr" and args[0].startswith("(GetItem)"):
+			# An item test (RunEvent_PenguFeedStolen): the started script tests the item again, so the hook needs only
+			# the place.
+			pending = ("item", None)
+		elif op == "movem":
+			continue
 		elif op == "jsr" and args[0].startswith("(UpdateRNGSeed)"):
 			# A roll each frame (RunEvent_MileSandWorm: 1 in 32), so it fires within a second of entering.
 			pending = ("rng", None)
@@ -2080,7 +2209,7 @@ def run_event_conditions(asm, const, names, label):
 				if op not in ("bne", "beq"):
 					return None
 				flags.append((pending[1], op == "beq"))  # bne NoEvent: set means no event
-			elif pending[0] == "rng":
+			elif pending[0] in ("rng", "item"):
 				if op != "bne":
 					return None
 			else:
@@ -2479,7 +2608,7 @@ def guild_script(asm, const, names, messages, sc):
 				f"\t\tclear {j['accepted']}", f"\t\tclear {j['done']}", "\t\treturn", "\tend"]
 		lines += [f"\tcall {j['remind']}", "\treturn", "end",
 			f"if {j['accepted']} and {j['done']} and not {j['paid']}", f"\tcall {j['report']}", f"\tset {j['paid']}"]
-		lines += [f"\tmoney give {j['fee']}"] if j["fee"] else []
+		lines += [f"\tmoney give {j['fee']} silent"] if j["fee"] else []
 		lines += ["\treturn", "end"]
 	lines += [f"if {' and '.join(j['paid'] for j in jobs)}", f"\tcall {msg(0x12)}", "\treturn", "end",
 		"sound sfx_selection nowait", f"call {msg(0xF)}", "label guild_list"]
@@ -2826,8 +2955,8 @@ def main():
 				for other in picks.values():
 					if other is not pick:
 						sc.add("block", [f"if party {other['member']}", f"\tcall {message_event(messages.ref(tree, other['dialogue'] + 3))}",
-							f"\tparty remove {other['member']}", "end"])
-				sc.add("cmd", f"party add {pick['member']}")
+							"\t" + PARTY_REMOVE_SILENT.format(member=other["member"]), "end"])
+				sc.add("cmd", f"party add {pick['member']} silent")
 				for other in picks.values():
 					sc.add("cmd", f"clear {other['flag']}")
 				sc.add("cmd", f"set {pick['flag']}")
@@ -3183,10 +3312,17 @@ def main():
 	(args.out / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
 	print("\n".join(report[:14]))
 	if args.scratch:
-		build_scratch(args, fragment, hook_out["hooks"], hook_out["run_hooks"])
+		build_scratch(args, fragment, hook_out["hooks"], hook_out["run_hooks"], hook_out["markers_needed"])
 
 
-def build_scratch(args, fragment, hooks, run_hooks):
+def add_markers(area, specs):
+	"""hooks.json markers_needed entries ("name x y") into an area's markers, where the area has none of that name."""
+	for spec in specs:
+		name, x, y = spec.split()
+		area.setdefault("markers", {}).setdefault(name, [int(x), int(y)])
+
+
+def build_scratch(args, fragment, hooks, run_hooks, markers_needed):
 	"""A copy of the game data with the converted areas, text and scripts listed, for game_cli --check."""
 	import shutil  # noqa: PLC0415
 
@@ -3206,6 +3342,7 @@ def build_scratch(args, fragment, hooks, run_hooks):
 					chest[kind] = {k: v for k, v in chest[kind].items() if k in known}
 		for shop in area.get("shops", []):
 			shop["stock"] = [k for k in shop["stock"] if k in known]
+		add_markers(area, markers_needed.get(area["id"], []))
 		if args.scratch_hooks and (hooks.get(area["id"]) or run_hooks.get(area["id"])):
 			area["hooks"] = area.get("hooks", []) + hooks.get(area["id"], []) + run_hooks.get(area["id"], [])
 		dest = args.scratch / rel

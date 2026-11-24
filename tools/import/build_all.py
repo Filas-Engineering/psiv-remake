@@ -285,6 +285,8 @@ def finish(full, events_out):
 		added += len(extra)
 		dump(path, data)
 	sounds = load(events_out / "hooks.json").get("exit_sounds", {}) if NEXT_PUSH else {}
+	# Markers the events' warps land on where the maps import put none (convert_events.py, hooks.json markers_needed).
+	markers = load(events_out / "hooks.json").get("markers_needed", {})
 	# The map's MusicID as one track id per song: GameMode_LoadFieldMap and MapTrans_StopMusic leave the music alone when
 	# the next map's song is the one playing, so the same id keeps it going across areas.
 	extras = load(OUT / "areas" / "meta" / "extras.json")
@@ -292,6 +294,9 @@ def finish(full, events_out):
 	for path in (full / "areas").glob("*.json"):
 		data = load(path)
 		data["step_ms"] = STEP_MS
+		for spec in markers.get(path.stem, []):
+			name, x, y = spec.split()
+			data.setdefault("markers", {}).setdefault(name, [int(x), int(y)])
 		song = extras.get(path.stem, {}).get("music", "")
 		if re.fullmatch(r"[A-Za-z0-9]+", song):
 			data["music"] = "music." + re.sub(r"[^a-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", song).lower()).strip("_")

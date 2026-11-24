@@ -385,6 +385,9 @@ def main():
 			e = {"kind": "ambient", "id": aid, "file": by_const[const]["file"]}
 			if by_const[const].get("loop_end") is not None:
 				e["loop_start"], e["loop_end"] = by_const[const]["loop_start"], by_const[const]["loop_end"]
+			elif by_const[const].get("driver_loop"):
+				# A looping effect rendered as a cue (the special effects): its driver loop is still the file's start.
+				e["loop_start"], e["loop_end"] = by_const[const]["driver_loop"]
 			entries.append(e)
 			mapping[aid] = const
 		else:

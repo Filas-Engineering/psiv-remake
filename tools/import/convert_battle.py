@@ -674,7 +674,10 @@ FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance":
 # Win_ItemUseCharListMain clears the item's inventory slot before Win_ItemUsedMsg works out its effect, whoever was
 # picked (an android, a fallen member for a Monomate), and Character_DoItem clears a disposable item's slot as the turn
 # starts: an item that changes nothing is spent, on a member it cannot reach too.
-ITEM_USE = {"consume_when_no_effect": True, "item_no_reach": "consume"}
+ITEM_USE = {"consume_when_no_effect": True, "item_no_reach": "consume",
+	# Win_TechTargetChar calls SubtractTP before loc_60B32 works out the result, with no reach test (skills: loc_620D2):
+	# a field technique or skill on a member it cannot affect is spent with "But there is no effect."
+	"field_ability_no_reach": "spend"}
 # A macro round only reorders the turns to the macro's sequence and skips a member who cannot act: it never stops on a
 # step in trouble, so the auto macro goes on.
 MACRO_TROUBLE = {"auto_macro_on_trouble": "continue"}
@@ -1265,9 +1268,35 @@ class Converter:
 		return combos
 
 
-def text_table(statuses):
+# The field menu's technique and skill refusals and outcome in the cartridge's words: the member's name, then the
+# label's string (loc_5FF98's messages, Win_TechMessage / Win_SkillMessage), its lines kept. WinTiles_NoEffectString
+# is at $2AA9AC. The HP and TP letters ($78 $79, $7A $79) print between runs of window characters.
+FIELD_TEXT = {
+	"field.user_paralyzed": ("loc_2AA866", "{0}"),
+	"field.user_down": ("loc_2AA876", "{0}"),
+	"field.not_enough_tp": ("loc_2AA8D2", ""),
+	"field.no_uses_left": ("loc_2AAA26", ""),
+	"field.no_effect": ("loc_2AA9AC", ""),
+}
+
+
+def field_words(rom):
+	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	from convert_text import rom_label_strings  # noqa: PLC0415
+
+	words = {}
+	for key, (label, name) in FIELD_TEXT.items():
+		parts = rom_label_strings(rom, label)
+		if label == "loc_2AA8D2":
+			parts = [parts[0] + "TP" + parts[1]]
+		words[key] = name + parts[0] + "".join("\n" + p for p in parts[1:])
+	return words
+
+
+def text_table(statuses, field=None):
 	placeholder = json.loads((REPO / "core/data/text_en.json").read_text())["text"]
 	text = {k: v for k, v in placeholder.items() if not k.startswith("status.")}
+	text.update(field or {})
 	kinds = ("applied", "immune", "removed", "resisted", "unchanged")
 	for status in statuses:
 		if status["id"] in STATUS_TEXT:
@@ -1342,7 +1371,7 @@ def main():
 	src = load_source(args.dump, args.rom)
 	converter = Converter(src)
 	core = converter.convert()
-	core["text_en.json"] = text_table(STATUSES)
+	core["text_en.json"] = text_table(STATUSES, field_words(Path(args.rom).read_bytes()))
 	out = Path(args.out)
 	for name, value in core.items():
 		write_json(out / "core" / name, value)

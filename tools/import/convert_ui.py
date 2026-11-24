@@ -628,7 +628,10 @@ class Builder:
 		tabs = self.options("tabs", "tab", 8, 8)
 		tabs["template"][1]["visible"] = "i == tab && !page_open"
 		tabs["template"].insert(2, self.red(0, 0, cursor="red_still", visible="i == tab && page_open"))
-		return {"version": 1, "params": {"navigation": "list"}, "entries": entries, "windows": [
+		# With one member (the academy's start) STATUS, TECH and SKILL go straight to that member and a single-ally use
+		# needs no TO? (Win_StatusCharList, MenuOptions_Tech/Skill, Win_ItemActionSingleTarget); ORDER and MACRO refuse
+		# (Win_OrderAloneMsg, Win_MacroAloneMsg).
+		return {"version": 1, "params": {"navigation": "list", "alone": 1}, "entries": entries, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", x, y, w, 16 * len(entries) + 8, visible=whole, elements=[tabs]),
 			self.window("money", mx, my, mw, mh, visible=whole, elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
@@ -641,10 +644,14 @@ class Builder:
 		"""Menu.$2 (Win_CharStatsOverview): five rows a member from cell (27, 2): the name and LV with the level's two
 		digits, a blank row, HP and TP as current/maximum in the bold digits; the window as tall as the party."""
 		x, y, w, _ = self.rect("field_menu.main", "Menu.$2")
-		colour = "alive ? 'text' : 'bad'"
+		# loc_5838C inks the member's rows by status (dying $A000, paralyzed $8000, poisoned $E000, else $C000), and
+		# loc_583BE puts the status word (DyingString, ParalyzedString, PoisonedString) on the row under the name.
+		colour = "status == 'dead' ? 'done' : status == 'paralysis' ? 'bad' : status == 'poison' ? 'pending' : 'text'"
+		word = "status == 'dead' || status == 'paralysis' || status == 'poison'"
 		member = [
 			self.text("name", 0, 0, max_width=48, ellipsis=False, color=colour),
 			self.text("'LV'", 48, 0, color=colour), self.number("level", 80, 0, 2),
+			self.text("t('ui.party.status.' + status)", 0, 8, visible=word, color=colour),
 			self.text(f"'{HP_LABEL}'", 0, 16, color=colour), *self.hp_number("hp", 48, 16, 3, color=colour), self.text("'/'", 48, 16, color=colour),
 			*self.hp_number("max_hp", 80, 16, 3, color=colour),
 			self.text(f"'{TP_LABEL}'", 0, 24, color=colour), *self.hp_number("tp", 48, 24, 3, color=colour), self.text("'/'", 48, 24, color=colour),
@@ -683,7 +690,10 @@ class Builder:
 		# USE / LOOK / DSCD (Menu.$2F); LOOK's description, DSCD's question ("Do You want to discard?") and every outcome
 		# show in the message window (Menu.$35), as the original's.
 		ax, ay, aw, _ = self.rect("field_menu.items", "Menu.$2F")
-		return {"version": 1, "params": {"actions": 1, "discard": 1, "stack_rows": "single", "count_format_one": ""}, "windows": [
+		# DSCD (Win_ItemActionDiscard) is always listed, refuses a key item, throws one slot away and asks YES / NO with
+		# the cursor on NO; the YES / NO stands where the actions window was. After a USE, a discard or a message the list
+		# opens again at its top (bset #0,$FFFFEC4D).
+		return {"version": 1, "params": {"actions": 1, "discard": 1, "discard_flow": "yes_no", "reset_cursor": 1, "stack_rows": "single", "count_format_one": ""}, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
 				self.list_rows("items", "list", 8, 8, w - 16, 128, active="!picking && !acting"),
@@ -693,6 +703,7 @@ class Builder:
 				self.list_rows("actions", "action_list", 8, 8, aw - 16, 48, active="acting && !looking && !discarding")]),
 			self.message_window("look", "look_text", "looking"),
 			self.message_window("discard", "discard_text", "discarding"),
+			self.yes_no("discard_confirm", "confirm_options", "discard_cursor", self.rect("field_menu.items", "Menu.$2F"), visible="discard_step == 'confirm'"),
 			self.message_window("result", "result_text", "!looking && !discarding && result_text != ''"),
 			self.who("targets", "members", "member_list", self.rect("field_menu.items", "Menu.$30"), "picking", caption="ui.menu.caption.to"),
 		]}
@@ -742,7 +753,8 @@ class Builder:
 		ability_right = "cost != '-' ? cost : uses != '-' ? uses : ''"
 		# STATE's window and the WHOSE? list stay open under the status pages, as the original leaves them; the member
 		# rows start with the name, which is all the original's list shows.
-		return {"version": 1, "params": {"stat_bonus": 0}, "windows": [
+		# $CB's six rows (Win_StatusTechBattle): STR, MNT, AGI, DEX, ATK, DEF, equipment included.
+		return {"version": 1, "params": {"stat_bonus": 0, "stats_shown": "strength mental agility dexterity attack defense"}, "windows": [
 			self.state_window(0),
 			self.window("members", mx, my, mw, "{16} * len(members) + {16}",
 				elements=[self.list_rows("members", "list", 8, 8, mw - 16, 80, text_width=48), *self.caption("ui.menu.caption.whose", 16, "len(members)")]),
