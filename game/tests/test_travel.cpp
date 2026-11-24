@@ -373,6 +373,44 @@ TEST(aDungeonsOwnWayOutWinsOverWhereThePartyWentIn) {
 	CHECK(s.world().area == "tidewater" && s.world().position == (Cell{4, 4}) && s.world().facing == Facing::West);
 }
 
+// A dungeon's `dungeon_exit` may lead into another dungeon area; game.json dungeon_exit_fallback false leaves a dungeon
+// without one no way out; an area's `town_travel` false refuses town travel there.
+TEST(theWaysOutCanFollowTheDataAlone) {
+	GameData d = test::data();
+	DungeonExitTarget way;
+	way.area = "kiln_lower";
+	way.marker = "up_stair";
+	d.areas.at("kiln_upper").dungeonExit = way;
+	d.config.dungeonExitFallback = false;
+	d.areas.at("tidewater").townTravel = false;
+	Session s(d, SessionOptions());
+	test::placeParty(s, "saltgrass", "east_gate", Facing::East);
+	s.world().items["waymark_chalk"] = 2;
+	s.world().items["homing_shell"] = 1;
+	CHECK(s.walk(Facing::East).empty());
+	test::fightToTheEnd(s);
+	test::confirmLines(s);
+	CHECK_EQ(s.world().area, std::string("kiln_upper"));
+	if (s.mode() == Mode::Event) {
+		s.skip();
+		test::confirmLines(s);
+	}
+	CHECK(s.openMenu().empty());
+	CHECK(s.travel(TravelKind::DungeonExit, "", "", "waymark_chalk").empty());
+	CHECK_EQ(s.world().area, std::string("kiln_lower"));
+	CHECK(s.travelDestinations(TravelKind::DungeonExit).empty());
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.travel(TravelKind::DungeonExit, "", "", "waymark_chalk").key, std::string("game.refuse.no_way_out"));
+	CHECK(s.closeMenu().empty());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	s.world().visitedAreas.insert("saltgrass");
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.travel(TravelKind::Town, "saltgrass", "", "homing_shell").key, std::string("game.refuse.no_travel_here"));
+	const std::string area = "{\"id\": \"a\", \"kind\": \"town\", \"town_travel\": false, \"map\": [\"...\"], \"markers\": {\"m\": [0, 0]}}";
+	const rules::Result<Area> parsed = parseArea("a.json", area);
+	CHECK(parsed.ok() && !parsed.value->townTravel);
+}
+
 // A town's `return` lands outside it: listed by the town, it puts the party on the destination with its facing, and the
 // arrival counts as coming from the town.
 TEST(aReturnToATownCanLandOutsideIt) {

@@ -26,6 +26,24 @@ void addMember(Session& s, const std::string& id, bool active) {
 
 }
 
+// game.json rest_heals lineup: the inn heals the lineup only; by default every member who has joined.
+TEST(aRestCanHealTheLineupOnly) {
+	for (RestHeals heals : {RestHeals::Roster, RestHeals::Lineup}) {
+		GameData d = test::data();
+		d.config.restHeals = heals;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "tidewater", "inn_front", Facing::West);
+		addMember(s, "mystic", false);
+		s.world().money = 1000;
+		s.world().member("fighter")->hp = 1;
+		s.world().member("mystic")->hp = 1;
+		CHECK(s.interact().empty());
+		CHECK(s.rest().empty());
+		CHECK(s.world().member("fighter")->hp > 1);
+		CHECK_EQ(s.world().member("mystic")->hp > 1, heals == RestHeals::Roster);
+	}
+}
+
 // B19: a vehicle battle starts from the skill uses left from the last one, and keeps what it used.
 TEST(vehicleSkillUsesCarryFromBattleToBattle) {
 	Session s(test::data(), SessionOptions());

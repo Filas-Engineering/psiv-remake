@@ -361,6 +361,9 @@ enum class InteractReach { Faced, Nearby };
 // game.json `machine_step_heal_fallen`; the order is the word set's.
 enum class MachineFallenHeal { Off, Heal, Stand };
 
+// game.json `rest_heals`: who a rest heals, every member who has joined or the lineup only; the order is the word set's.
+enum class RestHeals { Roster, Lineup };
+
 struct GameConfig {
 	std::string title;
 	std::string coreData;
@@ -417,9 +420,18 @@ struct GameConfig {
 	// game.json `autosave` (default true) and `autosave_slots` above 0: no autosave is written otherwise (FLOW-050 departs).
 	bool autosave = true;
 	// game.json `bag_slots`: how many slots the item bag has, 0 for no limit; `bag_stacking` `single` makes each item a slot
-	// of its own, `stacks` (default) one slot per item id. Equipment pieces take none.
+	// of its own, `stacks` (default) one slot per item id. Equipment pieces take none unless `bag_counts_equipment`.
 	int bagSlots = 0;
 	bool bagSingle = false;
+	// game.json `bag_counts_equipment`: unworn pieces take slots of `bag_slots` as items do; taking a piece off needs a free
+	// slot, and putting one on that sends two back needs room for the second.
+	bool bagCountsEquipment = false;
+	RestHeals restHeals = RestHeals::Roster;
+	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0, as entering the area does.
+	bool restartOnLoad = false;
+	// game.json `dungeon_exit_fallback`: a dungeon area without `dungeon_exit` leads back to where the party went in; false:
+	// it has no way out.
+	bool dungeonExitFallback = true;
 	std::vector<Boss> bosses;
 	std::vector<FieldVehicle> vehicles;
 	// Hit points a machine member regains with each step the party takes in the field (P6).

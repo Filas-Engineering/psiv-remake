@@ -19,7 +19,7 @@ namespace game {
 
 const std::vector<rules::DataKeySet>& gameDataKeys() {
 	static const std::vector<rules::DataKeySet> sets = {
-		rules::DataKeySet("area", "", {"id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "dungeon_exit", "map", "markers", "exits", "hooks", "shops", "rests", "chests", "ports", "zones", "helms", "gangway", "changes", "conveyors", "arrive_notice", "counters", "platforms", "field_status", "name", "field_poison", "field_paralysis", "arrival_from", "arrival_not_from", "return", "arrival_followers"}),
+		rules::DataKeySet("area", "", {"id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "dungeon_exit", "map", "markers", "exits", "hooks", "shops", "rests", "chests", "ports", "zones", "helms", "gangway", "changes", "conveyors", "arrive_notice", "counters", "platforms", "field_status", "name", "field_poison", "field_paralysis", "arrival_from", "arrival_not_from", "return", "arrival_followers", "town_travel"}),
 		rules::DataKeySet("area", "arrive_notice[]", {"from", "notice"}),
 		rules::DataKeySet("area", "name[]", {"from", "flag", "key"}),
 		rules::DataKeySet("area", "changes[]", {"flag", "tile", "cells"}),
@@ -36,10 +36,10 @@ const std::vector<rules::DataKeySet>& gameDataKeys() {
 		rules::DataKeySet("area", "shops[]", {"id", "at", "kind", "stock", "sell_percent", "require_flag", "block_flag", "keeper", "voice", "name"}),
 		rules::DataKeySet("area", "shops[].stock[]", {"id", "require_flag", "block_flag"}),
 		rules::DataKeySet("area", "zones[]", {"id", "from", "to", "table", "visible", "random"}),
-		rules::DataKeySet("area", "zones[].random", {"min_steps", "max_steps", "step_distance", "grace_steps", "step_chance", "vehicle_step_chance", "safe_near_exits", "grace_after_battle"}),
+		rules::DataKeySet("area", "zones[].random", {"min_steps", "max_steps", "step_distance", "grace_steps", "step_chance", "vehicle_step_chance", "safe_near_exits", "grace_after_battle", "grace_near_exits"}),
 		rules::DataKeySet("area", "zones[].table[]", {"encounter", "weight"}),
 		rules::DataKeySet("area", "zones[].visible", {"spawns", "cap", "detection_radius", "leash_radius", "chase_speed_percent", "chase_ms", "wander_speed_percent", "wander_percent"}),
-		rules::DataKeySet("game.json", "", {"title", "core_data", "areas", "events", "glossary", "languages", "journal", "actors", "presentation", "flags", "vars", "clear_flag", "start", "join_levels", "prices", "item_cap", "money_cap", "tick_ms", "grace_ms", "round_ms", "autosave_slots", "manual_slots", "bosses", "vehicles", "machine_step_heal", "outside_experience_until", "leave_equipment", "random_encounters_everywhere", "nameless_actors", "grace_after_battle", "interact", "interact_across", "run_speed_percent", "vehicle_opening", "background_limit", "credits", "arrive_notice", "step_timing", "party_talk_ambient", "cell_pixels", "machine_step_heal_fallen", "exit_fires", "followers_arrive", "autosave", "bag_slots", "bag_stacking", "followers_arrive_other", "talk_at", "followers_on_exits", "start_towns", "restart_after_battle", "field_steps_aboard", "belt_steps", "interact_after_step", "actors_avoid_party", "actor_steps_first", "vehicle_step_cells", "vehicle_menu", "vehicle_exit_floor", "vehicle_body", "vehicle_body_order"}),
+		rules::DataKeySet("game.json", "", {"title", "core_data", "areas", "events", "glossary", "languages", "journal", "actors", "presentation", "flags", "vars", "clear_flag", "start", "join_levels", "prices", "item_cap", "money_cap", "tick_ms", "grace_ms", "round_ms", "autosave_slots", "manual_slots", "bosses", "vehicles", "machine_step_heal", "outside_experience_until", "leave_equipment", "random_encounters_everywhere", "nameless_actors", "grace_after_battle", "interact", "interact_across", "run_speed_percent", "vehicle_opening", "background_limit", "credits", "arrive_notice", "step_timing", "party_talk_ambient", "cell_pixels", "machine_step_heal_fallen", "exit_fires", "followers_arrive", "autosave", "bag_slots", "bag_stacking", "followers_arrive_other", "talk_at", "followers_on_exits", "start_towns", "restart_after_battle", "field_steps_aboard", "belt_steps", "interact_after_step", "actors_avoid_party", "actor_steps_first", "vehicle_step_cells", "vehicle_menu", "vehicle_exit_floor", "vehicle_body", "vehicle_body_order", "bag_counts_equipment", "rest_heals", "restart_on_load", "dungeon_exit_fallback"}),
 		rules::DataKeySet("game.json", "actors[]", {"id", "sprite", "area", "at", "facing", "solid", "wander", "patrol", "path", "require_flag", "block_flag"}),
 		rules::DataKeySet("game.json", "actors[].path", {"offsets", "ticks", "footprint"}),
 		rules::DataKeySet("game.json", "actors[].patrol", {"steps", "speed_percent", "terrain"}),
@@ -105,6 +105,7 @@ const std::vector<rules::DataEnum>& gameDataEnums() {
 			{"leave_equipment", {"keep", "bag"}},
 			{"machine_step_heal_fallen", {"off", "heal", "stand"}},
 			{"platform_mode", {"loop", "one_way", "triggered"}},
+			{"rest_heals", {"roster", "lineup"}},
 			{"shop_kind", {"general", "weapon", "armor", "tool", "gift"}},
 			{"step_timing", {"ticks", "exact"}},
 			{"talk_at", {"point", "actor"}},
@@ -175,6 +176,7 @@ const std::vector<std::pair<std::pair<std::string, std::string>, std::pair<std::
 		{{"game.json", ""}, {"interact", "interact"}},
 		{{"game.json", ""}, {"leave_equipment", "leave_equipment"}},
 		{{"game.json", ""}, {"machine_step_heal_fallen", "machine_step_heal_fallen"}},
+		{{"game.json", ""}, {"rest_heals", "rest_heals"}},
 		{{"game.json", ""}, {"step_timing", "step_timing"}},
 		{{"game.json", ""}, {"talk_at", "talk_at"}},
 		{{"game.json", ""}, {"vehicle_opening", "vehicle_opening"}},

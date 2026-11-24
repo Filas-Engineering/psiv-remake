@@ -807,6 +807,16 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	} else {
 		reader.fail(json, "data.bad_bag_stacking", {stacking});
 	}
+	reader.boolean(json, "bag_counts_equipment", c.bagCountsEquipment, false);
+	std::string restHeals = "roster";
+	reader.text(json, "rest_heals", restHeals, false);
+	if (const int index = gameEnumIndex("rest_heals", restHeals); index >= 0) {
+		c.restHeals = static_cast<RestHeals>(index);
+	} else {
+		reader.fail(json, "data.bad_rest_heals", {restHeals});
+	}
+	reader.boolean(json, "restart_on_load", c.restartOnLoad, false);
+	reader.boolean(json, "dungeon_exit_fallback", c.dungeonExitFallback, false);
 	reader.integer(json, "manual_slots", c.manualSlots, false, 1, 99);
 	reader.integer(json, "machine_step_heal", c.machineStepHeal, false, 0, 999);
 	// A boolean is the key's first form: true stands machines up.
@@ -1551,8 +1561,6 @@ void checkReferences(const GameData& data, Problems& problems) {
 			const Area* to = data.area(way->area);
 			if (!to) {
 				at(way->line, "data.dungeon_exit_unknown_area", {way->area});
-			} else if (to->kind == AreaKind::Dungeon) {
-				at(way->line, "data.dungeon_exit_into_dungeon", {way->area});
 			} else if (!way->marker.empty() && !to->markers.count(way->marker)) {
 				at(way->line, "data.dungeon_exit_missing_marker", {way->area, way->marker});
 			} else if (way->marker.empty() && !to->walkable(way->at)) {

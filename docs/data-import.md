@@ -78,6 +78,10 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | --- | --- | --- |
 | `item_cap`, `money_cap` | 99, 999999 | how many of an item, and how much money, the party holds |
 | `bag_slots`, `bag_stacking` | 0 (no limit), `stacks` | the bag's slots and whether each item is a slot |
+| `bag_counts_equipment` | false | unworn pieces take bag slots as items do; taking one off needs a free slot, putting on one that sends two back needs room for the second |
+| `rest_heals` | `roster` | who a rest heals: every member who has joined, or `lineup` (the party only) |
+| `restart_on_load` | false | a load counts the area's grace steps and the field steps from 0, as entering the area does |
+| `dungeon_exit_fallback` | true | a dungeon area without `dungeon_exit` leads back to where the party went in; false: it has no way out |
 | `tick_ms` | 50 | the field's tick: every step lands on one |
 | `grace_ms` | 3000 | visible enemies' grace after a battle or an area entry |
 | `round_ms` | 4000 | play time per battle round |
@@ -112,7 +116,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `start_towns` | none | towns the party may return to from the new game on, as if visited |
 | `talk_at` | `point` | whether an actor's talk point answers on its own cell or on the cell the actor stands on (`actor`) |
 
-Per file: an area's `step_ms` (250), `encounter_mode` (`visible`) and its zones' `visible` values (the ENC-012/013 defaults) and `random` `min_steps`/`max_steps` (12/24), `step_distance`, `grace_steps`, `step_chance`; `presentation.flash_default` (`reduced`) and `flash_original`, `presentation.music.fade_ms` (the host's own); `party.json` characters' growth, `experience_table` and `level_stats` (the level cap is 99); `difficulties.json` presets; items.json `discardable` (true: the game's discard may throw any item away; mark story items false); `presentation.options` `text_speed` and `battle_speed` (the built-in four levels each: set the levels the original offers, their number, order, names and values, and the default); an area chest's `kind` (none: name what each container is, a chest, a box, when the original tells them apart) with `presentation.chest_opened_notice` (false: whether opening says it opened before what it held) and the `game.chest_opened` and `game.chest_opened.<kind>` text keys.
+Per file: an area's `step_ms` (250), `encounter_mode` (`visible`) and its zones' `visible` values (the ENC-012/013 defaults) and `random` `min_steps`/`max_steps` (12/24), `step_distance`, `grace_steps`, `step_chance`; `presentation.flash_default` (`reduced`) and `flash_original`, `presentation.music.fade_ms` (the host's own); `party.json` characters' growth, `experience_table` and `level_stats` (the level cap is 99); `difficulties.json` presets; items.json and equipment.json `discardable` (true: the game's discard may throw any item or piece away; mark story items false); an area's `town_travel` (true: mark where the original refuses town travel); zone `random` `grace_near_exits` (true: say whether a step beside an exit counts toward the grace); `presentation.options` `text_speed` and `battle_speed` (the built-in four levels each: set the levels the original offers, their number, order, names and values, and the default); an area chest's `kind` (none: name what each container is, a chest, a box, when the original tells them apart) with `presentation.chest_opened_notice` (false: whether opening says it opened before what it held) and the `game.chest_opened` and `game.chest_opened.<kind>` text keys.
 
 ## Core battle data
 

@@ -252,10 +252,18 @@ bool besideExit(const Area& area, Cell cell, bool aroundDoors) {
 	return false;
 }
 
+}
+
+bool safeBesideExit(const Area& area, const Zone& zone, Cell cell) {
+	return zone.random.safeNearExits && besideExit(area, cell, zone.random.safeAroundDoors);
+}
+
+namespace {
+
 // Whether this step starts a battle: by a 1 in N chance when the zone gives one, otherwise by the step counter.
 bool stepRolls(World& world, const Area& area, const Zone& zone, Cell cell, bool aboard) {
 	const RandomRules& r = zone.random;
-	if ((r.graceSteps > 0 && world.areaSteps <= r.graceSteps) || (r.safeNearExits && besideExit(area, cell, r.safeAroundDoors))) {
+	if ((r.graceSteps > 0 && world.areaSteps <= r.graceSteps) || safeBesideExit(area, zone, cell)) {
 		return false;
 	}
 	const int chance = aboard && r.vehicleStepChance > 0 ? r.vehicleStepChance : r.stepChance;

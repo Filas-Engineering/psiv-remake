@@ -570,7 +570,6 @@ TEST(aDungeonsWayOutIsLoadedAndChecked) {
 	}
 	const std::vector<std::pair<std::string, std::string>> cases = {
 		{"{\"area\": \"atlantis\", \"at\": [1, 1]}", "data.dungeon_exit_unknown_area"},
-		{"{\"area\": \"kiln_lower\", \"marker\": \"up_stair\"}", "data.dungeon_exit_into_dungeon"},
 		{"{\"area\": \"tidewater\", \"marker\": \"pier\"}", "data.dungeon_exit_missing_marker"},
 		{"{\"area\": \"tidewater\", \"at\": [0, 0]}", "data.dungeon_exit_not_walkable"},
 		{"{\"area\": \"tidewater\", \"at\": [40, 1]}", "data.dungeon_exit_not_walkable"},

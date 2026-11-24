@@ -452,6 +452,29 @@ TEST(theSafeCellsCanBeTheEightAroundADoor) {
 	CHECK(!refused.ok() && refused.problems.size() == 1 && refused.problems[0].message.key == "data.bad_safe_near_exits");
 }
 
+// Zone random `grace_near_exits` false: a step that ends where safe_near_exits holds counts no grace step.
+TEST(stepsBesideAnExitCanCountNoGraceStep) {
+	for (bool count : {true, false}) {
+		GameData d = cogwayRolls(5, 0, 0, 0);
+		RandomRules& r = d.areas.at("cogway").zones.at(0).random;
+		r.stepChance = 1000;
+		r.safeNearExits = r.safeAroundDoors = true;
+		r.graceNearExits = count;
+		Session s(d, SessionOptions());
+		cogway(s, {4, 5}, Facing::East, true);
+		CHECK_EQ(s.world().areaSteps, 0);
+		CHECK(!stepFor(s, Facing::East));
+		CHECK(!stepFor(s, Facing::East));
+		CHECK(!stepFor(s, Facing::East));
+		CHECK(!stepFor(s, Facing::East));
+		CHECK_EQ(s.world().areaSteps, count ? 4 : 1);
+	}
+	const std::string zone = "{\"id\": \"a\", \"kind\": \"field\", \"map\": [\"...\"], \"markers\": {\"m\": [0, 0]}, \"zones\": [{\"id\": \"z\", \"from\": [0, 0], \"to\": [2, 0], "
+		"\"table\": [{\"encounter\": \"training\", \"weight\": 1}], \"random\": {\"grace_near_exits\": false}}]}";
+	const rules::Result<Area> parsed = parseArea("a.json", zone);
+	CHECK(parsed.ok() && !parsed.value->zones[0].random.graceNearExits);
+}
+
 // R45: with grace_after_battle (on the zone, or for every zone in game.json) the grace steps start again after every
 // battle, won or escaped, on foot and aboard; without it the next step rolls at once.
 TEST(theGraceStepsCanStartAgainAfterEveryBattle) {

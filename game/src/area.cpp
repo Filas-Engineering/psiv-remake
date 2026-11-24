@@ -326,6 +326,7 @@ void readZone(JsonReader& reader, const JsonValue& z, Zone& zone) {
 			reader.boolean(*v, "safe_near_exits", r.safeNearExits, false);
 		}
 		reader.boolean(*v, "grace_after_battle", r.graceAfterBattle, false);
+		reader.boolean(*v, "grace_near_exits", r.graceNearExits, false);
 		if (r.graceAfterBattle && r.graceSteps == 0) {
 			reader.fail(*v, "data.grace_after_battle_needs_grace", {});
 		}
@@ -373,6 +374,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 	reader.text(json, "id", area.id, true);
 	reader.text(json, "music", area.music, false);
 	reader.text(json, "region", area.region, false);
+	reader.boolean(json, "town_travel", area.townTravel, false);
 	reader.text(json, "arrival", area.arrival, false);
 	std::string kind = "field";
 	reader.text(json, "kind", kind, false);

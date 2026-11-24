@@ -1006,6 +1006,8 @@ private:
 	bool canEnter(const Area& area, Cell cell, const std::set<Cell>& standing) const;
 	// game.json `vehicle_body`: whether the vehicle's square, its south-west corner on `cell`, fits there.
 	bool vehicleBodyFits(const Area& area, const FieldVehicle& vehicle, Cell cell) const;
+	// Bag slots the items and these unworn pieces take (game.json `bag_counts_equipment`).
+	int bagSlotsWith(const std::map<std::string, int>& pieces) const;
 	// The id of a vehicle of the party standing on `cell` of the party's area, the ridden one left out.
 	std::string vehicleAt(Cell cell) const;
 	// Leaves the ridden vehicle where it stands without stepping off, when a warp or a travel takes the party away.

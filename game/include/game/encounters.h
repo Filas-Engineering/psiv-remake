@@ -56,4 +56,7 @@ std::optional<EncounterStart> vehicleStep(World& world, const Area& area, Cell c
 // Draws a new random threshold for the zone and clears the counter.
 void resetRandomCounter(World& world, const Zone& zone);
 
+// Whether the zone's `safe_near_exits` keeps a roll off `cell`.
+bool safeBesideExit(const Area& area, const Zone& zone, Cell cell);
+
 }

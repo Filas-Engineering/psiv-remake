@@ -147,6 +147,7 @@
 		"game.refuse.no_shop": "No shop is open.",
 		"game.refuse.no_slot": "There is no manual save slot {0}.",
 		"game.refuse.no_town": "There is no town in this region to return to.",
+		"game.refuse.no_travel_here": "{0} does not work here.",
 		"game.refuse.no_way_out": "There is no way out to return to.",
 		"game.refuse.nobody_talks": "Nobody has anything to say.",
 		"game.refuse.not_aboard": "You are not riding anything.",

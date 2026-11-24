@@ -2,8 +2,13 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `bag_counts_equipment` (data key, `GameConfig::bagCountsEquipment`): unworn pieces take bag slots as items do; taking one off, or putting on one that sends two back, is refused with `game.refuse.bag_full` when the bag has no room; default unchanged.
 * equipment.json `discardable` (data key, `EquipmentDef::discardable`, default true): the discard refuses a piece marked false (`game.refuse.not_discardable`); `psiv_inventory_entry.discardable` follows it for pieces.
 * `psiv_stat_bonus.attack`, `CombatView::attack` (C API, C#, session; `PSIV_ABI_VERSION` 24, library 0.24.0): the attack stat in a total and a combat view, what a piece adds to it in its bonus; C# `StatBonus.Attack`; the sample's equip comparison shows an attack row first (`ui.stat.attack`).
+* game.json `rest_heals` (`roster` default, `lineup`; data key, `GameConfig::restHeals`, problem `data.bad_rest_heals`): a rest can heal the party only.
+* game.json `restart_on_load` (data key, `GameConfig::restartOnLoad`): a load can count the grace steps and field steps from 0; default unchanged.
+* zone `random` `grace_near_exits` (data key, `RandomRules::graceNearExits`, default true): false counts no grace step on a step that ends where `safe_near_exits` holds.
+* area `town_travel` (data key, `Area::townTravel`, default true; refusal `game.refuse.no_travel_here` in `en` and `ja`), game.json `dungeon_exit_fallback` (data key, `GameConfig::dungeonExitFallback`, default true): town travel can be refused outside dungeons; a dungeon without `dungeon_exit` can have no way out; `dungeon_exit` may lead into a dungeon (problem `data.dungeon_exit_into_dungeon` removed).
 * rules.json `run_phase` (`turn`, `party`) and `escape_forbidden_rating` (`refuse`, `fail`) (data keys, `BattleRules::escapeBeforeOrder`, `escapeRatingFails`): an escape can be settled once for the party before the turn order, a failure giving an enemy-only round; an escape rating of 240 or more can fail the try instead of refusing the command; defaults unchanged.
 * rules.json `combo_roll` (`average`, `sum`) and `combo_fallen_enemy` (`passes`, `stops`) (data keys, `BattleRules::comboRollSum`, `comboStopsAtFallenEnemy`): a combination's effect rolls can take the participants' summed stat, and a fallen enemy queued between parts can end the combination; defaults unchanged.
 * rules.json `cured_loses_turn` (data key, `BattleRules::curedLosesTurn`, `Combatant::curedThisRound`): a combatant whose `cannot_act` status is cured during a round can still lose that round's turn; default unchanged.

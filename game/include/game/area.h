@@ -282,6 +282,8 @@ struct RandomRules {
 	bool safeAroundDoors = false;
 	// The grace steps start again after every battle fought in the zone, as after entering the area.
 	bool graceAfterBattle = false;
+	// `grace_near_exits` false: a step that ends where safe_near_exits holds counts no grace step.
+	bool graceNearExits = true;
 };
 
 struct Zone {
@@ -343,8 +345,11 @@ struct Area {
 	// from an area not listed.
 	std::vector<std::string> arrivalFrom;
 	std::vector<std::string> arrivalNotFrom;
-	// A dungeon's way out for the dungeon-exit item and technique; without one, the cell the party entered from.
+	// A dungeon's way out for the dungeon-exit item and technique, a dungeon area too; without one, the cell the party
+	// entered from (game.json `dungeon_exit_fallback`).
 	std::optional<DungeonExitTarget> dungeonExit;
+	// `town_travel` false: the town-travel item and technique are refused here as in a dungeon.
+	bool townTravel = true;
 	// `return`: where a return to this town lands, in another area (the field beside it), in place of `arrival`.
 	std::optional<DungeonExitTarget> returnTo;
 	std::vector<std::string> rows;

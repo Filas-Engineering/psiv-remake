@@ -690,6 +690,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.no_shop",
 		"game.refuse.no_slot",
 		"game.refuse.no_town",
+		"game.refuse.no_travel_here",
 		"game.refuse.no_way_out",
 		"game.refuse.nobody_talks",
 		"game.refuse.not_aboard",
@@ -3281,6 +3282,10 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	latchedDirection_.reset();
 	background_.clear();
 	world_ = std::move(save.value->world);
+	if (data_.config.restartOnLoad) {
+		world_.areaSteps = 0;
+		world_.fieldSteps = 0;
+	}
 	// Data that changed since the save may have lowered a maximum.
 	for (rules::PartyMember& m : world_.roster) {
 		const rules::Stats stats = rules::memberStats(data_.db, m);
@@ -3652,7 +3657,9 @@ void Session::arrive(Cell cell, bool belt) {
 	for (const Zone& zone : area()->zones) {
 		longestGrace = std::max(longestGrace, zone.random.graceSteps);
 	}
-	if (counts && stepEnds && world_.areaSteps <= longestGrace) {
+	const Zone* stepZone = area()->zoneAt(cell);
+	const bool besideSafe = stepZone && !stepZone->random.graceNearExits && safeBesideExit(*area(), *stepZone, cell);
+	if (counts && stepEnds && !besideSafe && world_.areaSteps <= longestGrace) {
 		++world_.areaSteps;
 	}
 	if (!world_.aboard.empty()) {
@@ -4796,7 +4803,7 @@ std::vector<TravelDestination> Session::travelDestinations(TravelKind kind) cons
 			const DungeonExitTarget& way = *here->dungeonExit;
 			const Area& to = *data_.area(way.area);
 			out.push_back({way.area, way.area, way.marker.empty() ? way.at : to.markers.at(way.marker), to.region});
-		} else if (here->kind == AreaKind::Dungeon && data_.area(world_.dungeonExitArea)) {
+		} else if (here->kind == AreaKind::Dungeon && data_.config.dungeonExitFallback && data_.area(world_.dungeonExitArea)) {
 			out.push_back({world_.dungeonExitArea, world_.dungeonExitArea, world_.dungeonExitCell, data_.area(world_.dungeonExitArea)->region});
 		}
 		break;
@@ -4823,6 +4830,9 @@ rules::Message Session::travel(TravelKind kind, const std::string& destination, 
 		const bool inDungeon = area()->kind == AreaKind::Dungeon;
 		if (kind == TravelKind::Town && inDungeon) {
 			return refusal("in_dungeon", {thing});
+		}
+		if (kind == TravelKind::Town && !area()->townTravel) {
+			return refusal("no_travel_here", {thing});
 		}
 		if (area()->kind == AreaKind::Vessel) {
 			return refusal("on_ship", {thing});
@@ -4955,9 +4965,15 @@ void Session::openChest(const Chest& chest) {
 	if (data_.config.bagSlots > 0) {
 		// The whole chest or nothing: it stays shut, to be opened once the bag has room.
 		int slots = 0;
-		for (const auto& [id, n] : chest.items) {
-			const auto held = world_.items.find(id);
-			slots += data_.config.bagSingle ? n : held == world_.items.end() || held->second <= 0 ? 1 : 0;
+		for (const auto* things : {&chest.items, &chest.equipment}) {
+			if (things == &chest.equipment && !data_.config.bagCountsEquipment) {
+				break;
+			}
+			const std::map<std::string, int>& bag = things == &chest.items ? world_.items : world_.equipmentBag;
+			for (const auto& [id, n] : *things) {
+				const auto held = bag.find(id);
+				slots += data_.config.bagSingle ? n : held == bag.end() || held->second <= 0 ? 1 : 0;
+			}
 		}
 		if (bagSlotsUsed() + slots > data_.config.bagSlots) {
 			emit(OutputKind::Notice, "game.bag_full");
@@ -4988,9 +5004,18 @@ void Session::openChest(const Chest& chest) {
 }
 
 int Session::bagSlotsUsed() const {
+	return bagSlotsWith(world_.equipmentBag);
+}
+
+int Session::bagSlotsWith(const std::map<std::string, int>& pieces) const {
 	int used = 0;
-	for (const auto& [id, n] : world_.items) {
-		used += n <= 0 ? 0 : data_.config.bagSingle ? n : 1;
+	for (const std::map<std::string, int>* bag : {&world_.items, &pieces}) {
+		if (bag == &pieces && !data_.config.bagCountsEquipment) {
+			break;
+		}
+		for (const auto& [id, n] : *bag) {
+			used += n <= 0 ? 0 : data_.config.bagSingle ? n : 1;
+		}
 	}
 	return used;
 }
@@ -5001,7 +5026,7 @@ int Session::bagRoom(const std::string& id) const {
 	const auto found = bag.find(id);
 	const int held = found == bag.end() ? 0 : found->second;
 	const int cap = std::max(0, data_.config.itemCap - held);
-	if (!item || data_.config.bagSlots <= 0) {
+	if ((!item && !data_.config.bagCountsEquipment) || data_.config.bagSlots <= 0) {
 		return cap;
 	}
 	const int free = data_.config.bagSlots - bagSlotsUsed();
@@ -5902,7 +5927,8 @@ rules::Message Session::discard(const std::string& id, int count) {
 	return {};
 }
 
-// Rest for the whole roster, active or not (FLD-034). A null point is a free rest.
+// Rest for the whole roster, active or not (FLD-034), or the lineup only (game.json `rest_heals`). A null point is a free
+// rest.
 int Session::restCost(const RestPoint& point) const {
 	return point.perMember ? point.cost * static_cast<int>(world_.lineup.size()) : point.cost;
 }
@@ -5914,7 +5940,9 @@ rules::Message Session::payRest(const RestPoint* point) {
 	}
 	world_.money -= cost;
 	for (rules::PartyMember& m : world_.roster) {
-		rules::rest(m, data_.db);
+		if (data_.config.restHeals == RestHeals::Roster || std::find(world_.lineup.begin(), world_.lineup.end(), m.characterId) != world_.lineup.end()) {
+			rules::rest(m, data_.db);
+		}
 	}
 	for (auto& [id, place] : world_.vehicles) {
 		place.skillUses.clear();
@@ -6074,6 +6102,15 @@ rules::Message Session::equip(const std::string& member, const std::string& equi
 	if (!m) {
 		return {"equip.unknown_character", {member}};
 	}
+	if (data_.config.bagCountsEquipment && data_.config.bagSlots > 0) {
+		// Refused when what comes back to the bag fills it past its slots (two pieces for the one put on).
+		rules::PartyMember tried = *m;
+		std::map<std::string, int> bag = world_.equipmentBag;
+		const int after = rules::equip(tried, data_.db, bag, equipment, position).empty() ? bagSlotsWith(bag) : 0;
+		if (after > data_.config.bagSlots && after > bagSlotsUsed()) {
+			return refusal("bag_full", {std::to_string(data_.config.bagSlots)});
+		}
+	}
 	const rules::Message refused = rules::equip(*m, data_.db, world_.equipmentBag, equipment, position);
 	if (!refused.empty()) {
 		return refused;
@@ -6093,6 +6130,13 @@ rules::Message Session::unequip(const std::string& member, rules::EquipSlot slot
 	auto worn = m->equipment.find(slot);
 	if (worn == m->equipment.end()) {
 		return refusal("nothing_worn");
+	}
+	if (data_.config.bagCountsEquipment && data_.config.bagSlots > 0) {
+		std::map<std::string, int> bag = world_.equipmentBag;
+		++bag[worn->second];
+		if (const int after = bagSlotsWith(bag); after > data_.config.bagSlots && after > bagSlotsUsed()) {
+			return refusal("bag_full", {std::to_string(data_.config.bagSlots)});
+		}
 	}
 	const std::string piece = worn->second;
 	rules::unequip(*m, data_.db, world_.equipmentBag, slot);

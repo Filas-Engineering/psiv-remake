@@ -189,6 +189,46 @@ TEST(theBagHasSlotsWhenTheDataGivesThem) {
 	CHECK_EQ(single.bagSlotsUsed(), 2);
 }
 
+// game.json bag_counts_equipment: unworn pieces take slots too; taking one off needs a free slot, and putting on one that
+// sends two pieces back needs room for the second.
+TEST(equipmentCanTakeBagSlots) {
+	GameData data = test::data();
+	data.config.bagSlots = 2;
+	data.config.bagSingle = true;
+	data.config.bagCountsEquipment = true;
+	Session s(data, SessionOptions());
+	openStall(s);
+	s.world().money = 10000;
+	s.world().items = {{"tonic", 1}};
+	s.world().equipmentBag = {{"tin_cap", 1}};
+	CHECK_EQ(s.bagSlotsUsed(), 2);
+	CHECK_EQ(s.bagRoom("grip_bands"), 0);
+	CHECK_EQ(s.buy("grip_bands", 1).key, std::string("game.refuse.bag_full"));
+	CHECK(s.closeMenu().empty());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.unequip("fighter", rules::EquipSlot::Head).key, std::string("game.refuse.bag_full"));
+	CHECK_EQ(s.world().member("fighter")->equipment.at(rules::EquipSlot::Head), std::string("tin_cap"));
+	// A swap in one slot sends one piece back for the one put on.
+	CHECK(s.equip("fighter", "tin_cap").empty());
+	CHECK_EQ(s.bagSlotsUsed(), 2);
+	// The cleaver sends the blade and the buckler back: one slot more than the bag has.
+	s.world().items.clear();
+	s.world().member("fighter")->equipment[rules::EquipSlot::LeftHand] = "driftwood_buckler";
+	s.world().equipmentBag = {{"kelp_cleaver", 1}, {"tin_cap", 1}};
+	CHECK_EQ(s.equip("fighter", "kelp_cleaver").key, std::string("game.refuse.bag_full"));
+	s.world().equipmentBag.erase("tin_cap");
+	CHECK(s.equip("fighter", "kelp_cleaver").empty());
+	CHECK_EQ(s.bagSlotsUsed(), 2);
+
+	data.config.bagCountsEquipment = false;
+	Session off(data, SessionOptions());
+	off.world().items = {{"tonic", 2}};
+	off.world().equipmentBag = {{"tin_cap", 3}};
+	CHECK_EQ(off.bagSlotsUsed(), 2);
+	CHECK(off.bagRoom("grip_bands") > 0);
+}
+
 // game.json autosave false (R175): no autosave is written at any point, and the session says so.
 TEST(autosavesCanBeTurnedOff) {
 	GameData data = test::data();

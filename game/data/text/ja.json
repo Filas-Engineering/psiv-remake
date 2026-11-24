@@ -148,6 +148,7 @@
 		"game.refuse.no_shop": "店が開いていない。",
 		"game.refuse.no_slot": "{0}という手動セーブ枠はない。",
 		"game.refuse.no_town": "この地方に戻れる町がない。",
+		"game.refuse.no_travel_here": "{0}はここでは使えない。",
 		"game.refuse.no_way_out": "戻れる出口がない。",
 		"game.refuse.nobody_talks": "誰も話すことがないようだ。",
 		"game.refuse.not_aboard": "何にも乗っていない。",
