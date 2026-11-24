@@ -786,7 +786,12 @@ public sealed unsafe class GameSession : IDisposable
 		var ups = new List<LevelUp>(r.LevelUpCount);
 		foreach (PsivLevelUp u in Native.Span<PsivLevelUp>(r.LevelUps, r.LevelUpCount))
 		{
-			ups.Add(new LevelUp(Native.Str(u.Member), Native.Str(u.Name), u.Level, Native.Strs(u.Learned, u.LearnedCount)));
+			var steps = new List<LevelStep>(u.StepCount);
+			foreach (PsivLevelStep st in Native.Span<PsivLevelStep>(u.Steps, u.StepCount))
+			{
+				steps.Add(new LevelStep(st.Level, st.MaxHp, st.MaxTp, st.Strength, st.Mental, st.Agility, st.Dexterity, Native.Strs(st.Learned, st.LearnedCount)));
+			}
+			ups.Add(new LevelUp(Native.Str(u.Member), Native.Str(u.Name), u.Level, Native.Strs(u.Learned, u.LearnedCount), steps));
 		}
 		return new BattleResult(Native.Str(r.Encounter), (BattleSource)r.Source, (Outcome)r.Outcome, r.GameOver != 0, r.Experience, r.Money, drops, ups);
 	}

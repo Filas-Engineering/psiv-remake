@@ -5780,7 +5780,25 @@ void Session::finishBattle() {
 			rules::PartyMember* member = world_.member(state[i].characterId);
 			const rules::LevelUp up = rules::grantExperience(*member, data_.db, rewards.memberExperience[i]);
 			if (up.levelsGained > 0 || !up.learned.empty()) {
-				ended_->levelUps.push_back({member->characterId, member->level, up.learned});
+				ended_->levelUps.push_back({member->characterId, member->level, up.learned, {}});
+				if (const rules::CharacterDef* character = data_.db.character(member->characterId)) {
+					for (int level = member->level - up.levelsGained + 1; level <= member->level; ++level) {
+						const rules::Stats now = rules::statsAtLevel(*character, level), before = rules::statsAtLevel(*character, level - 1);
+						LevelStepView step{level, {}, {}};
+						step.gained.maxHp = now.maxHp - before.maxHp;
+						step.gained.maxTp = now.maxTp - before.maxTp;
+						step.gained.strength = now.strength - before.strength;
+						step.gained.mental = now.mental - before.mental;
+						step.gained.agility = now.agility - before.agility;
+						step.gained.dexterity = now.dexterity - before.dexterity;
+						for (const std::string& ability : up.learned) {
+							if (std::any_of(character->learns.begin(), character->learns.end(), [&](const rules::LearnedAbility& l) { return l.level == level && l.ability == ability; })) {
+								step.learned.push_back(ability);
+							}
+						}
+						ended_->levelUps.back().steps.push_back(step);
+					}
+				}
 			}
 			if (up.levelsGained > 0) {
 				emit(OutputKind::Notice, "game.level_up", {member->characterId, std::to_string(member->level)});

@@ -15,7 +15,8 @@ of BASE with layout files that use the items docs/ui-layout.md describes under "
   (`one_destination` "go") but a town use lists even its one town and the way out goes at once (`one_destination_for`);
   alt/travel_id.json the Homing Shell going at once by its id;
 * battle_front: a `result_sequence` whose level-ups go two lines a page (`level_page_lines` 2) in a window of a fixed
-  size, the page count and, while more follows, the UI skin's page arrow cropped by `src`;
+  size, the page count and, while more follows, the UI skin's page arrow cropped by `src`; alt/battle_front_steps.json
+  the same with the level-ups a level at a time (`level_lines` "steps", `level_advance_sound` "level");
 * battle_front_vehicle (not with --small): the vehicle's rows attack, weapons (a grouped row) and escape, the weapons
   in a window of their own beside the command window, which keeps the first menu;
 * broken copies' files under alt/: title_broken.json (`after_defeat` naming no intro step), shop_broken.json (a question
@@ -265,6 +266,11 @@ def main():
 	save(ui / "travel.json", travel(base_travel, {"town": "list", "dungeon_exit": "go"}))
 	save(out / "alt/travel_id.json", travel(base_travel, {"town": "list", "dungeon_exit": "go", "homing_shell": "go"}))
 	save(ui / "battle_front.json", battle(m, base_battle))
+	# alt/battle_front_steps.json: the level-ups a level at a time (`level_lines` "steps"), the advance sound only on a
+	# level's page (`level_advance_sound` "level").
+	steps = battle(m, base_battle)
+	steps["params"].update(level_lines="steps", level_advance_sound="level", result_advance_sound="confirm")
+	save(out / "alt/battle_front_steps.json", steps)
 	if not small:
 		save(ui / "battle_front_vehicle.json", vehicle_battle(load(built_in / "battle_front.json")))
 	broken_title = title(m, base_title)

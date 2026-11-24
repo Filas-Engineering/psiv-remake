@@ -714,6 +714,8 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
 		["discard_flow"] = ("count", "yes_no", "whether Discard asks how many and then for a confirm, or throws one copy away after a YES / NO that starts on NO"),
 		["item_list"] = ("usable", "all", "whether the Item list shows only the worn pieces that have a use, or every worn piece and the bag's unworn pieces as well"),
+		["level_advance_sound"] = ("every", "level", "whether every press that turns a level-up page plays result_advance_sound, or only one that turns to a page opening a level"),
+		["level_lines"] = ("members", "steps", "whether the level-ups are one line a member, or a level line for each level gained with its stat gains and abilities after it"),
 		["item_order"] = ("items_then_equipment", "equipment_then_items", "whether the Item list puts the bag's items or the worn pieces first"),
 		["map_hold_events"] = ("show", "wait", "whether an event's lines and actions go on under the dark screen after an area change or wait for the hold and its fade-in"),
 		["macro_flow"] = ("reset", "remember", "whether the menus open at their first row after a macro's round or on Macro and the macro played last"),
@@ -986,11 +988,11 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{music}'", out _)!;
 					}
 				}
-				else if (p.Name == "after_defeat")
+				else if (p.Name == "after_defeat" || p.Name == "after_quit")
 				{
 					if (p.Value.ValueKind != JsonValueKind.String || p.Value.GetString() is not ("menu" or "start" or "intro") && !p.Value.GetString()!.StartsWith("intro:", StringComparison.Ordinal))
 					{
-						Problem($"params.{p.Name}", "must be \"menu\", \"start\", \"intro\" or \"intro:STEP\": where the title opens after a defeat");
+						Problem($"params.{p.Name}", $"must be \"menu\", \"start\", \"intro\" or \"intro:STEP\": where the title opens after {(p.Name == "after_defeat" ? "a defeat" : "a quit")}");
 					}
 					else
 					{
@@ -1213,20 +1215,24 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 				}
 			}
 		}
-		if (root.TryGetProperty("params", out JsonElement ps) && ps.ValueKind == JsonValueKind.Object && ps.TryGetProperty("after_defeat", out JsonElement after)
-			&& after.ValueKind == JsonValueKind.String && fields!.Title)
+		foreach (string param in new[] { "after_defeat", "after_quit" })
 		{
+			if (!(root.TryGetProperty("params", out JsonElement ps) && ps.ValueKind == JsonValueKind.Object && ps.TryGetProperty(param, out JsonElement after)
+				&& after.ValueKind == JsonValueKind.String && fields!.Title))
+			{
+				continue;
+			}
 			if (after.GetString() == "start" && !(root.TryGetProperty("start", out JsonElement start) && start.ValueKind == JsonValueKind.True))
 			{
-				Problem("params.after_defeat", "\"start\" needs the file's 'start' true");
+				Problem($"params.{param}", "\"start\" needs the file's 'start' true");
 			}
 			else if (after.GetString()!.StartsWith("intro", StringComparison.Ordinal) && !root.TryGetProperty("intro", out _))
 			{
-				Problem("params.after_defeat", $"\"{after.GetString()}\" needs the file's 'intro'");
+				Problem($"params.{param}", $"\"{after.GetString()}\" needs the file's 'intro'");
 			}
 			else if (after.GetString()!.StartsWith("intro:", StringComparison.Ordinal) && screen.Intro is { } steps && steps.All(st => $"intro:{st.Name}" != after.GetString()))
 			{
-				Problem("params.after_defeat", $"\"{after.GetString()}\" names no step of the file's 'intro'");
+				Problem($"params.{param}", $"\"{after.GetString()}\" names no step of the file's 'intro'");
 			}
 		}
 	}

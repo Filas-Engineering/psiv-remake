@@ -8,8 +8,8 @@
 namespace game {
 
 // The library version and C API ABI the bindings build with (bindings/c checks PSIV_ABI_VERSION against it).
-constexpr const char* kLibraryVersion = "0.27.0";
-constexpr int kAbiVersion = 26;
+constexpr const char* kLibraryVersion = "0.28.0";
+constexpr int kAbiVersion = 27;
 // The version of capabilitiesJson()'s layout; bumped when a key of it is renamed, removed or changes meaning.
 constexpr int kCapabilitiesSchema = 1;
 

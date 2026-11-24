@@ -1056,7 +1056,7 @@ public sealed partial class BattleAnimation
 			{
 			case "default" when hv.Length == 1:
 				return Qualifiers(parts[1..], turnQualifiers);
-			case "turn" when value == "escape":
+			case "turn" when value is "escape" or "escape.failed":
 				return Qualifiers(parts[1..], turnQualifiers);
 			case "item" when ctx.Data.PieceUses.ContainsKey(value) || ctx.Data.EquipmentCategories.ContainsKey(value):
 				return Qualifiers(parts[1..], "character", "weapon", "count", "encounter");
@@ -1121,7 +1121,7 @@ public sealed partial class BattleAnimation
 			case "status":
 				return !ctx.Data.Statuses.Contains(value) ? $"unknown status '{value}': not in the game data" : parts.Length == 2 && parts[1] is "idle" or "tick" ? null : "status:ID/idle or status:ID/tick";
 			}
-			return $"unknown key '{key}': default, turn:escape, ability:, item:, combo:, weapon:, shape:, enemy:, encounter:, step:, change:, react:, battle: or status:";
+			return $"unknown key '{key}': default, turn:escape, turn:escape.failed, ability:, item:, combo:, weapon:, shape:, enemy:, encounter:, step:, change:, react:, battle: or status:";
 		}
 
 		private string? ScopeProblem(string scope)

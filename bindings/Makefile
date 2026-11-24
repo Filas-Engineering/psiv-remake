@@ -1063,6 +1063,14 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 			--script $(SAMPLE_SCRIPTS)/$$name.txt --frames $$frames > $(BUILD)/sample_$${name}_headless.txt || { cat $(BUILD)/sample_$${name}_headless.txt; exit 1; }; \
 		tail -n 1 $(BUILD)/sample_$${name}_headless.txt; \
 	done
+	# The level-ups a level at a time, the advance sound only on a level's page (alt/battle_front_steps.json: level_steps).
+	rm -rf $(BUILD)/sample_level_steps_saves $(BUILD)/level_steps_run
+	cp -R $(BUILD)/sample_more_flows_base_saves $(BUILD)/sample_level_steps_saves
+	cp -R $(BUILD)/more_flows_assets $(BUILD)/level_steps_run
+	cp $(BUILD)/level_steps_run/alt/battle_front_steps.json $(BUILD)/level_steps_run/ui/battle_front.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/more_flows_data/game/data --dev --saves $(BUILD)/sample_level_steps_saves --assets $(BUILD)/level_steps_run \
+		--script $(SAMPLE_SCRIPTS)/level_steps.txt --frames 900 > $(BUILD)/sample_level_steps_headless.txt || { cat $(BUILD)/sample_level_steps_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_level_steps_headless.txt
 	# The late layout flows (make_late_flows_data.py, make_late_flows_assets.py, over the second flows' copies), from saves
 	# of the scripted playthrough on that data with one rewritten as save schema 15 (make_old_save.py): the Load screen's money and
 	# points (none for the old save) and its hints by navigation, travel over the Items page kept with its actions window,
@@ -1133,6 +1141,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_logo_saves --assets $(BUILD)/title_logo_run \
 		--script $(SAMPLE_SCRIPTS)/title_logo_skip.txt --frames 100 > $(BUILD)/sample_title_logo_headless.txt || { cat $(BUILD)/sample_title_logo_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_title_logo_headless.txt
+	rm -rf $(BUILD)/sample_title_boot_saves $(BUILD)/title_boot_run
+	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/title_boot_run
+	cp $(BUILD)/title_boot_run/alt/title_boot.json $(BUILD)/title_boot_run/ui/title.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_boot_saves --assets $(BUILD)/title_boot_run \
+		--script $(SAMPLE_SCRIPTS)/title_boot.txt --frames 300 > $(BUILD)/sample_title_boot_headless.txt || { cat $(BUILD)/sample_title_boot_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_title_boot_headless.txt
 	# A vehicle's move sound (make_vehicle_sound_data.py): one per step aboard, a step's time apart, for a scripted path
 	# walk that takes seven steps in one update, a click-walk path and the real-time input (vehicle_sounds); every
 	# `move_ms` 300 of moving, 300 ms apart (vehicle_sounds_ms).

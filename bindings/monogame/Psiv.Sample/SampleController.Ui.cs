@@ -21,18 +21,27 @@ public sealed partial class SampleController
 	// The notices' boxes the code drew this frame through the screens' `toasts` slots.
 	private readonly List<Rectangle> _toastBoxes = [];
 
-	private UiRenderer Ui => _uiRenderer ??= new UiRenderer
+	// On the layout set now, so a param read before the first frame is drawn is the asset directory's.
+	private UiRenderer Ui
 	{
-		Text = T,
-		Px = Px,
-		Role = UseTextRole,
-		Log = _log,
-		ProbeSelected = (selected, top) =>
+		get
 		{
-			_probeSelected = selected;
-			_probeTop = top;
-		},
-	};
+			_uiRenderer ??= new UiRenderer
+			{
+				Text = T,
+				Px = Px,
+				Role = UseTextRole,
+				Log = _log,
+				ProbeSelected = (selected, top) =>
+				{
+					_probeSelected = selected;
+					_probeTop = top;
+				},
+			};
+			_uiRenderer.Set = Layout;
+			return _uiRenderer;
+		}
+	}
 
 	public UiLayoutSet Layout => _assets?.Layout ?? UiLayoutSet.Defaults;
 

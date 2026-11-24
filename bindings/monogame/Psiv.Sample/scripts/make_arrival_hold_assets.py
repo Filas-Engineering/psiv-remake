@@ -48,6 +48,11 @@ def main():
 	logo["intro"] = [{"name": "logo", "ms": 300}, {"name": "crawl", "ms": 600}]
 	logo["params"].update(intro_logo_step="logo", intro_skip_music="victory_bright_sail", intro_end_music="stop")
 	save(out / "alt" / "title_logo.json", logo)
+	# alt/title_boot.json: the logo step silent for its first 200 ms (`intro_music_ms`), and a quit back to the title playing
+	# the intro again (`after_quit`).
+	boot = json.loads(json.dumps(logo))
+	boot["params"].update(intro_music_ms=200, after_quit="intro")
+	save(out / "alt" / "title_boot.json", boot)
 	title["params"]["intro_end_music"] = "Victory Sail"
 	save(out / "alt" / "title_broken.json", title)
 

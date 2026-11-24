@@ -1605,6 +1605,10 @@ The inn's `flow` may have `decline` (between `result` and `farewell`): leaving w
 
 Battle param `level_page_lines` (expression, default 0: every line at once): the `level_ups` step of a `result_sequence` shows that many lines a page; Confirm turns the page, or the step's `ms` (above 0) does after that long on each page, and the last page's Confirm (or `ms`) goes on. Fields `level_page` (1-based), `level_pages` and `level_more` (bool, a page follows); `level_lines` is the page's lines. The window's size is its own `h`: a fixed number keeps one size whatever the page holds, `len(level_lines)` grows it with the page, and `min(len(level_lines), 8)` grows it to a cap; the code has no growth rule of its own.
 
+Battle param `level_lines` (`members` or `steps`, default `members`): with `steps` the level-ups list each level gained on its own, a `level_up` line (`ui.battle.result.level_step`, `{0}` the member, `{1}` the level), then a `stat` line for each stat that level raised, in the order strength, mental, agility, dexterity, max HP, max TP (`ui.battle.result.stat_up.STAT`, `{0}` the gain), then for each ability learned at it a `learned` line (`ui.battle.result.learned_technique` or `learned_skill`, `{0}` the ability) and a `learned_end` line (`ui.battle.result.learned_end`). Under `level_page_lines` a level's line is a page alone, the stats fill pages of that many lines, and each ability's two lines are a page. Each line's `kind` field says which it is. With `members` a member's level-up is one line and its abilities another, as before.
+
+Battle param `level_advance_sound` (`every` or `level`, default `every`): with `level` a press that turns a level-up page plays `result_advance_sound` only when the new page opens a level (its first line is a `level_up` line); with `every` every turn plays it, as before.
+
 ```json
 {"version": 1, "params": {"level_page_lines": 2}, "result_sequence": [{"phase": "victory", "ms": 600}, {"phase": "result"}, {"phase": "level_ups"}], "windows": [...,
 	{"name": "levels", "visible": "result_phase == 'level_ups'", "anchor": "center", "w": 960, "h": 168, "frame": "battle", "padding": [24, 24, 24, 24], "elements": [
@@ -1909,6 +1913,10 @@ Each optional as the flows above: a set without the two params plays and draws a
 `intro_skip_to` (param of `title.json`, `"start"` default or `"menu"`): where a key that skips the intro lands: the press-start state, or the menu at once.
 
 `intro_logo_step` (param of `title.json`, an intro step name): a key during that step skips only that step, and the intro goes on with the title's track (an opening logo, say); a key during any other step leaves the intro as before.
+
+`intro_music_ms` (param of `title.json`, milliseconds, default 0): the title's track starts that far into the intro, which is silent before (a logo that comes up before the music, say). A skipped step that jumps past it starts the track at once.
+
+`after_quit` (param of `title.json`, the values of `after_defeat`): where the title opens after any return that is not a defeat (the pause menu's quit, a script's `cmd title`, the end of the credits). Without it the title opens on its start state, or its menu without one, as before; `"intro"` plays the intro as at boot (a game whose only way back to the title is a console reset).
 
 ```json
 {"version": 1, "intro": [{"name": "studio", "ms": 600}], "params": {"intro_end_music": "victory_bright_sail"}, "windows": [...]}

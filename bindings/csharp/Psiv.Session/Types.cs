@@ -461,7 +461,11 @@ public sealed class PsivDataException(PsivError error, IReadOnlyList<DataProblem
 	public IReadOnlyList<DataProblem> Problems { get; } = problems;
 }
 
-public sealed record LevelUp(string Member, string Name, int Level, IReadOnlyList<string> Learned);
+// One level of a level-up: the level reached, what its level stats added over the level before, the abilities learned at it.
+public sealed record LevelStep(int Level, int MaxHp, int MaxTp, int Strength, int Mental, int Agility, int Dexterity, IReadOnlyList<string> Learned);
+
+// Steps: each level gained, in order.
+public sealed record LevelUp(string Member, string Name, int Level, IReadOnlyList<string> Learned, IReadOnlyList<LevelStep> Steps);
 
 // What an ended battle paid out; zero and empty unless the party won or reached a scripted end.
 public sealed record BattleResult(string Encounter, BattleSource Source, Outcome Outcome, bool GameOver, int Experience, int Money,

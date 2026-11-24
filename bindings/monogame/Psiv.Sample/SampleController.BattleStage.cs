@@ -974,16 +974,42 @@ public sealed partial class SampleController
 	// The level-up lines of the page showing, when the layout's `level_page_lines` pages them; all of them otherwise.
 	private List<UiContext> LevelPage(List<UiContext> lines, string screen, out int page, out int pages)
 	{
-		int per = Ui.Param(screen, "level_page_lines", UiData(), 0);
-		pages = per <= 0 ? 1 : Math.Max(1, (lines.Count + per - 1) / per);
+		List<List<UiContext>> all = LevelPagesOf(lines, screen);
+		pages = all.Count;
 		page = Math.Clamp(_battle.LevelPage, 0, pages - 1);
-		return per <= 0 ? lines : [.. lines.Skip(page * per).Take(per)];
+		return all[page];
 	}
 
 	// The result window's lines: without the level-ups when the result sequence shows them in a step of their own.
 	private List<UiContext> ShownResultLines(List<UiContext> lines) => LevelUpsApart ? [.. lines.Except(LevelLines(lines))] : lines;
 
-	private static List<UiContext> LevelLines(List<UiContext> lines) => [.. lines.Where(l => (string)l.Get("kind")! is "level_up" or "learned")];
+	private static List<UiContext> LevelLines(List<UiContext> lines) => [.. lines.Where(l => (string)l.Get("kind")! is "level_up" or "learned" or "stat" or "learned_end")];
+
+	// The battle layout's `level_lines` "steps".
+	private bool LevelSteps => Ui.ParamText(BattleScreen, "level_lines", UiData(), "members") == "steps";
+
+	// The level-up lines split into pages of `level_page_lines` (0: one page). Under `level_lines` "steps" a level's line and
+	// a learned ability's start a page, and the ability's two lines stay together.
+	private List<List<UiContext>> LevelPagesOf(List<UiContext> lines, string screen)
+	{
+		int per = Ui.Param(screen, "level_page_lines", UiData(), 0);
+		if (per <= 0)
+		{
+			return [lines];
+		}
+		bool steps = LevelSteps;
+		var pages = new List<List<UiContext>>();
+		foreach (UiContext line in lines)
+		{
+			string kind = (string)line.Get("kind")!;
+			if (pages.Count == 0 || kind != "learned_end" && (pages[^1].Count >= per || steps && (kind is "level_up" or "learned" || (string)pages[^1][0].Get("kind")! == "level_up")))
+			{
+				pages.Add([]);
+			}
+			pages[^1].Add(line);
+		}
+		return pages.Count == 0 ? [[]] : pages;
+	}
 
 	private List<UiContext> ResultLines(BattleInfo? info)
 	{
@@ -1000,6 +1026,31 @@ public sealed partial class SampleController
 			}
 			foreach (LevelUp up in result.LevelUps)
 			{
+				if (LevelSteps)
+				{
+					// `level_lines` "steps": a line for each level, the stats it raised, then each ability learned at it in two
+					// lines, its kind's line and `ui.battle.result.learned_end`.
+					IReadOnlyList<AbilityInfo> known = up.Steps.Any(st => st.Learned.Count > 0) ? _s.MemberAbilities(up.Member) : [];
+					foreach (LevelStep step in up.Steps)
+					{
+						lines.Add(Line("level_up", T("ui.battle.result.level_step", up.Name, step.Level)));
+						foreach ((string stat, int gained) in new[] { ("strength", step.Strength), ("mental", step.Mental), ("agility", step.Agility),
+							("dexterity", step.Dexterity), ("max_hp", step.MaxHp), ("max_tp", step.MaxTp) })
+						{
+							if (gained > 0)
+							{
+								lines.Add(Line("stat", T("ui.battle.result.stat_up." + stat, gained)));
+							}
+						}
+						foreach (string ability in step.Learned)
+						{
+							string kind = known.FirstOrDefault(a => a.Id == ability)?.Kind == AbilityKind.Skill ? "skill" : "technique";
+							lines.Add(Line("learned", T("ui.battle.result.learned_" + kind, _s.DisplayName(ability))));
+							lines.Add(Line("learned_end", T("ui.battle.result.learned_end")));
+						}
+					}
+					continue;
+				}
 				lines.Add(Line("level_up", T("ui.battle.result.level_up", up.Name, up.Level)));
 				if (up.Learned.Count > 0)
 				{

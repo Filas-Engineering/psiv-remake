@@ -243,7 +243,9 @@ public sealed partial class SampleController
 		{
 			b.LevelPage++;
 			b.ResultStepMs = 0;
-			if (press)
+			// `level_advance_sound` "level": only a press that turns to a page opening a level plays the advance sound.
+			if (press && (Ui.ParamText(BattleScreen, "level_advance_sound", UiData(), "every") == "every"
+				|| LevelPagesOf(LevelLines(ResultLines(_s.BattleInfo())), BattleScreen)[b.LevelPage] is [{ } first, ..] && (string)first.Get("kind")! == "level_up"))
 			{
 				PlayResultAdvance();
 			}
@@ -910,11 +912,7 @@ public sealed partial class SampleController
 	}
 
 	// The level-ups step's pages: one, or as many as the battle layout's `level_page_lines` lines a page make.
-	private int LevelPages()
-	{
-		int per = Ui.Param(BattleScreen, "level_page_lines", UiData(), 0);
-		return per <= 0 ? 1 : Math.Max(1, (LevelLines(ResultLines(_s.BattleInfo())).Count + per - 1) / per);
-	}
+	private int LevelPages() => LevelPagesOf(LevelLines(ResultLines(_s.BattleInfo())), BattleScreen).Count;
 
 	// Left and Right walk the command rows laid out as one row.
 	private void MoveAcross(ActionInput input, int count)

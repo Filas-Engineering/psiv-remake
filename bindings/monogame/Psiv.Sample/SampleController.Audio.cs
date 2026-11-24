@@ -132,6 +132,11 @@ public sealed partial class SampleController
 			{
 				return _soundTestTrack;
 			}
+			// The title's track starts `intro_music_ms` into the intro; the intro is silent before.
+			if (_introPlaying && _introMs < Ui.Param("title", "intro_music_ms", UiData(), 0))
+			{
+				return "";
+			}
 			// After the intro: the title's track goes on (`keep`), stops, or gives way to the named track.
 			// Once Start has opened the menu, `start_music` ("keep", "stop" or a track id) says what plays.
 			string menuMusic = _titleStarted ? Ui.ParamText("title", "start_music", UiData(), "keep") : "keep";

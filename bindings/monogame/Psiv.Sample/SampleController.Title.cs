@@ -21,8 +21,9 @@ public sealed partial class SampleController
 
 	private bool TitleStart => Layout.Screen("title").Start && !_titleStarted && !_introPlaying;
 
-	// The title layout's `intro` plays: on the first title since the program started, and after a defeat under
-	// `after_defeat` "intro" or "intro:STEP". `_introMs` counts from its start.
+	// The title layout's `intro` plays: on the first title since the program started, after a defeat under
+	// `after_defeat` "intro" or "intro:STEP", and after any other return under `after_quit` likewise. `_introMs` counts
+	// from its start.
 	private bool _introPlaying;
 	private int _introMs;
 	private bool _titleBooted;
@@ -34,12 +35,14 @@ public sealed partial class SampleController
 	private bool _titleEntered;
 
 	// How the title opens each time it comes up: after a defeat as the `after_defeat` param says (the menu, the start state,
-	// the intro), else the intro on boot, else the start state as before.
+	// the intro), after any other return (a quit, the credits' end) as `after_quit` says, else the intro on boot, else the
+	// start state as before.
 	private void EnterTitle()
 	{
 		_titleEntered = true;
 		UiScreenLayout layout = Layout.Screen("title");
-		string after = _s.WorldInfo().GameOver ? Ui.ParamText("title", "after_defeat", UiData(), "") : "";
+		string after = _s.WorldInfo().GameOver ? Ui.ParamText("title", "after_defeat", UiData(), "")
+			: _titleBooted ? Ui.ParamText("title", "after_quit", UiData(), "") : "";
 		_introPlaying = layout.Intro is not null && (after.StartsWith("intro", StringComparison.Ordinal) || after == "" && !_titleBooted);
 		// `intro:STEP` starts the intro at that step.
 		_introMs = after.StartsWith("intro:", StringComparison.Ordinal) && layout.Intro is { } steps

@@ -196,10 +196,20 @@ enum class BattleSource { Visible, Random, Event };
 
 const char* toString(BattleSource source);
 
+// One level of a level-up: the level reached, what its level stats added over the level before (max hit points and
+// technique points, strength, mental, agility, dexterity) and the abilities learned at it.
+struct LevelStepView {
+	int level = 0;
+	rules::Stats gained;
+	std::vector<std::string> learned;
+};
+
 struct LevelUpView {
 	std::string member;
 	int level = 0;
 	std::vector<std::string> learned;
+	// Each level gained, in order.
+	std::vector<LevelStepView> steps;
 };
 
 // A battle after it ended, as resolveRound left it. Kept until the next battle starts, dismissBattle(), a new

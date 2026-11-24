@@ -100,6 +100,11 @@ public sealed partial class SampleController
 		}
 		if (t.Escape)
 		{
+			// A failed escape's own script, else the escape's.
+			if (!t.Escaped)
+			{
+				Q("turn:escape.failed");
+			}
 			Q("turn:escape");
 			return keys;
 		}

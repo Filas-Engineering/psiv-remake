@@ -518,7 +518,7 @@ uint32_t psiv_sizeof(const char* struct_name) {
 		PSIV_SIZE(psiv_item_count), PSIV_SIZE(psiv_job), PSIV_SIZE(psiv_line), PSIV_SIZE(psiv_macro_step_result), PSIV_SIZE(psiv_marker),
 		PSIV_SIZE(psiv_member), PSIV_SIZE(psiv_notice), PSIV_SIZE(psiv_option_level), PSIV_SIZE(psiv_option_levels), PSIV_SIZE(psiv_point), PSIV_SIZE(psiv_profile), PSIV_SIZE(psiv_quest_log),
 		PSIV_SIZE(psiv_recorded_command), PSIV_SIZE(psiv_save_summary), PSIV_SIZE(psiv_session_options), PSIV_SIZE(psiv_settings),
-		PSIV_SIZE(psiv_shop_info), PSIV_SIZE(psiv_world_info), PSIV_SIZE(psiv_problem), PSIV_SIZE(psiv_level_up), PSIV_SIZE(psiv_battle_result),
+		PSIV_SIZE(psiv_shop_info), PSIV_SIZE(psiv_world_info), PSIV_SIZE(psiv_problem), PSIV_SIZE(psiv_level_step), PSIV_SIZE(psiv_level_up), PSIV_SIZE(psiv_battle_result),
 		PSIV_SIZE(psiv_auto_round), PSIV_SIZE(psiv_auto_battle), PSIV_SIZE(psiv_pacing_area), PSIV_SIZE(psiv_pacing_boss),
 		PSIV_SIZE(psiv_macro_step), PSIV_SIZE(psiv_macro), PSIV_SIZE(psiv_stat_bonus), PSIV_SIZE(psiv_affinity), PSIV_SIZE(psiv_status_resist),
 		PSIV_SIZE(psiv_member_detail), PSIV_SIZE(psiv_combo_entry), PSIV_SIZE(psiv_combat_view), PSIV_SIZE(psiv_equip_preview), PSIV_SIZE(psiv_difficulty), PSIV_SIZE(psiv_camera),
@@ -2213,6 +2213,14 @@ psiv_status psiv_battle_result_get(psiv_session* session, psiv_battle_result* ou
 			ups[i].level = up.level;
 			ups[i].learned_count = static_cast<int32_t>(up.learned.size());
 			ups[i].learned = a.strs(up.learned);
+			psiv_level_step* steps = a.array<psiv_level_step>(up.steps.size());
+			for (std::size_t j = 0; j < up.steps.size(); ++j) {
+				const game::LevelStepView& step = up.steps[j];
+				steps[j] = {step.level, step.gained.maxHp, step.gained.maxTp, step.gained.strength, step.gained.mental, step.gained.agility, step.gained.dexterity,
+					static_cast<int32_t>(step.learned.size()), a.strs(step.learned)};
+			}
+			ups[i].step_count = static_cast<int32_t>(up.steps.size());
+			ups[i].steps = steps;
 		}
 		out->level_up_count = static_cast<int32_t>(ended->levelUps.size());
 		out->level_ups = ups;

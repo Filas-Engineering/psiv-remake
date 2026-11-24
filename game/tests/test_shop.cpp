@@ -149,6 +149,20 @@ TEST(levelUpsReportLearnedAbilities) {
 	const std::vector<Output> output = s.drainOutput();
 	CHECK(test::outputHas(output, "Test Medic reached level 4."));
 	CHECK(test::outputHas(output, "Test Medic learned Renew."));
+	// The level-up's steps: one level, its stat gains from the level stats, the ability learned at it.
+	const EndedBattle* ended = s.endedBattle();
+	const rules::CharacterDef& def = *test::data().db.character("medic");
+	CHECK(ended != nullptr);
+	for (const LevelUpView& up : ended ? ended->levelUps : std::vector<LevelUpView>{}) {
+		if (up.member != "medic") {
+			continue;
+		}
+		CHECK_EQ(up.steps.size(), std::size_t(1));
+		CHECK_EQ(up.steps[0].level, 4);
+		CHECK_EQ(up.steps[0].gained.maxHp, rules::statsAtLevel(def, 4).maxHp - rules::statsAtLevel(def, 3).maxHp);
+		CHECK_EQ(up.steps[0].gained.agility, rules::statsAtLevel(def, 4).agility - rules::statsAtLevel(def, 3).agility);
+		CHECK(up.steps[0].learned == up.learned);
+	}
 	CHECK(s.world().enemies.empty());
 	CHECK_EQ(s.world().graceMs, test::data().config.graceMs);
 }

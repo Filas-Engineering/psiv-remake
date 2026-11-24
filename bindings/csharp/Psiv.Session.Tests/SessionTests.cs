@@ -213,6 +213,7 @@ public class NativeLayoutTests
 		Same<PsivShopInfo>("psiv_shop_info");
 		Same<PsivWorldInfo>("psiv_world_info");
 		Same<PsivProblem>("psiv_problem");
+		Same<PsivLevelStep>("psiv_level_step");
 		Same<PsivLevelUp>("psiv_level_up");
 		Same<PsivBattleResult>("psiv_battle_result");
 		Same<PsivAutoRound>("psiv_auto_round");

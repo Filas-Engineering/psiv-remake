@@ -450,7 +450,8 @@ public struct PsivGlossaryEntry { public IntPtr Id, Restored, Shipped; }
 public struct PsivProblem { public IntPtr File; public int Line; public IntPtr Entry, Key; public int ParamCount; public IntPtr Params, Text; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivLevelUp { public IntPtr Member, Name; public int Level, LearnedCount; public IntPtr Learned; }
+public struct PsivLevelStep { public int Level, MaxHp, MaxTp, Strength, Mental, Agility, Dexterity, LearnedCount; public IntPtr Learned; }
+public struct PsivLevelUp { public IntPtr Member, Name; public int Level, LearnedCount; public IntPtr Learned; public int StepCount; public IntPtr Steps; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivBattleResult
@@ -492,7 +493,7 @@ public struct PsivPacingBoss { public IntPtr Flag, Encounter, Area; public int A
 public static unsafe partial class Native
 {
 	public const string Library = "psiv_session";
-	public const uint AbiVersion = 26;
+	public const uint AbiVersion = 27;
 	// PSIV_SLOT_COUNT: the places a member wears equipment, which the member structs index by psiv_equip_slot.
 	public const int SlotCount = 7;
 

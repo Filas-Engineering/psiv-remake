@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 26
+#define PSIV_ABI_VERSION 27
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -1221,12 +1221,27 @@ PSIV_API psiv_status psiv_battle_info_get(psiv_session* session, psiv_battle_inf
 /* The live combatants during the battle; after it, the final combatants of the ended battle. */
 PSIV_API psiv_status psiv_battle_combatants(psiv_session* session, const psiv_combatant** out, int32_t* count);
 
+/* One level of a level-up: the level reached, what its level stats added over the level before, the abilities learned at it. */
+typedef struct psiv_level_step {
+	int32_t level;
+	int32_t max_hp;
+	int32_t max_tp;
+	int32_t strength;
+	int32_t mental;
+	int32_t agility;
+	int32_t dexterity;
+	int32_t learned_count;
+	const char* const* learned;
+} psiv_level_step;
 typedef struct psiv_level_up {
 	const char* member;
 	const char* name;
 	int32_t level;
 	int32_t learned_count;
 	const char* const* learned;
+	/* Each level gained, in order. */
+	int32_t step_count;
+	const psiv_level_step* steps;
 } psiv_level_up;
 /* What an ended battle paid out. Experience, money and drops are 0 and empty unless the party won or
  * reached a scripted end. */
