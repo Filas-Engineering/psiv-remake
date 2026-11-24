@@ -18,13 +18,31 @@ public sealed partial class SampleController
 		})];
 	}
 
+	// The session's own refusals for a member who cannot use field techniques or skills (fallen, or held by a cannot_act
+	// status), told when the member is picked rather than after the target.
+	private string? FieldAbilityRefusal(Member m) =>
+		m.Hp <= 0 ? T("field.user_down", m.Name)
+		: m.Statuses.FirstOrDefault(st => _data.HoldingStatuses.Contains(st.Id)) is { } held ? T("field.user_paralyzed", m.Name, held.Name)
+		: null;
+
+	// TP or uses short for the technique or skill, told when it is picked rather than after the target.
+	private string? CostRefusal(Member m, AbilityInfo a) =>
+		a.Kind == AbilityKind.Technique && m.Tp < a.Cost ? T("field.not_enough_tp", m.Name, a.Name)
+		: a.Kind == AbilityKind.Skill && a.Uses == 0 ? T("field.no_uses_left", m.Name, a.Name)
+		: null;
+
 	private void UpdateAbilitiesPage(ActionInput input)
 	{
 		List<Member> lineup = LineupMembers();
 		if (_pickMember is null)
 		{
 			_list.Move(input, lineup.Count);
-			if (input.Confirm && lineup.Count > 0)
+			if (input.Confirm && lineup.Count > 0 && FieldAbilityRefusal(lineup[_list.Cursor]) is { } refusal)
+			{
+				Say(refusal);
+				_refused = true;
+			}
+			else if (input.Confirm && lineup.Count > 0)
 			{
 				_pickMember = lineup[_list.Cursor].Id;
 				_sub.Reset();
@@ -60,7 +78,13 @@ public sealed partial class SampleController
 		{
 			_abilityResult = "";
 			AbilityInfo ability = abilities[_sub.Cursor];
-			if (ability.Travel is { } kind)
+			Member? user = lineup.FirstOrDefault(m => m.Id == _pickMember);
+			if (ability.Field && user is not null && CostRefusal(user, ability) is { } refusal)
+			{
+				Say(refusal);
+				_refused = true;
+			}
+			else if (ability.Travel is { } kind)
 			{
 				PickTravel(kind, _pickMember, ability.Id);
 			}

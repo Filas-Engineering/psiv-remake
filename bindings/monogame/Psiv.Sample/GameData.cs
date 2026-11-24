@@ -56,6 +56,8 @@ public sealed partial class GameData
 	public HashSet<string> Enemies { get; } = [];
 	public HashSet<string> Encounters { get; } = [];
 	public HashSet<string> Statuses { get; } = [];
+	// Statuses whose `action` is `cannot_act`: a holder uses no field technique or skill.
+	public HashSet<string> HoldingStatuses { get; } = [];
 	// The notice keys battles can show with this data (GameSession.BattleKeys), for the animation set's `step:notice.KEY`.
 	public HashSet<string> BattleNotices { get; } = [];
 	public HashSet<string> Cameras { get; } = [];
@@ -236,6 +238,9 @@ public sealed partial class GameData
 		{
 			using JsonDocument statuses = JsonDocument.Parse(File.ReadAllText(Path.Combine(core, "statuses.json")));
 			d.Statuses.UnionWith(Array(statuses.RootElement, "statuses").Select(IdOf).OfType<string>());
+			d.HoldingStatuses.UnionWith(Array(statuses.RootElement, "statuses")
+				.Where(st => st.TryGetProperty("action", out JsonElement action) && action.ValueKind == JsonValueKind.String && action.GetString() == "cannot_act")
+				.Select(IdOf).OfType<string>());
 		});
 		d.Guard("abilities.json", () =>
 		{
