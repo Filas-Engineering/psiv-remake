@@ -97,7 +97,7 @@ public static class UiFields
 	public static readonly string[] ShopFlowSteps = ["welcome", "mode", "list", "quantity", "question", "confirm", "result", "farewell"];
 	public static readonly string[] InnFlowSteps = ["welcome", "price", "choice", "result", "decline", "farewell"];
 	// The steps the save_slots layout's `flow` takes on the field menu's Save page and the system page.
-	public static readonly string[] SaveFlowSteps = ["slots", "confirm", "saved"];
+	public static readonly string[] SaveFlowSteps = ["slots", "confirm", "saved", "close"];
 
 	// What a string an image element's `image` gives may name: a still picture of the manifest's `pictures`, the title art's
 	// background, logo or layer N (from 0, its frame now), a UI skin picture, or a PNG path in the asset directory.
