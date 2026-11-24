@@ -189,11 +189,15 @@ public sealed partial class SampleController
 		return _mapHoldMs > MapFadeInMs && area != _audio.Music ? "" : area;
 	}
 
+	// The menu layout's `screen_cues` "press": a screen change plays the cue of the press that made it (see UpdateAudio);
+	// "screens" (the default) plays `menu_open` and `menu_close` whenever a menu screen opens or closes.
+	private bool PressCues => Ui.ParamText("menu", "screen_cues", UiData(), "screens") == "press";
+
 	private static string AreaTrack(FieldInfo? f) => f is null ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
 
 	// After each update: the music and ambient loop for where play stands, the profile's volumes, the cues for what
 	// the input did on the screen it reached, and footsteps.
-	private void UpdateAudio(int dtMs, Screen before, Screen after, ActionInput input)
+	private void UpdateAudio(int dtMs, Screen before, Screen after, BattlePhase phaseBefore, ActionInput input)
 	{
 		Profile p = _s.Profile();
 		_audio.SetVolumes(p.MusicVolume, p.AmbientVolume, p.EffectsVolume);
@@ -216,13 +220,40 @@ public sealed partial class SampleController
 		}
 
 		bool menuBefore = Array.IndexOf(MenuScreens, before) >= 0, menuAfter = Array.IndexOf(MenuScreens, after) >= 0;
-		if (menuBefore != menuAfter)
+		if (menuBefore != menuAfter && PressCues)
+		{
+			// The press decides: a confirm that leaves the menu, the pause page, the load list, the title or a travel list
+			// plays `confirm` (a shop's or an inn's last press turns the keeper's farewell, which plays nothing), Back out
+			// of a menu `menu_close`, and only the field's own menus open with `menu_open`.
+			string? cue = (before is Screen.Menu or Screen.Pause or Screen.LoadGame or Screen.Title or Screen.Travel) && input.Confirm ? "confirm"
+				: menuBefore && input.Back ? "menu_close"
+				: before == Screen.Field && after is Screen.Menu or Screen.Pause ? "menu_open" : null;
+			if (cue is not null)
+			{
+				_audio.PlayCue(cue);
+			}
+			if (_refused)
+			{
+				_audio.PlayCue("refuse");
+			}
+		}
+		else if (menuBefore != menuAfter)
 		{
 			_audio.PlayCue(menuAfter ? "menu_open" : "menu_close");
 		}
-		// The dialogue plays its own cues as it takes each press (UpdateDialogue).
-		else if (menuBefore || before == Screen.Title || (before == Screen.Battle && Choosing(_battle.Phase)))
+		else if (PressCues && before == Screen.Travel && after != Screen.Travel && input.Confirm)
 		{
+			_audio.PlayCue("confirm");
+		}
+		// The dialogue plays its own cues as it takes each press (UpdateDialogue). The battle's choosing is as it stood
+		// before the update, so the press that ends it plays its cue too.
+		else if (menuBefore || before == Screen.Title || (before == Screen.Battle && Choosing(phaseBefore)))
+		{
+			// Under `screen_cues` press a refused confirm plays `confirm` before `refuse`.
+			if (_refused && PressCues && input.Confirm)
+			{
+				_audio.PlayCue("confirm");
+			}
 			if (_refused)
 			{
 				_audio.PlayCue("refuse");

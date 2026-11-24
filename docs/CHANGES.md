@@ -2,6 +2,8 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* menu layout param `screen_cues` (`screens`, `press`; sample): with `press` a screen change plays the cue of the press that made it (`confirm` leaving the menu, the pause page, the load list, the title or a travel list, `confirm` then `refuse` for a refused Confirm, `menu_close` on Back, `menu_open` only for the field's menu and pause page); default unchanged. `scripts/menu_press_cues.txt`.
+* sample battle cues (fix): the Confirm that ends the command choosing (the last member's command, a top-level Run) plays `confirm` as the earlier ones do.
 * game.json `restart_on_load` (data key, `GameConfig::restartOnLoad`): true now also empties the followers' trail, so after a load they stand on the leader as after `restart_after_battle`; default unchanged.
 * field layout param `quiet_notices` (sample): notice keys, split by spaces, that the sample logs and never shows, its own `ui.field.no_way` included; default empty.
 * game.json `actors_move_in_view` (data key, `GameConfig::actorsMoveInView`), `Session::setView`, C `psiv_field_set_view`, C# `GameSession.SetFieldView` (session, C API, C#, sample; library 0.27.0, ABI 26 unchanged): wanderers and patrols can move only while inside the view the host reports, widened by a margin in pixels, and stand still, pause included, outside it; the sample reports its camera every frame it draws the field; defaults unchanged.

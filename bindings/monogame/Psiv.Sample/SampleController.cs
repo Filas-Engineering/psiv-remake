@@ -412,6 +412,7 @@ public sealed partial class SampleController
 			_lastScreen = screen;
 		}
 		ShowTravelRefusal();
+		BattlePhase phaseBefore = _battle.Phase;
 		if (Capturing is { } capturing)
 		{
 			Capture(capturing, raw);
@@ -431,7 +432,7 @@ public sealed partial class SampleController
 		TakeNotices();
 		UpdateMapHold(dtMs);
 		UpdateFx();
-		UpdateAudio(dtMs, screen, Screen, input);
+		UpdateAudio(dtMs, screen, Screen, phaseBefore, input);
 	}
 
 	private void UpdateScreen(Screen screen, int dtMs, ActionInput input)

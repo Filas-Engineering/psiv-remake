@@ -303,7 +303,7 @@ public static class UiFields
 			["tabs", "tab", "money", "hint", "money_value", "party", "page_ids", "item_count", "macro_count", "navigation", "list_cursor", "page_open", "entry_label", "entry_page"],
 			itemFields: ["name", "level", "hp", "max_hp", "tp", "max_tp", "portrait", "alive", "status"],
 			slots: ["backdrop", "page", "toasts"],
-			parameters: [BackdropDim, "alone", "navigation", .. TabParams]),
+			parameters: [BackdropDim, "alone", "navigation", "screen_cues", .. TabParams]),
 		["menu_children"] = new("menu_children",
 			[.. Area, "label", "children", "child_rows", "list", "tab_x", "tab_w", "list_w", "row_h", "rows_max", "list_pad", "text_size"],
 			itemFields: ["enabled"],

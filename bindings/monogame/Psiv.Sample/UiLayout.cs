@@ -722,6 +722,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["result_back"] = ("end", "page", "whether Back on a battle's result screen ends it or turns its pages and steps as Confirm does"),
 		["reveal_confirm"] = ("complete", "hold", "whether a press shows the whole page or holding Confirm only speeds the reveal"),
 		["row_value"] = ("show", "hide", "whether a settings row shows its value beside its label"),
+		["screen_cues"] = ("screens", "press", "whether a menu screen opening or closing plays menu_open or menu_close, or the cue of the press that changed the screen"),
 		["settings"] = ("step", "picker", "whether Confirm on a settings row steps its value or opens a list of its levels"),
 		["stack_rows"] = ("stacked", "single", "whether the Items page and the find's bag list one row per item with its count or one row per copy"),
 		["unusable"] = ("dim", "hide", "whether abilities not usable in the field show dimmed or not at all"),

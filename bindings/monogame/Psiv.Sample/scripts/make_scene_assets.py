@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the two asset directories the scene presentation runs play, from the sample's built-in layouts in UI. SCENE
 (scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt,
-dump_covered.txt and map_fade_out.txt):
+dump_covered.txt, map_fade_out.txt and menu_press_cues.txt):
 
 * pictures/: the four story pictures the scene data's scripts show (harbor_dawn, storm, beacon, farewell) and one only
   the dialogue's `picture` tag shows (tag_card), each a plain generated pattern.
@@ -19,6 +19,7 @@ dump_covered.txt and map_fade_out.txt):
   window and the enemies' labels.
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
 * alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm).
+* alt/menu_press_cues.json (menu_press_cues.txt): the built-in menu layout with `screen_cues` "press".
 
 ABOVE (scripts/above_cover.txt, on the background data copy):
 
@@ -109,6 +110,9 @@ def main():
 	shop = json.loads((ui / "shop.json").read_text())
 	shop["params"] = dict(shop.get("params", {}), steps=1)
 	save(out / "alt" / "shop_steps.json", shop)
+	menu = json.loads((ui / "menu.json").read_text())
+	menu["params"] = dict(menu.get("params", {}), screen_cues="press")
+	save(out / "alt" / "menu_press_cues.json", menu)
 
 
 if __name__ == "__main__":
