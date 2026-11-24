@@ -952,7 +952,8 @@ class Translator:
 		return None
 
 	def subject(self, st):
-		"""The actor a4 names: a character of a lineup the event knows, or a map object that is an actor."""
+		"""The actor a4 names: a character of a lineup the event knows, the game's `party.<n>` for Character_n of a lineup
+		known only at run time, or a map object that is an actor."""
 		slot = st["a4"]
 		if not slot:
 			return None
@@ -960,7 +961,9 @@ class Translator:
 			return slot[1]
 		if slot[0] == "char":
 			lineup = st["lineup"]
-			return lineup[slot[1] - 1] if lineup and slot[1] <= len(lineup) else None
+			if lineup is None:
+				return f"party.{slot[1]}"
+			return lineup[slot[1] - 1] if slot[1] <= len(lineup) else None
 		if st["area"] and (st["area"], slot[1]) in self.object_actors:
 			return f"obj.{st['area']}.{slot[1]}"
 		return None
@@ -1842,10 +1845,12 @@ class Translator:
 				st["cc"], st["cc_text"] = (("member", char) if char else None), f"FindCharacterSlot {d0}"
 				done = True
 			elif ref == "Event_GetCharacter":
-				# a4 = the party slot of character d0 (FindCharacterSlot); a character not in the party leaves a4 as it was.
+				# a4 = the party slot of character d0 (FindCharacterSlot); a character not in the party leaves a4 as it was,
+				# and its N flag set for a `bmi` (the slot's `lsl.w #6, d1` clears it for a member).
 				char = self.names.character(d0) if d0 is not None else None
 				if char and (st["lineup"] is None or char in st["lineup"]):
 					st["a4"] = ("member", char)
+				st["cc"], st["cc_text"] = (("member", char) if char else None), f"Event_GetCharacter {d0}"
 				done = True
 			elif ref in ENGINE or ref.startswith(("FieldObj_", "Field_")):
 				self.stats["engine calls dropped"] += 1
