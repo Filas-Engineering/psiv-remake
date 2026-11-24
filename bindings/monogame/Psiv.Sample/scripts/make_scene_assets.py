@@ -20,8 +20,8 @@ dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt a
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
 * alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm).
 * alt/menu_press_cues.json (menu_press_cues.txt): the built-in menu layout with `screen_cues` "press".
-* alt/battle_front_all_items.json (battle_any_item.txt): the built-in front layout with `item_list` "all" and
-  `item_order` "equipment_then_items".
+* alt/battle_front_all_items.json (battle_any_item.txt): the built-in front layout with `item_list` "all",
+  `item_order` "equipment_then_items" and `worn_order` "body head weapon".
 * alt/battle_front_steps.json (battle_grow_steps.txt): the built-in front layout whose command window grows sideways by
   80 pixels every 16 ms from its first frame and shrinks the same way.
 
@@ -115,7 +115,7 @@ def main():
 	shop["params"] = dict(shop.get("params", {}), steps=1)
 	save(out / "alt" / "shop_steps.json", shop)
 	layout = json.loads((ui / "battle_front.json").read_text())
-	layout["params"] = dict(layout.get("params", {}), item_list="all", item_order="equipment_then_items")
+	layout["params"] = dict(layout.get("params", {}), item_list="all", item_order="equipment_then_items", worn_order="body head weapon")
 	save(out / "alt" / "battle_front_all_items.json", layout)
 	layout = json.loads((ui / "battle_front.json").read_text())
 	command = next(w for w in layout["windows"] if w["name"] == "command")

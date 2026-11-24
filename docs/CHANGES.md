@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* battle layout param `worn_order` (sample): equipment slot names that order the worn pieces in the Item list; default the slot order, unchanged.
 * battle layout param `item_list` (`usable`, `all`; sample): with `all` the Item list shows every worn piece and the bag's unworn pieces, for `rules.json` `battle_any_item`; default unchanged. `scripts/battle_any_item.txt` over `make_any_item_data.py`.
 * rules.json `battle_any_item` (data key, `BattleRules::battleAnyItem`; core): the battle's Item command takes any worn or bag piece without a use and any item whose effects do nothing in battle, used to no effect (`ActionStarted`, `ItemHadNoEffect`), a consumable item used up; default unchanged.
 * script `party add <member> [silent] macro` (script syntax, `Host::add_macro_steps`, `RecordingHost` trace `macro steps <member>`; game) and game.json `leave_macro_steps` (data key, `GameConfig::leaveMacroSteps`): a join the script marks gives the member an attack step at the end of every macro with steps and none of its own whatever `join_macro_steps` says, and `leave_macro_steps` takes a leaving member's steps out without adding any on other joins; scripts without it keep their fingerprint; defaults unchanged.

@@ -314,7 +314,13 @@ public sealed partial class SampleController
 	{
 		string member = actor < StageCombatants().Count ? StageCombatants()[actor].Id : "";
 		Member? m = _s.Party().FirstOrDefault(x => x.Id == member);
-		foreach (string piece in m?.Equipment.Where(e => e.Length > 0) ?? [])
+		// The battle layout's `worn_order` (slot names split by spaces, those it leaves out after them in slot order) orders
+		// the worn pieces; default the slot order.
+		string[] slots = ["weapon", "head", "body", "arms", "accessory", "shield", "left_hand"];
+		List<string> order = [.. Ui.ParamText(BattleScreen, "worn_order", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+		IEnumerable<int> places = Enumerable.Range(0, m?.Equipment.Count ?? 0)
+			.OrderBy(i => i < slots.Length && order.Contains(slots[i]) ? order.IndexOf(slots[i]) : order.Count + i);
+		foreach (string piece in places.Select(i => m!.Equipment[i]).Where(e => e.Length > 0))
 		{
 			if (_data.PieceUses.TryGetValue(piece, out string? use))
 			{

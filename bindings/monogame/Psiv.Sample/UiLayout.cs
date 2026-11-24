@@ -882,6 +882,19 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{cues}'", out _)!;
 					}
 				}
+				else if (p.Name == "worn_order")
+				{
+					string[] slots = ["weapon", "head", "body", "arms", "accessory", "shield", "left_hand"];
+					string? names = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (names is null || names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(n => !slots.Contains(n)))
+					{
+						Problem($"params.{p.Name}", "must be equipment slot names split by spaces (weapon left_hand head body), or \"\" for the slot order");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
+					}
+				}
 				else if (p.Name == "notice_cues")
 				{
 					string? pairs = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
