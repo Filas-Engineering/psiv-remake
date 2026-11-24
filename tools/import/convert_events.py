@@ -204,6 +204,11 @@ def number(text):
 	return int(text)
 
 
+def signed32(value):
+	value &= 0xFFFFFFFF
+	return value - 0x100000000 if value & 0x80000000 else value
+
+
 def norm(name):
 	return re.sub(r"[^a-z0-9]", "", name.lower())
 
@@ -810,7 +815,7 @@ class Translator:
 			if ln.label and ln.label[0] not in "+-/":
 				local[ln.label] = i
 		st = {"regs": {}, "cc": None, "cc_text": "", "tree": tree, "cursor": None, "battle": None, "a0": None,
-			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {},
+			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {}, "facing_regs": {},
 			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
 			"area": self.start_areas.get(name)}
 		if label == "Event_GameStart":
@@ -1017,6 +1022,51 @@ class Translator:
 				return
 			self.note(sc, kind, f"{ref}: {actor} turns {direction}; nothing to face that way (needs a face by direction)")
 			return
+		if ref == "Event_UpdateObjFacing" and actor and st["facing_regs"].get("d0") == (("char", 1), True):
+			# d0 is the leader's facing turned around (`move.w facing_dir(Character_1), d0` / `bchg #2, d0`): the object
+			# turns to face the leader who talks to it.
+			leader = self.slot_name(st, 1)
+			if leader and leader != actor:
+				sc.add("cmd", f"face {actor} {leader}")
+				self.stats["turns toward the leader"] += 1
+				return
+		if ref == "loc_5A97C" and d0 is not None and ENGINE_NEXT["face_direction"]:
+			# Every character slot turns the same way (the slots left empty skip it).
+			for n in range(1, len(st["lineup"]) + 1 if st["lineup"] is not None else 6):
+				sc.add("cmd", ENGINE_NEXT["face_direction"].format(actor=self.slot_name(st, n), direction=FACINGS[d0 & 0xC]))
+			self.stats["party turns"] += 1
+			return
+		if ref == "Event_OverlapCharacters":
+			# Every member behind the leader walks onto the leader's cell, all at once.
+			leader = self.slot_name(st, 1)
+			members = [self.slot_name(st, n) for n in range(2, len(st["lineup"]) + 1 if st["lineup"] is not None else 6)]
+			if members:
+				sc.add("block", ["together"] + [f"\tmove {m} to {leader}" for m in members] + ["end"])
+			here = st["pos"].get(leader)
+			for m in members:
+				if here:
+					st["pos"][m] = here
+				else:
+					st["pos"].pop(m, None)
+			st["trail"] = []
+			self.stats["members gathered on the leader"] += 1
+			return
+		if ref == "loc_5A99E" and actor and all(regs.get(r) is not None for r in ("d0", "d1", "d2")):
+			# x_step_constant and y_step_constant (16.16 pixels a frame) for d2 + 1 frames: a walk by a distance.
+			frames = num(regs["d2"]) + 1
+			dx, dy = (signed32(num(regs[r])) * frames / 0x10000 for r in ("d0", "d1"))
+			here = self.position(st, actor)
+			if dx % 16 or dy % 16:
+				self.note(sc, kind, f"{ref}: {actor} shifts {dx:g} {dy:g} pixels, not a whole number of cells")
+				return
+			if not here:
+				self.note(sc, kind, f"{ref}: {actor} walks {int(dx // 16)} {int(dy // 16)} cells from a cell known only at run time")
+				return
+			to = (here[0] + int(dx // 16), here[1] + int(dy // 16))
+			sc.add("cmd", f"move {actor} to {to[0]} 0 {to[1]}")
+			st["pos"][actor] = to
+			self.stats["moves"] += 1
+			return
 		if ref == "loc_5B0C0" and actor:
 			# The object's slot is cleared: a map object is gone until the map loads again, a character is hidden.
 			sc.add("cmd", f"remove {actor} until reload" if actor.startswith("obj.") else f"hide {actor}")
@@ -1045,10 +1095,27 @@ class Translator:
 		why = ""
 		if what and not actor:
 			why = ": " + ("no object in a4" if not st["a4"] else "a character of a lineup known only at run time" if st["a4"][0] == "char"
-				else "an object of an area known only at run time" if not st["area"] else f"object {st['a4'][1]} of {st['area']}, which is no actor")
+				else "an object of an area known only at run time" if not st["area"]
+				else f"object {st['a4'][1]} of {st['area']}, which the event creates (the map has no object there)"
+				if st["a4"][1] >= len(self.names.areas.extras.get(st["area"], {}).get("npcs", [])) else f"object {st['a4'][1]} of {st['area']}, which is no actor"
+				+ self.why_no_actor(st["area"], st["a4"][1]))
 		elif what:
 			why = ": a target computed at run time"
 		self.note(sc, kind, f"{ref}{why}")
+
+	def why_no_actor(self, area, n):
+		npc = self.names.areas.extras[area]["npcs"][n]
+		if npc["object"] in INVISIBLE_OBJECTS:
+			return " (an invisible block)"
+		if not any(h["id"] == f"npc_{n}" for h in self.names.areas.meta_hooks.get(area, [])):
+			return " (no talk point)"
+		return " (its talk point stands beside it)"
+
+	def slot_name(self, st, n):
+		"""Character_n's actor: the member in that place of a lineup the event knows, else the game's `party.<n>`."""
+		if st["lineup"] is None:
+			return f"party.{n}"
+		return st["lineup"][n - 1] if n <= len(st["lineup"]) else None
 
 	def follow_leader(self, sc, st, actor, here, to):
 		"""A walk of the party's leader with the members behind it: the original's followers trail the leader's path a
@@ -1114,6 +1181,21 @@ class Translator:
 		dest = args[-1] if args else ""
 		self.stats["instructions"] += 1
 
+		if re.fullmatch(r"d[0-7]", dest):
+			facing = re.fullmatch(r"(?:\$6|facing_dir)\((a[34])\)", args[0]) if op == "move" and len(args) == 2 else None
+			if facing and st.get(facing.group(1)):
+				# An object's facing read into a register (Event_TallasMom's leader's, for Event_UpdateObjFacing).
+				regs.pop(dest, None)
+				st["facing_regs"][dest] = (st.get(facing.group(1)), False)
+				st["cc"] = None
+				return
+			if op == "bchg" and args[0] == "#2" and dest in st["facing_regs"]:
+				# Bit 2 of a facing turns it around.
+				slot, turned = st["facing_regs"][dest]
+				st["facing_regs"][dest] = (slot, not turned)
+				st["cc"] = None
+				return
+			st["facing_regs"].pop(dest, None)
 		if op in ("moveq", "move", "movea") and args and args[0].startswith("#") and re.fullmatch(r"d[0-7]", dest):
 			regs[dest] = self.names.const.resolve(args[0])
 			st["cc"] = None
@@ -1880,6 +1962,7 @@ class Translator:
 			st["cc_text"] = f"the result of the indirect call {arg}"
 		for r in ("d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"):
 			regs.pop(r, None)
+		st["facing_regs"] = {}
 		if tail:
 			if st.get("blank_dark"):
 				sc.add("cmd", f"fade in {FADE_SECONDS}")
