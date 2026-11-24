@@ -285,9 +285,17 @@ def finish(full, events_out):
 		added += len(extra)
 		dump(path, data)
 	sounds = load(events_out / "hooks.json").get("exit_sounds", {}) if NEXT_PUSH else {}
+	# The map's MusicID as one track id per song: GameMode_LoadFieldMap and MapTrans_StopMusic leave the music alone when
+	# the next map's song is the one playing, so the same id keeps it going across areas.
+	extras = load(OUT / "areas" / "meta" / "extras.json")
+	area_tracks = set()
 	for path in (full / "areas").glob("*.json"):
 		data = load(path)
 		data["step_ms"] = STEP_MS
+		song = extras.get(path.stem, {}).get("music", "")
+		if re.fullmatch(r"[A-Za-z0-9]+", song):
+			data["music"] = "music." + re.sub(r"[^a-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", song).lower()).strip("_")
+			area_tracks.add(data["music"])
 		for found in sounds.get(path.stem, []):
 			for e in data.get("exits", []):
 				if e["at"] == found["at"] and e["to"] == found["to"]:
@@ -317,7 +325,7 @@ def finish(full, events_out):
 	if CHEST_OPENED_NOTICE and not config["presentation"]["chest_opened_notice"]:
 		print(f"chest opened notice off until the text table has {', '.join(k for k in opened if k not in texts)}")
 	played = {FIELD_SOUNDS["chest"], *FIELD_SOUNDS["travel"].values(), *FIELD_SOUNDS["travel_things"].values()} | {
-		v["move"] for v in FIELD_SOUNDS["vehicles"].values()}
+		v["move"] for v in FIELD_SOUNDS["vehicles"].values()} | area_tracks
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | played)
 	if NEXT_PUSH:
 		config["presentation"].setdefault("music", {})[MUSIC_FADE_MS[0]] = MUSIC_FADE_MS[1]
