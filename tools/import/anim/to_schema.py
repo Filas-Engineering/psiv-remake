@@ -47,6 +47,8 @@ DAMP = 0.25             # the reduced flash damping the built-in policy gives fi
 # script that plays the file of another event cue itself (`critical` is the slasher's whoosh, `hit` the sword's) turns
 # that cue off.
 EVENT_SOUNDS = {"sfx_attack_miss", "sfx_enemy_killed"}
+# Sound_Index values $FB to $FE are the driver's stop commands (music, sound effects, all), not sounds to play.
+DRIVER_COMMANDS = range(0xFB, 0xFF)
 SCRIPT_EVENT_CUES = {"sfx_slasher": "critical", "sfx_sword": "hit", "sfx_recovery": "heal", "sfx_buff_cast": "status"}
 NUMBER_KINDS = ["damage", "critical", "weak", "resisted", "immune", "heal", "tp", "revive", "felled"]
 
@@ -290,8 +292,8 @@ class Converter:
 		tracks += self.figure_tracks(sid, a, start, end, at, user, vehicle)
 		tracks += self.sprite_tracks(sid, a, start, end, at, figs, user)
 		seen = set()
-		for t, _, name in a["sounds"]:
-			if snake(name) in EVENT_SOUNDS:
+		for t, value, name in a["sounds"]:
+			if snake(name) in EVENT_SOUNDS or value in DRIVER_COMMANDS:
 				continue
 			if start <= t < end and not name.startswith("music_") and (t, name) not in seen:
 				seen.add((t, name))
@@ -906,8 +908,8 @@ class Converter:
 				name = self.member_pose("psiv.escape", f"slot{f['fighter']}", f, chosen, gone)
 				if name:
 					tracks.append({"type": "pose", "on": f"slot:{f['fighter']}", "at": 0, "length": gone - chosen, "pose": name})
-		for t, _, n in a["sounds"]:
-			if chosen <= t < gone and not n.startswith("music_"):
+		for t, value, n in a["sounds"]:
+			if chosen <= t < gone and not n.startswith("music_") and value not in DRIVER_COMMANDS:
 				tracks.append({"type": "sound", "at": "banner+" + str(t - chosen) if t > chosen else "banner", "cue": snake(n)})
 		self.scripts["psiv.escape"] = {"phases": {"forward": 0, "banner": gone - chosen, "animate": 0, "effect": 0, "result": max(0, end - gone), "back": 0},
 			"tracks": tracks}

@@ -47,7 +47,7 @@ SAMPLE_CUES = {
 	"confirm": "SFXID_Selection",
 	"back": None,
 	"refuse": None,
-	"menu_open": None,
+	"menu_open": "SFXID_Selection",              # FieldControls_GetInput: the menu and the system menu
 	"menu_close": None,
 	"text": None,
 	"line": None,

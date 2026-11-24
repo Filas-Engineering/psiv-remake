@@ -632,8 +632,10 @@ class Builder:
 		tabs["template"].insert(2, self.red(0, 0, cursor="red_still", visible="i == tab && page_open"))
 		# With one member (the academy's start) STATUS, TECH and SKILL go straight to that member and a single-ally use
 		# needs no TO? (Win_StatusCharList, MenuOptions_Tech/Skill, Win_ItemActionSingleTarget); ORDER and MACRO refuse
-		# (Win_OrderAloneMsg, Win_MacroAloneMsg).
-		return {"version": 1, "params": {"navigation": "list", "alone": 1}, "entries": entries, "windows": [
+		# (Win_OrderAloneMsg, Win_MacroAloneMsg). The field plays SFXID_Selection as A/C open the menu or Start the system
+		# menu (FieldControls_GetInput), and the windows play it on each confirm, the one that closes them included, and
+		# nothing on cancel (`screen_cues` press, menu_open as SFXID_Selection in convert_audio.py).
+		return {"version": 1, "params": {"navigation": "list", "alone": 1, "screen_cues": "press"}, "entries": entries, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("box", x, y, w, 16 * len(entries) + 8, visible=whole, elements=[tabs]),
 			self.window("money", mx, my, mw, mh, visible=whole, elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
@@ -1475,7 +1477,10 @@ class Builder:
 			# Battle_Char_Comd_Index (a word per member), which only the battle's load clears ($FFFF4000-$47FF): each
 			# round's COMD / MACR / RUN and each member's icons open where they were, and Back from a list
 			# (Battle_BackFromTechs and the like) leaves the icon on it.
-			"command_cursor": "kept"})
+			"command_cursor": "kept",
+			# Every press that turns the victory message, a level-up or its stats plays SFXID_Selection
+			# (Battle_VictoryMessage, BattleResults_LevelUp, BattleResults_LevelUpStats).
+			"result_advance_sound": "confirm"})
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
