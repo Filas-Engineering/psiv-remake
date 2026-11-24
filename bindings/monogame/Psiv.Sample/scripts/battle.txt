@@ -152,6 +152,7 @@ cmd walk 5 4
 pressuntil F Battle 900
 waitstate 120 battlephase Command
 present mark
+animlog mark
 press Down 5
 press Enter
 press Down 4
@@ -159,6 +160,7 @@ press Enter
 press Down 4
 press Enter
 waitstatehas 900 step banner Escape
+expect animloghas start turn.escape (turn:escape.failed) @0
 shot build/shots/battle_escape.png
 waitstate 900 battlephase Command
 expect presenthas forward Test Fighter | banner Escape | result no escape | back Test Fighter
