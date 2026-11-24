@@ -1473,6 +1473,8 @@ class Builder:
 			# The number windows show the damage computed, not what the target had left (loc_29B4 prints the damage
 			# list); the Item list puts the four worn pieces first (loc_204E).
 			"damage_numbers": "rolled", "item_order": "equipment_then_items",
+			# Every worn piece, then the bag's things, unworn pieces included (Battle_FillItemList), each pickable.
+			"item_list": "all",
 			# The main options start opening 12 frames after the enemy groups' names (the captures).
 			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2,
 			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results

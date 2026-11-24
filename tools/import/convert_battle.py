@@ -683,7 +683,11 @@ FIELD_STEPS = {"field_poison_every": 4, "field_paralysis": {"from": 6, "chance":
 ITEM_USE = {"consume_when_no_effect": True, "item_no_reach": "consume",
 	# Win_TechTargetChar calls SubtractTP before loc_60B32 works out the result, with no reach test (skills: loc_620D2):
 	# a field technique or skill on a member it cannot affect is spent with "But there is no effect."
-	"field_ability_no_reach": "spend"}
+	"field_ability_no_reach": "spend",
+	# Battle_FillItemList lists the member's four worn pieces, then the 40 inventory slots, and Battle_ItemWindow takes any
+	# row; Character_DoItem clears a disposable item's slot whatever it does, and one without a battle effect ($24 of the
+	# fighter 0) only waits 60 frames (loc_A7F4).
+	"battle_any_item": True}
 # A macro round only reorders the turns to the macro's sequence and skips a member who cannot act: it never stops on a
 # step in trouble, so the auto macro goes on.
 MACRO_TROUBLE = {"auto_macro_on_trouble": "continue"}
