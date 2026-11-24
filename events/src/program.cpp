@@ -103,6 +103,8 @@ const char* op_name(Op op) {
 		return "money";
 	case Op::equip:
 		return "equip";
+	case Op::heal:
+		return "heal";
 	case Op::unequip:
 		return "unequip";
 	case Op::area_music:

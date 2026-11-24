@@ -1237,10 +1237,18 @@ private:
 			} else if (take) {
 				s.ins.number = -s.ins.number;
 			}
+			s.ins.silent = a.keyword("silent");
 		} else if (cmd == "equip" || cmd == "unequip") {
 			s = simple(cmd == "equip" ? Op::equip : Op::unequip);
 			a.name(s.ins.name, "a party member name");
 			a.name(s.ins.action.subject, "an equipment name");
+			if (s.ins.op == Op::equip) {
+				s.ins.number = a.keyword("replace") ? 1 : 0;
+				s.ins.silent = a.keyword("silent");
+			}
+		} else if (cmd == "heal") {
+			s = simple(Op::heal);
+			a.name(s.ins.name, "a party member name");
 		} else if (cmd == "follower") {
 			s = simple(Op::follower);
 			if (!a.keyword("none")) {

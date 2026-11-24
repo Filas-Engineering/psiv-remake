@@ -226,6 +226,23 @@ void RecordingHost::equip_piece(const std::string& member, const std::string& pi
 	trace.push_back("equip " + member + " " + piece);
 }
 
+void RecordingHost::change_money_silently(std::int64_t delta) {
+	trace.push_back("money " + std::to_string(delta) + " silent");
+	purse += delta;
+}
+
+void RecordingHost::equip_piece_silently(const std::string& member, const std::string& piece) {
+	trace.push_back("equip " + member + " " + piece + " silent");
+}
+
+void RecordingHost::replace_piece(const std::string& member, const std::string& piece, bool silent) {
+	trace.push_back("equip " + member + " " + piece + " replace" + (silent ? " silent" : ""));
+}
+
+void RecordingHost::heal_member(const std::string& member) {
+	trace.push_back("heal " + member);
+}
+
 void RecordingHost::unequip_piece(const std::string& member, const std::string& piece) {
 	trace.push_back("unequip " + member + " " + piece);
 }

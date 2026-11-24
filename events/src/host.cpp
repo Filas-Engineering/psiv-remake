@@ -387,6 +387,24 @@ void Host::change_money(std::int64_t) {}
 
 void Host::equip_piece(const std::string&, const std::string&) {}
 
+void Host::change_money_silently(std::int64_t delta) {
+	change_money(delta);
+}
+
+void Host::equip_piece_silently(const std::string& member, const std::string& piece) {
+	equip_piece(member, piece);
+}
+
+void Host::replace_piece(const std::string& member, const std::string& piece, bool silent) {
+	if (silent) {
+		equip_piece_silently(member, piece);
+	} else {
+		equip_piece(member, piece);
+	}
+}
+
+void Host::heal_member(const std::string&) {}
+
 void Host::unequip_piece(const std::string&, const std::string&) {}
 
 void Host::set_area_music(const std::string&) {}

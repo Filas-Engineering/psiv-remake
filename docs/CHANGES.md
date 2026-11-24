@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* script `money give|take <n> silent`, `equip <member> <piece> [replace] [silent]` and `heal <member>` (script syntax, `Instruction::silent`, `Op::heal`, `Host::change_money_silently`, `equip_piece_silently`, `replace_piece`, `heal_member`): money and equipment changes without the game's notice; a piece put on from nowhere whose displaced piece is dropped rather than bagged; one member's hit points and technique points refilled with statuses and skill uses untouched; scripts without them keep their fingerprint.
 * script `fade out|in [seconds] white` (script syntax, `Action::subject` `white` on `fade_in`/`fade_out`, `PresentationState::fade_white`): a fade to or from white; a state saved while one stands is `events-save 7` (3 to 6 load; capabilities `events_save` 7); the sample paints it white (probe `darkness` `... white under ...`); scripts without it keep their fingerprint.
 * styles timings `music_stop_ms`, `map_fade_out_ms`, `victory_field_music_ms` and `escape_field_music_ms` (sample): the music's stop fade (150 ms default); the area left dimmed to black before a map load hold (probe `mapfadeout`); the area's track back that long into a won or fled battle's result screen; defaults unchanged.
 * battle layout params `result_back` (`end`, `page`) and `result_advance_sound` (sample): Back can turn the result screen's pages and steps as Confirm does, and a press that turns one can play cues; defaults unchanged.

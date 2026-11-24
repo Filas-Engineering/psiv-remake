@@ -2,6 +2,8 @@
 
 #include "game/save.h"
 
+#include "rules/progression.h"
+
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -131,4 +133,51 @@ end
 		CHECK(!w.member("scout")->equipment.empty());
 		CHECK(w.member("fighter")->equipment.empty());
 	}
+}
+
+// `money ... silent` and `equip ... silent` change the same state without a notice; `equip ... replace` puts a piece on
+// that the bag never held and drops what was worn there instead of bagging it; `heal` refills hit points and technique
+// points only.
+TEST(silentMoneyAndEquipmentReplaceAndHealChangeStateWithoutNotices) {
+	const GameData data = test::withScript("events/bell_cove.ev", R"(event cove_bell unskippable
+	money give 30 silent
+	money take 5 silent
+	give gill_knife
+	equip fighter gill_knife silent
+	equip fighter kelp_cleaver replace silent
+	heal fighter
+end
+
+event cove_quiet unskippable
+	money give 1
+	give rivet_plate
+	equip fighter rivet_plate
+end
+)");
+	Session s(data, SessionOptions());
+	toField(s);
+	World& w = s.world();
+	const int money = w.money;
+	rules::PartyMember& fighter = *w.member("fighter");
+	fighter.hp = 1;
+	fighter.tp = 0;
+	fighter.statuses.push_back({"poison", 0});
+	s.drainOutput();
+	CHECK(s.devRunEvent("cove_bell").empty());
+	test::confirmLines(s);
+	const std::vector<Output> out = s.drainOutput();
+	CHECK(!test::outputHas(out, "coins") && !test::outputHas(out, "equips"));
+	CHECK_EQ(w.money, money + 25);
+	CHECK_EQ(fighter.equipment.at(rules::EquipSlot::Weapon), std::string("kelp_cleaver"));
+	CHECK(!w.equipmentBag.count("gill_knife") && !w.equipmentBag.count("kelp_cleaver"));
+	CHECK_EQ(w.equipmentBag.count("copper_blade"), static_cast<std::size_t>(1));
+	const rules::Stats stats = rules::memberStats(data.db, fighter);
+	CHECK_EQ(fighter.hp, stats.maxHp);
+	CHECK_EQ(fighter.tp, stats.maxTp);
+	CHECK_EQ(fighter.statuses.size(), static_cast<std::size_t>(1));
+	CHECK(s.devRunEvent("cove_quiet").empty());
+	test::confirmLines(s);
+	const std::vector<Output> loud = s.drainOutput();
+	CHECK(test::outputHas(loud, "coins") || std::any_of(loud.begin(), loud.end(), [](const Output& o) { return o.message.key == "game.money_given"; }));
+	CHECK(std::any_of(loud.begin(), loud.end(), [](const Output& o) { return o.message.key == "game.equipped"; }));
 }

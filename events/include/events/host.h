@@ -240,6 +240,15 @@ public:
 	virtual void change_money(std::int64_t delta);
 	// The member puts the piece on from the bag, or takes it off, by the game's equipment rules.
 	virtual void equip_piece(const std::string& member, const std::string& piece);
+	// `money ... silent` and `equip ... silent`: as change_money and equip_piece, without the game's notice. The defaults
+	// call those.
+	virtual void change_money_silently(std::int64_t delta);
+	virtual void equip_piece_silently(const std::string& member, const std::string& piece);
+	// `equip <member> <piece> replace [silent]`: the piece is put on from nowhere (not taken from the bag), and what the
+	// member wore where it goes is gone, not put in the bag. The default calls equip_piece or equip_piece_silently.
+	virtual void replace_piece(const std::string& member, const std::string& piece, bool silent);
+	// `heal <member>`: the member's hit points and technique points refilled; nothing else changes. Does nothing by default.
+	virtual void heal_member(const std::string& member);
 	virtual void unequip_piece(const std::string& member, const std::string& piece);
 	// The track the area the party is in plays from now on, saved with the game; empty goes back to the area's own.
 	virtual void set_area_music(const std::string& track);

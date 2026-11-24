@@ -562,6 +562,35 @@ end
 )").empty());
 }
 
+// `money ... silent`, `equip ... [replace] [silent]` and `heal` reach their own host calls; old forms are unchanged.
+TEST(silent_money_and_equipment_and_heal_reach_the_host) {
+	Program p = test::compile_ok(R"(event a skippable
+	money give 10
+	money take 4 silent
+	equip guide staff
+	equip guide staff silent
+	equip guide cane replace
+	equip guide robe replace silent
+	heal guide
+end
+)");
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	std::vector<std::string> calls;
+	for (const std::string& line : host.trace) {
+		if (line.rfind("money ", 0) == 0 || line.rfind("equip ", 0) == 0 || line.rfind("heal ", 0) == 0) {
+			calls.push_back(line);
+		}
+	}
+	CHECK(calls == (std::vector<std::string>{"money 10", "money -4 silent", "equip guide staff", "equip guide staff silent", "equip guide cane replace",
+						 "equip guide robe replace silent", "heal guide"}));
+	CHECK(!test::compile_errors("event a skippable\n\theal\nend\n").empty());
+	CHECK(!test::compile_errors("event a skippable\n\tunequip guide staff silent\nend\n").empty());
+}
+
 TEST(vehicle_commands_reach_the_host_and_vehicle_tests_read_it) {
 	Program p = test::compile_ok(R"(event a skippable
 	if not vehicle skiff

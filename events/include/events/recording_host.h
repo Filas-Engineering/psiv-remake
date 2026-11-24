@@ -93,6 +93,10 @@ public:
 	std::int64_t money() override;
 	void change_money(std::int64_t delta) override;
 	void equip_piece(const std::string& member, const std::string& piece) override;
+	void change_money_silently(std::int64_t delta) override;
+	void equip_piece_silently(const std::string& member, const std::string& piece) override;
+	void replace_piece(const std::string& member, const std::string& piece, bool silent) override;
+	void heal_member(const std::string& member) override;
 	void unequip_piece(const std::string& member, const std::string& piece) override;
 	void set_area_music(const std::string& track) override;
 	void remove_actor(const std::string& actor, bool until_reload) override;

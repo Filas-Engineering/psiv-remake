@@ -1121,25 +1121,49 @@ public:
 
 	std::int64_t money() override { return s_.world_.money; }
 
-	void change_money(std::int64_t delta) override {
+	void change_money(std::int64_t delta) override { changeMoney(delta, true); }
+	void change_money_silently(std::int64_t delta) override { changeMoney(delta, false); }
+
+	void changeMoney(std::int64_t delta, bool notice) {
 		const int before = s_.world_.money;
 		s_.world_.money = static_cast<int>(std::clamp<std::int64_t>(before + delta, 0, s_.data_.config.moneyCap));
 		const int moved = std::abs(s_.world_.money - before);
-		s_.emit(OutputKind::Notice, s_.world_.money >= before ? "game.money_given" : "game.money_taken", {std::to_string(moved)});
+		if (notice) {
+			s_.emit(OutputKind::Notice, s_.world_.money >= before ? "game.money_given" : "game.money_taken", {std::to_string(moved)});
+		}
 	}
 
-	void equip_piece(const std::string& member, const std::string& piece) override {
+	void equip_piece(const std::string& member, const std::string& piece) override { equipPiece(member, piece, false, true); }
+	void equip_piece_silently(const std::string& member, const std::string& piece) override { equipPiece(member, piece, false, false); }
+	void replace_piece(const std::string& member, const std::string& piece, bool silent) override { equipPiece(member, piece, true, !silent); }
+
+	// `replace`: the piece comes from a bag of its own, so the shared bag neither gives it nor takes what it frees.
+	void equipPiece(const std::string& member, const std::string& piece, bool replace, bool notice) {
 		rules::PartyMember* m = s_.world_.member(member);
 		if (!m) {
 			s_.warn("cannot equip " + piece + " on " + member + ": not in the roster");
 			return;
 		}
-		const rules::Message refused = rules::equip(*m, s_.data_.db, s_.world_.equipmentBag, piece);
+		rules::EquipmentBag scratch = {{piece, 1}};
+		const rules::Message refused = rules::equip(*m, s_.data_.db, replace ? scratch : s_.world_.equipmentBag, piece);
 		if (!refused.empty()) {
 			s_.warn("cannot equip " + piece + " on " + member + ": " + s_.render(refused));
 			return;
 		}
-		s_.emit(OutputKind::Notice, "game.equipped", {member, piece});
+		if (notice) {
+			s_.emit(OutputKind::Notice, "game.equipped", {member, piece});
+		}
+	}
+
+	void heal_member(const std::string& member) override {
+		rules::PartyMember* m = s_.world_.member(member);
+		if (!m) {
+			s_.warn("cannot heal " + member + ": not in the roster");
+			return;
+		}
+		const rules::Stats stats = rules::memberStats(s_.data_.db, *m);
+		m->hp = stats.maxHp;
+		m->tp = stats.maxTp;
 	}
 
 	void unequip_piece(const std::string& member, const std::string& piece) override {

@@ -351,9 +351,10 @@ end
 | `vehicle off` | `vehicle off` (the party gets off the vehicle it rides, which stays where it stands; on foot, nothing happens) |
 | `learn <member> <ability>` | `learn guide ward_song` (the member learns a technique or skill for good) |
 | `follower <actor>` | `follower peddler` (walks with the party without joining it); `follower none` ends it |
-| `money give <amount>` | `money give 30` (at least 1) |
-| `money take <amount>` | `money take 20` (the game keeps money at 0 or more) |
-| `equip <member> <piece>` | `equip guide brass_dagger` (puts the piece on from the bag, by the game's equipment rules) |
+| `money give <amount> [silent]` | `money give 30` (at least 1; `silent`: no notice) |
+| `money take <amount> [silent]` | `money take 20` (the game keeps money at 0 or more) |
+| `equip <member> <piece> [replace] [silent]` | `equip guide brass_dagger` (puts the piece on from the bag, by the game's equipment rules); `equip guide oak_staff replace` (puts the piece on from nowhere, and what was worn where it goes is gone, not bagged); `silent`: no notice |
+| `heal <member>` | `heal guide` (the member's hit points and technique points refilled, nothing else) |
 | `unequip <member> <piece>` | `unequip guide brass_dagger` (takes the worn piece off, back to the bag) |
 | `register town <map>` | `register town saltgrass` (the town joins the places the party may return to, as if visited) |
 | `unregister town <map>` | `unregister town saltgrass` (the town leaves that list until the party enters it again) |

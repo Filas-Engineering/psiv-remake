@@ -86,6 +86,7 @@ enum class Op {
 	register_town,
 	choice_clear,
 	vehicle_off,
+	heal,
 };
 
 const char* op_name(Op op);
@@ -107,7 +108,7 @@ struct Instruction {
 	// action.subject and the marker in action.target. learn: the member, with
 	// the ability in action.subject. follower: the actor, empty for none.
 	// money: the change in `number`. equip, unequip: the member, with the
-	// piece in action.subject. area_music: the track, empty for the area's own.
+	// piece in action.subject; equip has `number` 1 for `replace`. heal: the member. area_music: the track, empty for the area's own.
 	// remove_actor: the actor, with `number` 1 for `until reload`. party_save, party_restore: the snapshot
 	// (`default` when the script names none). party_swap uses `swap` alone. spawn: the background event. actor_look: the
 	// actor, with action.subject `enemy` and action.target the enemy, action.target alone the look, or both empty for the
@@ -127,6 +128,8 @@ struct Instruction {
 	// party_order: the lineup members in their new order.
 	std::vector<std::string> names;
 	bool wait = true;
+	// money, equip: `silent`, no notice of the change.
+	bool silent = false;
 	// jump/jump_unless: destination pc. fork: join pc. call: callee event index.
 	int target = -1;
 	// choice: one pc per option. battle: win, lose, flee. fork: one pc per branch.

@@ -399,10 +399,23 @@ void Interpreter::execute(Thread& thread) {
 		host_.set_follower(ins.name);
 		break;
 	case Op::money:
-		host_.change_money(ins.number);
+		if (ins.silent) {
+			host_.change_money_silently(ins.number);
+		} else {
+			host_.change_money(ins.number);
+		}
 		break;
 	case Op::equip:
-		host_.equip_piece(ins.name, ins.action.subject);
+		if (ins.number == 1) {
+			host_.replace_piece(ins.name, ins.action.subject, ins.silent);
+		} else if (ins.silent) {
+			host_.equip_piece_silently(ins.name, ins.action.subject);
+		} else {
+			host_.equip_piece(ins.name, ins.action.subject);
+		}
+		break;
+	case Op::heal:
+		host_.heal_member(ins.name);
 		break;
 	case Op::unequip:
 		host_.unequip_piece(ins.name, ins.action.subject);

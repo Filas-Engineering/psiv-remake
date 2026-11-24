@@ -297,6 +297,9 @@ private:
 		case Op::vehicle_remove:
 			name(NameKind::vehicle, ins.name, s.line);
 			break;
+		case Op::heal:
+			name(NameKind::member, ins.name, s.line);
+			break;
 		case Op::learn:
 			name(NameKind::member, ins.name, s.line);
 			name(NameKind::ability, ins.action.subject, s.line);
