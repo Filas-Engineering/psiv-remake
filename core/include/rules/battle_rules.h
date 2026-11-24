@@ -34,6 +34,9 @@ struct BattleRules {
 	// `item_no_reach: consume`: an item used up when it changes nothing is also used up, with its no-effect event, on a
 	// single ally its effects cannot reach, which `refuse` (the default) refuses with nothing spent.
 	bool itemNoReachConsumes = false;
+	// `field_ability_no_reach: spend`: a technique or skill used in the field on a single ally its effects cannot reach
+	// is paid for and changes nothing (a `field.no_effect` Message event), which `refuse` (the default) refuses with nothing spent.
+	bool fieldAbilityNoReachSpends = false;
 	// What an affinity is divided by when it scales damage: 100 makes affinities percents.
 	int affinityDivisor = 100;
 	// The affinity a hit without an element takes, and a defending target's for it; unset, the divisor and

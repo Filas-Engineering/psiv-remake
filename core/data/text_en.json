@@ -42,6 +42,8 @@
 		"field.unknown_item": "There is no such item as {0}.",
 		"field.unknown_member": "{0} is not a party member.",
 		"field.user_down": "{0} is down.",
+		"field.user_paralyzed": "{0} cannot act.",
+		"field.no_effect": "{0} has no effect on {1}.",
 
 		"status.aegis.applied": "{0} is wrapped in an aegis!",
 		"status.aegis.immune": "{0} cannot be shielded.",

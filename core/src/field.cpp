@@ -178,7 +178,8 @@ std::vector<int> fieldTargetsOutOfReach(const Database& db, const std::vector<Pa
 	const ItemDef* itemDef = item ? db.item(id) : nullptr;
 	const AbilityDef* ability = item ? nullptr : db.ability(id);
 	std::vector<int> out;
-	if ((!itemDef && !ability) || party.empty() || !checkParty(db, party).empty() || (itemDef && db.spentOnNoReach(*itemDef))) {
+	if ((!itemDef && !ability) || party.empty() || !checkParty(db, party).empty() || (itemDef && db.spentOnNoReach(*itemDef)) ||
+		(ability && db.battleRules.fieldAbilityNoReachSpends)) {
 		return out;
 	}
 	const Targeting targeting = itemDef ? itemDef->targeting : ability->targeting;
@@ -224,6 +225,9 @@ FieldUse useAbilityOutsideBattle(const Database& db, std::vector<PartyMember>& p
 	if (!self.alive()) {
 		return refuse("field.user_down", {self.defId});
 	}
+	if (const StatusDef* held = battle.statusWith(user, StatusAction::CannotAct)) {
+		return refuse("field.user_paralyzed", {self.defId, held->id});
+	}
 	if (!self.knows(abilityId)) {
 		return refuse("field.not_known", {self.defId, abilityId});
 	}
@@ -243,10 +247,21 @@ FieldUse useAbilityOutsideBattle(const Database& db, std::vector<PartyMember>& p
 	}
 	const std::vector<Effect> effects = fieldEffects(ability->effects);
 	const std::vector<int> targets = battle.resolveTargets(user, ability->targeting, target, effectsRevive(effects), effectsTakeLiving(effects), &effects);
-	if (targets.empty() || (chosen && needsTarget(ability->targeting) && !battle.canAffect(target, effects))) {
-		return refuse("field.no_target", {abilityId});
-	}
 	FieldUse use;
+	if (targets.empty() || (chosen && needsTarget(ability->targeting) && !battle.canAffect(target, effects))) {
+		if (!chosen || !needsTarget(ability->targeting) || !db.battleRules.fieldAbilityNoReachSpends) {
+			return refuse("field.no_target", {abilityId});
+		}
+		battle.payCost(user, *ability, use.events);
+		Event& kept = battle.emit(use.events, EventType::Message);
+		kept.actor = user;
+		kept.target = target;
+		kept.ability = ability->id;
+		kept.message = "field.no_effect";
+		kept.params = {ability->id, battle.combatant(target).defId};
+		writeBack(battle, party);
+		return use;
+	}
 	battle.payCost(user, *ability, use.events);
 	battle.applyEffects(user, battle.abilityAttacker(user, *ability, CommandKind::Ability), ability->id, effects, targets, false, use.events);
 	writeBack(battle, party);

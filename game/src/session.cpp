@@ -6108,6 +6108,11 @@ rules::Message Session::useAbility(const std::string& user, const std::string& a
 		*world_.member(world_.lineup[i]) = party[i];
 	}
 	emit(OutputKind::Notice, "game.used_ability", {user, ability});
+	for (const rules::Event& e : use.events) {
+		if (e.type == rules::EventType::Message && e.message == "field.no_effect") {
+			emit(OutputKind::Notice, e.message, e.params);
+		}
+	}
 	reportFieldUse(use.events, party);
 	settleMachineBank();
 	return {};

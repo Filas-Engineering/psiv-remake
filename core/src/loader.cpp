@@ -547,6 +547,12 @@ void parseRules(Reader& reader, const JsonValue& root, Database& db) {
 			reader.fail(*root.find("item_no_reach"), "load.unknown_choice", {"item_no_reach", choice, "refuse, consume"});
 		}
 	}
+	if (reader.string(root, "field_ability_no_reach", choice, false)) {
+		rules.fieldAbilityNoReachSpends = choice == "spend";
+		if (choice != "spend" && choice != "refuse") {
+			reader.fail(*root.find("field_ability_no_reach"), "load.unknown_choice", {"field_ability_no_reach", choice, "refuse, spend"});
+		}
+	}
 	if (reader.string(root, "auto_policy", choice, false)) {
 		rules.autoExpected = choice == "expected";
 		if (choice != "expected" && choice != "power") {

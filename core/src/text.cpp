@@ -42,6 +42,7 @@ const char* const kFixedKeys[] = {
 	"equip.unknown_equipment",
 	"equip.wrong_category",
 	"equip.wrong_position",
+	"field.no_effect",
 	"field.no_stock",
 	"field.no_target",
 	"field.no_uses_left",
@@ -54,6 +55,7 @@ const char* const kFixedKeys[] = {
 	"field.learned",
 	"field.unknown_member",
 	"field.user_down",
+	"field.user_paralyzed",
 };
 
 }
