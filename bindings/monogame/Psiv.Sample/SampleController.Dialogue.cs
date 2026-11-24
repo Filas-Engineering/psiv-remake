@@ -278,12 +278,15 @@ public sealed partial class SampleController
 		return box with { End = end, Next = next };
 	}
 
-	private void StartLine(Line line)
+	private void StartLine(Line line, bool logged = true)
 	{
 		_lastLine = line.Display;
 		_lineMs = 0;
 		_shownMs = 0;
-		_log("line: " + line.Display);
+		if (logged)
+		{
+			_log("line: " + line.Display);
+		}
 		_pages = Parse(line.Text, problem => _log("tag problem: " + problem));
 		_pagesOf = line.Display;
 		_page = 0;
@@ -506,27 +509,14 @@ public sealed partial class SampleController
 			}
 			_dialogueBoxMs = _clockMs;
 			DialogueBox box = FitBox(line);
-			if (!fresh && !Revealed(box).Done)
-			{
-				_lineMs += dtMs + HeldRevealMs(dtMs, input, ProfileCps());
-				if (_clockMs - _lastTextTickMs >= Timing("text_tick_ms"))
-				{
-					_audio.PlayCue("text");
-					_lastTextTickMs = _clockMs;
-				}
-			}
-			else if (!fresh)
-			{
-				_shownMs += dtMs;
-			}
-			(int count, bool done) = Revealed(box);
-			ActOnTags(box.Page, box.Start, count);
-			if (input.Confirm && !done && !RevealHolds)
+			bool press = RevealBox(box, fresh, dtMs, input);
+			bool done = Revealed(box).Done;
+			if (press && !done && !RevealHolds)
 			{
 				_lineMs = int.MaxValue / 2;
 				ActOnTags(box.Page, box.Start, box.End);
 			}
-			else if (input.Confirm && (done || !RevealHolds) || (done && _s.Profile().AutoAdvance && _shownMs >= Math.Max(Timing("auto_advance_min_ms"), box.End * Timing("auto_advance_ms_per_char"))))
+			else if (press && (done || !RevealHolds) || (done && _s.Profile().AutoAdvance && _shownMs >= Math.Max(Timing("auto_advance_min_ms"), box.End * Timing("auto_advance_ms_per_char"))))
 			{
 				NextBox(box);
 			}
@@ -543,7 +533,38 @@ public sealed partial class SampleController
 				_promptKey = key;
 				_promptPage = 0;
 			}
-			if (_promptPage < PromptPages(choice).Count - 1)
+			if (PromptLine(choice) is { } asked)
+			{
+				// Under `prompt_reveal` the prompt runs as a line: its boxes type out and act on their tags, and the options
+				// come once its last box is all shown.
+				bool fresh = asked.Display != _lastLine;
+				if (fresh)
+				{
+					StartLine(asked, logged: false);
+				}
+				DialogueBox box = FitBox(asked);
+				bool press = RevealBox(box, fresh, dtMs, input);
+				bool shown = Revealed(box).Done;
+				if (press && !shown && !RevealHolds)
+				{
+					_lineMs = int.MaxValue / 2;
+					ActOnTags(box.Page, box.Start, box.End);
+					return;
+				}
+				if (MoreText(box))
+				{
+					if (press && shown)
+					{
+						NextBox(box);
+					}
+					return;
+				}
+				if (fresh || !shown)
+				{
+					return;
+				}
+			}
+			else if (_promptPage < PromptPages(choice).Count - 1)
 			{
 				if (input.Confirm)
 				{
@@ -562,6 +583,12 @@ public sealed partial class SampleController
 				_log("choose: back");
 				Answered(_s.ChooseBack(), "back_sound");
 			}
+			else if (input.Back && choice.YesNo && DialogueParam("yes_no_back", 0) != 0)
+			{
+				// `yes_no_back`: Back answers a yes/no question's last option, with no cue.
+				_log($"choose: {choice.Options.Count - 1} {choice.Options[^1]}");
+				Answered(_s.Choose(choice.Options.Count - 1), "");
+			}
 			else if (input.Confirm)
 			{
 				_log($"choose: {_cursor} {choice.Options[_cursor]}");
@@ -576,6 +603,44 @@ public sealed partial class SampleController
 	// The choice whose prompt pages are being shown and the page up (PromptPages).
 	private string _promptKey = "";
 	private int _promptPage;
+
+	// The dialogue layout's `prompt_reveal`: a choice's prompt shows as a line of the box, typed out at the line's pace with
+	// its tags acted on (portraits, sounds, pictures), page by page, and the options come with its last box all shown.
+	private Line? PromptLine(Choice choice) => choice.Prompt.Length > 0 && DialogueParam("prompt_reveal", 0) != 0
+		? new Line("", "", "", choice.Prompt, "", "\u0001" + choice.Prompt + "\n" + string.Join("\n", choice.Options))
+		: null;
+
+	// More of the line follows this box: another box of the page or another page.
+	private bool MoreText(DialogueBox box) => box.Next >= 0 || _page < _pages.Count - 1;
+
+	// The dialogue layout's `back_advances`: Back goes on and speeds up a line as Confirm does, and Menu too while more of
+	// the line follows.
+	private bool BackAdvances => DialogueParam("back_advances", 0) != 0;
+
+	private bool AdvancePressed(ActionInput input, bool more) => input.Confirm || BackAdvances && (input.Back || more && input.Pressed(GameAction.Menu));
+
+	private bool AdvanceHeld(ActionInput input) => input.Down(GameAction.Confirm) || BackAdvances && (input.Down(GameAction.Back) || input.Down(GameAction.Menu));
+
+	// A frame of a box on screen: the reveal runs (faster while held), the text cue ticks, the tags reached act. Returns
+	// whether a press this frame goes on.
+	private bool RevealBox(DialogueBox box, bool fresh, int dtMs, ActionInput input)
+	{
+		if (!fresh && !Revealed(box).Done)
+		{
+			_lineMs += dtMs + HeldRevealMs(dtMs, input, ProfileCps());
+			if (_clockMs - _lastTextTickMs >= Timing("text_tick_ms"))
+			{
+				_audio.PlayCue("text");
+				_lastTextTickMs = _clockMs;
+			}
+		}
+		else if (!fresh)
+		{
+			_shownMs += dtMs;
+		}
+		ActOnTags(box.Page, box.Start, Revealed(box).Count);
+		return AdvancePressed(input, MoreText(box));
+	}
 
 	// A choice's prompt by its `{page}` breaks, shown text each; one page under the dialogue layout's `prompt_pages`
 	// "together" (the whole prompt with the options, as before) or for a prompt without breaks.
@@ -614,7 +679,7 @@ public sealed partial class SampleController
 	private int HeldRevealMs(int dtMs, ActionInput input, int cps)
 	{
 		int hold = DialogueParam("reveal_hold_cps", 120);
-		return RevealHolds && input.Down(GameAction.Confirm) && cps is > 0 and < int.MaxValue && hold > cps ? (int)((long)dtMs * (hold - cps) / cps) : 0;
+		return RevealHolds && AdvanceHeld(input) && cps is > 0 and < int.MaxValue && hold > cps ? (int)((long)dtMs * (hold - cps) / cps) : 0;
 	}
 
 	// The time of the last frame that showed the box with a line or a choice: a line or choice coming up after a frame
@@ -644,8 +709,12 @@ public sealed partial class SampleController
 	{
 		if (result.Error is null)
 		{
-			PlayDialogueCues(param);
+			if (param.Length > 0)
+			{
+				PlayDialogueCues(param);
+			}
 			_promptKey = "";
+			_lastLine = "";
 		}
 		Report(result);
 		_cursor = 0;
@@ -705,23 +774,32 @@ public sealed partial class SampleController
 		// An earlier page of a choice's prompt shows as a whole line with no speaker, the options waiting for its last page.
 		List<string> promptPages = choice is null ? [] : PromptPages(choice);
 		int promptPage = choice is not null && _promptKey == choice.Prompt + "\n" + string.Join("\n", choice.Options) ? Math.Min(_promptPage, promptPages.Count - 1) : 0;
-		bool promptPaging = choice is not null && promptPage < promptPages.Count - 1;
-		DialogueBox? shown = line is null ? null : BoxOf(line);
+		// A prompt under `prompt_reveal` is drawn as a line until its last box is all shown, then as the prompt with the
+		// options, its portrait staying.
+		Line? asked = choice is null ? null : PromptLine(choice);
+		bool promptPaging = choice is not null && asked is null && promptPage < promptPages.Count - 1;
+		Line? typed = line ?? asked;
+		bool started = typed is not null && typed.Display == _lastLine;
+		DialogueBox? shown = typed is null ? null : BoxOf(typed);
 		(int revealed, bool done) = shown is { } b ? Revealed(b) : (0, false);
-		string portrait = line is null ? "" : line.Display == _lastLine ? _portraitId : line.Portrait;
+		bool more = shown is { } m && started && MoreText(m) || promptPaging;
+		bool asking = asked is not null && started && done && !more;
+		line ??= asked is not null && !asking ? asked : null;
+		string portrait = typed is null ? "" : started ? _portraitId : typed.Portrait;
 		string pageText = promptPaging ? promptPages[promptPage] : "";
-		LineFields(ctx, line ?? new Line("", "", "", pageText, "", pageText), shown?.Text ?? pageText)
+		LineFields(ctx, line ?? new Line("", "", "", pageText, "", pageText), shown is { } t2 && line is not null ? t2.Text : pageText)
 			.Set("has_line", line is not null || promptPaging)
-			.Set("portrait", line is { SpeakerName.Length: > 0 } && !(_portraitOff && line.Display == _lastLine)
-				? art.Portrait(portrait, line.SpeakerId.Length > 0 ? line.SpeakerId : line.SpeakerName) : -1)
+			.Set("portrait", typed is not null && !(_portraitOff && started) && (typed.SpeakerName.Length > 0 || asked is not null && portrait.Length > 0)
+				? art.Portrait(portrait, typed.SpeakerId.Length > 0 ? typed.SpeakerId : typed.SpeakerName.Length > 0 ? typed.SpeakerName : portrait) : -1)
 			.Set("revealed", promptPaging ? pageText.Length : revealed)
 			.Set("all_shown", line is not null && done || promptPaging)
+			.Set("more", more)
 			.Set("shown_ms", line is not null && done ? _shownMs : 0)
 			.Set("hint", line is null && !promptPaging ? "" : T("ui.dialogue.next", Hint(GameAction.Confirm)) + (_s.CanSkip ? "   " + T("ui.dialogue.skip", Hint(GameAction.Skip)) : ""))
 			.Set("arrow", art.Pointer)
 			.Set("page_arrow", PageArrow)
-			.Set("has_choice", choice is not null && !promptPaging)
-			.Set("prompt", choice is null ? "" : promptPages[^1])
+			.Set("has_choice", choice is not null && !promptPaging && (asked is null || asking))
+			.Set("prompt", choice is null ? "" : asking && shown is { } last ? last.Text[..last.End] : promptPages[^1])
 			.Set("prompt_page", choice is null ? 0 : promptPage + 1)
 			.Set("prompt_pages", choice is null ? 0 : promptPages.Count)
 			.Set("choice_back", choice?.Back ?? false)

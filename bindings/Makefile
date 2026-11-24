@@ -596,6 +596,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/hall_data/game/data --check-assets --assets $(BUILD)/scene_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --check-assets --assets $(BUILD)/above_assets
 	@for run in scene:$(BUILD)/hall_data/game/data:2400 shop_voice:$(BUILD)/hall_data/game/data:1200 vehicle_commands:$(GAME)/data:5000 game_over:$(GAME)/data:3000 arrive_behind:$(GAME)/data:1400 \
+		battle_results:$(GAME)/data:1600 map_fade_out:$(BUILD)/arrival_data/game/data:1100 \
 		scene_overlay:$(BUILD)/hall_data/game/data:600; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run_assets; \
@@ -1079,6 +1080,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_data/game/data --dev --saves $(BUILD)/sample_arrival_followers_saves \
 		--script $(SAMPLE_SCRIPTS)/arrival_followers.txt --frames 1200 > $(BUILD)/sample_arrival_followers_headless.txt || { cat $(BUILD)/sample_arrival_followers_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_arrival_followers_headless.txt
+	# The map hold's fade-out and the music's stop fade on the arrival copy with the scene assets' alt/styles_present.json.
+	rm -rf $(BUILD)/sample_map_fade_out_saves $(BUILD)/map_fade_out_run
+	cp -R $(BUILD)/scene_assets $(BUILD)/map_fade_out_run
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_data/game/data --dev --saves $(BUILD)/sample_map_fade_out_saves --assets $(BUILD)/map_fade_out_run \
+		--script $(SAMPLE_SCRIPTS)/map_fade_out.txt --frames 1100 > $(BUILD)/sample_map_fade_out_headless.txt || { cat $(BUILD)/sample_map_fade_out_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_map_fade_out_headless.txt
 	# A place right after a warp in one event step (make_warp_place_data.py over the arrival copy): the leader drawn on the
 	# placed cell from that frame, its walk from there ending on the frame the line shows.
 	python3 -I $(SAMPLE_SCRIPTS)/make_warp_place_data.py $(BUILD)/arrival_data $(BUILD)/warp_place_data
@@ -1216,6 +1223,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	cp $(BUILD)/choice_cues_broken/alt/dialogue_cues_broken.json $(BUILD)/choice_cues_broken/ui/dialogue.json
 	! $(SAMPLE_RUN) --check-assets --assets $(BUILD)/choice_cues_broken > $(BUILD)/check_assets_choice_cues.txt
 	grep -qF "params.prompt_advance_sound: must be a cue id" $(BUILD)/check_assets_choice_cues.txt
+	# A choice's prompt typed out as a line, page by page (keep_cues on the keep copy, `prompt_reveal`), Back going on and
+	# answering a yes/no's No (`back_advances`, `yes_no_back`).
+	rm -rf $(BUILD)/sample_prompt_reveal_saves $(BUILD)/prompt_reveal_run
+	cp -R $(BUILD)/keep_assets $(BUILD)/prompt_reveal_run
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_prompt_reveal_saves --assets $(BUILD)/prompt_reveal_run \
+		--script $(SAMPLE_SCRIPTS)/prompt_reveal.txt --frames 1200 > $(BUILD)/sample_prompt_reveal_headless.txt || { cat $(BUILD)/sample_prompt_reveal_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_prompt_reveal_headless.txt
 	# Flashes by their effect (make_flash_assets.py): a stepped stage strobe past the limit is dropped, a two-step whiteout
 	# is held to a fifth under reduced flash, a slow tint is untouched.
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_assets.py $(BUILD)/export $(BUILD)/flash_assets

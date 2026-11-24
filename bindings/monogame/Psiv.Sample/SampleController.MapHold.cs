@@ -6,7 +6,8 @@ namespace Psiv.Sample;
 
 // game.json's `presentation.map_load_hold_ms` (GameInfo.MapLoadHoldMs): after an area change by an exit, a warp or travel
 // the screen stays black that long, then fades in, and the new area's music starts once the hold ends (a track already
-// playing goes on through it); after a load only with `map_load_hold_on_load`.
+// playing goes on through it); after a load only with `map_load_hold_on_load`. Before the hold, the layout's timing
+// `map_fade_out_ms` dims the last frame of the area left to black over that long (black where the host keeps no frame).
 public sealed partial class SampleController
 {
 	private const int MapFadeInMs = 250;
@@ -14,6 +15,15 @@ public sealed partial class SampleController
 	// The hold and fade still to run, and the area the last frame stood in ("" at the title, so a load is told apart).
 	private int _mapHoldMs;
 	private string _mapHoldArea = "";
+	// The fade-out's length, 0 without one, and the hold's whole length, both from when it began.
+	private int _mapFadeOutMs;
+	private int _mapHoldTotalMs;
+
+	private int MapFadeOutLeft => _mapHoldMs - (_mapHoldTotalMs - _mapFadeOutMs);
+
+	// While the fade-out runs, how far the area left has dimmed (0 to 1), else -1: the host draws its last frame under that
+	// much black in place of the controller's.
+	public float LeftFrameFade => _mapFadeOutMs > 0 && MapFadeOutLeft > 0 ? 1f - (float)MapFadeOutLeft / _mapFadeOutMs : -1f;
 
 	// The field layout's `map_hold_events` "wait": an event running through the hold and its fade-in (one that started on
 	// landing, or a scene that warped) waits, drawn as the field with no line, until the screen has faded in; the area's
@@ -31,12 +41,15 @@ public sealed partial class SampleController
 		{
 			_mapHoldArea = "";
 			_mapHoldMs = 0;
+			_mapFadeOutMs = 0;
 			return;
 		}
 		string area = _s.FieldInfo()?.AreaId ?? _mapHoldArea;
 		if (area.Length > 0 && area != _mapHoldArea)
 		{
-			_mapHoldMs = _mapHoldArea.Length > 0 || game.MapLoadHoldOnLoad ? game.MapLoadHoldMs + MapFadeInMs : 0;
+			_mapFadeOutMs = _mapHoldArea.Length > 0 ? Timing("map_fade_out_ms") : 0;
+			_mapHoldMs = _mapHoldArea.Length > 0 || game.MapLoadHoldOnLoad ? _mapFadeOutMs + game.MapLoadHoldMs + MapFadeInMs : 0;
+			_mapHoldTotalMs = _mapHoldMs;
 			_mapHoldArea = area;
 			return;
 		}

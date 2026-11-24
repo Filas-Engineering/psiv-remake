@@ -880,6 +880,8 @@ public sealed partial class SampleController
 			"toastboxes" => _toastBoxes.Count == 0 ? "none" : $"text {ToastTextSize()}: " + string.Join(", ", _toastBoxes.Select(r => $"{r.X} {r.Y} {r.Width}x{r.Height}")),
 			"dialogue" => _dialogueAt,
 			"maphold" => _mapHoldMs.ToString(CultureInfo.InvariantCulture),
+			// The map hold's fade-out of the area left, in hundredths dimmed, -1 outside it.
+			"mapfadeout" => LeftFrameFade < 0 ? "-1" : ((int)(LeftFrameFade * 100)).ToString(CultureInfo.InvariantCulture),
 			// The notices on screen or waiting, oldest first.
 			"toasts" => _ticker.Count == 0 ? "none" : string.Join(" | ", _ticker.Select(t => t.Text)),
 			"music" => _audio.Music.Length == 0 ? "-" : _audio.Music,

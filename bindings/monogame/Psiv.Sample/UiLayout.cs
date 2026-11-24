@@ -716,6 +716,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["prompt_pages"] = ("page", "together", "whether a choice's prompt of several pages shows its earlier pages first, the options with its last, or all in one box"),
 		["picker_confirm"] = ("rows", "close", "whether choosing in a settings picker returns to the rows or closes the menu"),
 		["refusal"] = ("toast", "page", "whether a travel item's or technique's refusal shows as a notice or in the page it was used from"),
+		["result_back"] = ("end", "page", "whether Back on a battle's result screen ends it or turns its pages and steps as Confirm does"),
 		["reveal_confirm"] = ("complete", "hold", "whether a press shows the whole page or holding Confirm only speeds the reveal"),
 		["row_value"] = ("show", "hide", "whether a settings row shows its value beside its label"),
 		["settings"] = ("step", "picker", "whether Confirm on a settings row steps its value or opens a list of its levels"),
@@ -860,6 +861,31 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					else
 					{
 						screen.Params[p.Name] = UiExpr.Parse($"'{cue}'", out _)!;
+					}
+				}
+				else if (p.Name == "result_advance_sound")
+				{
+					string? cues = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (cues is null || !cues.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or ' '))
+					{
+						Problem($"params.{p.Name}", "must be cue ids (lowercase letters, digits and '_') split by spaces, or \"\" for none");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{cues}'", out _)!;
+					}
+				}
+				else if (p.Name == "notice_cues")
+				{
+					string? pairs = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (pairs is null || pairs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(pair => pair.Split('=') is not [{ Length: > 0 } key, { Length: > 0 } cue]
+						|| !key.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.') || !cue.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
+					{
+						Problem($"params.{p.Name}", "must be notice key=cue id pairs split by spaces (game.saved=save), or \"\" for the built-in table");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{pairs}'", out _)!;
 					}
 				}
 				else if (UiFields.DialogueCues.ContainsKey(p.Name) && fields!.Screen == "dialogue")

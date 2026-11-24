@@ -14,7 +14,8 @@ EXPORT changed as docs/ui-layout.md describes under "The save flow, travel messa
   `option_states` color that is no color), which the Makefile checks on copies;
 * the dialogue's UI cues (choice_cues.txt) under alt/: dialogue_cues.json (`dialogue_open_sound` "brass_alarm"),
   dialogue_cues_set.json (also `advance_sound` "", `prompt_advance_sound` "line", `pick_sound` "save", `back_sound`
-  "menu_close") and dialogue_cues_broken.json (a `prompt_advance_sound` list holding no cue id), checked on a copy.
+  "menu_close") and dialogue_cues_broken.json (a `prompt_advance_sound` list holding no cue id), checked on a copy;
+* prompt_reveal.txt's alt/dialogue_prompt_reveal.json: `prompt_reveal`, `back_advances` and `yes_no_back` on.
 
 Usage: make_keep_assets.py EXPORT BASE OUT
 """
@@ -99,6 +100,7 @@ def main():
 	save(out / "alt" / "dialogue_cues.json", cues)
 	save(out / "alt" / "dialogue_cues_set.json", dict(cues, params=dict(cues["params"], advance_sound="", prompt_advance_sound="line", pick_sound="save", back_sound="menu_close")))
 	save(out / "alt" / "dialogue_cues_broken.json", dict(cues, params=dict(cues["params"], prompt_advance_sound=["line", "Bell Two"])))
+	save(out / "alt" / "dialogue_prompt_reveal.json", dict(dialogue, params=dict(dialogue.get("params", {}), prompt_reveal=1, back_advances=1, yes_no_back=1)))
 
 
 if __name__ == "__main__":

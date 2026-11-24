@@ -1,0 +1,21 @@
+# The map hold's fade-out (make_arrival_data.py's copy, map_load_hold_ms 300; make_scene_assets.py's SCENE copy with
+# alt/styles_present.json: `map_fade_out_ms` 200, `music_stop_ms` 300): after a warp to an area with another track the
+# area left dims for 200 ms before the hold, and the music stops over 300 ms.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev encounters off
+assets swap ui/styles.json alt/styles_present.json
+wait 2
+expect state music field_marsh_reeds
+audio mark
+dev warp saltgrass inn_front
+wait 2
+expect statenot mapfadeout -1
+expect audio music stop fade 300
+waitstate 30 mapfadeout -1
+expect statenot maphold 0
+waitstate 60 maphold 0
+expect state music town_canal_market

@@ -44,6 +44,7 @@ public sealed class SampleGame : Game
 	private bool _finished;
 	private bool _padConnected;
 	private RenderTarget2D? _target;
+	private RenderTarget2D? _lastFrame;
 	private bool _mouseWasDown;
 	private bool _fullscreenKeyWasDown;
 	private Letterbox _box = Letterbox.Fit(Letterbox.BaseWidth, Letterbox.BaseHeight);
@@ -214,18 +215,37 @@ public sealed class SampleGame : Game
 			_target?.Dispose();
 			_target = new RenderTarget2D(GraphicsDevice, width, height);
 		}
-		GraphicsDevice.SetRenderTarget(_target);
-		GraphicsDevice.Clear(Color.Black);
-		_batch!.Begin(samplerState: SamplerState.PointClamp);
-		_controller.Draw(_surface!);
-		_batch.End();
+		// While the map hold's fade-out runs (SampleController.LeftFrameFade), the frame drawn last, the area left, shows
+		// dimmed in place of a new one.
+		float leftFade = _controller.LeftFrameFade;
+		RenderTarget2D shown;
+		if (leftFade >= 0 && _lastFrame is { } last && last.Width == width && last.Height == height)
+		{
+			shown = last;
+		}
+		else
+		{
+			GraphicsDevice.SetRenderTarget(_target);
+			GraphicsDevice.Clear(Color.Black);
+			_batch!.Begin(samplerState: SamplerState.PointClamp);
+			_controller.Draw(_surface!);
+			_batch.End();
+			shown = _target;
+			_target = _lastFrame is { } spare && spare.Width == width && spare.Height == height ? spare : new RenderTarget2D(GraphicsDevice, width, height);
+			if (_lastFrame is not null && _lastFrame != _target)
+			{
+				_lastFrame.Dispose();
+			}
+			_lastFrame = shown;
+			leftFade = -1;
+		}
 		_drawnFrame = _frame;
 		GraphicsDevice.SetRenderTarget(null);
 		GraphicsDevice.Clear(Color.Black);
 		_box = Fit();
 		bool point = _controller.Scaling.Filter switch { "point" => true, "linear" => false, _ => _box.Scale >= 1f };
-		_batch.Begin(samplerState: point ? SamplerState.PointClamp : SamplerState.LinearClamp);
-		_batch.Draw(_target, new Rectangle(_box.X, _box.Y, _box.Width, _box.Height), Color.White);
+		_batch!.Begin(samplerState: point ? SamplerState.PointClamp : SamplerState.LinearClamp);
+		_batch.Draw(shown, new Rectangle(_box.X, _box.Y, _box.Width, _box.Height), leftFade >= 0 ? Color.White * (1f - leftFade) : Color.White);
 		_batch.End();
 		if (_pacing is not null)
 		{
@@ -274,6 +294,7 @@ public sealed class SampleGame : Game
 		_pacing?.Dispose();
 		_surface?.Dispose();
 		_target?.Dispose();
+		_lastFrame?.Dispose();
 		(_audio as IDisposable)?.Dispose();
 		_fonts?.Dispose();
 		_batch?.Dispose();

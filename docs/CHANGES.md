@@ -2,6 +2,9 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* styles timings `music_stop_ms`, `map_fade_out_ms`, `victory_field_music_ms` and `escape_field_music_ms` (sample): the music's stop fade (150 ms default); the area left dimmed to black before a map load hold (probe `mapfadeout`); the area's track back that long into a won or fled battle's result screen; defaults unchanged.
+* battle layout params `result_back` (`end`, `page`) and `result_advance_sound` (sample): Back can turn the result screen's pages and steps as Confirm does, and a press that turns one can play cues; defaults unchanged.
+* dialogue layout params `prompt_reveal`, `back_advances` and `yes_no_back`, field `more`; field layout param `notice_cues` (sample): a choice's prompt typed out as a line with its tags and portrait, the options after its last box; Back (and Menu before the last page) going on through text; Back answering a yes/no's no; `more` for a page arrow only when more text follows; the field notices' cues by key; defaults unchanged.
 * sample aboard (fix): the held-key walk aboard steps where the session's step mask allows (`FieldInfo.StepMask`), so a step `vehicle_body` refuses no longer leaves the leader drawn a cell ahead with the input stuck on it; aboard, the followers are not drawn or listed as drawn (`expect actor ID hidden` holds).
 * game.json `bag_counts_equipment` (data key, `GameConfig::bagCountsEquipment`): unworn pieces take bag slots as items do; taking one off, or putting on one that sends two back, is refused with `game.refuse.bag_full` when the bag has no room; default unchanged.
 * equipment.json `discardable` (data key, `EquipmentDef::discardable`, default true): the discard refuses a piece marked false (`game.refuse.not_discardable`); `psiv_inventory_entry.discardable` follows it for pieces.

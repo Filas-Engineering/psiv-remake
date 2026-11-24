@@ -56,6 +56,10 @@ public static class UiFields
 		["list_repeat_ms"] = 0,
 		["run_speed_percent"] = 200,
 		["music_fade_ms"] = 800,
+		["music_stop_ms"] = 150,
+		["map_fade_out_ms"] = 0,
+		["victory_field_music_ms"] = 0,
+		["escape_field_music_ms"] = 0,
 		["game_over_return_ms"] = 0,
 	};
 
@@ -213,7 +217,7 @@ public static class UiFields
 		"macro_auto_first", "macro_check", "macro_failed", "macro_flow", "miss_marks", "miss_marks_enemy", "miss_marks_party", "motion_percent", "number_critical_size", "number_gap", "number_member_y", "number_rise", "number_size", "number_tp_size", "number_word_size", "number_y", "party_dx",
 		"party_dy", "party_figures", "party_foot", "party_size",
 		.. Enumerable.Range(0, 5).SelectMany(n => new[] { $"party_slot_{n}_foot", $"party_slot_{n}_x" }),
-		"party_x", "pointer_bob", "pointer_member_y", "pointer_size", "pointer_y", "result_page_lines", "stage_bottom", "step_aside", "step_gap",
+		"party_x", "pointer_bob", "pointer_member_y", "pointer_size", "pointer_y", "result_advance_sound", "result_back", "result_page_lines", "stage_bottom", "step_aside", "step_gap",
 		"step_margin", "vehicle_foot", "vehicle_size", "vehicle_x"];
 
 	// A save slot's row fields (save_slots, and the Load screen's `slots`).
@@ -256,15 +260,15 @@ public static class UiFields
 			["hud", "area", "status", "banner_visible", "banner_title", "banner_kind", "banner_alpha", "banner_drop", "banner_ms", "banner_left_ms", "toasts", "hint",
 				"prompt_visible", "prompt_key", "prompt_text", "prompt_x", "prompt_y", "prompt_ready"],
 			itemFields: ["text", "alpha", "box_alpha", "width"],
-			parameters: ["area_banner", "arrive_toast", "click_actor", "followers_arrive", "map_hold_events"]),
+			parameters: ["area_banner", "arrive_toast", "click_actor", "followers_arrive", "map_hold_events", "notice_cues"]),
 		["dialogue"] = new("dialogue",
 			["banner_visible", "banner_title", "banner_kind", "banner_alpha", "banner_drop", "banner_ms", "banner_left_ms", "top", "box_visible", "has_line", "speaker",
 				"portrait", "line", "revealed", "all_shown", "line_step", "hint", "next_arrow_ms", "arrow", "has_choice", "prompt", "options", "cursor", "picture",
 				"picture_w", "picture_h", "pictures", "narration_visible", "narration_rows", "narration_all_shown", "shown_ms", "line_key", "picture_top", "picture_names", "page_arrow", "choice_header",
-				"option_rows", "prompt_page", "prompt_pages", "choice_back", "kept_visible", "kept_prompt", "kept_header", "kept_options", "kept_rows", "kept_cursor"],
+				"option_rows", "prompt_page", "prompt_pages", "choice_back", "kept_visible", "kept_prompt", "kept_header", "kept_options", "kept_rows", "kept_cursor", "more"],
 			itemFields: ["picture", "picture_w", "picture_h", "text", "full", "shown", "state", "state_color", "picked"],
-			parameters: ["advance_sound", "back_sound", "box_h", "box_margin", "box_top", "dialogue_open_sound", "pick_sound", "picture_stack", "narration_lines", "narration_cps", "narration_delay_ms",
-				"narration_hold_ms", "narration_wait", "narration_width", "narration_when", "prompt_advance_sound", "prompt_pages", "reveal_confirm", "reveal_hold_cps"],
+			parameters: ["advance_sound", "back_advances", "back_sound", "box_h", "box_margin", "box_top", "dialogue_open_sound", "pick_sound", "picture_stack", "narration_lines", "narration_cps", "narration_delay_ms",
+				"narration_hold_ms", "narration_wait", "narration_width", "narration_when", "prompt_advance_sound", "prompt_pages", "prompt_reveal", "reveal_confirm", "reveal_hold_cps", "yes_no_back"],
 			tags: true),
 		["pause"] = new("pause",
 			["hud", "area", "status", "rows", "cursor", "hint"],

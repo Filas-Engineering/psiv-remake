@@ -189,9 +189,23 @@ public sealed partial class SampleController
 		}
 	}
 
+	// The battle layout's `result_back` "page": Back turns the result screen's pages and steps as Confirm does; "end" (the
+	// default) ends the battle at once.
+	private bool ResultBackPages => Ui.ParamText(BattleScreen, "result_back", UiData(), "end") == "page";
+
+	// The battle layout's `result_advance_sound` (cue ids split by spaces, default none): played when a press turns a result
+	// page or step and the screen stays up.
+	private void PlayResultAdvance()
+	{
+		foreach (string cue in Ui.ParamText(BattleScreen, "result_advance_sound", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+		{
+			_audio.PlayCue(cue);
+		}
+	}
+
 	// The result sequence's steps: each goes on with Confirm or after its `ms` (above 0); the result step turns its pages
 	// first on Confirm, the level-ups step on Confirm or after `ms` each; Back ends the battle at once, as on the result
-	// window.
+	// window, unless `result_back` is "page".
 	private void UpdateResultSequence(int dtMs, ActionInput input)
 	{
 		BattleUi b = _battle;
@@ -202,22 +216,32 @@ public sealed partial class SampleController
 		}
 		(string phase, int ms) = ResultSequence![b.ResultStep];
 		b.ResultStepMs += dtMs;
-		if (input.Back)
+		bool press = input.Confirm || input.Back && ResultBackPages;
+		if (input.Back && !ResultBackPages)
 		{
 			EndBattleScreen();
 		}
-		else if (phase == "result" && input.Confirm && b.ResultPage + 1 < ResultPages())
+		else if (phase == "result" && press && b.ResultPage + 1 < ResultPages())
 		{
 			b.ResultPage++;
+			PlayResultAdvance();
 		}
-		else if (phase == "level_ups" && (input.Confirm || ms > 0 && b.ResultStepMs >= ms) && b.LevelPage + 1 < LevelPages())
+		else if (phase == "level_ups" && (press || ms > 0 && b.ResultStepMs >= ms) && b.LevelPage + 1 < LevelPages())
 		{
 			b.LevelPage++;
 			b.ResultStepMs = 0;
+			if (press)
+			{
+				PlayResultAdvance();
+			}
 		}
-		else if (input.Confirm || ms > 0 && b.ResultStepMs >= ms)
+		else if (press || ms > 0 && b.ResultStepMs >= ms)
 		{
 			NextResultStep();
+			if (press && b.ResultStep >= 0)
+			{
+				PlayResultAdvance();
+			}
 		}
 	}
 
@@ -544,9 +568,10 @@ public sealed partial class SampleController
 			{
 				UpdateTimedResultSteps(dtMs);
 			}
-			else if (_outro is null && confirms && input.Confirm && b.ResultPage + 1 < ResultPages())
+			else if (_outro is null && confirms && (input.Confirm || input.Back && ResultBackPages) && b.ResultPage + 1 < ResultPages())
 			{
 				b.ResultPage++;
+				PlayResultAdvance();
 			}
 			else if (_outro is null && confirms && (input.Confirm || input.Back))
 			{

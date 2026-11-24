@@ -12,7 +12,9 @@ public sealed partial class SampleController
 	// A track's cross-fade into the next, 0 cutting: game.json's `presentation.music.fade_ms` when it gives one, else the
 	// layout's `music_fade_ms`.
 	private int CrossfadeMs => (_gameInfo ??= _s.GameInfo()).MusicFadeMs is >= 0 and int data ? data : Timing("music_fade_ms");
-	private const int StopFadeMs = 150;
+	// The music's fade when it stops: the layout's `music_stop_ms`. An ambient loop stops over 150 ms.
+	private int StopFadeMs => Timing("music_stop_ms");
+	private const int AmbientStopMs = 150;
 	// Rate limits: one reveal tick per this much frame time, and one footstep per this much.
 	private const int StepCueMs = 200;
 
@@ -50,16 +52,32 @@ public sealed partial class SampleController
 		_ => null,
 	};
 
-	private static string? NoticeCue(Notice n) => n.Key switch
+	private string? NoticeCue(Notice n)
 	{
-		"game.saved" => "save",
-		"game.level_up" => "level_up",
-		// Field statuses (rules.json field_poison_every, field_paralysis) and a machine member standing up after a battle.
-		"game.poison_fell" => "hit",
-		"game.paralysis_worn_off" => "status",
-		"game.machine_stood_up" => "heal",
-		_ => null,
-	};
+		// The field layout's `notice_cues`, `key=cue` pairs split by spaces, takes the place of the built-in table.
+		string table = Ui.ParamText("field", "notice_cues", UiData(), "");
+		if (table.Length > 0)
+		{
+			foreach (string pair in table.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+			{
+				if (pair.Split('=') is [string key, string cue] && key == n.Key)
+				{
+					return cue;
+				}
+			}
+			return null;
+		}
+		return n.Key switch
+		{
+			"game.saved" => "save",
+			"game.level_up" => "level_up",
+			// Field statuses (rules.json field_poison_every, field_paralysis) and a machine member standing up after a battle.
+			"game.poison_fell" => "hit",
+			"game.paralysis_worn_off" => "status",
+			"game.machine_stood_up" => "heal",
+			_ => null,
+		};
+	}
 
 	// A script's audio action: music and ambient switch at once when instant (the rebuild after a skip or a load) and
 	// otherwise fade; a cue that is instant was skipped, so nothing plays. Returns how long the event waits.
@@ -88,7 +106,7 @@ public sealed partial class SampleController
 			return 0;
 		case ActionType.AmbientStop:
 			_scriptAmbient = "";
-			_audio.StopAmbient(a.Instant ? 0 : StopFadeMs);
+			_audio.StopAmbient(a.Instant ? 0 : AmbientStopMs);
 			return 0;
 		default:
 			if (!a.Instant && _s.FieldInfo() is { Aboard.Length: > 0 } aboard && _data.VehicleMoveSounds.TryGetValue(aboard.Aboard, out var move) && move.Move == a.Subject)
@@ -143,9 +161,21 @@ public sealed partial class SampleController
 		if (_battle.Active)
 		{
 			BattleInfo? battle = _s.BattleInfo();
-			if (_battle.Phase == BattlePhase.Ended)
+			// The timings `victory_field_music_ms` and `escape_field_music_ms` (above 0) bring the area's track back that
+			// long into a won or fled battle's result screen; else it waits until the screen closes.
+			int back = battle?.Outcome switch
+			{
+				Outcome.Victory => Timing("victory_field_music_ms"),
+				Outcome.Escaped => Timing("escape_field_music_ms"),
+				_ => 0,
+			};
+			if (_battle.Phase == BattlePhase.Ended && !(back > 0 && battle?.GameOver != true && _battle.EndedMs >= back))
 			{
 				return battle?.GameOver == true ? game.DefeatMusic : battle?.Outcome is Outcome.Victory or Outcome.ScriptedEnd ? game.VictoryMusic : "";
+			}
+			if (_battle.Phase == BattlePhase.Ended)
+			{
+				return AreaTrack(f);
 			}
 			if (battle?.Music.Length > 0)
 			{
@@ -154,10 +184,12 @@ public sealed partial class SampleController
 			string kind = FieldRenderer.KindName(f?.AreaKind ?? AreaKind.Field).ToLowerInvariant();
 			return battle?.Source == BattleSource.Event ? "battle_scripted" : "battle_" + kind;
 		}
-		string area = f is null ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
+		string area = AreaTrack(f);
 		// The hold after an area change stops the music, unless the new area plays the track already playing, which goes on.
 		return _mapHoldMs > MapFadeInMs && area != _audio.Music ? "" : area;
 	}
+
+	private static string AreaTrack(FieldInfo? f) => f is null ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
 
 	// After each update: the music and ambient loop for where play stands, the profile's volumes, the cues for what
 	// the input did on the screen it reached, and footsteps.
@@ -176,7 +208,7 @@ public sealed partial class SampleController
 		}
 		if (string.IsNullOrEmpty(_scriptAmbient))
 		{
-			_audio.StopAmbient(StopFadeMs);
+			_audio.StopAmbient(AmbientStopMs);
 		}
 		else
 		{
