@@ -23,7 +23,9 @@ Steps (frames are the original's, 59.92 a second; the remake's 16 ms frames are 
     tap KEYS [COUNT]           press and release: U D L R, A (menu), B (back), C (confirm), S (start)
     hold KEYS N                hold for N frames
     wait N                     N frames with no input
-    goto X Y                   walk the leader to a cell of the import's grids
+    goto X Y [held]            walk the leader to a cell of the import's grids; with `held`, the remake does not
+                               click-walk but holds the original's direction keys of the step for as long (a cell
+                               people block, which the original's walk pushes on toward)
     face DIR                   turn toward U D L R
     talk [MAX [QUIET]]         confirm, then read every line through
     clear [MAX [QUIET]]        read every line through until the field has control again

@@ -39,7 +39,8 @@ goto 16 19
 settle
 goto 31 20
 settle
-goto 31 48
+# the gate's guards stand in the way: both walk on toward the cell with the original's held keys
+goto 31 48 held
 settle
 clear 2000 60
 wait 40

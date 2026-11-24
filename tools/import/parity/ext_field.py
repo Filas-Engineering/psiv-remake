@@ -11,7 +11,8 @@
                                original reads its screen before each press; the remake's count is found by playing
                                it (one more first pass a step) and looking for the words in its traced state and
                                drawn text, or for STATE where its state says it another way (a window of the
-                               layout, as the `windows` probe names it; parts joined by `&` all have to be there)
+                               layout, as the `windows` probe names it; parts joined by `&` all have to be there);
+                               the presses are 50 frames apart on both
     confirm N M                C pressed N times on the original, 50 frames apart; Enter M times on the remake, 41
                                frames apart: a conversation with a choice in it, where a run of presses until the
                                field returns would answer the choice
@@ -128,16 +129,17 @@ def upto_orig(run, a):
 
 
 def upto_remake(build, step):
-	# as many presses as the first pass needed before its state had the words (remake.play cuts the run to them)
+	# as many presses as the first pass needed before its state had the words (remake.play cuts the run to them), as far
+	# apart as the original's (its tap, 16 frames, and 34 more)
+	gap = round(50 * (1000 / 59.9228) / 16) - 2
 	key, most, what = str(step.index), int(step.words[1]), " ".join(step.words[2:]).split("|")[-1].strip()
 	count = build.enc.get(key, most)
 	build.until[key] = (count, what)
 	for j in range(count):
 		build.marker(f"it:{key}:{j}")
 		# what is drawn (a choice's question is in no traced probe) and the cues since the last press, then the press
-		build.lines += ["dump", "audio log", "audio mark", "press Enter", "wait 20"]
+		build.lines += ["dump", "audio log", "audio mark", "press Enter", f"wait {gap}"]
 	build.marker(f"loopend:{key}")
-	build.lines.append("wait 10")
 
 
 ORIG = {"warp_to": warp_orig, "flag_on": flag_orig, "give_item": give_orig, "reset_title": reset_orig, "confirm": confirm_orig, "upto": upto_orig}

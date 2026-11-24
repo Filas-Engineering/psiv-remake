@@ -3,14 +3,16 @@
     samebattle [MAP]        the battle that is up, or the next random battle walked into (MAP: Field_Map_Index, hex,
                             while it loads: the formation group, as tools/import/verify/battlelog.py does); the
                             original's formation is named after it loads and the remake starts the same encounter
-                            with `dev battle` (needs `dev: on`), then both wait for COMD MACR RUN
+                            with `dev battle` (needs `dev: on`), then both wait for COMD MACR RUN and 20 frames
+                            more
     top comd|macr|run       the top battle menu's entry
     bar attack|tech|skill|item|defend
                             the acting member's command bar entry
     pick N [M]              entry N of the original's open list (techniques, skills, items), M of the remake's
                             (default N)
     target [N]              confirm the target cursor, N steps to the right first
-    round [end]             until the next COMD MACR RUN (the round played out), or with `end` until the battle is won
+    round [end]             until the next COMD MACR RUN and 20 frames more (the round played out), or with `end`
+                            until the battle is won
     board VEHICLE           board a vehicle where the party stands: the original runs the vehicle's boarding event
                             (Event_Index and Game_Mode_Routine, logged writes: what stepping onto it starts), the
                             remake boards the one beside the party (given in its setup with `dev vehicle`)
@@ -100,6 +102,12 @@ def press(e, key, gap=12):
 	e.tap(key, 4, gap)
 
 
+# A round's commands are taken this many frames after the menu starts waiting for input, on both sides: the original's
+# window is still growing on that frame, the remake's probe names the menu on the frame it opens.
+SETTLE = 20
+SETTLE_REMAKE = round(SETTLE * (1000 / 59.9228) / 16)
+
+
 # --- the original ---------------------------------------------------------------------------------------------------
 def o_samebattle(run, a):
 	e = run.emu
@@ -138,7 +146,8 @@ def o_samebattle(run, a):
 	named["step"] = next((ev["v"] for ev in reversed(e.events) if ev["k"] == "step"), None)
 	e.emit("formation", named)
 	print(f"  formation {named['encounter']} {named.get('enemies')} (matches {named['matches'][:4]})")
-	until_menu(e, {WAIT_MAIN}, 3000)
+	if until_menu(e, {WAIT_MAIN}, 3000):
+		e.run(SETTLE, "")
 
 
 def o_top(run, a):
@@ -195,7 +204,8 @@ def o_round(run, a):
 	e = run.emu
 	e.run(30, "")
 	if not a:
-		until_menu(e, {WAIT_MAIN}, 4000)
+		if until_menu(e, {WAIT_MAIN}, 4000):
+			e.run(SETTLE, "")
 		return
 	for _ in range(4000):
 		# the result window opens with Victory!, read off the screen the way every other text is
@@ -303,7 +313,7 @@ def opening(build) -> str:
 def r_samebattle(build, step):
 	named = next((ev["v"] for ev in (build.orig or {}).get("events", []) if ev["k"] == "formation" and ev["v"].get("step") == step.index), None)
 	encounter = (named or {}).get("encounter") or "formation_000"
-	build.lines += [f"dev battle {encounter}", f"waitstatehas 4000 battlemenu {opening(build)}", "wait 20"]
+	build.lines += [f"dev battle {encounter}", f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
 
 
 def r_top(build, step):
@@ -349,7 +359,10 @@ def r_target(build, step):
 
 
 def r_round(build, step):
-	build.lines += ["wait 30", "waitstatehas 4000 battlephase Ended" if len(step.words) > 1 else f"waitstatehas 4000 battlemenu {opening(build)}", "wait 20"]
+	if len(step.words) > 1:
+		build.lines += ["wait 30", "waitstatehas 4000 battlephase Ended", "wait 20"]
+	else:
+		build.lines += ["wait 30", f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
 
 
 def r_board(build, step):

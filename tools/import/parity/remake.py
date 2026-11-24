@@ -17,6 +17,7 @@ Written to OUT/SCENARIO/remake.json, the same shape as orig.json (tools/import/p
 """
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -51,6 +52,18 @@ PARTY_IDS = ["chaz", "alys", "hahn", "rune", "gryz", "rika", "demi", "wren", "ra
 
 def frames(n) -> int:
 	return max(1, round(int(n) * SCALE))
+
+
+def after_press(n) -> int:
+	"""The wait after a `press` (a frame down, a frame up) so that presses come N of the original's frames apart."""
+	return max(1, frames(n) - 2)
+
+
+# A loop iteration is a press (two frames, or none once the field has control), these two waits and one frame more:
+# 21 frames, the original's 20.
+LOOP_WAIT = (9, 9)
+# steps that read every line through themselves
+READERS = {"settle", "talk", "clear", "untilmap", "fight", "upto", "confirm", "round", "samebattle"}
 
 
 class Build:
@@ -99,8 +112,28 @@ class Build:
 				taps += 1
 		return taps
 
+	def keys_in(self, step_index) -> list[tuple[str, int]]:
+		"""The original's pad during the step, as (keys, frames) runs from the step's start to the next step's."""
+		runs, inside, pad, at, end = [], False, "", None, (self.orig or {}).get("frames", 0)
+		for ev in (self.orig or {}).get("events", []):
+			if ev["k"] == "step":
+				if inside:
+					end = ev["f"]
+					break
+				inside, at = ev["v"] == step_index, ev["f"]
+			elif inside and ev["k"] == "input":
+				runs.append((pad, ev["f"] - at))
+				pad, at = ev["v"], ev["f"]
+			elif ev["k"] == "input":
+				pad = ev["v"]
+		if at is None or not inside:
+			return []
+		runs.append((pad, end - at))
+		return [(k, n) for k, n in runs if n > 0]
+
 	def loop(self, step, iterations):
-		"""Confirm every 20 frames while an event or a battle runs; nothing once the field has control."""
+		"""Confirm every 20 of the original's frames (its `tap C 4 16`) while an event or a battle runs; nothing once the
+		field has control."""
 		key = str(step.index)
 		if self.learned is not None:
 			pattern = self.learned.get(key, [])
@@ -113,10 +146,10 @@ class Build:
 				self.lines.append("pressuntil Enter Field 2")
 			elif pressed:
 				self.lines.append("press Enter")
-			self.lines += ["wait 9", "audio log", "audio mark"]
+			self.lines += [f"wait {LOOP_WAIT[0]}", "audio log", "audio mark"]
 			self.actors(None)
 			self.shot(f"pages/{key}_{j}")
-			self.lines.append("wait 8")
+			self.lines.append(f"wait {LOOP_WAIT[1]}")
 		self.marker(f"loopend:{key}")
 
 	def shot(self, name):
@@ -143,22 +176,41 @@ class Build:
 			out.append(step.text)
 		elif op == "tap":
 			for _ in range(int(a[1]) if len(a) > 1 else 1):
-				out += [f"press {KEYS[a[0]]}", "wait 15"]
+				out += [f"press {KEYS[a[0]]}", f"wait {after_press(16)}"]       # the original's tap: 4 frames held, 12 not
 		elif op == "hold":
 			out.append(f"hold {'+'.join(KEYS[k] for k in a[0])} {frames(a[1])}")
 		elif op == "wait":
 			out.append(f"wait {frames(a[0])}")
+		elif op == "goto" and "held" in a[2:] and self.keys_in(step.index):
+			# a cell the walk cannot reach (people in the way that a click-walk plans around or gives up on): the
+			# original's walk pushes on with held direction keys, and so does the remake, with the original's keys for as
+			# long. The frames are counted from the step's start, so the scale's rounding does not add up; a hold ends on
+			# the frame before its scaled end, as the original's lets go on the frame its last cell is reached (one frame
+			# more would start a cell further on).
+			done = at = 0
+			for keys, n in self.keys_in(step.index):
+				held = "+".join(dict.fromkeys(KEYS[k] for k in keys if k in KEYS))
+				done += n
+				until = (math.floor if held else round)(done * SCALE) - at
+				if until > 0:
+					out.append(f"hold {held} {until}" if held else f"wait {until}")
+					at += until
 		elif op == "goto":
 			# click-to-walk plays the session's own walk at the area's step time. It ends at a door or when a scene
 			# starts; the scenario reads the scene (`clear`) and walks on with another `goto`, which the original,
 			# already there, passes through.
 			out += [f"clickcell {a[0]} {a[1]}", "waitstate 4000 walk -", "wait 2"]
 		elif op == "face":
-			out += [f"press {DIRS[a[0]]}", "wait 10"]
+			out += [f"press {DIRS[a[0]]}", f"wait {after_press(12)}"]       # the original's 2 frames held, 10 not
 		elif op == "talk":
-			out += ["press Enter", "wait 15"]
+			out += ["press Enter", f"wait {after_press(24)}"]       # the original's `tap C 4 20`
 			self.loop(step, self.taps_in(step.index) * 2 + 20)
-		elif op in ("clear", "untilmap"):
+			out.append(f"wait {frames(a[1] if len(a) > 1 else 60)}")
+		elif op == "clear":
+			self.loop(step, self.taps_in(step.index) * 2 + 20)
+			# the original goes on once no window has been open for QUIET frames
+			out.append(f"wait {frames(a[1] if len(a) > 1 else 60)}")
+		elif op == "untilmap":
 			self.loop(step, self.taps_in(step.index) * 2 + 20)
 		elif op == "fight":
 			self.loop(step, self.taps_in(step.index) * 2 + 60)
@@ -176,9 +228,16 @@ class Build:
 		elif op in ("autofight", "party", "battle", "log", "checkpoint", "ram", "sram"):
 			pass
 		elif op == "settle":
-			# an event that starts on arrival is read through, as the original's walk does on its side
-			# and the map load's black hold and fade-in are over, as the original's walk waits for its own
-			out += ["wait 20"] + (["waitstate 400 maphold 0"] if MAPHOLD else []) + ["pressuntil Enter Field 3000", "wait 20"]
+			# the original waits until the field has run 40 frames in a row: here from the end of the map load's black hold;
+			# an event that starts on arrival is read through at the original's pace, as its next walks do (so the run of
+			# presses is sized by the original's presses up to the next step that reads text through itself)
+			out += ["wait 20"] + (["waitstate 400 maphold 0"] if MAPHOLD else []) + [f"wait {frames(40)}"]
+			taps = self.taps_in(step.index)
+			for nxt in self.sc.steps[step.index + 1:]:
+				if nxt.words[0] in READERS:
+					break
+				taps += self.taps_in(nxt.index) if nxt.side == "both" else 0
+			self.loop(step, taps * 2 + 20)
 		elif op == "mark":
 			# a checkpoint is of the area once shown, not of the black of its load
 			out += ["waitstate 400 maphold 0"] if MAPHOLD else []
@@ -284,7 +343,12 @@ def parse(log_text: str, tracks: dict[str, str]):
 					emit(f, "pos", [px, py, int(x), int(y)])
 			text = strip_tags(s["pagetext"]) if s["pagetext"] != "-" else []
 			if change("text", (tuple(text), s["speaker"], s["lineportrait"])):
+				if last.get("typed"):
+					emit(last["typed"][1], "typed", last["typed"][0])
 				emit(f, "text", {"lines": text, "speaker": s["speaker"], "portrait": s["lineportrait"], "page": s["dialoguepage"]})
+				# a page is whole on the last frame its reveal count grew (the frame it appeared on if it never did),
+				# as the original's page is the frame its last character is drawn on
+				last["typed"] = [f, f] if text else None
 			# the reveal's pace: characters shown between the first and the last frame the count grew by itself
 			if s["reveal"] != "-":
 				shown, whole = (int(v) for v in s["reveal"].split("/"))
@@ -293,6 +357,8 @@ def parse(log_text: str, tracks: dict[str, str]):
 					rate = last.setdefault("rate", [0, 0])
 					rate[0] += shown - prev[0]
 					rate[1] += f - prev[1]
+				if prev is not None and prev[2] == s["pagetext"] and shown > prev[0] and last.get("typed"):
+					last["typed"][1] = f
 				last["reveal"] = (shown, f, s["pagetext"])
 			if change("win", s["windows"]):
 				emit(f, "win", parse_windows(s["windows"]))
@@ -350,6 +416,8 @@ def parse(log_text: str, tracks: dict[str, str]):
 			dumps.setdefault(at_marker[5:], []).append(body[2:])
 		elif body.startswith("screenshot: "):
 			pass
+	if last.get("typed"):
+		emit(last["typed"][1], "typed", last["typed"][0])
 	if last.get("rate", [0, 0])[1]:
 		emit(0, "reveal_rate", round(last["rate"][0] * 1000 / (last["rate"][1] * FRAME_MS), 1))
 	return events, markers, shots, statuses, dumps, actors_at
@@ -488,7 +556,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 	learned = {"areas": {}, "field_marks": {}}
 	for key, count in ({} if reparse else first.loops).items():
 		at = [markers.get(f"it:{key}:{j}") for j in range(count)] + [markers.get(f"loopend:{key}")]
-		pressed = [at[j] is not None and at[j + 1] is not None and at[j + 1] - at[j] == 20 for j in range(count)]
+		pressed = [at[j] is not None and at[j + 1] is not None and at[j + 1] - at[j] > sum(LOOP_WAIT) + 1 for j in range(count)]
 		while pressed and not pressed[-1]:
 			pressed.pop()
 		learned[key] = pressed

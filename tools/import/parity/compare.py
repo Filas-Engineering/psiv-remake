@@ -47,6 +47,23 @@ def similar(a: str, b: str) -> float:
 	return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio()
 
 
+def one_box(box, rects) -> list:
+	"""The rectangles (x, y, w, h) inside `box` that read as that one box of fill in the pixels: those that touch or
+	overlap each other as drawn, joined, and together span it. A rectangle inside the box that touches none of them is a
+	window of its own (a list over a big frame), not part of the box. Empty when no such group spans the box."""
+	inside = [r for r in rects if r[0] >= box[0] and r[1] >= box[1] and r[0] + r[2] <= box[0] + box[2] and r[1] + r[3] <= box[1] + box[3]]
+	touch = lambda p, q: p[0] <= q[0] + q[2] and q[0] <= p[0] + p[2] and p[1] <= q[1] + q[3] and q[1] <= p[1] + p[3]       # noqa: E731
+	groups = []
+	for r in inside:
+		joined = [g for g in groups if any(touch(r, s) for s in g)]
+		groups = [g for g in groups if g not in joined] + [[r] + [s for g in joined for s in g]]
+	for g in groups:
+		if len(g) >= 2 and min(r[0] for r in g) == box[0] and min(r[1] for r in g) == box[1] \
+				and max(r[0] + r[2] for r in g) == box[0] + box[2] and max(r[1] + r[3] for r in g) == box[1] + box[3]:
+			return g
+	return []
+
+
 class Side:
 	def __init__(self, data: dict):
 		self.d = data
@@ -92,6 +109,9 @@ class Side:
 		out, wins, area = [], [], None
 		texts = self.of("text")
 		brief = {e["f"] for e, n in zip(texts, texts[1:]) if n["f"] - e["f"] <= 1}       # the unpaged line, up for one frame
+		# a page's time is the frame it is whole (remake.py's `typed`), as the original's is the frame its last character
+		# is drawn on; "shown" is the frame it appeared on
+		typed = {e["v"]: e["f"] for e in self.of("typed")}
 		for e in self.events:
 			if e["k"] == "win":
 				wins = e["v"]
@@ -107,8 +127,9 @@ class Side:
 					out[-1].setdefault("end", e["f"])
 				if out and out[-1]["lines"] == e["v"]["lines"]:
 					out[-1]["portrait"] = e["v"]["portrait"]
+					out[-1]["f"] = max(out[-1]["f"], typed.get(e["f"], e["f"]))
 					continue
-				out.append({"f": e["f"], "lines": e["v"]["lines"], "speaker": e["v"]["speaker"], "portrait": e["v"]["portrait"], "area": area,
+				out.append({"f": typed.get(e["f"], e["f"]), "shown": e["f"], "lines": e["v"]["lines"], "speaker": e["v"]["speaker"], "portrait": e["v"]["portrait"], "area": area,
 					"windows": [w for w in wins if w[0].startswith("dialogue/")], "boxed": any(w[0] == "dialogue/box" for w in wins)})
 		return out
 
@@ -264,19 +285,17 @@ class Compare:
 				wa = [tuple(w) for w in a["windows"]]
 				# headless: the rectangles the sample names, less a portrait's frame (no box of fill in the original's pixels)
 				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16 and not w[0].endswith("/keeper")]
-				# and two that touch are one box of fill in the original's pixels
+				# and windows that touch are one box of fill in the original's pixels
 				for w in [w for w in wa if w not in wb]:
-					parts = [r for r in wb if r[0] >= w[0] and r[1] >= w[1] and r[0] + r[2] <= w[0] + w[2] and r[1] + r[3] <= w[1] + w[3]]
-					if len(parts) >= 2 and min(r[0] for r in parts) == w[0] and min(r[1] for r in parts) == w[1] \
-							and max(r[0] + r[2] for r in parts) == w[0] + w[2] and max(r[1] + r[3] for r in parts) == w[1] + w[3]:
+					parts = one_box(w, wb)
+					if parts:
 						wb = [x for x in wb if x not in parts] + [w]
 			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
 			# Two windows that touch read as one box of fill in the pixels (the interaction prompt over a message):
 			# such a box is taken apart by the rectangles the sample says it drew.
 			for w in [w for w in wb if w not in wa and w not in named]:
-				parts = [r for r in named if r[0] >= w[0] and r[1] >= w[1] and r[0] + r[2] <= w[0] + w[2] and r[1] + r[3] <= w[1] + w[3] and r[2] * r[3] < 320 * 224]
-				if len(parts) >= 2 and min(r[0] for r in parts) == w[0] and min(r[1] for r in parts) == w[1] \
-						and max(r[0] + r[2] for r in parts) == w[0] + w[2] and max(r[1] + r[3] for r in parts) == w[1] + w[3]:
+				parts = one_box(w, [r for r in named if r[2] * r[3] < 320 * 224])
+				if parts:
 					wb = [x for x in wb if x != w] + parts
 			prompts = [r for r, n in named.items() if n.startswith("field/prompt")]
 			furniture = [w for w in wb if w not in wa and (named.get(w, "").startswith(("field/toasts", "field/banner", "field/prompt")) or (w[1] == 168 and w[3] == 40 and w not in named)
@@ -580,7 +599,7 @@ class Compare:
 		rows = []
 		for p, q in pairs:
 			end = q.get("end", self.r.d["frames"])
-			mine = [name for f, name in shots if q["f"] + 4 <= f < end and (self.out / f"shots/{name}.remake.png").exists()]
+			mine = [name for f, name in shots if q.get("shown", q["f"]) + 4 <= f < end and (self.out / f"shots/{name}.remake.png").exists()]
 			if not p.get("shot") or not mine:
 				continue
 			a, b = screen.load(self.out / p["shot"], "orig"), screen.load(self.out / f"shots/{mine[-1]}.remake.png", "remake")
@@ -722,8 +741,9 @@ class Compare:
 	def scene_followers(self):
 		"""In each area both runs pass through: do the party members behind the leader move when the leader does?"""
 		def visits(side):
+			# a visit ends the frame before the next area's: on that frame the party and the people are already the next area's
 			maps = side.of("map")
-			return [(e["v"], e["f"], (maps[i + 1]["f"] if i + 1 < len(maps) else side.d["frames"])) for i, e in enumerate(maps)]
+			return [(e["v"], e["f"], (maps[i + 1]["f"] - 1 if i + 1 < len(maps) else side.d["frames"])) for i, e in enumerate(maps)]
 		va, vb = visits(self.o), visits(self.r)
 		taken = set()
 		for area, a0, a1 in va:
