@@ -44,6 +44,7 @@ Every problem in a map is printed as `MAP.tmj: text`, all of them in one run, an
 | `arrival_from`, `arrival_not_from` | string holding a JSON list | `arrival_from`, `arrival_not_from` (the areas entering from which registers the town, or does not: `["reed_path"]`) |
 | `dungeon_exit` | string holding a JSON object | `dungeon_exit` (a dungeon's way out: `{"area": "saltgrass", "marker": "east_gate", "facing": "west"}`, or `at` `[x, y]` in place of `marker`) |
 | `return` | string holding a JSON object | `return` (where a return to the town lands: `{"area": "reed_path", "marker": "west_gate", "facing": "east", "followers": "behind"}`, or `at` `[x, y]` in place of `marker`) |
+| `town_travel` | bool | `town_travel` (false: town travel is refused in the area) |
 | `arrive_notice` | bool, or string holding a JSON list or object | `arrive_notice` (false: entering the area announces nothing; `[{"from": ["reed_path"], "notice": false}, {"notice": true}]` by where the party came from) |
 | `field_status`, `field_poison`, `field_paralysis` | bool | the same keys (field poison and paralysis by steps here) |
 | `counters` | string holding a JSON list | `counters` (cells marked as counters besides the `=` tiles: `[[4, 2], [5, 2]]`) |
