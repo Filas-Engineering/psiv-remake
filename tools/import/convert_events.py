@@ -166,6 +166,11 @@ SHOW_FIRST = {"Event_GetAndRunDialogue", "Event_GetAndRunDialogue2", "Event_GetA
 	"Event_GetAndRunDialogue4", "Event_GetAndRunDialogue5"}
 SHOW_NEXT = {"Event_RunDialogue", "Event_RunDialogue2", "Event_RunDialogue3", "Event_RunDialogue4",
 	"Event_RunDialogue5", "RunText", "RunText2", "RunText3"}
+# Cutscene_Ending's lines (Event_RunDialogue4 -> RunText3, 142196): no Selection sound, a character a frame whatever
+# Message_Speed says, no arrow and no button; each page holds 12n - 3n frames for its n characters (loc_6AD60,
+# loc_6AF5E), then the next comes. Their messages' lines are `auto` (the dialogue layout's `auto_cps` and
+# `auto_hold_ms_per_char`).
+AUTO_DIALOGUE = {"Event_GetAndRunDialogue4", "Event_RunDialogue4", "RunText3"}
 BRANCHES = {"bra", "bsr", "bne", "beq", "bcs", "bcc", "bhi", "bls", "bmi", "bpl", "bge", "bgt", "ble", "blt", "bvs", "bvc"}
 
 
@@ -639,6 +644,7 @@ class Messages:
 		self.parts = {}  # ref -> number of parts
 		self.branches = defaultdict(list)  # ref -> messages its flag tests and answers lead to
 		self.scripts = []
+		self.auto = set()  # message events an AUTO_DIALOGUE routine shows
 
 	def exists(self, ref):
 		m = self.msgs.get(ref)
@@ -1642,7 +1648,7 @@ class Translator:
 		else:
 			self.note(sc, "warp", f"warp {area} to {cell[0]} {cell[1]}: the cell is outside the area's map, which has no floor")
 
-	def show(self, sc, st, first, value=None):
+	def show(self, sc, st, first, value=None, auto=False):
 		tree = st["tree"]
 		if first:
 			n = self.names.const.num(value) if value is not None else None
@@ -1669,6 +1675,8 @@ class Translator:
 			self.note(sc, "dialogue", f"message {ref} part {part} does not exist")
 		else:
 			sc.add("call", message_event(ref, part))
+			if auto:
+				self.messages.auto.add(message_event(ref, part))
 			self.stats["dialogue shown"] += 1
 		cur[1] += 1
 
@@ -1707,10 +1715,10 @@ class Translator:
 				st["a0"] = ("free", None)
 				done = True
 			elif ref in SHOW_FIRST:
-				self.show(sc, st, True, d0)
+				self.show(sc, st, True, d0, auto=ref in AUTO_DIALOGUE)
 				done = True
 			elif ref in SHOW_NEXT:
-				self.show(sc, st, False)
+				self.show(sc, st, False, auto=ref in AUTO_DIALOGUE)
 				done = True
 			elif ref == "GetDialogueByID":
 				n = self.names.const.num(d0) if d0 is not None else None
@@ -3034,6 +3042,20 @@ def main():
 
 	scripts = messages.scripts + handler_scripts + area_scripts + [talk]
 	by_name = {s.name: s for s in scripts}
+
+	# The lines of the messages AUTO_DIALOGUE shows, and of the messages they lead to, go on by themselves.
+	auto, todo = set(), list(messages.auto)
+	message_names = {s.name for s in messages.scripts}
+	while todo:
+		name = todo.pop()
+		if name in auto or name not in message_names:
+			continue
+		auto.add(name)
+		todo += by_name[name].calls()
+	for name in auto:
+		sc = by_name[name]
+		sc.items = [(it[0], it[1] + " auto") if it[0] == "cmd" and it[1].startswith(("say ", "narrate ")) else it for it in sc.items]
+		stats["auto lines"] += sum(1 for it in sc.items if it[0] == "cmd" and it[1].endswith(" auto"))
 
 	# Drop calls to events that do nothing, until nothing changes.
 	empty = set()

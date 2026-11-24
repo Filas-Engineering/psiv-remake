@@ -119,7 +119,7 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `TempEveFlags_Toggle` | `if f` / `clear f` / `else` / `set f` / `end` |
 | `tst.b (Yes_No_Option)`, then `beq` / `bne` | `if ui.answered_yes` / `if not ui.answered_yes` |
 | `Event_GetAndRunDialogue[2-5]` with `d0` = *n* | `call msg.tTT.nnn`, where TT is the current tree |
-| `Event_RunDialogue[2-5]`, `RunText[2,3]` | `call` the next part of the cursor's message. If that message has no such part, but exactly one message its branches reach does, that message is used, with a NOTE |
+| `Event_RunDialogue[2-5]`, `RunText[2,3]` | `call` the next part of the cursor's message. If that message has no such part, but exactly one message its branches reach does, that message is used, with a NOTE. The messages `Event_RunDialogue4` and `RunText3` show (Cutscene_Ending), and those their branches reach, have `auto` lines: no button, arrow or open sound, a character a frame, each page held 9 frames a character (the dialogue layout's `auto_cps` and `auto_hold_ms_per_char`) |
 | `GetDialogueByID` | Moves the cursor without showing anything |
 | `move.l #DialogueTreeN, d0` + `DialogueTreesToRAM` | Current tree = N |
 | `move.b #MusicID_X, (Sound_Index)`, also through a data register (`Event_StrippersAppearing`) | `music play music.x` |

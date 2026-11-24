@@ -318,8 +318,8 @@ class Builder:
 			{"type": "group", "visible": "has_line", "elements": [
 				self.text("line", 8, 8, name="line", wrap=True, max_width=256, lines=2, line_height=16, reveal="revealed"),
 				# The page arrow blinks from the moment the box is all shown, when more of the line follows (TextCtrlCode_Interrupt
-				# draws none before $FF or $F7): 26 frames shown, then 26 hidden and 16 shown.
-				{"type": "image", "name": "arrow", "visible": f"all_shown && more && (shown_ms < {round(26000 / 60)} || (shown_ms - {round(26000 / 60)}) % {round(42000 / 60)} >= {round(26000 / 60)})",
+				# draws none before $FF or $F7; RunText3 none at all): 26 frames shown, then 26 hidden and 16 shown.
+				{"type": "image", "name": "arrow", "visible": f"all_shown && more && !auto_line && (shown_ms < {round(26000 / 60)} || (shown_ms - {round(26000 / 60)}) % {round(42000 / 60)} >= {round(26000 / 60)})",
 					"image": "page_arrow",
 					"x": self.n(arrow["x"]), "y": self.n(arrow["y"]), "w": self.n(16), "h": self.n(8)},
 			]},
@@ -372,6 +372,8 @@ class Builder:
 		# A held button speeds the reveal to a character a frame (RunText skips its wait while A, B or C is held) but never
 		# completes the page at once.
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
+		# The ending's `auto` lines (RunText3): a character a frame, each page held 9 frames a character.
+		params.update({"auto_cps": 60, "auto_hold_ms_per_char": round(9 * 1000 / 59.92)})
 		# A dialogue opens with the selection sound (the captures, INTEGRATION.md 98).
 		params["dialogue_open_sound"] = "sfx_selection"
 		# A question is part of its message: RunText types it out with its portraits and staging codes, its pages wait
