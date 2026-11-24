@@ -64,12 +64,12 @@ VEHICLE_FIELD = {
 	"hydrofoil": {"crosses": ["floor", "soft", "water"], "speed_percent": 400},
 }
 # Zio's first battle (event battle 4) ends on Zio's third turn (EnemyAttack_Zio3: Mag.Barrir, a scripted move,
-# then the end of the battle), not by either side falling: rounds the party survives before the scripted end.
-STORY_LOSSES = {4: 2}
-# EnemyInit_ProfoundDarkness1 sets $EE87, so loc_B62A opens event battle 26 Enemy first (its first turn does nothing,
-# EnemyAttack_ProfoundDarkness1). The other $EE87 bosses (Zio, the Carnivorous Tree, Dark Force 1 and 2) run scripted
-# first moves the battle import does not have, so they open as the roll says.
-ENEMY_FIRST_BATTLES = {26}
+# then the end of the battle), not by either side falling: rounds before the scripted end. It opens Enemy first, so
+# Zio's third turn falls in round 3; the remake ends at that round's end.
+STORY_LOSSES = {4: 3}
+# EnemyInit_Zio, EnemyInit_DarkForce1, EnemyInit_CarnivorousTree, EnemyInit_ProfoundDarkness1 and
+# EnemyInit_DarkForce2 set $EE87, and loc_B62A then sets Battle_Priority to Enemy first even for an event battle.
+ENEMY_FIRST_BATTLES = {4, 9, 10, 17, 26}
 # The event that ends the story and the credits id it rolls (convert_text.py's CREDITS_ID).
 ENDINGS = {"Cutscene_Ending": "staff_roll"}
 END_GAME = "end game"
@@ -1480,16 +1480,15 @@ class Translator:
 		if encounter not in self.names.encounters:
 			self.note(sc, "battle", f"event battle {n}: no encounter {encounter} in the battle import")
 			return
+		battle = f"battle {encounter} {BATTLE_OPENING_ENEMY_FIRST}" if n in ENEMY_FIRST_BATTLES else f"battle {encounter}"
 		if n in STORY_LOSSES:
 			# Zio's first battle ends on his third turn whatever happens (EnemyAttack_Zio3); the story goes on.
-			sc.add("block", [f"battle {encounter} until survive {STORY_LOSSES[n]}", "win", "lose", "end"])
+			sc.add("block", [f"{battle} until survive {STORY_LOSSES[n]}", "win", "lose", "end"])
 		elif self.names.encounters[encounter]:
 			# The carnivorous trees grow back for good (replace_fallen): the party runs, and the event goes on.
-			sc.add("block", [f"battle {encounter}", "win", "flee", "end"])
-		elif n in ENEMY_FIRST_BATTLES:
-			sc.add("block", [f"battle {encounter} {BATTLE_OPENING_ENEMY_FIRST}", "win", "end"])
+			sc.add("block", [battle, "win", "flee", "end"])
 		else:
-			sc.add("block", [f"battle {encounter}", "win", "end"])
+			sc.add("block", [battle, "win", "end"])
 		self.stats["battle"] += 1
 
 	def map_loaded(self, sc, st, i):

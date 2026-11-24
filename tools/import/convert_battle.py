@@ -174,7 +174,8 @@ SELF_DESTRUCT_SKILLS = {24, 26}
 # Commnd Ball's Detonation (loc_17B5E) clears the fighter slots beside the user after the damage, outside
 # Enemy_Dead, so they leave without experience or meseta; the user stays.
 REMOVE_BESIDE_SKILLS = {"DETONATION"}
-# Reinforce (effect $2B, AbilityEffect_IncreaseStats) adds 20 to every battle stat.
+# Reinforce (effect $2B, AbilityEffect_IncreaseStats) adds 20 to every battle stat's current value, so casts stack, the
+# byte stats wrapping (add.b).
 REINFORCE_CODE = 0x2B
 REINFORCE_POWER = 20
 REINFORCE_STATS = ["strength", "mental", "agility", "dexterity", "defense", "magic_defense"]
@@ -182,9 +183,10 @@ REINFORCE_STATS = ["strength", "mental", "agility", "dexterity", "defense", "mag
 # Enemy first opening ($EE87, EnemyInit_ProfoundDarkness1) stays until the third form's condition 0x0B (MEGID) fires
 # on its first turn.
 KEEP_AMBUSH = {133, 134}
-# EnemyAttack_DarkForce1, _DarkForce2 and _ProfoundDarkness1 spend the turn the Enemy first round gives them ($EE87) on
-# an animation with no ability and no target (measured: no member changes on Dark Force's first turn).
-OPENING_WAITS = {130, 131, 133}
+# EnemyAttack_DarkForce1, _DarkForce2, _ProfoundDarkness1 and _CarnivorousTree spend the turn the Enemy first round
+# gives them ($EE87) on an animation with no ability and no target (measured: no member changes on Dark Force's first
+# turn).
+OPENING_WAITS = {129, 130, 131, 133}
 # Enemy_Dead gives the last Profound Darkness form death object $8B8 (loc_2D954), which goes to the ending without the
 # experience and meseta loc_2D960 adds for the others (logged: nothing paid).
 UNPAID = {135}
@@ -205,8 +207,9 @@ STATUSES = [
 	{"id": "paralysis", "name": "Paralysis", "action": "cannot_act", "stats_to_one": ["agility", "dexterity"],
 		"removes": ["sleep"], "enemy_duration": 1, "stacking": "keep", "counts_toward_defeat": True,
 		"persists_outside_battle": True},
+	# AbilityEffect_SleepParalyze skips a target already asleep or paralyzed.
 	{"id": "sleep", "name": "Sleep", "action": "cannot_act", "stats_to_one": ["agility"], "recover_chance": 50,
-		"stacking": "keep"},
+		"stacking": "keep", "blocked_by": ["paralysis"]},
 	{"id": "seal", "name": "Seal", "blocks_techniques": True, "stacking": "keep", "survives_defeat": True},
 	{"id": "defeated", "name": "Defeated"},
 ]
@@ -495,7 +498,8 @@ def convert_effect(row, source):
 			effect["power"] = row["item_power"]
 		return [effect]
 	if code == REINFORCE_CODE:
-		return [{"type": "modify_stat", "stat": stat, "direction": "up", "power": REINFORCE_POWER} for stat in REINFORCE_STATS]
+		return [{"type": "modify_stat", "stat": stat, "direction": "up", "power": REINFORCE_POWER, "stacks": True}
+			for stat in REINFORCE_STATS]
 	if code in CURES:
 		return [{"type": "cure_status", "status": CURES[code]}]
 	if code == 0x12:
@@ -644,12 +648,24 @@ def build_ability(ability_id, name, kind, row, source, cost=None, uses=None):
 # Battle arithmetic as the ROM does it. Character_Defend runs on the defender's own turn. loc_266C floors every hit at 1,
 # a property of 0 included. A critical adds the attack's low byte / 4 (an 8-bit read). Battle_CalculateDamage's
 # muls/lsr.w keeps attack x spread in 16 bits. A first-round escape in a Party first opening always works. The enemy
-# foe draw (one roll of 0 to 255) weighs the slots front first. AbilityEffect_AgilityUp and DexterityUp add to a byte.
+# foe draw (one roll of 0 to 255) weighs the slots front first. AbilityEffect_AgilityUp and DexterityUp add to a byte,
+# as AbilityEffect_IncreaseStats does to strength and mental.
+# Battle_ProcessRUN runs from the main menu before Battle_OrderTurns: one roll for the party, a failure sets
+# Battle_Priority for an enemy-only round, and an escape rating of $F0 or more fails (the menu never greys Run).
+# loc_5FB4 rolls a combination's effect with the participants' summed stat. loc_27DE7C stops the combo scan at any
+# enemy slot, alive or dead. AbilityEffect_WakeUp sets status bit 7, which the turn start ($EE) and combo scan ($CE)
+# skip until Battle_OrderTurns clears it. The effect roll reads the property byte Defend set (loc_659E).
+# Character_DamageEnemy takes the larger of the two hands' element properties and Battle_DoAttackEffect runs both
+# hands' post-effects; empty hands leave the property 0, so the hit floors at 1.
 ROM_ARITHMETIC = {
 	"defend_timing": "turn", "immune_min_damage": True, "critical_bonus": "low_byte", "damage_wraparound": True,
 	"escape_party_first_round": True,
 	"target_weights": {"1": [256], "2": [172, 84], "3": [128, 84, 44], "4": [103, 76, 51, 26], "5": [84, 70, 51, 33, 18]},
-	"stat_wraparound": ["agility", "dexterity"],
+	"stat_wraparound": ["strength", "mental", "agility", "dexterity"],
+	"run_phase": "party", "escape_forbidden_rating": "fail",
+	"combo_roll": "sum", "combo_fallen_enemy": "stops",
+	"cured_loses_turn": True, "defend_rolls": True,
+	"dual_wield": "both", "unarmed_affinity": 0,
 }
 # DoCharStatsUpdate, per step since the map loaded ($ECE2, $ECE3): on a map whose header sets Field_Poison_Flag a
 # poisoned member loses 1 HP every fourth step; a paralyzed one shakes it off on RNG & 7 == 0 from the sixth step and
@@ -1212,7 +1228,8 @@ class Converter:
 
 		combos, sets = [], set()
 		for row, name, setup in zip(self.src["combos"], self.src["combo_names"], self.src["combo_setups"]):
-			effects = convert_effect(row, "combo")
+			# loc_5FB4: the combo row's resistance stat and element, as other rows roll.
+			effects = roll_keys(convert_effect(row, "combo"), row, "combo")
 			if not effects:
 				self.dropped.append(name)
 				continue

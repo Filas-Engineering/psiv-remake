@@ -66,6 +66,8 @@ GAME_RULES = {
 	# The original's bag (Inventory, $F410 to $F437) is 40 slots of one item each, no stacks: no item more than 40 here;
 	# a cap on the bag's total waits for the engine. The original saves to 3 files (no autosave, which the engine keeps).
 	"item_cap": 40,
+	# Battle_VictoryMessage caps meseta at 9,999,999.
+	"money_cap": 9999999,
 	"manual_slots": 3,
 	# Inventory: 40 slots of one item each (R166); no autosave in the original.
 	"bag_slots": 40,
