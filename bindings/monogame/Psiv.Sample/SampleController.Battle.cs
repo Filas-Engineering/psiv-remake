@@ -751,6 +751,20 @@ public sealed partial class SampleController
 			break;
 		case BattlePhase.Option:
 			Move(input, b.Options.Count);
+			// The battle layout's `option_page` (rows a page, default 0: none): Left and Right go to the first row of the page
+			// before or after, when it has a row.
+			if (Ui.Param(BattleScreen, "option_page", UiData(), 0) is > 0 and int page)
+			{
+				int first = _cursor / page * page;
+				if (input.Pressed(GameAction.Right) && first + page < b.Options.Count)
+				{
+					_cursor = first + page;
+				}
+				else if (input.Pressed(GameAction.Left) && first > 0)
+				{
+					_cursor = first - page;
+				}
+			}
 			if (input.Back)
 			{
 				b.Phase = BattlePhase.Command;

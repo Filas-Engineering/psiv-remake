@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* battle layout param `option_page` (sample): rows a page of the battle's lists, Left and Right going to the first row of the page before or after; default 0, unchanged.
 * battle layout param `worn_order` (sample): equipment slot names that order the worn pieces in the Item list; default the slot order, unchanged.
 * battle layout param `item_list` (`usable`, `all`; sample): with `all` the Item list shows every worn piece and the bag's unworn pieces, for `rules.json` `battle_any_item`; default unchanged. `scripts/battle_any_item.txt` over `make_any_item_data.py`.
 * rules.json `battle_any_item` (data key, `BattleRules::battleAnyItem`; core): the battle's Item command takes any worn or bag piece without a use and any item whose effects do nothing in battle, used to no effect (`ActionStarted`, `ItemHadNoEffect`), a consumable item used up; default unchanged.

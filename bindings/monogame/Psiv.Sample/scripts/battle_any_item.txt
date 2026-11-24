@@ -23,6 +23,12 @@ press Down 3
 wait 2
 press Enter
 waitstate 60 battlephase Option
+# `option_page` 4: Right goes to the first row of the next page, the Tonic, and Left back to the first page.
+press Right
+wait 2
+expect state battlemenu Padded Coat (worn) | Tin Cap (worn) | Copper Blade (worn) | Homing Shell x1 | [Tonic x1]
+press Left
+wait 2
 press Down 3
 wait 2
 press Enter
