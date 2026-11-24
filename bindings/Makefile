@@ -599,10 +599,11 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# on its own copy of the scene assets (they swap files in); the above picture over everything on the background data.
 	python3 -I $(SAMPLE_SCRIPTS)/make_scene_data.py $(SCENE_DATA)/../.. $(BUILD)/hall_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_scene_assets.py monogame/Psiv.Sample/ui $(BUILD)/scene_assets $(BUILD)/above_assets
+	python3 -I $(SAMPLE_SCRIPTS)/make_any_item_data.py $(GAME)/data $(CORE)/data $(BUILD)/any_item_data
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/hall_data/game/data --check-assets --assets $(BUILD)/scene_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --check-assets --assets $(BUILD)/above_assets
 	@for run in scene:$(BUILD)/hall_data/game/data:2400 shop_voice:$(BUILD)/hall_data/game/data:1200 vehicle_commands:$(GAME)/data:5000 game_over:$(GAME)/data:3000 arrive_behind:$(GAME)/data:1400 \
-		battle_results:$(GAME)/data:1600 battle_cursor_kept:$(GAME)/data:1400 menu_press_cues:$(GAME)/data:1400 battle_grow_steps:$(GAME)/data:900 dump_covered:$(GAME)/data:900 \
+		battle_results:$(GAME)/data:1600 battle_cursor_kept:$(GAME)/data:1400 menu_press_cues:$(GAME)/data:1400 battle_grow_steps:$(GAME)/data:900 battle_any_item:$(BUILD)/any_item_data/game/data:1600 dump_covered:$(GAME)/data:900 \
 		scene_overlay:$(BUILD)/hall_data/game/data:600; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run_assets; \

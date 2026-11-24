@@ -272,7 +272,59 @@ void Battle::useWornPiece(int actor, const Command& command, const EquipmentDef&
 	applyEffects(actor, attacker, ability->id, ability->effects, targets, false, out);
 }
 
+// rules.json `battle_any_item`: a piece the actor wears or the bag holds with no use of its own, or an item in the bag
+// whose effects do nothing in battle (none, travel, teaching). Not aboard a vehicle.
+bool Battle::idleItem(int actor, const std::string& id) const {
+	if (!db_->battleRules.battleAnyItem || !isParty(actor) || actor == vehicleIndex_ || combatants_[actor].aboard) {
+		return false;
+	}
+	if (const EquipmentDef* piece = db_->equipmentPiece(id)) {
+		if (!piece->use.empty() && db_->ability(piece->use)) {
+			return false;
+		}
+		const auto held = record_.setup.pieces.find(id);
+		const auto& worn = record_.setup.party[static_cast<std::size_t>(actor)].equipment;
+		return (held != record_.setup.pieces.end() && held->second > 0) ||
+			std::any_of(worn.begin(), worn.end(), [&](const auto& slot) { return slot.second == id; });
+	}
+	const ItemDef* item = db_->item(id);
+	const auto stock = inventory_.find(id);
+	if (!item || stock == inventory_.end() || stock->second <= 0) {
+		return false;
+	}
+	return std::all_of(item->effects.begin(), item->effects.end(), [](const Effect& e) {
+		return travelEffect({e}) || teachEffect({e});
+	});
+}
+
+// An idle item used: the actor shows it, nothing happens, and a consumable item is used up whatever its own rule says.
+void Battle::useIdleItem(int actor, const Command& command, std::vector<Event>& out) {
+	Event& e = emit(out, EventType::ActionStarted);
+	e.actor = actor;
+	e.ability = command.id;
+	e.command = CommandKind::Item;
+	e.target = -1;
+	Event& kept = emit(out, EventType::ItemHadNoEffect);
+	kept.actor = actor;
+	kept.ability = command.id;
+	const ItemDef* item = db_->item(command.id);
+	const auto stock = inventory_.find(command.id);
+	if (!item || !item->consumed || stock == inventory_.end() || stock->second <= 0) {
+		return;
+	}
+	--stock->second;
+	Event& spent = emit(out, EventType::ResourceSpent);
+	spent.actor = actor;
+	spent.ability = item->id;
+	spent.resource = ResourceKind::Item;
+	spent.amount = 1;
+}
+
 void Battle::useItem(int actor, const Command& command, std::vector<Event>& out) {
+	if (idleItem(actor, command.id)) {
+		useIdleItem(actor, command, out);
+		return;
+	}
 	if (const EquipmentDef* piece = wornPiece(actor, command.id)) {
 		useWornPiece(actor, command, *piece, false, out);
 		return;

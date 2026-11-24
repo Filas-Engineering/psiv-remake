@@ -214,6 +214,8 @@ private:
 	std::vector<int> freeSlotsBeside(int actor) const;
 	const EquipmentDef* wornPiece(int actor, const std::string& id) const;
 	const EquipmentDef* bagPiece(int actor, const std::string& id) const;
+	bool idleItem(int actor, const std::string& id) const;
+	void useIdleItem(int actor, const Command& command, std::vector<Event>& out);
 	void leaveBattle(int target, int actor, bool pays, std::vector<Event>& out);
 	void split(int target, const EnemyDef& def, int count, std::vector<Event>& out);
 	void useWornPiece(int actor, const Command& command, const EquipmentDef& piece, bool fromBag, std::vector<Event>& out);

@@ -1,0 +1,31 @@
+# rules.json `battle_any_item` (make_any_item_data.py) with the front layout's `item_list` "all" (make_scene_assets.py's
+# alt/battle_front_all_items.json): the Item list puts the fighter's three worn pieces first, those without a use
+# included, then the bag; a worn piece without a use and a Homing Shell are used to no effect, the shell used up.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/battle_front.json alt/battle_front_all_items.json
+dev give homing_shell
+dev battle training
+waitstate 600 battlephase Command
+press Down 3
+wait 2
+press Enter
+waitstate 60 battlephase Option
+expect state battlemenu [Copper Blade (worn)] | Tin Cap (worn) | Padded Coat (worn) | Homing Shell x1 | Tonic x1
+press Enter
+waitstate 120 battlephase Playback
+waitstate 1200 battlephase Command
+expect statehas battlelog Copper Blade has no effect and is kept.
+press Down 3
+wait 2
+press Enter
+waitstate 60 battlephase Option
+press Down 3
+wait 2
+press Enter
+waitstate 120 battlephase Playback
+waitstate 1200 battlephase Command
+expect statehas battlelog Homing Shell has no effect and is used up.

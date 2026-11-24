@@ -31,6 +31,9 @@ struct BattleRules {
 	bool fieldParalysisEverywhere = false;
 	// `consume_when_no_effect`: a consumable item whose effects changed nothing is used up, in battle and in the field.
 	bool consumeWhenNoEffect = false;
+	// `battle_any_item`: the battle's Item command takes any piece the actor wears or the bag holds and any item, one
+	// with nothing to do in battle used to no effect (a consumable item used up).
+	bool battleAnyItem = false;
 	// `item_no_reach: consume`: an item used up when it changes nothing is also used up, with its no-effect event, on a
 	// single ally its effects cannot reach, which `refuse` (the default) refuses with nothing spent.
 	bool itemNoReachConsumes = false;

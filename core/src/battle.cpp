@@ -377,7 +377,7 @@ Message Battle::checkCommand(int actor, const Command& command) const {
 		break;
 	}
 	case CommandKind::Item:
-		if (wornPiece(actor, command.id) || bagPiece(actor, command.id)) {
+		if (wornPiece(actor, command.id) || bagPiece(actor, command.id) || idleItem(actor, command.id)) {
 			break;
 		}
 		if (!db_->item(command.id)) {

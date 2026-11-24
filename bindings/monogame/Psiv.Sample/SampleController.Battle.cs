@@ -306,6 +306,10 @@ public sealed partial class SampleController
 		: o.Name + (o.Cost > 0 ? " " + T("ui.battle.cost", o.Cost) : "") + (o.Uses >= 0 ? " " + T("ui.common.count", o.MaxUses >= 0 ? $"{o.Uses}/{o.MaxUses}" : o.Uses) : "");
 
 	// The actor's worn pieces that have a battle use, as Item options: nothing is paid and the piece stays on.
+	// The battle layout's `item_list` "all" (with rules.json battle_any_item): every worn piece, those without a use
+	// too, which then need no target; "usable" (the default) only those with a use.
+	private bool ItemListAll => Ui.ParamText(BattleScreen, "item_list", UiData(), "usable") == "all";
+
 	private IEnumerable<BattleOption> WornOptions(int actor)
 	{
 		string member = actor < StageCombatants().Count ? StageCombatants()[actor].Id : "";
@@ -316,8 +320,18 @@ public sealed partial class SampleController
 			{
 				yield return new BattleOption(piece, _s.DisplayName(piece), CommandKind.Item, null, _data.AbilityTargeting.GetValueOrDefault(use), 0, -1, CancelReason.None);
 			}
+			else if (ItemListAll)
+			{
+				yield return new BattleOption(piece, _s.DisplayName(piece), CommandKind.Item, null, Targeting.Self, 0, -1, CancelReason.None);
+			}
 		}
 	}
+
+	// Under `item_list` "all", the unworn pieces in the bag after its items, each a row, used to no effect unless it has a use.
+	private IEnumerable<BattleOption> BagPieceOptions() => ItemListAll
+		? _s.Inventory().Where(e => e.IsEquipment && e.Count > 0).Select(e => new BattleOption(e.Id, e.Name, CommandKind.Item, null,
+			_data.PieceUses.TryGetValue(e.Id, out string? use) ? _data.AbilityTargeting.GetValueOrDefault(use) : Targeting.Self, 0, e.Count, CancelReason.None))
+		: [];
 
 	private BattleContext Context()
 	{
@@ -676,6 +690,7 @@ public sealed partial class SampleController
 					b.Worn.UnionWith(worn.Select(o => o.Id));
 					bool wornFirst = Ui.ParamText(BattleScreen, "item_order", UiData(), "items_then_equipment") == "equipment_then_items";
 					b.Options.InsertRange(wornFirst ? 0 : b.Options.Count, worn);
+					b.Options.AddRange(BagPieceOptions().Where(o => b.Options.All(x => x.Id != o.Id)));
 				}
 				b.Phase = b.Options.Count > 0 ? BattlePhase.Option : BattlePhase.Command;
 				if (b.Options.Count == 0)

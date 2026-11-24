@@ -260,6 +260,31 @@ TEST(aBagPieceCastsItsUseAtItsOwnPower) {
 	CHECK(!bad.ok() && bad.error.find("use_from_bag needs a use") != std::string::npos);
 }
 
+// rules.json battle_any_item: the Item command takes a worn piece with no use and a travel item; each is used to no
+// effect, and the consumable item is used up. Off, both are refused.
+TEST(battleAnyItemUsesIdleThingsToNoEffect) {
+	BattleSetup setup = makeSetup(data(), {"gel_mite"}, 6);
+	setup.party[0].equipment[EquipSlot::Head] = "tin_cap";
+	setup.inventory["homing_shell"] = 1;
+	CHECK(!makeBattle(data(), setup).setCommand(kFighter, Command::item("tin_cap", -1)).empty());
+	CHECK(!makeBattle(data(), setup).setCommand(kMystic, Command::item("homing_shell", -1)).empty());
+	Database db = data();
+	db.battleRules.battleAnyItem = true;
+	Battle battle = makeBattle(db, setup);
+	sturdyParty(battle);
+	CHECK(battle.setCommand(kFighter, Command::item("tin_cap", -1)).empty());
+	CHECK(battle.setCommand(kMystic, Command::item("homing_shell", -1)).empty());
+	CHECK(!battle.setCommand(kMystic, Command::item("tin_cap", -1)).empty());
+	othersDefend(battle);
+	const std::vector<Event> events = battle.resolveRound();
+	const std::optional<Event> started = firstBy(events, EventType::ActionStarted, kFighter);
+	CHECK(started && started->ability == "tin_cap" && started->command == CommandKind::Item && started->target == -1);
+	CHECK_EQ(ofType(events, EventType::ItemHadNoEffect).size(), std::size_t(2));
+	const std::vector<Event> spent = ofType(events, EventType::ResourceSpent);
+	CHECK(spent.size() == 1 && spent[0].actor == kMystic && spent[0].ability == "homing_shell");
+	CHECK_EQ(battle.inventory().at("homing_shell"), 0);
+}
+
 // R11: a recipe whose part a character can learn only from events (teachable) or an object loads, and fires once known.
 TEST(recipesCountAbilitiesTaughtByEventsAndObjects) {
 	std::map<std::string, std::string> texts = dataTexts();

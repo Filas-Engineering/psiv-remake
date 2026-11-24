@@ -739,6 +739,7 @@ void parseRules(Reader& reader, const JsonValue& root, Database& db) {
 		reader.boolean(root, "rest_revives", rules.restRevives);
 	}
 	reader.boolean(root, "consume_when_no_effect", rules.consumeWhenNoEffect);
+	reader.boolean(root, "battle_any_item", rules.battleAnyItem);
 }
 
 void parseStatuses(Reader& reader, const JsonValue& root, Database& db) {

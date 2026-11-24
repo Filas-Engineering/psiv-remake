@@ -70,6 +70,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `field_poison_every`, `field_poison_status` | 0 (off), `poison` | hit points poison takes per field steps |
 | `field_paralysis` | off | paralysis wearing off by field steps (`from`, `chance`, `by`, `everywhere`) |
 | `consume_when_no_effect` | false | whether an item that changed nothing is used up |
+| `battle_any_item` | false | whether the battle's Item command takes every worn or bag piece and every item, one with nothing to do in battle used to no effect (a consumable item used up) |
 | `item_no_reach` | `refuse` | whether such an item, used on an ally its effects cannot reach, is spent with no effect (`consume`) instead of refused |
 | `field_ability_no_reach` | `refuse` | whether a field technique or skill used on an ally its effects cannot reach is paid for with no effect (`spend`, message `field.no_effect`) instead of refused |
 
