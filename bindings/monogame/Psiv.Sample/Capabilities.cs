@@ -28,7 +28,7 @@ public static class Capabilities
 		"flashing", "flying", "follower", "fontmissing", "formation", "glide", "held", "hudmark", "interact_prompt", "interactprompt", "interacttarget", "itemsort", "keeper", "language",
 		"leader", "leaderpos", "line", "lineportrait", "loglines", "macrocheck", "macrolines", "macros", "maphold", "mapfadeout", "marks", "menukind", "music", "narration", "narrationreveal", "numbers", "objects", "overlaps",
 		"overlays", "page", "pagetext", "panels", "paneltiles", "party", "partyplaces", "partystatus", "paused", "picture", "pictures", "platforms", "playtime", "preview", "prompt", "ranks",
-		"reduced_flash", "released", "reload", "reveal", "reward", "scenecamera", "screenlight", "selected", "shake", "shipped_names", "shown", "shownportrait", "speaker", "speed", "spritesteps", "step", "strip",
+		"reduced_flash", "released", "reload", "reveal", "reward", "scenecamera", "screenlight", "selected", "shake", "shipped_names", "shown", "shownportrait", "speaker", "speed", "spritesteps", "step", "steptimescale", "strip",
 		"tab", "tags", "talk", "text_size", "text_speed", "tilehooks", "timescale", "titleart", "titlesizes", "toastboxes", "toasts", "top", "transition", "uiframes", "vehicles", "victory", "voice",
 		"volumes", "walk", "walkbuffer", "walkstep", "windows", "wrapped"];
 

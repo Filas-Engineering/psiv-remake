@@ -4,7 +4,8 @@
 # a status's tick, the staff's teleport and the boss's next form with its recolor and backdrop swap, the frost's three
 # releases six frames apart with its column and hit-all effects, the combination, a two-blade and a two-handed attack,
 # the instant defeat's mark and bands, a hurry and a fast-forward, the side layout, the previewer, `anim expand`, and
-# the same scripts at 59.92 Hz with log lines on their release frames after a reload mid-battle. After each round the
+# the same scripts at 59.92 Hz with log lines on their release frames after a reload mid-battle, and the battle speed
+# scaling only the result steps (`speed_steps`). After each round the
 # playback matches the session (battlesync). With --window the shot lines save screenshots under build/shots/.
 
 cmd set text instant
@@ -302,3 +303,18 @@ expect statehas battlesync all match
 press Enter
 wait 60
 expect screen Field
+
+# The battle speed scaling only the result steps (`speed_steps`): at 3x the turn's other steps play at 1x.
+cmd set battle 3x
+dev battle training
+waitstate 300 battlephase Command
+assets swap battle_animation.json alt/battle_animation_speed.json
+assets reload
+press Enter 6
+waitstatehas 600 step forward
+expect state steptimescale 100
+expect state timescale 300
+waitstatehas 600 step result
+expect state steptimescale 300
+waitstate 900 battlephase Command
+expect statehas battlesync all match

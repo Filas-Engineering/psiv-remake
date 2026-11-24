@@ -464,7 +464,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	rm -rf $(BUILD)/sample_battle_anim_saves $(BUILD)/battle_anim_assets
 	cp -R $(BUILD)/anim_assets $(BUILD)/battle_anim_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/front_data/game/data --dev --saves $(BUILD)/sample_battle_anim_saves --assets $(BUILD)/battle_anim_assets \
-		--script $(SAMPLE_SCRIPTS)/battle_anim.txt --frames 6000 > $(BUILD)/sample_battle_anim_headless.txt || (cat $(BUILD)/sample_battle_anim_headless.txt; exit 1)
+		--script $(SAMPLE_SCRIPTS)/battle_anim.txt --frames 7500 > $(BUILD)/sample_battle_anim_headless.txt || (cat $(BUILD)/sample_battle_anim_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_battle_anim_headless.txt
 	@for set in layout_assets small_assets; do \
 		rm -rf $(BUILD)/sample_anim_$${set}_saves; \

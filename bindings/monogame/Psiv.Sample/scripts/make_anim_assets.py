@@ -359,6 +359,7 @@ def main():
 	write(out / "animation/extras.json", extras())
 	ntsc = dict(main_file, settings={"rate": 59.92, "log_timing": "release"})
 	write(out / "alt/battle_animation_ntsc.json", ntsc)
+	write(out / "alt/battle_animation_speed.json", dict(ntsc, settings={**ntsc["settings"], "speed_steps": ["result"]}))
 	manifest = json.loads((out / "assets.json").read_text())
 	manifest["battle_animation"] = "battle_animation.json"
 	write(out / "assets.json", manifest)

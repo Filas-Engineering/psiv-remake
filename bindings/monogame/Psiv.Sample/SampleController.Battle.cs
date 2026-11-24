@@ -23,6 +23,10 @@ public sealed partial class SampleController
 
 	private int SpeedPercent() => (int)MathF.Round(BattleSpeedFactor() * 100);
 
+	// The battle speed for a step: the speed when the animation set's `speed_steps` scales the step's kind, else 1x.
+	private int StepSpeedPercent(BattleStep? step) =>
+		Anim.SpeedSteps is not { } kinds || step is not null && kinds.Contains(step.Kind.ToString().ToLowerInvariant()) ? SpeedPercent() : 100;
+
 	private enum BattlePhase { Command, Option, Target, Macro, Playback, Ended, Top, AutoChoice }
 
 	// The phases with a menu to choose from.
@@ -930,6 +934,7 @@ public sealed partial class SampleController
 	private string BattleState(string key) => key switch
 	{
 		"timescale" => SpeedPercent().ToString(CultureInfo.InvariantCulture),
+		"steptimescale" => StepSpeedPercent(_timeline.Current).ToString(CultureInfo.InvariantCulture),
 		"step" => _timeline.Current?.Description ?? "-",
 		"battlephase" => _battle.Active ? _battle.Phase.ToString() : "-",
 		"battlelog" => string.Join(" | ", _battle.Log),

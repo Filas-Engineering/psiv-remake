@@ -931,7 +931,7 @@ public sealed partial class SampleController
 		{
 			CutStep(before, from, fast, fast ? "skip" : "hurry");
 		}
-		List<BattleStep> started = fast ? _timeline.SkipAll() : hurry ? _timeline.Hurry() : _timeline.Advance(dtMs, SpeedPercent());
+		List<BattleStep> started = fast ? _timeline.SkipAll() : hurry ? _timeline.Hurry() : _timeline.Advance(dtMs, StepSpeedPercent);
 		if (before is not null && !fast && !hurry)
 		{
 			if (_timeline.Current == before && started.Count == 0)

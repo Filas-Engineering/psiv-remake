@@ -54,6 +54,9 @@ public sealed partial class BattleAnimation
 	public HashSet<string> EventCuesOff { get; } = new(StringComparer.Ordinal);
 	// The kinds of step that draw only the member choosing or acting (settings.solo).
 	public HashSet<string> Solo { get; } = new(StringComparer.Ordinal);
+	// The kinds of step the battle speed scales (settings.speed_steps, BattlePresentation.Steps names); null scales every
+	// step, the default.
+	public HashSet<string>? SpeedSteps { get; private set; }
 	// Some select key takes a `/layout:` qualifier, so every lookup tries the stage's layout first.
 	public bool LayoutKeys { get; private set; }
 	public Dictionary<string, string> Select { get; } = new(StringComparer.Ordinal);
@@ -228,6 +231,10 @@ public sealed partial class BattleAnimation
 				Solo.Clear();
 				Solo.UnionWith(SoloOf(solo));
 			}
+			if (settings["speed_steps"] is JsonNode speed)
+			{
+				SpeedSteps = BattleAnimationRun.Bool(speed) == true ? null : [.. SpeedStepsOf(speed)];
+			}
 		}
 		void Section(string name, Dictionary<string, JsonObject> into, bool count = false)
 		{
@@ -327,6 +334,9 @@ public sealed partial class BattleAnimation
 	// A `solo` value: true for every kind of step, false for none, or the list of them.
 	public static IEnumerable<string> SoloOf(JsonNode? n) => BattleAnimationRun.Bool(n) is bool all ? all ? SoloSteps : []
 		: n is JsonArray a ? a.Select(BattleAnimationRun.Str).OfType<string>() : [];
+
+	// A `speed_steps` value: true for every kind of step, or the list of them.
+	public static IEnumerable<string> SpeedStepsOf(JsonNode? n) => n is JsonArray a ? a.Select(BattleAnimationRun.Str).OfType<string>() : [];
 
 	// The whole set as one file, for the placeholder export: every key, script, fragment, effect, state, style and
 	// transition, so the export plays as the built-in set does.
