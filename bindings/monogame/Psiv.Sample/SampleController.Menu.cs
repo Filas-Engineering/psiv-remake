@@ -823,6 +823,7 @@ public sealed partial class SampleController
 			.Set("discarding", _discardStep is not null)
 			.Set("discard_step", _discardStep ?? "")
 			.Set("discard_cursor", _discardYes ? 0 : 1)
+			.Set("confirm_options", new List<string> { T("ui.confirm.yes"), T("ui.confirm.no") })
 			.Set("discard_count", _discardCount)
 			.Set("discard_max", acting?.Count ?? 0)
 			.Set("discard_name", acting?.Name ?? "")
