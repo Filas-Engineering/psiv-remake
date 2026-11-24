@@ -685,7 +685,7 @@ Param `actions` (an expression, default 0): not 0, Confirm on an item opens its 
 
 Param `reset_cursor` (default 0): 1 puts the item list's cursor back on its first row after a use, a discard or a refusal.
 
-Param `discard_flow` (default `''`): `yes_no` lists `discard` for every item (the session's `game.refuse.not_discardable` answers one the data keeps), skips the count (one copy) and makes the confirm a YES / NO choice that starts on NO (fields `discard_cursor`, 0 YES, 1 NO, and `confirm_options`, the two words; Up and Down switch; Confirm on NO or Back cancels).
+Param `discard_flow` (`count` default, `yes_no`): `yes_no` lists `discard` for every item (the session's `game.refuse.not_discardable` answers one the data keeps), skips the count (one copy) and makes the confirm a YES / NO choice that starts on NO (fields `discard_cursor`, 0 YES, 1 NO, and `confirm_options`, the two words; Up and Down switch; Confirm on NO or Back cancels).
 
 Param `discard` (an expression, default 0): not 0, the actions of a discardable item end with `discard`. For a stack it asks how many first (`discard_step` `count`: Up and Right one more, Down and Left one fewer, 1 to the count held; Confirm goes on, Back returns to the actions), then for a confirm (`confirm`: Confirm throws them away through `Discard(id, count)`, Back returns to the count, or to the actions for a single item). The session's notice (`game.discarded`) or refusal (`game.refuse.discard_not_held` and the others) goes to `result_text` when the file reads it, else to the notices, as a use's does. A file that turns `discard` on with a number but draws no element that reads `discard_text` is a problem. The `page` probe reads `discard_count` and `discard_confirm` for the two steps. `make_host_assets.py` draws them:
 
@@ -1363,7 +1363,7 @@ Followers stand where the session puts them (`Followers()`, each lineup member a
 
 `menu_status`:
 
-* Param `stats_shown` (default `''`): space-separated stat ids (`strength`, `mental`, `agility`, `dexterity`, `attack`, `defense`, `critical`, `evasion`, `magic_defense`); when set, the left column is those stat rows alone, in that order, with no heading, element, affinities or resistances.
+* Param `stats_shown` (an expression giving a text, default `''`, for example `"'strength attack'"`): space-separated stat ids (`strength`, `mental`, `agility`, `dexterity`, `attack`, `defense`, `critical`, `evasion`, `magic_defense`); when set, the left column is those stat rows alone, in that order, with no heading, element, affinities or resistances.
 * Param `stat_bonus` (default 1): 0 leaves the equipment bonus out of each stat's `value`. The cells of `stat_rows` gain `total` (the stat's number) and `bonus` (the equipment's, signed, `''` for none) either way.
 * Fields `portrait_w`, `portrait_h`: the portrait's size in pixels, for a portrait drawn at a whole multiple.
 * Fields from the member detail (`MemberDetail`): `attack` (strength plus both hands' weapon attack, what a basic attack hits with), `base_hp`, `base_tp`, `base_strength`, `base_mental`, `base_agility`, `base_dexterity`, `base_defense` (the level's own numbers, before equipment, to set against the totals), `experience_for_level` (the experience the current level takes from start to end, 0 at the cap; with `experience_next` an experience bar), `total_experience` and `kind` (`living`, `spirit`, `machine`). The built-in file shows none of them.

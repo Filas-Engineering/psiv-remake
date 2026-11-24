@@ -99,7 +99,7 @@ public sealed partial class SampleController
 	private string[] ItemActions(InventoryEntry? item) => item is not null && (item.Discardable || DiscardOriginal) && Ui.Param("menu_items", "discard", UiData(), 0) != 0
 		? ["use", "look", "discard"] : ["use", "look"];
 
-	// The menu_items layout's `discard_flow` "yes_no": Discard is listed for every item (the session refuses one it keeps),
+	// The menu_items layout's `discard_flow` "yes_no" (default "count"): Discard is listed for every item (the session refuses one it keeps),
 	// throws one away with no count step, and asks YES / NO with the cursor on NO.
 	private bool DiscardOriginal => Ui.ParamText("menu_items", "discard_flow", UiData(), "") == "yes_no";
 	private bool _discardYes;
