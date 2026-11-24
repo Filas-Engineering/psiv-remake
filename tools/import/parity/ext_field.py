@@ -97,8 +97,9 @@ def reset_orig(run, a):
 
 
 def reset_remake(build, step):
-	# the sample has no reset: its quit to the title, then PRESS START
-	build.lines += ["cmd title", "wait 100", "press Enter", "wait 40"]
+	# the sample has no reset: its quit to the title replays the logo and intro as the original's reset does,
+	# so its presses keep reset_orig's spacing (300, Start, 150, Start, 60) in sample frames
+	build.lines += ["cmd title", "wait 312", "press Enter", "wait 156", "press Enter", "wait 62"]
 
 
 def confirm_orig(run, a):
