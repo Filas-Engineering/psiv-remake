@@ -1360,8 +1360,9 @@ class Builder:
 			*({**self.slot(0, 16 * r, True), "visible": f"i == {first}"} for r in range(4)),
 			{**self.slot(0, 0, True), "visible": shown, "y": row_y},
 			{**self.red(0, 0), "visible": f"{shown} && i == cursor", "y": row_y},
+			# An item's name has the row to the count's column (ten letters in the item window), the others stop short of the cost.
 			{"type": "text", "value": "name", "visible": shown, "x": self.n(16), "y": row_y, "size": self.size, "color": "usable ? 'text' : 'dim'",
-				"max_width": f"({right}) - {self.n(40)}", "ellipsis": False},
+				"max_width": f"({right}) - (list_kind == 'item' ? {self.n(16)} : {self.n(40)})", "ellipsis": False},
 			{"type": "text", "value": "cost", "visible": f"{shown} && cost > 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
 			# A skill's uses a cell after the uses mark (tile $6FF, the font's U+E003), as the captures show it (loc_5102).
 			{"type": "text", "value": f"'{USES_MARK} ' + uses", "visible": f"{shown} && list_kind == 'skill' && uses >= 0", "x": 0, "y": row_y, "w": right, "align": "right", "size": self.size},
@@ -1476,8 +1477,9 @@ class Builder:
 			# The number windows show the damage computed, not what the target had left (loc_29B4 prints the damage
 			# list); the Item list puts the four worn pieces first (loc_204E).
 			"damage_numbers": "rolled", "item_order": "equipment_then_items",
-			# Every worn piece, then the bag's things, unworn pieces included (Battle_FillItemList), each pickable.
-			"item_list": "all",
+			# Every worn piece in its equipment byte (both hands, head, body), then the bag's things, unworn pieces included
+			# (Battle_FillItemList), each pickable.
+			"item_list": "all", "worn_order": "weapon left_hand head body",
 			# The main options start opening 12 frames after the enemy groups' names (the captures).
 			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2,
 			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results
