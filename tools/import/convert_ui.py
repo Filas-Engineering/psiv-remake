@@ -820,7 +820,8 @@ class Builder:
 		mx, my, mw, mh = self.rect("system.save", "System.$6")
 		full = "area_w >= W"
 		wide = self.e("!(area_w >= W)")
-		return {"version": 1, "flow": ["slots", "confirm", "saved"], "params": {"over_page": 1}, "windows": [
+		# After a save's confirmation DestroyAllWindows closes the menu back to the field (594BE, 5981A).
+		return {"version": 1, "flow": ["slots", "confirm", "saved", "close"], "params": {"over_page": 1}, "windows": [
 			self.window("slots", f"{full} ? {{{x}}} : area_x", f"{full} ? {{{y}}} : area_y", f"{full} ? {{{w}}} : area_w",
 				f"{full} ? {{16}} * min(len(slots), 3) + {{8}} : area_h", elements=[
 				{"type": "list", "items": "slots", "state": "list", "active": "active", "x": self.n(8), "y": self.n(8), "w": "cw - " + str(self.n(8)),
