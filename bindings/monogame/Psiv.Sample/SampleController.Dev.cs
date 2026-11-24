@@ -371,6 +371,8 @@ public sealed partial class SampleController
 			return Result(ended, T(w[0] == "win" ? "ui.dev.won" : "ui.dev.lost"));
 		case "vehicle" when w.Length == 4:
 			return Result(_s.DevVehicle(w[1], w[2], w[3]), T("ui.dev.vehicle", w[1], $"{w[2]} {w[3]}"));
+		case "vehicle" when w.Length == 5 && int.TryParse(w[3], out int vx) && int.TryParse(w[4], out int vy):
+			return Result(_s.DevVehicleCell(w[1], w[2], vx, vy), T("ui.dev.vehicle", w[1], $"{w[2]} {vx} {vy}"));
 		case "encounters" when w.Length == 2 && OnOff(w[1], out bool encountersOn):
 			return Result(_s.DevEncounters(encountersOn), T("ui.dev.encounters", T(encountersOn ? "ui.dev.on" : "ui.dev.off")));
 		case "event" when w.Length == 2:

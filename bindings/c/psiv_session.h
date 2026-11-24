@@ -1913,6 +1913,8 @@ PSIV_API psiv_status psiv_dev_end_battle(psiv_session* session, int32_t victory,
 PSIV_API psiv_status psiv_dev_combo(psiv_session* session, const char* recipe);
 /* MUTATES. From the field, gives the party a vehicle with field rules, or moves one it has, to a marker of a field area. */
 PSIV_API psiv_status psiv_dev_vehicle(psiv_session* session, const char* vehicle, const char* area, const char* marker);
+/* MUTATES. psiv_dev_vehicle at a cell of the area (game.refuse.dev_bad_cell outside it). */
+PSIV_API psiv_status psiv_dev_vehicle_cell(psiv_session* session, const char* vehicle, const char* area, int32_t x, int32_t y);
 /* MUTATES. Turns random battles, battles aboard and visible enemies' battles off (0) or on for this session; not saved. */
 PSIV_API psiv_status psiv_dev_encounters(psiv_session* session, int32_t on);
 /* MUTATES. From the field, runs an event as a hook would. */

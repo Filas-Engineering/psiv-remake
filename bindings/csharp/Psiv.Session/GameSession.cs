@@ -1143,6 +1143,7 @@ public sealed unsafe class GameSession : IDisposable
 	public PsivResult DevSetLevel(string member, int level) => Result(Native.DevSetLevel(_handle, member, level));
 	public PsivResult DevBattle(string encounter) => Result(Native.DevBattle(_handle, encounter));
 	public PsivResult DevVehicle(string vehicle, string area, string marker) => Result(Native.DevVehicle(_handle, vehicle, area, marker));
+	public PsivResult DevVehicleCell(string vehicle, string area, int x, int y) => Result(Native.DevVehicleCell(_handle, vehicle, area, x, y));
 	public PsivResult DevEncounters(bool on) => Result(Native.DevEncounters(_handle, on ? 1 : 0));
 	public PsivResult DevRunEvent(string ev) => Result(Native.DevRunEvent(_handle, ev));
 	public void DevMark() => Must(Native.DevMark(_handle));

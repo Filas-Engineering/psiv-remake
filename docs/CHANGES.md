@@ -4,6 +4,7 @@ One line per feature, newest first: name, kind, meaning. Each pass adds its line
 
 * game.json `bag_counts_equipment` (data key, `GameConfig::bagCountsEquipment`): unworn pieces take bag slots as items do; taking one off, or putting on one that sends two back, is refused with `game.refuse.bag_full` when the bag has no room; default unchanged.
 * equipment.json `discardable` (data key, `EquipmentDef::discardable`, default true): the discard refuses a piece marked false (`game.refuse.not_discardable`); `psiv_inventory_entry.discardable` follows it for pieces.
+* `Session::devVehicleCell`, `psiv_dev_vehicle_cell`, C# `DevVehicleCell`, the sample's `dev vehicle ID AREA X Y` (session, C API, C#, sample): the developer vehicle placed at a cell.
 * `psiv_stat_bonus.attack`, `CombatView::attack` (C API, C#, session; `PSIV_ABI_VERSION` 24, library 0.24.0): the attack stat in a total and a combat view, what a piece adds to it in its bonus; C# `StatBonus.Attack`; the sample's equip comparison shows an attack row first (`ui.stat.attack`).
 * game.json `rest_heals` (`roster` default, `lineup`; data key, `GameConfig::restHeals`, problem `data.bad_rest_heals`): a rest can heal the party only.
 * game.json `restart_on_load` (data key, `GameConfig::restartOnLoad`): a load can count the grace steps and field steps from 0; default unchanged.

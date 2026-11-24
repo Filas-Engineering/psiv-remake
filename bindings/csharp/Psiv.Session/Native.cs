@@ -665,6 +665,7 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_dev_end_battle")] public static partial int DevEndBattle(SessionHandle s, int victory, out IntPtr list, out int count);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_combo", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevCombo(SessionHandle s, string recipe);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_vehicle", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevVehicle(SessionHandle s, string vehicle, string area, string marker);
+	[LibraryImport(Library, EntryPoint = "psiv_dev_vehicle_cell", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevVehicleCell(SessionHandle s, string vehicle, string area, int x, int y);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_encounters")] public static partial int DevEncounters(SessionHandle s, int on);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_run_event", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevRunEvent(SessionHandle s, string ev);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_mark")] public static partial int DevMark(SessionHandle s);

@@ -3500,6 +3500,17 @@ psiv_status psiv_dev_vehicle(psiv_session* session, const char* vehicle, const c
 	});
 }
 
+psiv_status psiv_dev_vehicle_cell(psiv_session* session, const char* vehicle, const char* area, int32_t x, int32_t y) {
+	const std::string v = str(vehicle);
+	const std::string a = str(area);
+	return guard(session, true, [&] {
+		if (!vehicle || !area) {
+			return nullArgument(session, !vehicle ? "vehicle" : "area");
+		}
+		return refused(session, session->session->devVehicleCell(v, a, {x, y}));
+	});
+}
+
 psiv_status psiv_dev_encounters(psiv_session* session, int32_t on) {
 	return guard(session, true, [&] { return refused(session, session->session->devEncounters(on != 0)); });
 }

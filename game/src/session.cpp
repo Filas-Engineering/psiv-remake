@@ -6948,6 +6948,23 @@ rules::Message Session::devVehicle(const std::string& vehicle, const std::string
 	if (!a->markers.count(marker)) {
 		return refusal("dev_unknown_marker", {areaId, marker});
 	}
+	return devVehicleCell(vehicle, areaId, a->markers.at(marker));
+}
+
+rules::Message Session::devVehicleCell(const std::string& vehicle, const std::string& areaId, Cell cell) {
+	if (rules::Message refused = devNeedsField(); !refused.empty()) {
+		return refused;
+	}
+	if (!data_.vehicle(vehicle)) {
+		return refusal("dev_unknown_vehicle", {vehicle});
+	}
+	const Area* a = data_.area(areaId);
+	if (!a) {
+		return refusal("dev_unknown_area", {areaId});
+	}
+	if (!a->inside(cell)) {
+		return refusal("dev_bad_cell", {areaId, std::to_string(cell.x), std::to_string(cell.y)});
+	}
 	if (a->kind != AreaKind::Field) {
 		return refusal("dev_vehicle_outdoors", {areaId});
 	}
@@ -6956,7 +6973,6 @@ rules::Message Session::devVehicle(const std::string& vehicle, const std::string
 	if (world_.aboard == vehicle) {
 		dismount();
 	}
-	const Cell cell = a->markers.at(marker);
 	world_.vehicles[vehicle] = {areaId, cell, Facing::South, areaId, cell};
 	if (!had) {
 		emit(OutputKind::Notice, "game.vehicle_acquired", {vehicle});

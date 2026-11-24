@@ -81,6 +81,9 @@ TEST(theFirstDevCommandMarksTheGameOnce) {
 	CHECK_EQ(fighter->hp, rules::memberStats(test::data().db, *fighter).maxHp);
 	CHECK(s.devVehicle("reed_skimmer", "reed_path", "skimmer_front").empty());
 	CHECK(s.world().vehicles.count("reed_skimmer"));
+	CHECK(s.devVehicleCell("reed_skimmer", "reed_path", {3, 4}).empty());
+	CHECK(s.world().vehicles.at("reed_skimmer").cell == (Cell{3, 4}));
+	CHECK_EQ(s.devVehicleCell("reed_skimmer", "reed_path", {-1, 4}).key, std::string("game.refuse.dev_bad_cell"));
 	CHECK(s.devSetFlag("tidewater.met_guide", true).empty());
 	CHECK(s.world().flag("tidewater.met_guide"));
 	CHECK(s.devSetFlag("tidewater.met_guide", false).empty());

@@ -937,6 +937,8 @@ public:
 	// the combination fires when the round resolves unless a part cannot be paid for or its member cannot act. Other
 	// members' commands stand.
 	rules::Message devCombo(const std::string& recipe);
+	// The same at a cell of a field area that is inside it (`game.refuse.dev_bad_cell` otherwise).
+	rules::Message devVehicleCell(const std::string& vehicle, const std::string& area, Cell cell);
 	// Gives the party a vehicle with field rules, or moves one it has, to a marker of a field area; from the field.
 	rules::Message devVehicle(const std::string& vehicle, const std::string& area, const std::string& marker);
 	// Turns random battles, battles aboard and visible enemies' battles off or on for this session (not saved).
