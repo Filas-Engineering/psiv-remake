@@ -734,6 +734,7 @@ public class SessionTests
 		IReadOnlyList<PresentationAction> actions = s.PollActions();
 		Assert.Equal(new[] { 800, 0 }, actions.Where(a => a.Type == ActionType.MusicPlay).Select(a => a.FadeMs));
 		Assert.Equal(2, actions.Count(a => a.Type == ActionType.CameraTo));
+		Assert.All(actions, a => Assert.False(a.HasOffset));
 		s.Update(500);
 		Assert.Equal(1000, s.SceneCamera().Ms);
 		FieldInfo info = s.FieldInfo()!;

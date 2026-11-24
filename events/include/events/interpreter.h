@@ -129,6 +129,9 @@ private:
 	// Parts of presentation_ changed while skipping: "music", "ambient",
 	// "fade", "camera", "panels" or "actor:<name>".
 	std::set<std::string> dirty_;
+	// For an actor with no move or place target, the shifts of `move <actor> by` recorded while skipping: the rebuild
+	// moves it by these, as the host has not seen them.
+	std::map<std::string, Vec3> skipped_offsets_;
 	bool rebuild_pending_ = false;
 	std::map<std::string, std::int64_t> local_initial_;
 	std::map<std::string, std::int64_t> locals_;

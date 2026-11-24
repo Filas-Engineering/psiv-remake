@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 25
+#define PSIV_ABI_VERSION 26
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -1075,6 +1075,13 @@ typedef struct psiv_action {
 	 * `cut`, else game.json's presentation.music.fade_ms; -1 when neither gives one and the host's own rule holds.
 	 * PSIV_ACTION_MUSIC_STOP: 0 for the script's `cut` (the music stops at once), else -1 (the host's stop rule). */
 	int32_t fade_ms;
+	/* A move or place with has_offset: the goal is the target (with no target and no position, the subject's own cell
+	 * when the action starts) shifted by offset_x, offset_y, offset_z, as a position. A party member's is the host's to
+	 * work out; `route` has it for the game's actors. */
+	int32_t has_offset;
+	double offset_x;
+	double offset_y;
+	double offset_z;
 } psiv_action;
 
 typedef void (*psiv_action_callback)(void* user, const psiv_action* action);

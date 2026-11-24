@@ -326,9 +326,12 @@ public sealed record Choice(string Prompt, bool YesNo, IReadOnlyList<string> Opt
 	bool Back = false);
 
 // Duration is how long the animation lasts by the data (game.json's presentation durations, else Seconds), 0 for none.
+// HasOffset: a move's goal is the target (with no target and no position, the subject's own cell when it starts) shifted
+// by OffsetX, OffsetY, OffsetZ.
 public sealed record PresentationAction(ulong Handle, ActionPhase Phase, ActionType Type, string Subject, string Target, string Slot, bool HasPosition,
 	double X, double Y, double Z, double Seconds, double Speed, double Strength, bool Loop, bool Instant, string Description, double Duration,
-	IReadOnlyList<string>? Waypoints = null, bool Pathfind = false, string Facing = "", IReadOnlyList<RouteCell>? Route = null, int FadeMs = -1);
+	IReadOnlyList<string>? Waypoints = null, bool Pathfind = false, string Facing = "", IReadOnlyList<RouteCell>? Route = null, int FadeMs = -1,
+	bool HasOffset = false, double OffsetX = 0, double OffsetY = 0, double OffsetZ = 0);
 
 // A camera scripts may name and what game.json says it looks at: Area and Marker for a Marker target, Follow for a Follow
 // target; Zoom is 1 when the data gives none.

@@ -571,7 +571,7 @@ public sealed unsafe class GameSession : IDisposable
 		}
 		return new(a.Handle, (ActionPhase)a.Phase, (ActionType)a.Type, Native.Str(a.Subject), Native.Str(a.Target), Native.Str(a.Slot), a.HasPosition != 0, a.X, a.Y, a.Z,
 			a.Seconds, a.Speed, a.Strength, a.Loop != 0, a.Instant != 0, Native.Str(a.Description), a.Duration, new ValueList<string>(Native.Strs(a.Waypoints, a.WaypointCount)),
-			a.Pathfind != 0, Native.Str(a.Facing), new ValueList<RouteCell>(route), a.FadeMs);
+			a.Pathfind != 0, Native.Str(a.Facing), new ValueList<RouteCell>(route), a.FadeMs, a.HasOffset != 0, a.OffsetX, a.OffsetY, a.OffsetZ);
 	}
 
 	public IReadOnlyList<Camera> Cameras()

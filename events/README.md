@@ -202,6 +202,12 @@ Before that: `vehicle off` ([FORMAT.md](FORMAT.md), "Game state").
 - `host.h`: the virtual `Host::leave_vehicle()`, synchronous game state like `remove_vehicle`, which does nothing by default; it applies while skipping. `RecordingHost` logs `vehicle off`.
 - No code layout or save text version change; scripts without it keep their fingerprint.
 
+Newest: `move ... by` ([FORMAT.md](FORMAT.md), "Actors").
+
+- `host.h`: `Action::has_offset` and `Action::offset` on a `move` (and on a rebuilt `place_actor`): the goal shifted by the offset, with no target and no position from the subject's own place when it starts. `describe(Action)` adds ` by <x> <y> <z>`, leaving out ` to` when there is no target.
+- `save_state.h`: `ActorState::has_offset`, `offset` (the shift after the last target, or with none every shift since the event first moved the actor); `kSaveTextVersion` 8, the text form version 8 only while an actor holds a shift. The rebuild after a skip issues the target with the shift (a position takes it in) or, with no target, `move <actor> by` the shifts skipped; after a restore it issues nothing for an actor with no target.
+- No new op or code layout; scripts without it keep their fingerprint.
+
 Before that: `place leader at <actor>` ([FORMAT.md](FORMAT.md), "Actors").
 
 - `host.h`: `ActionType::place_leader` (appended after `camera_reset`, name `place leader`): `subject` the actor, `facing` a direction, `same` (the actor's facing) or empty (keep the leader's). A `switch` over `ActionType` needs the new case. It is game state like `warp`: `presentation_only` is false for it, it reaches the host also while skipping (`instant` set then), it is not recorded in `SaveState::presentation` and is never rebuilt. `describe(Action)` gives `place leader at <actor> [facing <word>]`; `parse_action_type` reads `place_leader`.

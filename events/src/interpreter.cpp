@@ -57,6 +57,7 @@ bool Interpreter::start(const std::string& event) {
 	background_.clear();
 	presentation_ = PresentationState();
 	dirty_.clear();
+	skipped_offsets_.clear();
 	rebuild_pending_ = false;
 	locals_ = local_initial_;
 	start_world_ = host_.snapshot_world();
@@ -279,6 +280,7 @@ void Interpreter::execute(Thread& thread) {
 		if (ins.action.type == ActionType::warp) {
 			// The new map places its own actors and cameras.
 			presentation_.actors.clear();
+			skipped_offsets_.clear();
 			presentation_.camera.clear();
 			presentation_.camera_to = false;
 			presentation_.camera_reset = false;
@@ -667,6 +669,7 @@ void Interpreter::stop_skipping() {
 	skip_depth_ = -1;
 	rebuild(false);
 	dirty_.clear();
+	skipped_offsets_.clear();
 }
 
 ActorState& Interpreter::actor(const std::string& name) {
@@ -686,6 +689,20 @@ void Interpreter::record(const Action& action) {
 	case ActionType::move:
 	case ActionType::place_actor: {
 		ActorState& a = actor(action.subject);
+		if (action.has_offset && !action.has_position && action.target.empty()) {
+			// From where the actor stands: one more shift after its last target, if it had one.
+			a.has_offset = true;
+			a.offset = {a.offset.x + action.offset.x, a.offset.y + action.offset.y, a.offset.z + action.offset.z};
+			a.facing.clear();
+			if (skip_depth_ >= 0 && !a.has_position && a.marker.empty()) {
+				Vec3& skipped = skipped_offsets_[action.subject];
+				skipped = {skipped.x + action.offset.x, skipped.y + action.offset.y, skipped.z + action.offset.z};
+			}
+			break;
+		}
+		skipped_offsets_.erase(action.subject);
+		a.has_offset = action.has_offset;
+		a.offset = action.has_offset ? action.offset : Vec3();
 		a.has_position = action.has_position;
 		a.marker = action.has_position ? std::string() : action.target;
 		a.position = action.position;
@@ -868,6 +885,18 @@ void Interpreter::rebuild(bool everything) {
 			move.position = a.position;
 			move.waypoints = a.via;
 			move.pathfind = a.pathfind;
+			if (a.has_offset && a.has_position) {
+				move.position = {a.position.x + a.offset.x, a.position.y + a.offset.y, a.position.z + a.offset.z};
+			} else if (a.has_offset) {
+				move.has_offset = true;
+				move.offset = a.offset;
+			}
+			issue_instant(move);
+		} else if (const auto skipped = skipped_offsets_.find(a.actor); skipped != skipped_offsets_.end() && !everything) {
+			// After a restore the host has its own place for the actor, which the shifts already moved.
+			Action move = make(ActionType::move, a.actor);
+			move.has_offset = true;
+			move.offset = skipped->second;
 			issue_instant(move);
 		}
 		if (!a.facing.empty()) {
@@ -1120,6 +1149,7 @@ bool Interpreter::restore(const SaveState& state, std::string& error) {
 	}
 	presentation_ = state.presentation;
 	dirty_.clear();
+	skipped_offsets_.clear();
 	rebuild_pending_ = status_ == Status::running;
 	locals_ = local_initial_;
 	for (const auto& saved : state.locals) {

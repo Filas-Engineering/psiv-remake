@@ -996,7 +996,9 @@ private:
 		} else if (cmd == "move" || cmd == "place") {
 			s = action(cmd == "move" ? ActionType::move : ActionType::place_actor);
 			a.name(s.ins.action.subject, "an actor name");
-			if (cmd == "move" && a.keyword("via")) {
+			if (cmd == "move" && a.keyword("by")) {
+				s.ins.action.has_offset = true;
+			} else if (cmd == "move" && a.keyword("via")) {
 				do {
 					std::string marker;
 					if (a.name(marker, "a marker name")) {
@@ -1006,13 +1008,20 @@ private:
 			} else if (cmd == "move") {
 				a.expect_keyword("to");
 			}
-			if (a.next_is_number()) {
+			if (s.ins.action.has_offset) {
+				// `move <actor> by <x> <y> <z>`: from where the actor stands.
+			} else if (a.next_is_number()) {
 				s.ins.action.has_position = true;
 				a.number(s.ins.action.position.x, "an x coordinate");
 				a.number(s.ins.action.position.y, "a y coordinate");
 				a.number(s.ins.action.position.z, "a z coordinate");
-			} else {
-				a.name(s.ins.action.target, "a marker name or x y z coordinates");
+			} else if (a.name(s.ins.action.target, "a marker name or x y z coordinates") && cmd == "move") {
+				s.ins.action.has_offset = a.keyword("by");
+			}
+			if (s.ins.action.has_offset) {
+				a.number(s.ins.action.offset.x, "an x offset");
+				a.number(s.ins.action.offset.y, "a y offset");
+				a.number(s.ins.action.offset.z, "a z offset");
 			}
 			if (cmd == "place" && a.keyword("facing")) {
 				if (a.name(s.ins.action.facing, "north, east, south or west") && !is_direction(s.ins.action.facing)) {

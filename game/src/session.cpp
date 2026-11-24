@@ -1692,18 +1692,26 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 		const auto found = here ? here->markers.find(marker) : std::map<std::string, Cell>::const_iterator();
 		return here && found != here->markers.end() ? std::optional<Cell>(found->second) : std::nullopt;
 	};
-	auto goalOf = [&]() -> std::optional<Cell> {
+	// `own` is the subject's cell in the area, the start of a `move <actor> by`.
+	auto goalOf = [&](std::optional<Cell> own) -> std::optional<Cell> {
+		std::optional<Cell> goal;
 		if (action.has_position) {
-			return Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
+			goal = Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
+		} else if (action.has_offset && action.target.empty()) {
+			goal = own;
+		} else if (const std::optional<Cell> marker = cellOf(action.target)) {
+			goal = marker;
+		} else if (data_.db.character(action.target)) {
+			// A move or place to an actor ends on its cell; to a party member, on the leader's, as a face toward one turns.
+			goal = world_.position;
+		} else if (action.target != action.subject) {
+			goal = actorCell(action.target);
 		}
-		if (const std::optional<Cell> marker = cellOf(action.target)) {
-			return marker;
+		if (goal && action.has_offset) {
+			goal->x += static_cast<int>(std::lround(action.offset.x));
+			goal->y += static_cast<int>(std::lround(action.offset.z));
 		}
-		// A move or place to an actor ends on its cell; to a party member, on the leader's, as a face toward one turns.
-		if (data_.db.character(action.target)) {
-			return world_.position;
-		}
-		return action.target != action.subject ? actorCell(action.target) : std::nullopt;
+		return goal;
 	};
 	auto stopsTo = [&](Cell goal) {
 		std::vector<Cell> stops;
@@ -1732,7 +1740,7 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 			return;
 		}
 		if (action.type == ActionType::move || action.type == ActionType::place_actor) {
-			const std::optional<Cell> goal = goalOf();
+			const std::optional<Cell> goal = goalOf(enemy->position);
 			if (!goal) {
 				return;
 			}
@@ -1785,7 +1793,7 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 	switch (action.type) {
 	case ActionType::move:
 	case ActionType::place_actor: {
-		const std::optional<Cell> goal = goalOf();
+		const std::optional<Cell> goal = goalOf(place.area == world_.area ? std::optional<Cell>(place.cell) : std::nullopt);
 		if (!goal) {
 			return;
 		}

@@ -272,3 +272,73 @@ TEST(a_state_without_routes_is_written_as_version_3_and_loads) {
 	CHECK(loaded.presentation == it.presentation());
 	CHECK(loaded.presentation.actors.size() == 1 && loaded.presentation.actors[0].pose == "fade_out" && loaded.presentation.actors[0].visible == 0);
 }
+
+TEST(a_move_by_shifts_from_the_target_or_from_where_the_actor_stands) {
+	Program p = test::compile_ok("event a unskippable\n\tmove keeper by 1 0 -2 speed 2 nowait\n\tmove keeper via aisle to door by 0 0 1\n\tmove keeper to 3 0 4\nend\n");
+	CHECK(p.code[0].action.has_offset && p.code[0].action.target.empty() && !p.code[0].action.has_position && p.code[0].action.offset.z == -2);
+	CHECK(events::describe(p.code[0].action) == "move keeper by 1 0 -2 speed 2" && !p.code[0].wait);
+	CHECK(events::describe(p.code[1].action) == "move keeper via aisle to door by 0 0 1");
+	CHECK(!p.code[2].action.has_offset);
+	auto d = test::compile_errors("event a unskippable\n\tmove keeper by 1 0\n\tplace keeper door by 1 0 0\nend\n");
+	CHECK(test::has_diagnostic(d, 2, "expected a z offset"));
+	CHECK(test::has_diagnostic(d, 3, "unexpected name 'by'"));
+	events::Registry r;
+	r.add(events::NameKind::actor, "keeper");
+	r.add(events::NameKind::marker, "door");
+	CHECK(compile_with(r, "event a unskippable\n\tmove keeper by 1 0 0\n\tmove keeper to door by 1 0 0\n\tmove keeper to hall by 1 0 0\nend\n").size() == 1u);
+}
+
+// The rebuild after a skip puts a shift on the last target (a position takes it in), and moves an actor with no target by
+// the shifts it skipped, which the host has not seen; after a restore the host's own place has them already.
+TEST(a_skip_or_restore_rebuilds_moves_by_without_shifting_twice) {
+	auto to_line = [](Interpreter& it, RecordingHost& host, int line) {
+		for (int guard = 0; it.position().line != line && guard < 1000; ++guard) {
+			host.advance(0.1);
+			it.step(0.1);
+		}
+	};
+	Program p = test::compile_ok(R"(event a skippable
+	move keeper to door
+	move keeper by 1 0 0
+	move drifter by 0 0 2
+	say keeper "Hm."
+	move keeper by 0 0 1
+	move drifter by 1 0 0
+	move guard to 2 0 3
+	move guard by 1 0 1
+	say keeper "Done."
+end
+)");
+	RecordingHost host;
+	host.set_duration(ActionType::move, 0.5);
+	Interpreter it(p, host);
+	it.start("a");
+	to_line(it, host, 6);
+	CHECK(it.skip());
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	auto instant = [&](const std::string& call) { return std::find(host.instant_calls.begin(), host.instant_calls.end(), call) != host.instant_calls.end(); };
+	CHECK(instant("move keeper to door by 1 0 1"));
+	CHECK(instant("move drifter by 1 0 0"));
+	CHECK(instant("move guard to 3 0 4"));
+	CHECK_EQ(host.instant_calls.size(), 3u);
+
+	RecordingHost saved_host;
+	saved_host.set_duration(ActionType::move, 0.5);
+	saved_host.set_line_duration(1.0);
+	Interpreter saved(p, saved_host);
+	saved.start("a");
+	to_line(saved, saved_host, 5);
+	const std::string text = events::save_state_to_text(saved.save());
+	CHECK(text.rfind("events-save 8 ", 0) == 0);
+	SaveState loaded;
+	CHECK(events::save_state_from_text(text, loaded));
+	CHECK(loaded.presentation == saved.presentation());
+	RecordingHost resumed_host = saved_host.reloaded();
+	Interpreter resumed(p, resumed_host);
+	std::string error;
+	CHECK(resumed.restore(loaded, error));
+	resumed_host.advance(0.1);
+	resumed.step(0.1);
+	CHECK(resumed_host.instant_calls == std::vector<std::string>({"move keeper to door by 1 0 0"}));
+}

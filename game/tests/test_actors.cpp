@@ -453,3 +453,29 @@ TEST(moveToAnActorEndsOnItsCell) {
 	const std::vector<ActorView> walked = t.actorsHere();
 	CHECK(find(walked, "guide") && find(walked, "guide")->cell == t.world().position);
 }
+
+// A move by a shift starts from the actor's own cell (its home before anything moved it), and a move to an actor by one
+// ends that far from the actor's cell.
+TEST(moveByShiftsFromTheActorsCellOrTheTarget) {
+	const GameData d = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tmove dockhand by 1 0 -1\n\tmove guide to dockhand by 0 0 1\n\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+	const std::vector<ActorView> here = s.actorsHere();
+	CHECK(find(here, "dockhand") && find(here, "dockhand")->cell == (Cell{5, 3}));
+	CHECK(find(here, "guide") && find(here, "guide")->cell == (Cell{5, 4}));
+
+	const GameData fromHome = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand by -2 0 0\n\tsay guide \"Hm.\"\nend\n");
+	Session t(fromHome, SessionOptions());
+	test::placeParty(t, "tidewater", "guide_front", Facing::North);
+	const std::vector<ActorView> start = t.actorsHere();
+	const ActorView* before = find(start, "dockhand");
+	CHECK(before);
+	const Cell home = before ? before->cell : Cell{};
+	CHECK(t.interact().empty());
+	const std::vector<ActorView> walked = t.actorsHere();
+	CHECK(find(walked, "dockhand") && find(walked, "dockhand")->cell == (Cell{home.x - 2, home.y}));
+}

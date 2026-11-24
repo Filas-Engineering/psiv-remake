@@ -225,6 +225,8 @@ public struct PsivAction
 	public int RouteCount;
 	public IntPtr Route;
 	public int FadeMs;
+	public int HasOffset;
+	public double OffsetX, OffsetY, OffsetZ;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -490,7 +492,7 @@ public struct PsivPacingBoss { public IntPtr Flag, Encounter, Area; public int A
 public static unsafe partial class Native
 {
 	public const string Library = "psiv_session";
-	public const uint AbiVersion = 25;
+	public const uint AbiVersion = 26;
 	// PSIV_SLOT_COUNT: the places a member wears equipment, which the member structs index by psiv_equip_slot.
 	public const int SlotCount = 7;
 

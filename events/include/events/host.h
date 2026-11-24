@@ -99,6 +99,10 @@ struct Action {
 	// around what stands in the way.
 	std::vector<std::string> waypoints;
 	bool pathfind = false;
+	// move, place_actor with has_offset: the goal is shifted by `offset` (x, y, z, as a position). With no target and no
+	// position (`move <actor> by <x> <y> <z>`), the goal is the actor's own place when the action starts, shifted.
+	bool has_offset = false;
+	Vec3 offset;
 	// place_actor: north, east, south or west, or empty to keep the actor's facing. place_leader: the same for the leader,
 	// whose actor is `subject`, or `same` for that actor's facing.
 	std::string facing;

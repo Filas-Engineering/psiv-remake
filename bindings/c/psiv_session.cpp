@@ -195,6 +195,10 @@ void fillAction(const game::PresentedAction& r, psiv_action& out, Arena& arena) 
 	out.route_count = static_cast<int32_t>(r.route.size());
 	out.route = route;
 	out.fade_ms = r.action.fade_ms;
+	out.has_offset = r.action.has_offset;
+	out.offset_x = r.action.offset.x;
+	out.offset_y = r.action.offset.y;
+	out.offset_z = r.action.offset.z;
 }
 
 std::string str(const char* text) {

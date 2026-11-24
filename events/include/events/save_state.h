@@ -43,6 +43,10 @@ struct ActorState {
 	std::vector<std::string> via;
 	bool pathfind = false;
 	bool placed = false;
+	// The shift of a `move ... by` after that target (each `move <actor> by` since adds its own), or with no target the
+	// shifts since the actor's place before the event moved it.
+	bool has_offset = false;
+	Vec3 offset;
 	// The last `face` target, or place facing, since the last move or place.
 	std::string facing;
 	// The last looping animation; a one-shot animation ends it. For an actor a standard animation hid (fade_out,
@@ -116,7 +120,7 @@ struct SaveState {
 };
 
 // The newest version of the text form (events-save N).
-constexpr int kSaveTextVersion = 7;
+constexpr int kSaveTextVersion = 8;
 
 // The text form ends with a checksum of everything before it, so damage is
 // detected (SAV-014): save_state_from_text rejects a text whose checksum

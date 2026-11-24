@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 25,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 26,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -2489,6 +2489,7 @@ static void testScene(void) {
 	int cameras = 0;
 	CHECK_OK(psiv_actions_poll(s, &actions, &count));
 	for (int32_t i = 0; i < count; ++i) {
+		CHECK(actions[i].has_offset == 0 && actions[i].offset_x == 0 && actions[i].offset_z == 0);
 		if (actions[i].type == PSIV_ACTION_MUSIC_PLAY) {
 			CHECK(actions[i].fade_ms == (fades == 0 ? 800 : 0));
 			++fades;
