@@ -654,6 +654,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.discard_one",
 		"game.refuse.equip_menu_only",
 		"game.refuse.erase_failed",
+		"game.refuse.find_not_usable",
 		"game.refuse.in_dungeon",
 		"game.refuse.in_the_way",
 		"game.refuse.interact_field_only",
@@ -684,6 +685,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.no_control_act",
 		"game.refuse.no_control_move",
 		"game.refuse.no_destination",
+		"game.refuse.no_find",
 		"game.refuse.no_game",
 		"game.refuse.no_macro",
 		"game.refuse.no_menu",
@@ -3158,6 +3160,7 @@ rules::Message Session::newGame() {
 	}
 	const GameConfig& c = data_.config;
 	world_ = World();
+	pendingFinds_.clear();
 	previousArea_.clear();
 	world_.encounterStream.restore(options_.seed);
 	for (const events::Declaration& d : data_.program.declarations) {
@@ -3335,6 +3338,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	latchedDirection_.reset();
 	background_.clear();
 	world_ = std::move(save.value->world);
+	pendingFinds_.clear();
 	if (data_.config.restartOnLoad) {
 		world_.areaSteps = 0;
 		world_.fieldSteps = 0;
@@ -5030,6 +5034,12 @@ void Session::openChest(const Chest& chest) {
 		}
 		if (bagSlotsUsed() + slots > data_.config.bagSlots) {
 			emit(OutputKind::Notice, "game.bag_full");
+			// One thing and no money: the bag_full_choice answers decide.
+			const std::size_t things = chest.items.size() + chest.equipment.size();
+			const auto& one = chest.items.empty() ? chest.equipment : chest.items;
+			if (data_.config.bagFullChoice && things == 1 && one.begin()->second == 1 && chest.money == 0) {
+				pendingFinds_.push_back({one.begin()->first, chest.items.empty(), chest.flag});
+			}
 			return;
 		}
 	}
@@ -5674,7 +5684,12 @@ void Session::finishBattle() {
 					giveThing(id, kept);
 					emit(OutputKind::Notice, "game.dropped", {std::to_string(kept), id});
 				}
-				if (kept < n) {
+				if (kept < n && data_.config.bagFullChoice) {
+					emit(OutputKind::Notice, "game.bag_full");
+					for (int i = kept; i < n; ++i) {
+						pendingFinds_.push_back({id, drops == &rewards.equipment, ""});
+					}
+				} else if (kept < n) {
 					emit(OutputKind::Notice, "game.drop_left", {std::to_string(n - kept), id});
 				}
 			}
@@ -6105,6 +6120,87 @@ rules::Message Session::useItem(const std::string& item, const std::string& memb
 	if (menuKind() != MenuKind::Field) {
 		return refusal("items_menu_only");
 	}
+	return useItemNow(item, member);
+}
+
+std::optional<PendingFind> Session::pendingFind() const {
+	return pendingFinds_.empty() ? std::nullopt : std::optional<PendingFind>(pendingFinds_.front());
+}
+
+void Session::takeFind(const PendingFind& find) {
+	pendingFinds_.erase(pendingFinds_.begin());
+	if (!find.chestFlag.empty()) {
+		world_.flags[find.chestFlag] = true;
+		refreshJournal(true);
+	}
+}
+
+rules::Message Session::swapFind(const std::string& bagThing) {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	const rules::ItemDef* item = data_.db.item(bagThing);
+	const rules::EquipmentDef* piece = item ? nullptr : data_.db.equipmentPiece(bagThing);
+	if ((item && !item->discardable) || (piece && !piece->discardable)) {
+		return refusal("not_discardable", {bagThing});
+	}
+	std::map<std::string, int>& bag = item ? world_.items : world_.equipmentBag;
+	auto held = bag.find(bagThing);
+	if (held == bag.end() || held->second < 1) {
+		return refusal("discard_not_held", {bagThing});
+	}
+	if (--held->second == 0) {
+		bag.erase(held);
+	}
+	emit(OutputKind::Notice, "game.discarded", {"1", bagThing});
+	giveThing(find.id, 1);
+	emit(OutputKind::Notice, "game.found", {"1", find.id});
+	takeFind(find);
+	return {};
+}
+
+rules::Message Session::useFind(const std::string& member) {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	if (find.equipment) {
+		return refusal("find_not_usable", {find.id});
+	}
+	const int held = world_.items.count(find.id) ? world_.items.at(find.id) : 0;
+	world_.items[find.id] = held + 1;
+	const rules::Message refused = useItemNow(find.id, member);
+	auto after = world_.items.find(find.id);
+	const int left = after == world_.items.end() ? 0 : after->second;
+	if (!refused.empty() || left > held) {
+		// Refused, or used without being used up: the bag keeps what it held.
+		if (held > 0) {
+			world_.items[find.id] = held;
+		} else {
+			world_.items.erase(find.id);
+		}
+	}
+	if (!refused.empty()) {
+		return refused;
+	}
+	takeFind(find);
+	return {};
+}
+
+rules::Message Session::leaveFind() {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	pendingFinds_.erase(pendingFinds_.begin());
+	if (find.chestFlag.empty()) {
+		emit(OutputKind::Notice, "game.drop_left", {"1", find.id});
+	}
+	return {};
+}
+
+rules::Message Session::useItemNow(const std::string& item, const std::string& member) {
 	const rules::ItemDef* def = data_.db.item(item);
 	if (def && rules::travelEffect(def->effects)) {
 		return refusal("travel_item", {item});

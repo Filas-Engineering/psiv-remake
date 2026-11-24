@@ -131,6 +131,9 @@ public struct PsivTalkLine { public IntPtr Speaker, SpeakerName, TextId, Text; }
 public struct PsivInteractTarget { public int Kind; public IntPtr Id; public int X, Y, Facing, Ready, Across; public IntPtr Keeper; }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct PsivPendingFind { public IntPtr Id; public int Equipment; public IntPtr ChestFlag; }
+
+[StructLayout(LayoutKind.Sequential)]
 public struct PsivFieldInput { public int Direction, Running; }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -630,6 +633,10 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_buy", StringMarshalling = StringMarshalling.Utf8)] public static partial int Buy(SessionHandle s, string id, int count);
 	[LibraryImport(Library, EntryPoint = "psiv_sell", StringMarshalling = StringMarshalling.Utf8)] public static partial int Sell(SessionHandle s, string id, int count);
 	[LibraryImport(Library, EntryPoint = "psiv_discard", StringMarshalling = StringMarshalling.Utf8)] public static partial int Discard(SessionHandle s, string id, int count);
+	[LibraryImport(Library, EntryPoint = "psiv_pending_find_get")] public static partial int PendingFindGet(SessionHandle s, out PsivPendingFind find);
+	[LibraryImport(Library, EntryPoint = "psiv_find_swap", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindSwap(SessionHandle s, string bagThing);
+	[LibraryImport(Library, EntryPoint = "psiv_find_use", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindUse(SessionHandle s, string? member);
+	[LibraryImport(Library, EntryPoint = "psiv_find_leave")] public static partial int FindLeave(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_rest")] public static partial int Rest(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_use_item", StringMarshalling = StringMarshalling.Utf8)] public static partial int UseItem(SessionHandle s, string item, string? member);
 	[LibraryImport(Library, EntryPoint = "psiv_use_ability", StringMarshalling = StringMarshalling.Utf8)] public static partial int UseAbility(SessionHandle s, string user, string ability, string? member);

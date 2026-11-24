@@ -995,6 +995,17 @@ public sealed unsafe class GameSession : IDisposable
 	public PsivResult Buy(string id, int count = 1) => Result(Native.Buy(_handle, id, count));
 	public PsivResult Sell(string id, int count = 1) => Result(Native.Sell(_handle, id, count));
 	public PsivResult Discard(string id, int count = 1) => Result(Native.Discard(_handle, id, count));
+
+	// Under game.json bag_full_choice: a thing found that the full bag had no room for, or null; answered with FindSwap (a
+	// bag thing thrown away in its place), FindUse (spent on a member) or FindLeave.
+	public PendingFind? PendingFind() => Read(Native.PendingFindGet(_handle, out PsivPendingFind f))
+		? new PendingFind(Native.Str(f.Id), f.Equipment != 0, Native.Str(f.ChestFlag)) : null;
+
+	public PsivResult FindSwap(string bagThing) => Result(Native.FindSwap(_handle, bagThing));
+
+	public PsivResult FindUse(string? member = null) => Result(Native.FindUse(_handle, member));
+
+	public PsivResult FindLeave() => Result(Native.FindLeave(_handle));
 	public PsivResult Rest() => Result(Native.Rest(_handle));
 	public PsivResult UseItem(string item, string? member = null) => Result(Native.UseItem(_handle, item, member));
 	public PsivResult UseAbility(string user, string ability, string? member = null) => Result(Native.UseAbility(_handle, user, ability, member));

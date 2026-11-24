@@ -81,6 +81,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `bag_slots`, `bag_stacking` | 0 (no limit), `stacks` | the bag's slots and whether each item is a slot |
 | `bag_counts_equipment` | false | unworn pieces take bag slots as items do; taking one off needs a free slot, putting on one that sends two back needs room for the second |
 | `rest_heals` | `roster` | who a rest heals: every member who has joined, or `lineup` (the party only) |
+| `bag_full_choice` | false | a chest of one thing, or a battle's drop, that the full bag has no room for waits (`Session::pendingFind`) for a swap with a bag thing, a use on a member, or leaving it (the chest stays shut, the drop is lost) |
 | `field_use_summary` | false | an item, technique or skill used in the field reports its outcome in one notice (`game.field_use.healed`, `healed_full`, `healed_all`, `revived`, else the first status taken off) instead of one per member |
 | `restart_on_load` | false | a load counts the area's grace steps and the field steps from 0, as entering the area does |
 | `dungeon_exit_fallback` | true | a dungeon area without `dungeon_exit` leads back to where the party went in; false: it has no way out |

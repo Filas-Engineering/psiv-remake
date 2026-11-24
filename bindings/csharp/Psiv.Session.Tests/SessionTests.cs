@@ -1110,6 +1110,8 @@ public class SessionTests
 		Assert.Equal("count", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Count));
 		Assert.Equal(["tonic", "copper_blade", "tin_cap"], s.Inventory(ItemSort.Acquired).Select(i => i.Id));
 		Assert.Equal("acquired", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Acquired));
+		Assert.Null(s.PendingFind());
+		Assert.Equal("game.refuse.no_find", s.FindLeave().Error?.Key);
 	}
 
 	[Fact]

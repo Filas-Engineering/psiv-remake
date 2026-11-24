@@ -430,6 +430,9 @@ struct GameConfig {
 	// game.json `field_use_summary`: an item, technique or skill used in the field reports its outcome in one notice
 	// (`game.field_use.*`) instead of one per member it reached.
 	bool fieldUseSummary = false;
+	// game.json `bag_full_choice`: a chest of one thing or a battle's drop that the bag has no room for waits as a
+	// PendingFind for a swap, a use or leaving it, instead of the chest staying shut or the drop being lost.
+	bool bagFullChoice = false;
 	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0, as entering the area does.
 	bool restartOnLoad = false;
 	// game.json `dungeon_exit_fallback`: a dungeon area without `dungeon_exit` leads back to where the party went in; false:

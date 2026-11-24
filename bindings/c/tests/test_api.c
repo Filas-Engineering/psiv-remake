@@ -1702,6 +1702,12 @@ static void testInventorySort(void) {
 	CHECK(strcmp(psiv_name_of(PSIV_NAME_ITEM_SORT, PSIV_SORT_ACQUIRED), "acquired") == 0);
 	CHECK(psiv_inventory_sorted(s, 7, &items, &count) == PSIV_INVALID_ARGUMENT);
 	CHECK(strcmp(psiv_name_of(PSIV_NAME_ITEM_SORT, PSIV_SORT_KIND), "kind") == 0);
+	psiv_pending_find find;
+	CHECK(psiv_pending_find_get(s, &find) == PSIV_NOT_FOUND);
+	CHECK(psiv_pending_find_get(s, NULL) == PSIV_INVALID_ARGUMENT);
+	CHECK(psiv_find_swap(s, NULL) == PSIV_INVALID_ARGUMENT);
+	CHECK(psiv_find_leave(s) == PSIV_REFUSED);
+	CHECK(psiv_find_use(s, NULL) == PSIV_REFUSED);
 	psiv_session_destroy(s);
 }
 

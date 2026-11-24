@@ -818,6 +818,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	}
 	reader.boolean(json, "restart_on_load", c.restartOnLoad, false);
 	reader.boolean(json, "field_use_summary", c.fieldUseSummary, false);
+	reader.boolean(json, "bag_full_choice", c.bagFullChoice, false);
 	reader.boolean(json, "dungeon_exit_fallback", c.dungeonExitFallback, false);
 	reader.integer(json, "manual_slots", c.manualSlots, false, 1, 99);
 	reader.integer(json, "machine_step_heal", c.machineStepHeal, false, 0, 999);

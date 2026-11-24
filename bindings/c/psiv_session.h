@@ -1718,6 +1718,26 @@ PSIV_API psiv_status psiv_sell(psiv_session* session, const char* id, int32_t co
  * with game.refuse.discard_menu_only, discard_one (count below 1), not_discardable (an item or piece whose data says
  * discardable false) or discard_not_held (more than the bag holds). */
 PSIV_API psiv_status psiv_discard(psiv_session* session, const char* id, int32_t count);
+
+/* Under game.json bag_full_choice: a thing found that the full bag had no room for (Session::pendingFind). */
+typedef struct psiv_pending_find {
+	const char* id;
+	/* 1 for an equipment piece, which psiv_find_use refuses. */
+	int32_t equipment;
+	/* The chest's flag, set once the find is taken or used; "" for a battle's drop. */
+	const char* chest_flag;
+} psiv_pending_find;
+
+/* PSIV_NOT_FOUND when nothing waits. */
+PSIV_API psiv_status psiv_pending_find_get(psiv_session* session, psiv_pending_find* out);
+/* MUTATES. Throws one bag_thing away (refused as psiv_discard refuses) and takes the find in its place. PSIV_REFUSED with
+ * game.refuse.no_find when nothing waits. */
+PSIV_API psiv_status psiv_find_swap(psiv_session* session, const char* bag_thing);
+/* MUTATES. Uses the find, an item, on member (NULL/"" for none) as psiv_use_item would, without its taking a slot;
+ * game.refuse.find_not_usable for a piece. */
+PSIV_API psiv_status psiv_find_use(psiv_session* session, const char* member);
+/* MUTATES. Leaves the find: a chest stays shut, a drop is lost (notice game.drop_left). */
+PSIV_API psiv_status psiv_find_leave(psiv_session* session);
 PSIV_API psiv_status psiv_rest(psiv_session* session); /* MUTATES */
 /* MUTATES. Field use from the menu. member is a character id of the active party, or NULL/"" for everyone. */
 PSIV_API psiv_status psiv_use_item(psiv_session* session, const char* item, const char* member);

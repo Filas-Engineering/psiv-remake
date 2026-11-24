@@ -318,6 +318,14 @@ struct TalkLineView {
 	std::string text;
 };
 
+// A thing found that the bag had no room for (game.json `bag_full_choice`): from a chest (its flag, which stays clear
+// until the thing is taken or used) or from a battle's drops (no flag).
+struct PendingFind {
+	std::string id;
+	bool equipment = false;
+	std::string chestFlag;
+};
+
 struct BagEntry {
 	std::string id;
 	int count = 0;
@@ -846,6 +854,15 @@ public:
 	// From the field menu: throws `count` of an item or an unworn equipment piece away (notice game.discarded). Refused for
 	// an item or piece whose data says `discardable: false`, for fewer than one and for more than the bag holds.
 	rules::Message discard(const std::string& id, int count);
+	// Under game.json `bag_full_choice`: the first thing found that the bag had no room for, waiting for one of the three
+	// answers below; the host shows it before play goes on. Not saved: a save or load leaves it.
+	std::optional<PendingFind> pendingFind() const;
+	// Throws one of a bag thing away (refused as discard refuses) and takes the find in its place.
+	rules::Message swapFind(const std::string& bagThing);
+	// Uses the find, an item, on a lineup member (empty for none) as the field menu would, without its taking a slot.
+	rules::Message useFind(const std::string& member);
+	// Leaves the find: a chest stays shut, to be opened again; a drop is lost (game.drop_left).
+	rules::Message leaveFind();
 	rules::Message rest();
 	// Field use through core (BAT-044). `member` is a character id of the active party, or empty for items and
 	// techniques that work on everyone. An item that would change nothing is not used up.
@@ -1146,6 +1163,8 @@ private:
 	void giveThing(const std::string& id, int count);
 	// Brings World::bagOrder in line with the bag: emptied slots leave it and new ones join its end.
 	void settleBagOrder();
+	rules::Message useItemNow(const std::string& item, const std::string& member);
+	void takeFind(const PendingFind& find);
 	std::vector<std::string> bagSlotOrder() const;
 	void reportFieldUse(const std::vector<rules::Event>& events, const std::vector<rules::PartyMember>& party);
 	rules::Message payRest(const RestPoint* point);
@@ -1264,6 +1283,7 @@ private:
 
 	std::optional<rules::Battle> battle_;
 	std::optional<EndedBattle> ended_;
+	std::vector<PendingFind> pendingFinds_;
 	BattleSource battleSource_ = BattleSource::Visible;
 	std::string battleEncounter_;
 	int battleEnemyId_ = 0;

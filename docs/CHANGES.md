@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `bag_full_choice` (data key, `GameConfig::bagFullChoice`): a one-thing chest or a battle's drop the full bag has no room for waits as `Session::pendingFind()` (`psiv_pending_find_get`, C# `PendingFind()`) for `swapFind` / `useFind` / `leaveFind` (`psiv_find_swap`, `psiv_find_use`, `psiv_find_leave`; refusals `game.refuse.no_find`, `game.refuse.find_not_usable` in `en` and `ja`); a chest left stays shut, a drop left is lost.
 * game.json `field_use_summary` (data key, `GameConfig::fieldUseSummary`; `game.field_use.healed`, `healed_full`, `healed_all`, `revived` in `en` and `ja`): a field use reports its outcome in one notice instead of one per member reached.
 * bag order: `ItemSort::Acquired` (`PSIV_SORT_ACQUIRED`, C# `ItemSort.Acquired`, name `acquired`) lists the bag in the order things came into it, one entry a slot (each copy under `bag_stacking` `single`), an emptied slot closing up; `World::bagOrder`, saved in the `inventory` chunk (version 2, `order` lines; older saves list in id order until something is given).
 * sample items page: menu_items params `bag_order` (`sort`, `acquired`), `pieces` (unworn pieces among the items, Use says `ui.items.piece_used` in `en` and `ja`) and `page_rows` (pages turned with Left and Right; fields `page`, `pages`); `ui.item_sort.acquired` in `en` and `ja`.

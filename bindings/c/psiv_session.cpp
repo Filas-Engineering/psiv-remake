@@ -2960,6 +2960,42 @@ psiv_status psiv_discard(psiv_session* session, const char* id, int32_t count) {
 	});
 }
 
+psiv_status psiv_pending_find_get(psiv_session* session, psiv_pending_find* out) {
+	return guard(session, false, [&] {
+		if (!out) {
+			return nullArgument(session, "out");
+		}
+		const std::optional<game::PendingFind> find = session->session->pendingFind();
+		if (!find) {
+			return notFound(session, "pending find");
+		}
+		*out = psiv_pending_find();
+		out->id = session->arena.str(find->id);
+		out->equipment = find->equipment;
+		out->chest_flag = session->arena.str(find->chestFlag);
+		return PSIV_OK;
+	});
+}
+
+psiv_status psiv_find_swap(psiv_session* session, const char* bag_thing) {
+	const std::string name = str(bag_thing);
+	return guard(session, true, [&] {
+		if (!bag_thing) {
+			return nullArgument(session, "bag_thing");
+		}
+		return refused(session, session->session->swapFind(name));
+	});
+}
+
+psiv_status psiv_find_use(psiv_session* session, const char* member) {
+	const std::string name = str(member);
+	return guard(session, true, [&] { return refused(session, session->session->useFind(name)); });
+}
+
+psiv_status psiv_find_leave(psiv_session* session) {
+	return guard(session, true, [&] { return refused(session, session->session->leaveFind()); });
+}
+
 psiv_status psiv_rest(psiv_session* session) {
 	return guard(session, true, [&] { return refused(session, session->session->rest()); });
 }

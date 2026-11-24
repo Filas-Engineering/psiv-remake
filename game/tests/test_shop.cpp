@@ -189,6 +189,41 @@ TEST(theBagHasSlotsWhenTheDataGivesThem) {
 	CHECK_EQ(single.bagSlotsUsed(), 2);
 }
 
+// game.json bag_full_choice: a chest of one thing the full bag has no room for waits as a find: leaving it keeps the chest
+// shut, a key item cannot be swapped out, a swap takes it in a slot's place, a use spends it on a member; either sets the
+// chest's flag.
+TEST(aFullBagCanSwapUseOrLeaveAFind) {
+	GameData data = test::data();
+	data.config.bagSlots = 2;
+	data.config.bagFullChoice = true;
+	data.areas.at("tidewater").chests.at(0).items = {{"tonic", 1}};
+	data.db.items.at("spark_flask").discardable = false;
+	Session s(data, SessionOptions());
+	test::placeParty(s, "tidewater", "crate_front", Facing::South);
+	s.world().items = {{"clear_gel", 1}, {"spark_flask", 1}};
+	CHECK(!s.pendingFind());
+	CHECK_EQ(s.leaveFind().key, std::string("game.refuse.no_find"));
+	CHECK(s.interact().empty());
+	CHECK(s.pendingFind() && s.pendingFind()->id == "tonic" && s.pendingFind()->chestFlag == "chest.tidewater_crate");
+	CHECK(s.leaveFind().empty());
+	CHECK(!s.pendingFind() && !s.world().flag("chest.tidewater_crate"));
+	CHECK(s.interact().empty());
+	CHECK_EQ(s.swapFind("spark_flask").key, std::string("game.refuse.not_discardable"));
+	CHECK(s.swapFind("clear_gel").empty());
+	CHECK(!s.pendingFind() && s.world().flag("chest.tidewater_crate"));
+	CHECK(s.world().items == (std::map<std::string, int>{{"spark_flask", 1}, {"tonic", 1}}));
+
+	Session use(data, SessionOptions());
+	test::placeParty(use, "tidewater", "crate_front", Facing::South);
+	use.world().items = {{"clear_gel", 1}, {"spark_flask", 1}};
+	use.world().roster.front().hp = 1;
+	CHECK(use.interact().empty());
+	CHECK(use.useFind(use.world().lineup.front()).empty());
+	CHECK(!use.pendingFind() && use.world().flag("chest.tidewater_crate"));
+	CHECK(use.world().items == (std::map<std::string, int>{{"clear_gel", 1}, {"spark_flask", 1}}));
+	CHECK(use.world().roster.front().hp > 1);
+}
+
 // game.json bag_counts_equipment: unworn pieces take slots too; taking one off needs a free slot, and putting on one that
 // sends two pieces back needs room for the second.
 TEST(equipmentCanTakeBagSlots) {
