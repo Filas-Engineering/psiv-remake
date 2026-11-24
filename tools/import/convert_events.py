@@ -1905,13 +1905,18 @@ class Translator:
 			self.note(sc, "equipment", f"{src.lstrip('#')} written to {dst} (equipment change)")
 			return
 
-	def party_add(self, sc, st, char):
+	def party_add(self, sc, st, char, macro=False):
+		# Event_AddMacro gives the member its ATTACK in the macros (`macro`); a slot write alone gives none.
 		if char in st["added"]:
+			if macro and ("cmd", f"party add {char} silent") in sc.items:
+				sc.items[sc.items.index(("cmd", f"party add {char} silent"))] = ("cmd", f"party add {char} silent macro")
+			elif macro:
+				sc.add("cmd", f"party add {char} silent macro")
 			return
 		st["added"].add(char)
 		self.lineup_change(st, add=[char])
 		# Event_AddMacro and the slot writes show nothing; the story text tells the join.
-		sc.add("cmd", f"party add {char} silent")
+		sc.add("cmd", f"party add {char} silent" + (" macro" if macro else ""))
 		self.stats["party add"] += 1
 
 	def party_slots(self, sc, st, src, dst, ln):
@@ -2203,7 +2208,7 @@ class Translator:
 			elif ref == "Event_AddMacro":
 				char = self.names.character(d0)
 				if char:
-					self.party_add(sc, st, char)
+					self.party_add(sc, st, char, macro=True)
 				else:
 					self.note(sc, "party", f"macro for character {d0}")
 				done = True
@@ -3452,7 +3457,8 @@ def main():
 					if other is not pick:
 						sc.add("block", [f"if party {other['member']}", f"\tcall {message_event(messages.ref(tree, other['dialogue'] + 3))}",
 							"\t" + PARTY_REMOVE_SILENT.format(member=other["member"]), "end"])
-				sc.add("cmd", f"party add {pick['member']} silent")
+				# the slot write and Event_AddMacro (loc_72048, loc_720B8): the member's ATTACK in the macros
+				sc.add("cmd", f"party add {pick['member']} silent macro")
 				for other in picks.values():
 					sc.add("cmd", f"clear {other['flag']}")
 				sc.add("cmd", f"set {pick['flag']}")
