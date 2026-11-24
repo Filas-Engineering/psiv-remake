@@ -2550,9 +2550,15 @@ def music_rules(areas, names, const):
 	return out
 
 
+# MapTrans_CheckHoles: Map_General_Var to the chunks under the leader that play SFXID_FallingIntoHole.
+HOLE_CHUNKS = {0x15: set(range(0x9F, 0xA3)), 0x14: {0x10, 0x57, 0x5C}, 0x0C: {0xA1}}
+
+
 def stairs_exits(dump, rom_path, areas, asm, const):
 	"""MapTrans_CheckStairs: leaving by an exit whose chunk under the leader is in MapTransStairsTileTable's list
-	for the map's Map_General_Var plays SFXID_Stairs. Other exits make no sound (doors sound only in events)."""
+	for the map's Map_General_Var plays SFXID_Stairs; MapTrans_CheckHoles, called after it, plays
+	SFXID_FallingIntoHole for the chunks of HOLE_CHUNKS instead. Other exits make no sound (doors sound only in
+	events)."""
 	sys.path.insert(0, str(Path(__file__).resolve().parent))
 	from convert_maps import WORLD_MAPS, Rom  # noqa: PLC0415
 
@@ -2583,6 +2589,7 @@ def stairs_exits(dump, rom_path, areas, asm, const):
 			continue
 		map_id = int(extra["map_id"].lstrip("$"), 16)
 		stairs = lists[offsets[var]]
+		holes = HOLE_CHUNKS.get(var, set())
 		if map_id in WORLD_MAPS:
 			layout, stride = rom.world_layout(map_id), 128
 		else:
@@ -2594,7 +2601,9 @@ def stairs_exits(dump, rom_path, areas, asm, const):
 		for e in data["exits"]:
 			x, y = e["at"]
 			i = (y >> 1) * stride + (x >> 1)
-			if i < len(layout) and layout[i] in stairs:
+			if i < len(layout) and layout[i] in holes:
+				found.append({"at": e["at"], "to": e["to"], "sound": "sfx_falling_into_hole"})
+			elif i < len(layout) and layout[i] in stairs:
 				found.append({"at": e["at"], "to": e["to"], "sound": "sfx_stairs"})
 		if found:
 			out[area] = found
@@ -3085,9 +3094,10 @@ def main():
 	area_music = music_rules(areas, names, const)
 	stats["areas with music by flag"] = len(area_music)
 	exit_sounds = stairs_exits(args.dump, args.rom, areas, asm, const) if args.rom and areas.extras else {}
-	stats["exits with the stairs sound"] = sum(len(v) for v in exit_sounds.values())
-	if exit_sounds:
-		names.audio.add("sfx_stairs")
+	stats["exits with the stairs sound"] = sum(e["sound"] == "sfx_stairs" for v in exit_sounds.values() for e in v)
+	stats["exits with the hole sound"] = sum(e["sound"] == "sfx_falling_into_hole" for v in exit_sounds.values() for e in v)
+	for sound in sorted({e["sound"] for v in exit_sounds.values() for e in v}):
+		names.audio.add(sound)
 	# The blank area the black scenes warp to (DIALOGUE_OVER_FADE).
 	uses_blank = any(re.search(rf"^\twarp {BLANK_AREA['id']} ", (args.out / "events" / f).read_text(encoding="utf-8"), re.M)
 		for f in ("handlers.ev", "cutscenes.ev") if (args.out / "events" / f).exists())
@@ -3167,6 +3177,7 @@ def main():
 		"",
 		f"panels drawn from code with no picture yet (the text's {{panel:N}} tags name the others): {', '.join(pictures_needed) or 'none'}",
 		f"exits with the stairs sound (hooks.json exit_sounds, for an exit sound field): {stats['exits with the stairs sound']}",
+		f"exits with the hole sound (hooks.json exit_sounds): {stats['exits with the hole sound']}",
 		f"music rules waiting for the engine: {len(MUSIC_WAITING) or 'none'}",
 	] + [f"  {m}" for m in MUSIC_WAITING]
 	(args.out / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
