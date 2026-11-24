@@ -475,8 +475,10 @@ class Builder:
 		# poison, paralysis wearing off and a machine standing up play none.
 		# Nor has it a line of its own for a job taken or a save loaded, or a pointer whose walk can find no path:
 		# `quiet_notices`.
+		# A follower is an object that only walks toward the one ahead once it moves (FieldObj_GetAutoInput): a member an
+		# event put down stands there until the leader sets off (`scene_members`).
 		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "notice_cues": "game.barrier_broken=ice_broken",
-			"quiet_notices": "game.job.available game.loaded ui.field.no_way"},
+			"quiet_notices": "game.job.available game.loaded ui.field.no_way", "scene_members": "stay"},
 			"windows": [placename, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
