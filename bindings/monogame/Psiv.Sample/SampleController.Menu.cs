@@ -513,6 +513,11 @@ public sealed partial class SampleController
 	{
 		_itemResult = "";
 		_itemResultOk = used.Ok;
+		// The menu_items layout's `reset_cursor` 1: after a use, a discard or a refusal the list starts again at its top.
+		if (Ui.Param("menu_items", "reset_cursor", UiData(), 0) != 0)
+		{
+			_list.Reset();
+		}
 		if (used.Error is { } error && ItemResultShown)
 		{
 			_itemResult = Shown(error.Text);
