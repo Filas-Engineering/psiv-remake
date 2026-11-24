@@ -1511,9 +1511,10 @@ class Builder:
 			"option_page": 4,
 			# The main options start opening 12 frames after the enemy groups' names (the captures).
 			"command_open_delay": round(12 * 1000 / 59.92), "count_format_one": "", "level_page_lines": 2,
-			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results
-			# window, no outcome banner, back to the title after 120 frames.
-			"defeat_message": "ui.battle.result.defeat",
+			# A lost battle: Battle_OpenDefeatedMsg's "<name> defeated...!" alone in the results window, no outcome banner,
+			# back to the title after 120 frames; the name is the leader's ($FFFF4404: Current_Party_Slots' first member's
+			# stats, set as the battle opens).
+			"defeat_message": "ui.battle.result.defeat", "defeat_member": "leader",
 			# The round plays at its own pace: only the menus (RunBattleRoutines2) read the pad, not the turns' motion.
 			"playback_confirm": "ignore",
 			# Battle_MainOptions and Battle_CharCommand keep their cursors in Battle_Main_Option_Index and
