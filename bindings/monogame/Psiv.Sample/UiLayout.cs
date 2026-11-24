@@ -722,7 +722,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["reveal_confirm"] = ("complete", "hold", "whether a press shows the whole page or holding Confirm only speeds the reveal"),
 		["row_value"] = ("show", "hide", "whether a settings row shows its value beside its label"),
 		["settings"] = ("step", "picker", "whether Confirm on a settings row steps its value or opens a list of its levels"),
-		["stack_rows"] = ("stacked", "single", "whether the Items page lists one row per item with its count or one row per copy"),
+		["stack_rows"] = ("stacked", "single", "whether the Items page and the find's bag list one row per item with its count or one row per copy"),
 		["unusable"] = ("dim", "hide", "whether abilities not usable in the field show dimmed or not at all"),
 	};
 

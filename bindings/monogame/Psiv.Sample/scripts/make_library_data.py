@@ -19,7 +19,10 @@ generated town, `follow_room`, and the
 ashwife wanders there from her talk point (3, 2), whose `talk_at` "actor" and `turns` make her answer where she stands
 and turn to the leader; her talk point in Ashfall Market stays as it was.
 
-Usage: make_library_data.py GAME_DATA CORE_DATA OUT [--bag] [--no-autosave] [--moving]
+With --find, `bag_slots` 4 and `bag_full_choice` too, and the reed path's cache holds its Second Wind without money, so the
+full bag's find screen opens on it (library_find.txt).
+
+Usage: make_library_data.py GAME_DATA CORE_DATA OUT [--bag] [--find] [--no-autosave] [--moving]
 
 OUT gets game/data and core/data side by side, where game.json's core_data looks.
 """
@@ -101,7 +104,8 @@ FOLLOW_ROOM = {
 def main():
 	game, core, out = (Path(a) for a in sys.argv[1:4])
 	no_autosave = "--no-autosave" in sys.argv[4:]
-	bag = "--bag" in sys.argv[4:]
+	find = "--find" in sys.argv[4:]
+	bag = "--bag" in sys.argv[4:] or find
 	moving = "--moving" in sys.argv[4:]
 	if out.exists():
 		shutil.rmtree(out)
@@ -115,6 +119,13 @@ def main():
 	game_json["followers_arrive_other"] = "behind"
 	if bag:
 		game_json["bag_slots"] = 4
+	if find:
+		game_json["bag_full_choice"] = True
+		reed = load(data / "areas" / "reed_path.json")
+		for chest in reed["chests"]:
+			if chest["id"] == "reed_cache":
+				chest.pop("money", None)
+		save(data / "areas" / "reed_path.json", reed)
 	if no_autosave:
 		game_json["autosave"] = False
 	for area_id, other, key in (("exit_yard_a", "exit_yard_b", "field_poison"), ("exit_yard_b", "exit_yard_a", "field_paralysis")):

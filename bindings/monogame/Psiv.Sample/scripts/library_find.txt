@@ -1,0 +1,67 @@
+# The full bag's find (make_library_data.py --find: game.json `bag_slots` 4 and `bag_full_choice`, the reed path's cache
+# holding Second Wind alone), with --dev on a new game: the find screen opens on the cache with its notices; the find left
+# behind keeps the cache shut; opened again, Spark Flask, battle-only, is thrown away for it after a YES / NO that starts
+# on NO; the field comes back after the result.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev encounters off
+dev give spark_flask 1
+dev give clear_gel 1
+dev give jolt_pod 1
+
+dev warp reed_path cache_front
+wait 5
+cmd face north
+wait 2
+press Enter
+wait 3
+expect screen Find
+expect state page find_full
+expect state uifield.find.found_name Second Wind
+press Enter
+wait 2
+expect state page find_list
+expect state uifield.find.on_found true
+# Second Wind is usable here: leave it or use it.
+press Enter
+wait 2
+expect state page find_decide
+press Enter
+wait 2
+expect state page find_confirm
+expect state uifield.find.confirm_cursor 1
+press Up
+press Enter
+wait 2
+expect state page find_result
+expect state uifield.find.message Left Second Wind behind.
+press Enter
+wait 3
+expect screen Field
+
+# Opened again: the bag's second row, Spark Flask, goes for it.
+press Enter
+wait 3
+expect screen Find
+press Enter
+wait 2
+press Down
+wait 2
+expect state uifield.find.on_found false
+press Down
+wait 2
+expect state selected Spark Flask x1
+press Enter
+wait 2
+expect state page find_confirm
+press Up
+press Enter
+wait 2
+expect state page find_result
+expect state uifield.find.message Threw away Spark Flask and took Second Wind.
+press Enter
+wait 3
+expect screen Field

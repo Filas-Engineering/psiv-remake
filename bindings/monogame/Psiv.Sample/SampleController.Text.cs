@@ -97,12 +97,15 @@ public sealed partial class SampleController
 
 	// The sample's words for keys the game's text tables do not carry: the field options' help, the credits screen, the
 	// macro editor's auto play, fallback and option actions, the macro option values, the automatic and lost-turn step
-	// statuses, a vehicle's grouped command rows, the title's empty erase list, the Items page's actions and discard, the system page picker's prompts, the battle's auto macro mark, macro
+	// statuses, a vehicle's grouped command rows, the title's empty erase list, the Items page's actions and discard, the full bag's find screen, the abilities page's line for a member who knows none, an item's own line for a use the field refuses, the system page picker's prompts, the battle's auto macro mark, macro
 	// check, trouble and auto mode lines, the bag line, the auto mode settings, `dev rest` and `combo`, the camera
 	// overlay's scene camera, the field menu list's open hint, the shop's and inn's farewell, and the travel messages. T
 	// takes a table's own text for the key when it has one, else this English, without counting the key as missing.
 	private static readonly Dictionary<string, string> SampleWords = new()
 	{
+		["ui.abilities.none.abilities"] = "{0} knows no abilities.",
+		["ui.abilities.none.skills"] = "{0} knows no skills.",
+		["ui.abilities.none.techniques"] = "{0} knows no techniques.",
 		["ui.battle.auto_macro_row"] = "{0} (auto)",
 		["ui.battle.command.options"] = "Options",
 		["ui.battle.command.weapons"] = "Weapons",
@@ -121,6 +124,19 @@ public sealed partial class SampleController
 		["ui.dev.camera_scene_back"] = "scene, back to the leader",
 		["ui.dev.combo"] = "combination {0} leads the round",
 		["ui.dev.rested"] = "rested: hit and technique points refilled",
+		["ui.find.confirm_discard"] = "Throw away {0} to make room?",
+		["ui.find.confirm_leave"] = "Leave {0} behind?",
+		["ui.find.discard"] = "Throw away",
+		["ui.find.found"] = "Found",
+		["ui.find.keep"] = "{0} cannot be thrown away.",
+		["ui.find.leave"] = "Leave it",
+		["ui.find.left"] = "Left {0} behind.",
+		["ui.find.prompt"] = "The bag is full. Throw something away, use the find, or leave it.",
+		["ui.find.swapped"] = "Threw away {0} and took {1}.",
+		["ui.find.to"] = "To whom?",
+		["ui.find.use"] = "Use",
+		["ui.find.used"] = "Used {0}.",
+		["ui.find.used_bag"] = "Took {0}; {1} is used.",
 		["ui.inn.farewell"] = "Safe travels.",
 		["ui.items.action.discard"] = "Discard",
 		["ui.items.action.look"] = "Look",

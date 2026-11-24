@@ -172,6 +172,7 @@ public sealed partial class SampleController
 		},
 		Screen.Options => _controlsPage ? "controls" : "options",
 		Screen.Extras => _extrasNotice ? "notice" : "extras",
+		Screen.Find => "find_" + _findStep,
 		_ => Screen.ToString().ToLowerInvariant(),
 	};
 
@@ -535,6 +536,20 @@ public sealed partial class SampleController
 		_itemResult = "";
 		_itemResultOk = used.Ok;
 		ResetItemCursor();
+		// An item the field will not use answers with the item's own line when the tables have one
+		// (`ui.items.use_line.ITEM`, `{0}` its name), else with `ui.items.use_line` when they have that.
+		if (used.Error is { Key: "field.not_usable_here", Params: [string item, ..] } notHere)
+		{
+			string name = _s.DisplayName(item);
+			foreach (string key in new[] { "ui.items.use_line." + item, "ui.items.use_line" })
+			{
+				if (_s.FormatText(key, [name]) is var line && line != key)
+				{
+					used = used with { Error = notHere with { Text = line } };
+					break;
+				}
+			}
+		}
 		if (used.Error is { } error && ItemResultShown)
 		{
 			_itemResult = Shown(error.Text);
@@ -892,8 +907,18 @@ public sealed partial class SampleController
 			.Set("action_list", _itemActionList)
 			.Set("looking", looked is not null)
 			.Set("look_text", looked is null ? "" : DescriptionOf(looked) is { Length: > 0 } looks ? looks : T("ui.common.no_description"))
+			.Set("look_piece", looked is { IsEquipment: true })
+			.Set("look_members", looked is { IsEquipment: true } piece ? LookMembers(UiArea(x, y, w, h), piece.Id) : [])
 			.Set("result_text", _itemResult)
 			.Set("result_ok", _itemResultOk));
+	}
+
+	// Look on a piece: the lineup's members, each with whether it can wear the piece (EquipPreview's Wearers).
+	private List<UiContext> LookMembers(UiContext data, string piece)
+	{
+		List<Member> lineup = LineupMembers();
+		HashSet<string> wearers = lineup.Count > 0 && _s.EquipPreview(lineup[0].Id, piece) is { } preview ? [.. preview.Wearers] : [];
+		return [.. lineup.Select(m => new UiContext(data).Set("name", m.Name).Set("can_wear", wearers.Contains(m.Id)))];
 	}
 
 	// A row of the Items page's plain list: the name with its count (the name alone for a copy of its own), and what calls a

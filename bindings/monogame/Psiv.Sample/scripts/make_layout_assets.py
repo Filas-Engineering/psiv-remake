@@ -743,6 +743,7 @@ def screens():
 	]}
 
 	L["panels"] = None  # the built-in file: every rectangle comes from the screen's items
+	L["find"] = None  # the built-in file
 	L["battle_front"] = battle_front()
 	L["battle_side"] = battle_side()
 	return L

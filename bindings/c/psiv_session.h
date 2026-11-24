@@ -1726,6 +1726,8 @@ typedef struct psiv_pending_find {
 	int32_t equipment;
 	/* The chest's flag, set once the find is taken or used; "" for a battle's drop. */
 	const char* chest_flag;
+	/* The thing as psiv_inventory lists it, with a count of 1: its name, field use, targeting and travel. */
+	psiv_inventory_entry entry;
 } psiv_pending_find;
 
 /* PSIV_NOT_FOUND when nothing waits. */

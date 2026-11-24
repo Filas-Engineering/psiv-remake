@@ -1,0 +1,26 @@
+{
+	"version": 1,
+	"windows": [
+		{"name": "message", "x": 24, "y": "top", "w": "W - 48", "h": "t(176)", "frame": "panel", "elements": [
+			{"type": "text", "value": "message", "x": "t(18)", "y": "t(22)", "wrap": true, "max_width": "cw - t(36)", "lines": 5, "line_height": "t(26)"}
+		]},
+		{"name": "found", "visible": "step != 'full' && step != 'result'", "x": "W - t(420)", "y": 24, "w": "t(396)", "h": "t(72)", "frame": "panel", "title": "ui.find.found", "elements": [
+			{"type": "pointer", "visible": "on_found && step == 'list'", "x": "t(10)", "y": "t(30)"},
+			{"type": "text", "value": "found_name", "x": "t(28)", "y": "t(24)", "color": "on_found ? 'accent' : 'text'"}
+		]},
+		{"name": "bag", "visible": "step != 'full' && step != 'result'", "x": "W - t(420)", "y": "24 + t(84)", "w": "t(396)", "h": "max(t(120), top - 36 - t(84))", "frame": "panel",
+			"title": "ui.menu.tab.items", "elements": [
+			{"type": "list", "items": "items", "state": "list", "w": "cw", "h": "ch - t(20)", "active": "!on_found && step == 'list'"}
+		]},
+		{"name": "decide", "visible": "step == 'decide'", "x": 24, "y": 24, "w": "t(240)", "h": "t(48) + len(options) * t(30)", "frame": "panel", "elements": [
+			{"type": "rows", "items": "options", "selected": "option_cursor", "x": "t(28)", "y": "t(24)", "w": "t(180)", "row_height": "t(30)", "height": "t(28)"}
+		]},
+		{"name": "confirm", "visible": "step == 'confirm'", "x": 24, "y": 24, "w": "t(240)", "h": "t(48) + len(confirm_options) * t(30)", "frame": "panel", "elements": [
+			{"type": "rows", "items": "confirm_options", "selected": "confirm_cursor", "x": "t(28)", "y": "t(24)", "w": "t(180)", "row_height": "t(30)", "height": "t(28)"}
+		]},
+		{"name": "members", "visible": "step == 'member'", "x": 24, "y": "24 + t(148)", "w": "t(320)", "h": "t(48) + len(members) * t(30)", "frame": "panel", "title": "ui.find.to",
+			"elements": [
+			{"type": "list", "items": "members", "state": "member_list", "w": "cw", "h": "ch - t(20)"}
+		]}
+	]
+}

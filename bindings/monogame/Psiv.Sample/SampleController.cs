@@ -6,7 +6,7 @@ using Psiv.Session;
 
 namespace Psiv.Sample;
 
-public enum Screen { Title, Field, Dialogue, Battle, Menu, Shop, Inn, SavePrompt, NameEntry, QuestLog, TextLog, Options, Pause, LoadGame, Travel, SoundTest, Credits, Extras }
+public enum Screen { Title, Field, Dialogue, Battle, Menu, Shop, Inn, SavePrompt, NameEntry, QuestLog, TextLog, Options, Pause, LoadGame, Travel, SoundTest, Credits, Extras, Find }
 
 // The sample's screens: reads the session after each update and draws it through the surface with the
 // sample's own generated pictures (Art), rectangles and text. Holds no game state of its own beyond cursors,
@@ -169,6 +169,10 @@ public sealed partial class SampleController
 			{
 				return Screen.Battle;
 			}
+			if (FindShown)
+			{
+				return Screen.Find;
+			}
 			return _s.Mode switch
 			{
 				Mode.Title when _loadOverlay => Screen.LoadGame,
@@ -228,6 +232,11 @@ public sealed partial class SampleController
 			if (_battle.Active)
 			{
 				AddBattleNotice(n);
+			}
+			else if (Screen == Screen.Find && n.Kind != NoticeKind.Action)
+			{
+				_findNotices.Add(n);
+				_log("notice: " + n.Text);
 			}
 			else if (n.Kind == NoticeKind.Action)
 			{
@@ -441,6 +450,7 @@ public sealed partial class SampleController
 		case Screen.Menu: UpdateMenu(dtMs, input); break;
 		case Screen.Shop: UpdateShop(dtMs, input); break;
 		case Screen.Inn: UpdateInn(input); break;
+		case Screen.Find: UpdateFind(input); break;
 		case Screen.SavePrompt: UpdateSavePrompt(input); break;
 		case Screen.NameEntry: UpdateNameEntry(input); break;
 		case Screen.Options: UpdateOptions(input); break;
@@ -668,6 +678,7 @@ public sealed partial class SampleController
 		case Screen.Menu: DrawMenu(s, t, art); break;
 		case Screen.Shop: DrawShop(s, t, art); break;
 		case Screen.Inn: DrawInn(s, t, art); break;
+		case Screen.Find: DrawFind(s, t, art); break;
 		case Screen.SavePrompt: DrawSavePrompt(s, t, art); break;
 		case Screen.NameEntry: DrawNameEntry(s, t, art); break;
 		case Screen.Options: DrawOptions(s, t, art); break;

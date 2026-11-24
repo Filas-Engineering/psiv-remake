@@ -2973,6 +2973,7 @@ psiv_status psiv_pending_find_get(psiv_session* session, psiv_pending_find* out)
 		out->id = session->arena.str(find->id);
 		out->equipment = find->equipment;
 		out->chest_flag = session->arena.str(find->chestFlag);
+		out->entry = entryFor(*session, find->id, 1);
 		return PSIV_OK;
 	});
 }

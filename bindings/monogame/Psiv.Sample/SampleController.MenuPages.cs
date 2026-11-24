@@ -147,6 +147,7 @@ public sealed partial class SampleController
 			.Set("result_ok", false)
 			.Set("view", "list")
 			.Set("name", member.Name)
+			.Set("none_text", T("ui.abilities.none." + MenuPage, member.Name))
 			.Set("picking", _pickAction is not null)
 			.Set("abilities", abilities.Select(a => new UiContext(data)
 				.Set("text", a.Name)

@@ -246,8 +246,9 @@ public enum NextOutput { None, Line, Choice, End, Other }
 
 // What Interact would act on now: the cell acted on, where the leader faces to use it (Interact turns it there), Ready
 // false when Interact would refuse, Across when used across a counter, Keeper a shop's or rest point's keeper ("" for none).
-// A find waiting for the bag (GameSession.PendingFind); ChestFlag is "" for a battle's drop.
-public sealed record PendingFind(string Id, bool Equipment, string ChestFlag);
+// A find waiting for the bag (GameSession.PendingFind); ChestFlag is "" for a battle's drop; Entry is the thing as Inventory
+// lists it, with a count of 1.
+public sealed record PendingFind(string Id, bool Equipment, string ChestFlag, InventoryEntry Entry);
 
 public sealed record InteractTarget(InteractKind Kind, string Id, int X, int Y, Direction Facing, bool Ready, bool Across, string Keeper = "");
 

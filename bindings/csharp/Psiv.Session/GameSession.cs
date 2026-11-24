@@ -999,7 +999,7 @@ public sealed unsafe class GameSession : IDisposable
 	// Under game.json bag_full_choice: a thing found that the full bag had no room for, or null; answered with FindSwap (a
 	// bag thing thrown away in its place), FindUse (spent on a member) or FindLeave.
 	public PendingFind? PendingFind() => Read(Native.PendingFindGet(_handle, out PsivPendingFind f))
-		? new PendingFind(Native.Str(f.Id), f.Equipment != 0, Native.Str(f.ChestFlag)) : null;
+		? new PendingFind(Native.Str(f.Id), f.Equipment != 0, Native.Str(f.ChestFlag), ToEntry(f.Entry)) : null;
 
 	public PsivResult FindSwap(string bagThing) => Result(Native.FindSwap(_handle, bagThing));
 

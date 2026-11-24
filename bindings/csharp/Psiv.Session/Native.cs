@@ -131,7 +131,7 @@ public struct PsivTalkLine { public IntPtr Speaker, SpeakerName, TextId, Text; }
 public struct PsivInteractTarget { public int Kind; public IntPtr Id; public int X, Y, Facing, Ready, Across; public IntPtr Keeper; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivPendingFind { public IntPtr Id; public int Equipment; public IntPtr ChestFlag; }
+public struct PsivPendingFind { public IntPtr Id; public int Equipment; public IntPtr ChestFlag; public PsivInventoryEntry Entry; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivFieldInput { public int Direction, Running; }

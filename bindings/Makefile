@@ -807,6 +807,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_moving_data --moving
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_bag_data --bag
+	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_find_data --find
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_noauto_data --no-autosave
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/library_assets
 	$(SAMPLE_RUN) --check-assets --assets $(BUILD)/library_assets
@@ -824,7 +825,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 		> $(BUILD)/field_status_cli.txt
 	grep -qF "Saved to manual_2." $(BUILD)/field_status_cli.txt
 	@for run in library_followers:library_data:400:saves field_status:library_data:600:saves library_autosave:library_noauto_data:1000:saves \
-		exit_block:library_data:1500:- library_shop:library_bag_data:1500:- moving_talk:library_moving_data:600:saves; do \
+		exit_block:library_data:1500:- library_shop:library_bag_data:1500:- library_find:library_find_data:1200:- moving_talk:library_moving_data:600:saves; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; rest=$${rest#*:}; frames=$${rest%%:*}; saves=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves; \
 		if [ $$saves = saves ]; then cp -R $(BUILD)/sample_library_saves $(BUILD)/sample_$${name}_saves; fi; \
