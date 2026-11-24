@@ -459,17 +459,16 @@ class Builder:
 			{"type": "repeater", "items": "toasts", "count": shown, "x": self.n(8), "y": self.n(8), "dy": 0, "template": [
 				{**self.text("text", 0, 0, wrap=True, max_width=w - 16, lines=2, line_height=16, alpha="alpha", scaled=False),
 					"y": f"({shown} - 1 - i) * {self.n(16)}", "lines": f"3 - {shown}"}]}])
-		# The original has no interaction prompt: the real-time input's is a one-row window over the message window's
-		# place, centered by whole cells as the place name is.
-		pw = "measure_unscaled(prompt_key + '  ' + prompt_text, size_body) + {16}"
-		prompt = self.window("prompt", "{160} - (" + pw + ") / {16} * {8}", y - 24, pw, 24, grow=False, visible="prompt_visible", elements=[
-			self.text("prompt_key + '  ' + prompt_text", 8, 8, scaled=False)])
+		# The original has no interaction prompt (FieldControls_GetInput acts on the press alone): the field draws none.
 		# The original says nothing on arriving in an area, and an arrival's event waits for the map load's black hold and
 		# its fade-in (`map_hold_events`).
 		# Field notices' sounds (`notice_cues`): the Ice Digger breaking a block plays SFXID_IceBroken (TileColl_IceBlock);
 		# poison, paralysis wearing off and a machine standing up play none.
-		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "notice_cues": "game.barrier_broken=ice_broken"},
-			"windows": [placename, prompt, toasts]}
+		# Nor has it a line of its own for a job taken or a save loaded, or a pointer whose walk can find no path:
+		# `quiet_notices`.
+		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "notice_cues": "game.barrier_broken=ice_broken",
+			"quiet_notices": "game.job.available game.loaded ui.field.no_way"},
+			"windows": [placename, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
 		"""The shop's and travel screen's `toasts` slot, whose `x` is the margin from the screen's right edge and `y` the

@@ -84,7 +84,8 @@ GAME_RULES = {
 	# Win_ItemUsedMsg and the technique's own: after "<name> is used!" one line for the whole use (HealingTextPtrs,
 	# loc_5BDA2), not one per member.
 	"field_use_summary": True,
-	# Loading a save loads its map, which sets the step countdown ($ECE4) to 10 and the poison and paralysis counts to 0.
+	# Loading a save loads its map, which sets the step countdown ($ECE4) to 10 and the poison and paralysis counts to 0,
+	# and stands the members on the leader (loc_53546: Map_Start_Char_Align 0 under Map_Load_Flags bit 1).
 	"restart_on_load": True,
 	# ProcessDungeonTeleportData refuses Hinas and the Escapipe where Dungeon_Teleport_Index is 0: no dungeon_exit, no
 	# way out.
@@ -106,6 +107,10 @@ GAME_RULES = {
 	# actor_steps_first (the move starts as the NPC decides) is left off: it cost two screen-pace checks (the first step
 	# after a direction press, the followers of a random walk) and no check measures what it fixes.
 	"actor_steps_first": False,
+	# FieldObj_OnScreenTest: a townsperson's routine moves it (and runs its pause timer) only while its sprite, the
+	# position less the camera, is within 32 px of the screen ($60 to $1E0 across, $60 to $180 down, less the
+	# sprite table's $80).
+	"actors_move_in_view": 32,
 	# FieldObj_VehicleMove steps 32 px (two cells); FieldRoutine_VehicleControls has no menu (cancel, speak and camp
 	# all get off); Event_GettingOffVehicle steps off only from plain floor.
 	"vehicle_step_cells": 2,
