@@ -2,7 +2,7 @@
 
 import json
 
-TOP_FIELDS = ["id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "arrival_followers", "arrival_from", "arrival_not_from", "dungeon_exit", "return", "town_travel",
+TOP_FIELDS = ["id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "arrival_followers", "arrival_from", "arrival_not_from", "dungeon_exit", "return", "town_travel", "saving",
 	"arrive_notice", "field_status", "field_poison", "field_paralysis", "name", "map", "markers", "exits", "hooks", "shops", "rests",
 	"chests", "ports", "zones", "helms", "gangway", "changes", "conveyors", "counters", "platforms"]
 LIST_FIELDS = ["exits", "hooks", "shops", "rests", "chests", "ports", "zones", "helms", "gangway", "changes", "conveyors"]
