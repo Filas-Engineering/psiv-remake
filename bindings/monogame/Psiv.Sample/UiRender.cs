@@ -336,6 +336,17 @@ public sealed class UiRenderer
 					UiTransition? tr = visible ? w.Open : w.Close;
 					int ms = tr is null ? 0 : tr.Ms * 100 / Math.Max(1, r.TimeScale);
 					float p = ms <= 0 || tr!.Kind == "none" ? 1f : Math.Clamp((r.ClockMs - state.ChangedMs) / (float)ms, 0f, 1f);
+					// A grow by steps in time: one step on the first frame and one more every `step_ms`; closing, one fewer
+					// than the full size on the first frame and gone at none.
+					int steps = 0;
+					if (tr is { Step: > 0, StepMs: > 0 } && tr.Kind.StartsWith("grow", StringComparison.Ordinal))
+					{
+						Rectangle full = visible ? rect : state.Rect;
+						int size = tr.Kind == "grow_x" ? full.Width : tr.Kind == "grow_y" ? full.Height : Math.Max(full.Width, full.Height);
+						int all = Math.Max(1, (size + tr.Step - 1) / tr.Step), passed = (r.ClockMs - state.ChangedMs) / Math.Max(1, tr.StepMs * 100 / Math.Max(1, r.TimeScale));
+						steps = visible ? 1 + passed : all - 1 - passed;
+						p = visible ? (steps >= all ? 1f : 0f) : (steps <= 0 ? 1f : 0f);
+					}
 					if (!visible)
 					{
 						if (p >= 1f || tr is null || tr.Kind == "none")
@@ -343,7 +354,7 @@ public sealed class UiRenderer
 							continue;
 						}
 						// A closing window goes the way it came; its content shows while the frame has its full size.
-						Transform(tr, 1f - p, state.Rect, out Rectangle closing, out float closingFade);
+						Transform(tr, 1f - p, state.Rect, out Rectangle closing, out float closingFade, steps);
 						Frame(w, closing, closingFade);
 						if (!tr.Kind.StartsWith("grow", StringComparison.Ordinal))
 						{
@@ -353,7 +364,7 @@ public sealed class UiRenderer
 					}
 					if (p < 1f && tr is not null)
 					{
-						Transform(tr, p, rect, out rect, out fade);
+						Transform(tr, p, rect, out rect, out fade, steps);
 						growing = tr.Kind.StartsWith("grow", StringComparison.Ordinal);
 					}
 				}
@@ -429,7 +440,7 @@ public sealed class UiRenderer
 			return null;
 		}
 
-		private static void Transform(UiTransition tr, float p, Rectangle rect, out Rectangle shown, out float fade)
+		private static void Transform(UiTransition tr, float p, Rectangle rect, out Rectangle shown, out float fade, int steps = 0)
 		{
 			fade = 1f;
 			shown = rect;
@@ -440,7 +451,12 @@ public sealed class UiRenderer
 				break;
 			case "grow" or "grow_x" or "grow_y":
 				int gw = tr.Kind == "grow_y" ? rect.Width : Math.Max(1, (int)(rect.Width * p)), gh = tr.Kind == "grow_x" ? rect.Height : Math.Max(1, (int)(rect.Height * p));
-				if (tr.Step > 0)
+				if (steps > 0)
+				{
+					gw = tr.Kind == "grow_y" ? gw : Math.Min(rect.Width, steps * tr.Step);
+					gh = tr.Kind == "grow_x" ? gh : Math.Min(rect.Height, steps * tr.Step);
+				}
+				else if (tr.Step > 0)
 				{
 					// Whole steps only, at least one, the full size never past.
 					gw = tr.Kind == "grow_y" ? gw : Math.Min(rect.Width, Math.Max(tr.Step, gw / tr.Step * tr.Step));

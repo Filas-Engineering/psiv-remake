@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* layout transition field `step_ms` (grow kinds with `step`; sample): a window grows one step on its first frame and one more every `step_ms` (closing, one step less each), instead of following `ms`; default 0, unchanged. `scripts/battle_grow_steps.txt`.
 * menu layout param `screen_cues` (`screens`, `press`; sample): with `press` a screen change plays the cue of the press that made it (`confirm` leaving the menu, the pause page, the load list, the title or a travel list, `confirm` then `refuse` for a refused Confirm, `menu_close` on Back, `menu_open` only for the field's menu and pause page); default unchanged. `scripts/menu_press_cues.txt`.
 * sample battle cues (fix): the Confirm that ends the command choosing (the last member's command, a top-level Run) plays `confirm` as the earlier ones do.
 * game.json `restart_on_load` (data key, `GameConfig::restartOnLoad`): true now also empties the followers' trail, so after a load they stand on the leader as after `restart_after_battle`; default unchanged.
