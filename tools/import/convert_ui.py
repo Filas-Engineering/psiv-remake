@@ -1228,7 +1228,8 @@ class Builder:
 		item list and USE / LOOK / DSCD stay up): the towns' names two cells apart,
 		TO? five cells in on the bottom frame row, no Cancel row (`cancel_row` 0, Back cancels), even for one town; the
 		way out of a dungeon goes at once. Win_ItemTeleportMsg's message (`leave_key`) stays in the message window
-		(Menu.$35) until a button; the original says nothing on using it or arriving (`used_toast` 0), and a refusal shows
+		(Menu.$35) until a button, the town list still open under it (`listed`: Win_TelepipePlaceList opens the message
+		over its own window, which DestroyAllWindows closes with it); the original says nothing on using it or arriving (`used_toast` 0), and a refusal shows
 		in the page's message window (`refusal` "page")."""
 		x, y, w, _ = self.rect("field_menu.items", "Menu.$36")
 		params = {"one_destination": "go", "cancel_row": 0, "leave_key": "ui.travel.leaving", "message_ms": 0, "over_menu": 1, "over_page": 1,
@@ -1236,7 +1237,7 @@ class Builder:
 		# The Telepipe and Ryuka always list their towns (TO?), the Escapipe and Hinas go at once; over the menu's windows.
 		return {"version": 1, "params": params, "one_destination_for": {"town": "list", "dungeon_exit": "go"}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
-			self.window("box", x, y, w, "{16} * clamp(len(destinations), 1, 5) + {16}", visible="phase == 'list'", elements=[
+			self.window("box", x, y, w, "{16} * clamp(len(destinations), 1, 5) + {16}", visible="phase == 'list' || listed", elements=[
 				self.list_rows("destinations", "list", 8, 8, w - 16, 80, text="name"),
 				*self.caption("ui.menu.caption.to", 40, "clamp(len(destinations), 1, 5)")]),
 			self.message_window("message", "message", "phase != 'list' && message != ''"),
@@ -1511,6 +1512,8 @@ class Builder:
 			# A lost battle: Battle_DefeatedMsg's "<name> defeated...!" (the member who fell last) alone in the results
 			# window, no outcome banner, back to the title after 120 frames.
 			"defeat_message": "ui.battle.result.defeat",
+			# The round plays at its own pace: only the menus (RunBattleRoutines2) read the pad, not the turns' motion.
+			"playback_confirm": "ignore",
 			# Battle_MainOptions and Battle_CharCommand keep their cursors in Battle_Main_Option_Index and
 			# Battle_Char_Comd_Index (a word per member), which only the battle's load clears ($FFFF4000-$47FF): each
 			# round's COMD / MACR / RUN and each member's icons open where they were, and Back from a list
@@ -1549,8 +1552,8 @@ def vehicle_battle(front: dict, k: int) -> dict:
 	for part in rows["template"]:
 		if part.get("visible") == "i == cursor":
 			part["visible"] = "i == (list_kind == 'options' ? list_index : cursor)"
-	# Its own words for the attack (ATTAC, loc_27E75E) and a cell narrower than the main options.
-	top["w"] -= 8 * k
+	# Its own words for the attack (ATTAC, loc_27E75E), in a window 9 cells by 7 (Battle_VehOpenMainOptions' d1, d2).
+	top["w"] = 72 * k
 	for i, part in enumerate(list(rows["template"])):
 		if part.get("type") == "text" and part.get("value") == "text":
 			rows["template"][i:i + 1] = [{**part, "visible": "command != 'attack'"},

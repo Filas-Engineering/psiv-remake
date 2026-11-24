@@ -1453,7 +1453,7 @@ class Translator:
 
 		field = self.object_field(st, args[0]) if op == "move" and len(args) == 2 else None
 		if field and field[1] in ("curr_x_pos", "curr_y_pos"):
-			# An object's cell read: into a register (a walk's goal from it), or copied into another's goal.
+			# An object's cell read: into a register (a walk's goal from it), or copied into another's goal or cell.
 			to = self.object_field(st, dest)
 			if re.fullmatch(r"d[0-7]", dest):
 				regs.pop(dest, None)
@@ -1473,7 +1473,18 @@ class Translator:
 						self.copy_goal(sc, st, mover, src)
 					else:
 						self.note(sc, "move", "a goal copied from other objects' cells axis by axis")
-				return
+			elif to and to[1] in ("curr_x_pos", "curr_y_pos") and to[0] and to[0][0] == "char" and to[0][1] > 1:
+				# A follower's slot put on an object's cell (Event_MeetingHahn, Cutscene_MeetingRune): the member who
+				# joins stands where the object that stood for it was, not in the follower line.
+				got = st.setdefault("cell_copy", {})
+				got[to[1][5]] = (to[0], field[0], field[1][5])
+				if "x" in got and "y" in got:
+					(mover, src, ax), (mover2, src2, ay) = got.pop("x"), got.pop("y")
+					member, source = self.slot_actor(st, mover), self.slot_actor(st, src)
+					if (mover, src, ax, ay) == (mover2, src2, "x", "y") and member and source and source.startswith("obj."):
+						sc.add("cmd", f"place {member} {source}")
+						self.stats["members placed on an object's cell"] += 1
+			return
 		if re.fullmatch(r"d[0-7]", dest) and dest in st["pos_regs"]:
 			if op in ("addi", "subi", "addq", "subq") and args[0].startswith("#") and self.names.const.num(self.names.const.resolve(args[0])) is not None:
 				amount = self.names.const.num(self.names.const.resolve(args[0]))
@@ -3751,7 +3762,14 @@ def main():
 		for f in ("handlers.ev", "cutscenes.ev") if (args.out / "events" / f).exists())
 
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
-	actors = sorted(names.actors)
+	# A look of a made object is a nameless actor the asset import draws: listed when a script wears it, dropped when
+	# none does (a making in code no script reaches, Event_MachineCenterAppearing's).
+	worn = {m.group(1) for f in (args.out / "events").glob("*.ev") for m in re.finditer(r"^\s*look \S+ (\S+)$", f.read_text(encoding="utf-8"), re.M)}
+	for c in tr.created.values():
+		if c.get("looks"):
+			c["looks"] = [v for v in c["looks"] if v["id"] in worn]
+	looks = sorted(v["id"] for c in tr.created.values() for v in c.get("looks", []))
+	actors = sorted(names.actors | set(looks))
 	# The objects events make in slots their maps leave empty: actors at home where first put, shown by their flag, and
 	# what the art import draws them from (the type word's routine, art tile and palette byte the event writes).
 	# Solid as the routine's init leaves render_flags bit 3 (FieldObj_DoObjCollision), but not at home on an exit, the
@@ -3795,7 +3813,7 @@ def main():
 	# The story panels the scripts and the text show and the opening's prologue background, as the asset import names them.
 	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
 		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
-	fragment = {"events": paths, "flags": flags, "actors": actors, "actor_flags": names.actor_flags, "made_actors": made, "audio": sorted(names.audio), "portraits": sorted(keepers),
+	fragment = {"events": paths, "flags": flags, "actors": actors, "look_actors": looks, "actor_flags": names.actor_flags, "made_actors": made, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"pictures": pictures, "vars": {v: 0 for v in sorted(names.vars)},
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
@@ -3919,6 +3937,7 @@ def build_scratch(args, fragment, hooks, run_hooks, markers_needed):
 	config["flags"] = sorted(set(config["flags"]) | set(fragment["flags"]))
 	config["vars"] = dict(config.get("vars", {}), **fragment["vars"])
 	config["actors"] = sorted(set(config["actors"]) | set(fragment["actors"]))
+	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | set(fragment["look_actors"]))
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | set(fragment["audio"]))
 	config["presentation"]["portraits"] = sorted(set(config["presentation"].get("portraits", [])) | set(fragment["portraits"]))
 	config["presentation"]["music"] = fragment["music"]
