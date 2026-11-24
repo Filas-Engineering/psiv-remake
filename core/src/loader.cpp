@@ -930,6 +930,7 @@ void parseEquipment(Reader& reader, const JsonValue& root, Database& db) {
 			reader.fail(*entry->find("slot"), "load.unknown_slot", {slot});
 		}
 		reader.string(*entry, "category", piece.category);
+		reader.boolean(*entry, "discardable", piece.discardable);
 		if (const JsonValue* stats = reader.get(*entry, "stats", Type::Object, false)) {
 			for (std::size_t i = 0; i < stats->keys.size(); ++i) {
 				if (stats->keys[i] == "attack") {

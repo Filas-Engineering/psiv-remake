@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 23,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 24,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -1636,7 +1636,9 @@ static void testEquipPreview(void) {
 	CHECK(p.wearer_count == 1 && strcmp(p.wearers[0], "fighter") == 0 && strcmp(p.wearer_names[0], "Bryn") == 0);
 	psiv_member_detail detail;
 	CHECK_OK(psiv_member_detail_get(s, "fighter", &detail));
-	CHECK(detail.critical == p.before.stats.critical);
+	CHECK(detail.critical == p.before.stats.critical && detail.attack == p.before.stats.attack && p.after.stats.attack == p.before.stats.attack);
+	CHECK_OK(psiv_equip_preview_get(s, "fighter", "kelp_cleaver", &p));
+	CHECK(p.bonus.attack == 12 && p.after.stats.attack - p.before.stats.attack == 12 - 4);
 
 	CHECK_OK(psiv_equip_preview_get(s, "mystic", "spark_ring", &p));
 	CHECK(p.granted_count == 1 && strcmp(p.granted_names[0], "Glint") == 0 && strcmp(p.replaces, "calm_charm") == 0);

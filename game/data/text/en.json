@@ -815,6 +815,7 @@
 		"ui.sound_test.playing": "Playing: {0}",
 		"ui.sound_test.title": "Sound test",
 		"ui.stat.agility": "Agility",
+		"ui.stat.attack": "Attack",
 		"ui.stat.critical": "Critical",
 		"ui.stat.defense": "Defense",
 		"ui.stat.dexterity": "Dexterity",

@@ -26,7 +26,7 @@ const std::vector<DataKeySet>& coreDataKeys() {
 		DataKeySet("enemies.json", "enemies[].overrides[] condition part", {"when", "all", "any", "enemy", "turns", "count", "compare"}),
 		DataKeySet("enemies.json", "enemies[].overrides[]", {"when", "all", "any", "ability", "target", "target_status", "enemy", "turns", "count", "compare"}),
 		DataKeySet("equipment.json", "", {"equipment"}),
-		DataKeySet("equipment.json", "equipment[]", {"id", "name", "slot", "category", "stats", "element", "attack", "abilities", "status_resist", "use", "hands", "use_from_bag", "affinities", "use_power"}),
+		DataKeySet("equipment.json", "equipment[]", {"id", "name", "slot", "category", "stats", "element", "attack", "abilities", "status_resist", "use", "hands", "use_from_bag", "affinities", "use_power", "discardable"}),
 		DataKeySet("equipment.json", "equipment[].affinities set", {"set"}),
 		DataKeySet("items.json", "", {"items"}),
 		DataKeySet("items.json", "items[]", {"id", "name", "target", "effects", "field", "consumed", "consume_when_no_effect", "discardable"}),

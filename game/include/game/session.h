@@ -275,7 +275,8 @@ struct MemberDetail {
 	int experienceToNext = 0;
 	// Level stats plus equipment.
 	rules::Stats stats;
-	// Each worn piece's bonus, by slot.
+	// Each worn piece's bonus, by slot; its `attack` is what the piece adds to `attack` below (its strength and its
+	// `stats.attack`).
 	std::map<rules::EquipSlot, rules::Stats> equipmentBonus;
 	// The worn weapon's element, or None.
 	rules::Element attackElement = rules::Element::None;
@@ -335,6 +336,8 @@ struct CombatView {
 	rules::Element attackElement = rules::Element::None;
 	std::vector<std::string> abilities;
 	rules::StatusResists statusResist;
+	// What basic attacks and `attack_stat: "attack"` hit with, as MemberDetail::attack.
+	int attack = 0;
 };
 
 // A piece compared on a member before it is put on (UI-008, UI-009). `after` is the member wearing the piece in place
@@ -838,7 +841,7 @@ public:
 	rules::Message buy(const std::string& id, int count);
 	rules::Message sell(const std::string& id, int count);
 	// From the field menu: throws `count` of an item or an unworn equipment piece away (notice game.discarded). Refused for
-	// an item whose data says `discardable: false`, for fewer than one and for more than the bag holds.
+	// an item or piece whose data says `discardable: false`, for fewer than one and for more than the bag holds.
 	rules::Message discard(const std::string& id, int count);
 	rules::Message rest();
 	// Field use through core (BAT-044). `member` is a character id of the active party, or empty for items and

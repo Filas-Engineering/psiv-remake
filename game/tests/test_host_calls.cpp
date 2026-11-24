@@ -62,6 +62,33 @@ TEST(discardThrowsAwayWhatTheDataAllows) {
 	CHECK_EQ(s.discard("tin_cap", 1).key, std::string("game.refuse.discard_not_held"));
 }
 
+// equipment.json `discardable: false` keeps a piece from the discard as it does an item.
+TEST(aPieceTheDataKeepsCannotBeDiscarded) {
+	GameData data = test::data();
+	data.db.equipment.at("tin_cap").discardable = false;
+	Session s(data, SessionOptions());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	s.world().equipmentBag = {{"tin_cap", 1}, {"grip_bands", 1}};
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.discard("tin_cap", 1).key, std::string("game.refuse.not_discardable"));
+	CHECK_EQ(s.world().equipmentBag.at("tin_cap"), 1);
+	CHECK(s.discard("grip_bands", 1).empty());
+}
+
+// The equip comparison carries the attack stat before and after, a weapon's strength included.
+TEST(theEquipComparisonCarriesTheAttackStat) {
+	Session s(test::data(), SessionOptions());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	s.world().equipmentBag = {{"kelp_cleaver", 1}};
+	const std::optional<EquipPreview> p = s.equipPreview("fighter", "kelp_cleaver");
+	CHECK(p.has_value());
+	if (p) {
+		const std::optional<MemberDetail> d = s.memberDetail("fighter");
+		CHECK(d && p->before.attack == d->attack);
+		CHECK_EQ(p->after.attack - p->before.attack, 12 - 4);
+	}
+}
+
 // The allies a one-ally item or ability cannot reach, in the field and in a battle: a tonic and the medic's mend never
 // reach the fallen scout, a revive reaches nobody standing.
 TEST(alliesOutOfReachAreTheOnesTheSessionWouldRefuse) {

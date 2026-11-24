@@ -2,6 +2,8 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* equipment.json `discardable` (data key, `EquipmentDef::discardable`, default true): the discard refuses a piece marked false (`game.refuse.not_discardable`); `psiv_inventory_entry.discardable` follows it for pieces.
+* `psiv_stat_bonus.attack`, `CombatView::attack` (C API, C#, session; `PSIV_ABI_VERSION` 24, library 0.24.0): the attack stat in a total and a combat view, what a piece adds to it in its bonus; C# `StatBonus.Attack`; the sample's equip comparison shows an attack row first (`ui.stat.attack`).
 * rules.json `run_phase` (`turn`, `party`) and `escape_forbidden_rating` (`refuse`, `fail`) (data keys, `BattleRules::escapeBeforeOrder`, `escapeRatingFails`): an escape can be settled once for the party before the turn order, a failure giving an enemy-only round; an escape rating of 240 or more can fail the try instead of refusing the command; defaults unchanged.
 * rules.json `combo_roll` (`average`, `sum`) and `combo_fallen_enemy` (`passes`, `stops`) (data keys, `BattleRules::comboRollSum`, `comboStopsAtFallenEnemy`): a combination's effect rolls can take the participants' summed stat, and a fallen enemy queued between parts can end the combination; defaults unchanged.
 * rules.json `cured_loses_turn` (data key, `BattleRules::curedLosesTurn`, `Combatant::curedThisRound`): a combatant whose `cannot_act` status is cured during a round can still lose that round's turn; default unchanged.

@@ -471,7 +471,7 @@ psiv_inventory_entry entryFor(Session& s, const std::string& id, int count) {
 		e.discardable = item->discardable;
 	} else if (const rules::EquipmentDef* piece = db.equipmentPiece(id)) {
 		e.equipment = 1;
-		e.discardable = 1;
+		e.discardable = piece->discardable;
 		e.targeting_or_slot = static_cast<int32_t>(piece->slot);
 		e.hands = piece->hands;
 	}
@@ -2678,7 +2678,7 @@ psiv_status psiv_member_detail_get(psiv_session* session, const char* member, ps
 		out->magic_defense = detail->stats.magicDefense;
 		out->attack_element = session->data->db.elementIndex(detail->attackElement);
 		for (const auto& [slot, b] : detail->equipmentBonus) {
-			out->equipment_bonus[static_cast<int>(slot)] = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense};
+			out->equipment_bonus[static_cast<int>(slot)] = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense, b.attack};
 		}
 		psiv_affinity* affinities = a.array<psiv_affinity>(detail->affinities.size());
 		int n = 0;
@@ -2704,7 +2704,7 @@ psiv_status psiv_member_detail_get(psiv_session* session, const char* member, ps
 		out->profile = rows;
 		out->attack = detail->attack;
 		const rules::Stats& b = detail->baseStats;
-		out->base_stats = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense};
+		out->base_stats = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense, b.strength};
 		out->experience_for_level = detail->experienceForLevel;
 		out->total_experience = detail->totalExperience;
 		out->creature_kind = static_cast<int32_t>(detail->kind);
@@ -2751,9 +2751,11 @@ psiv_status fillPreview(psiv_session* session, const char* member, const char* p
 			count = n;
 			outList = entries;
 		};
-		auto bonus = [](const rules::Stats& b) { return psiv_stat_bonus{b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense}; };
+		auto bonus = [](const rules::Stats& b, int attack) {
+			return psiv_stat_bonus{b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense, attack};
+		};
 		auto combat = [&](const game::CombatView& v, psiv_combat_view& o) {
-			o.stats = bonus(v.stats);
+			o.stats = bonus(v.stats, v.attack);
 			o.basic_attack = a.str(v.basicAttack);
 			o.basic_attack_name = a.str(g.displayName(v.basicAttack));
 			o.attack_element = session->data->db.elementIndex(v.attackElement);
@@ -2769,7 +2771,7 @@ psiv_status fillPreview(psiv_session* session, const char* member, const char* p
 		out->piece_name = a.str(g.displayName(def.id));
 		out->slot = static_cast<int32_t>(def.slot);
 		out->category = a.str(def.category);
-		out->bonus = bonus(def.bonus);
+		out->bonus = bonus(def.bonus, def.bonus.strength + def.attackBonus);
 		out->element = session->data->db.elementIndex(def.element);
 		out->attack = a.str(def.attack);
 		out->attack_name = a.str(def.attack.empty() ? "" : g.displayName(def.attack));

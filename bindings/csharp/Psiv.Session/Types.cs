@@ -365,7 +365,9 @@ public sealed record Member(string Id, string Name, bool InLineup, int Level, in
 public sealed record AbilityInfo(string Id, string Name, AbilityKind Kind, Targeting Targeting, int Cost, bool Field, int Uses, int MaxUses, TravelKind? Travel);
 
 // MagicDefense counts only when GameInfo.MagicDefense is set.
-public sealed record StatBonus(int MaxHp, int MaxTp, int Strength, int Mental, int Agility, int Dexterity, int Defense, int Critical, int Evasion, int MagicDefense = 0);
+// Attack: the attack stat basic attacks hit with in a total, what a piece adds to it in a piece's bonus, the strength in
+// base stats.
+public sealed record StatBonus(int MaxHp, int MaxTp, int Strength, int Mental, int Agility, int Dexterity, int Defense, int Critical, int Evasion, int MagicDefense = 0, int Attack = 0);
 
 public sealed record StatusResist(string Id, string Name, int Percent);
 

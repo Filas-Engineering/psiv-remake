@@ -910,7 +910,7 @@ public sealed unsafe class GameSession : IDisposable
 			profile, d.Attack, ToBonus(d.BaseStats), d.ExperienceForLevel, d.TotalExperience, (CreatureKind)d.CreatureKind, d.Vulnerable != 0);
 	}
 
-	private static StatBonus ToBonus(in PsivStatBonus b) => new(b.MaxHp, b.MaxTp, b.Strength, b.Mental, b.Agility, b.Dexterity, b.Defense, b.Critical, b.Evasion, b.MagicDefense);
+	private static StatBonus ToBonus(in PsivStatBonus b) => new(b.MaxHp, b.MaxTp, b.Strength, b.Mental, b.Agility, b.Dexterity, b.Defense, b.Critical, b.Evasion, b.MagicDefense, b.Attack);
 
 	private static IReadOnlyList<StatusResist> Resists(IntPtr p, int count)
 	{

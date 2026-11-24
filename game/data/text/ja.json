@@ -811,6 +811,7 @@
 		"ui.sound_test.playing": "再生中: {0}",
 		"ui.sound_test.title": "サウンドテスト",
 		"ui.stat.agility": "素早さ",
+		"ui.stat.attack": "攻撃力",
 		"ui.stat.critical": "会心",
 		"ui.stat.defense": "守り",
 		"ui.stat.dexterity": "器用さ",

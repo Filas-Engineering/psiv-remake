@@ -5885,7 +5885,8 @@ rules::Message Session::discard(const std::string& id, int count) {
 		return refusal("discard_one");
 	}
 	const rules::ItemDef* item = data_.db.item(id);
-	if (item && !item->discardable) {
+	const rules::EquipmentDef* piece = item ? nullptr : data_.db.equipmentPiece(id);
+	if ((item && !item->discardable) || (piece && !piece->discardable)) {
 		return refusal("not_discardable", {id});
 	}
 	std::map<std::string, int>& bag = item ? world_.items : world_.equipmentBag;
@@ -6538,6 +6539,7 @@ std::optional<MemberDetail> Session::memberDetail(const std::string& member) con
 	for (const auto& [slot, id] : m->equipment) {
 		if (const rules::EquipmentDef* piece = data_.db.equipmentPiece(id)) {
 			detail.equipmentBonus[slot] = piece->bonus;
+			detail.equipmentBonus[slot].attack = piece->bonus.strength + piece->attackBonus;
 		}
 	}
 	for (const std::string& element : data_.db.elementIds()) {
@@ -6601,7 +6603,7 @@ std::optional<EquipPreview> Session::equipPreview(const std::string& member, con
 	}
 	auto view = [&](const rules::PartyMember& wearer) {
 		const rules::Combatant c = rules::memberCombatant(data_.db, wearer);
-		return CombatView{c.stats, c.basicAttack, c.attackElement, c.abilities, c.statusResist};
+		return CombatView{c.stats, c.basicAttack, c.attackElement, c.abilities, c.statusResist, c.effective(rules::Stat::Attack)};
 	};
 	EquipPreview preview;
 	preview.member = member;

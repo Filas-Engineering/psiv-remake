@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 23
+#define PSIV_ABI_VERSION 24
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -1483,6 +1483,9 @@ typedef struct psiv_stat_bonus {
 	int32_t evasion;
 	/* Used only when psiv_game_info's magic_defense is set. */
 	int32_t magic_defense;
+	/* The attack stat basic attacks hit with: in a total, strength plus the pieces' stats.attack; in a piece's bonus,
+	 * what it adds to it (its strength and its stats.attack); in base stats, the strength. */
+	int32_t attack;
 } psiv_stat_bonus;
 
 typedef struct psiv_affinity {
@@ -1659,7 +1662,7 @@ typedef struct psiv_inventory_entry {
 	const char* calls_vehicle;
 	/* Equipment: 2 for a weapon that needs both hands, otherwise 1. Items: 0. */
 	int32_t hands;
-	/* 1 when psiv_discard may throw it away: every piece, and items unless their data says discardable false. */
+	/* 1 when psiv_discard may throw it away: an item or piece unless its data says discardable false. */
 	int32_t discardable;
 } psiv_inventory_entry;
 
@@ -1707,8 +1710,8 @@ PSIV_API psiv_status psiv_close_menu(psiv_session* session);
 PSIV_API psiv_status psiv_buy(psiv_session* session, const char* id, int32_t count); /* MUTATES */
 PSIV_API psiv_status psiv_sell(psiv_session* session, const char* id, int32_t count); /* MUTATES */
 /* MUTATES. From the field menu, throws count of an item or an unworn piece away (notice "game.discarded"). PSIV_REFUSED
- * with game.refuse.discard_menu_only, discard_one (count below 1), not_discardable (an item whose data says discardable
- * false) or discard_not_held (more than the bag holds). */
+ * with game.refuse.discard_menu_only, discard_one (count below 1), not_discardable (an item or piece whose data says
+ * discardable false) or discard_not_held (more than the bag holds). */
 PSIV_API psiv_status psiv_discard(psiv_session* session, const char* id, int32_t count);
 PSIV_API psiv_status psiv_rest(psiv_session* session); /* MUTATES */
 /* MUTATES. Field use from the menu. member is a character id of the active party, or NULL/"" for everyone. */
