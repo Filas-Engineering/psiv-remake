@@ -81,7 +81,12 @@ class Builder:
 		out["frame"] = frame
 		# Window_Draw and Battle_CreateWindow open a window from its middle, full height, two cells wider a frame, its
 		# contents once it has its width; closing runs the other way.
-		if grow and frame in ("panel", "battle"):
+		# The battle's (loc_FBE, loc_FF8, EnemyGroup_ShowNames) start at two cells on their first frame and step a frame
+		# (`step_ms` 16, the sample's frame).
+		if grow and frame == "battle":
+			out["open"] = {"kind": "grow_x", "step": self.n(16), "step_ms": 16}
+			out["close"] = {"kind": "grow_x", "step": self.n(16), "step_ms": 16}
+		elif grow and frame == "panel":
 			ms = round(-(-(w if isinstance(w, int) else 160) // 16) * 1000 / 60)
 			out["open"] = {"kind": "grow_x", "ms": ms, "step": self.n(16)}
 			out["close"] = {"kind": "grow_x", "ms": ms, "step": self.n(16)}
@@ -1335,7 +1340,7 @@ class Builder:
 		top = self.window("top", ox, oy, ow, oh, frame="battle", visible="menu_shown && list_kind == 'top'",
 			elements=[self.options("menu_items", "cursor", 8, 8, battle=True)])
 		command_icons = self.window("command_icons", by_slot([self.n(v["rect"]["x"] * 8) for v in comd_rects]), comd_rects[0]["rect"]["y"] * 8, kw, kh,
-			frame="battle", grow=False, visible=f"menu_shown && {icons}", elements=[
+			frame="battle", visible=f"menu_shown && {icons}", elements=[
 			{"type": "repeater", "items": "menu_items", "count": f"min({len(COMMAND_ICONS)}, len(menu_items))", "x": self.n(8), "y": self.n(8), "layout": "row",
 				"dx": self.n(24), "template": [{"type": "image", "image": "icon", "visible": "usable", "w": self.n(16), "h": self.n(16)}]},
 			{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}])
@@ -1365,7 +1370,7 @@ class Builder:
 		]}
 		lists = "list_kind == 'technique' || list_kind == 'skill' || list_kind == 'item' || (list_kind == 'command' && len(vehicle) > 0)"
 		ability_list = self.window("ability_list", f"actor_slot >= 0 ? {by_slot([self.n(v['rect']['x'] * 8) for v in tech_rects])} : {self.n(32)}",
-			tech_rects[0]["rect"]["y"] * 8, width, ch, frame="battle", grow=False, visible=f"menu_shown && ({lists})", elements=[rows])
+			tech_rects[0]["rect"]["y"] * 8, width, ch, frame="battle", visible=f"menu_shown && ({lists})", elements=[rows])
 		# MACR's letters (Battle_OpenMacroLetters: a 5x17-cell window at cell (4, 4), a slot box and a letter every two
 		# rows from cell (1, 1)), the highlighted macro's lines beside them (Battle_OpenMacroChar: 17x11 cells at (10, 9),
 		# a member's step a line every two rows from cell (1, 1)).
@@ -1409,7 +1414,7 @@ class Builder:
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
 		# The group names come after the battle-in slide too.
-		enemies = [self.window("enemies" if i == 0 else f"enemies_{i + 1}", g["x"], g["y"], g["w"], g["h"], frame="battle", grow=False,
+		enemies = [self.window("enemies" if i == 0 else f"enemies_{i + 1}", g["x"], g["y"], g["w"], g["h"], frame="battle",
 			visible=f"len(enemy_groups) > {i} && phase != 'ended' && !transition_playing", elements=[
 			{"type": "repeater", "items": "enemy_groups", "count": f"min({i + 1}, len(enemy_groups))", "template": [
 				self.text("name", 8, 8, visible=f"i == {i}", max_width=g["w"] - 16, ellipsis=False)]}]) for i, g in enumerate(groups)]
