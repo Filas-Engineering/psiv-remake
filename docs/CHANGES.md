@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* sample dialogue probes `pagetext`, `reveal`, `dialoguepage`, `lineportrait` and kin (sample behavior): under `map_hold_events` "wait" they read `-` while the line waits under the dark screen, as `line` does.
 * dialogue layout param `narration_press` (`advance`, `ignore`; sample): with `ignore` a narration line that goes on by itself (`narration_wait` "auto" or `{narration:nowait}`, the window not full) reads no button: a press neither hurries its reveal nor ends its hold; default unchanged.
 * battle layout param `option_page` (sample): rows a page of the battle's lists, Left and Right going to the first row of the page before or after; default 0, unchanged.
 * battle layout param `worn_order` (sample): equipment slot names that order the worn pieces in the Item list; default the slot order, unchanged.

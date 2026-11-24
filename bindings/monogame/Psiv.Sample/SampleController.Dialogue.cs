@@ -883,7 +883,8 @@ public sealed partial class SampleController
 	// and `dialogueoverlaps` (named box elements over the frame or each other, or `none`).
 	private string DialogueState(string key)
 	{
-		Line? line = _s.Line();
+		// Under `map_hold_events` "wait" the line is not drawn until the screen has faded in.
+		Line? line = MapHoldWaits ? null : _s.Line();
 		if (key == "dialogueoverlaps")
 		{
 			return DialogueOverlaps();

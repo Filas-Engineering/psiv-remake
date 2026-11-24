@@ -36,12 +36,14 @@ press Enter
 wait 2
 expect state leader arrival_field 3 4
 expect state line -
+expect state pagetext -
 expect state music -
 shot build/shots/arrival_hold/held.png
 waitstate 60 music town_canal_market
 expect state line -
 waitstate 30 maphold 0
 expect state line A word while the line stands still.
+expect state pagetext A word while the line stands still.
 expect state music town_canal_market
 expect audio music town_canal_market
 expect noaudio music town_tide_bells
@@ -53,6 +55,7 @@ press Enter
 wait 2
 expect state leader tidewater 3 6
 expect state line -
+expect state pagetext -
 waitstate 60 music town_tide_bells
 expect state line -
 waitstate 30 maphold 0

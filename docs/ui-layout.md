@@ -2065,7 +2065,7 @@ name, as params do. Built in: `sound` (cue), `music` (music), `music_stop`, `pan
 
 * `tags`: every tag the current (or, between lines, the last) line acted on, as written (`NAME` or `NAME:VALUE`, `page`
   for each page turn), joined by `, `; `none`.
-* `pagetext`: the text the box holds (tags out, values in).
+* `pagetext`: the text the box holds (tags out, values in); `-` while a line waits under the dark screen of `map_hold_events` "wait".
 * `dialoguepage`: the box among the line's boxes, `N/TOTAL`.
 * `lineportrait`: the portrait id shown, `off` after `portrait_off`, `-` for the speaker's own.
 * `shownportrait`: the key of the picture shown: `portrait:ID`, `portrait:ID:EXPRESSION` (from the assets) or
