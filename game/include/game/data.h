@@ -585,6 +585,10 @@ std::string registryText(const events::Registry& registry);
 // visible enemies still in the field, in the order they spawned. The registry lists one per place of each zone's cap.
 std::string visibleEnemyActor(const std::string& zone, int n);
 bool parseVisibleEnemyActor(const std::string& actor, std::string& zone, int& n);
+// The reserved actor name a script addresses a party member by place, `party.<n>`: the lineup's n-th member (1 the
+// leader) when the action starts, whoever that is. The registry lists one per place of the largest lineup.
+std::string partySlotActor(int n);
+bool parsePartySlotActor(const std::string& actor, int& n);
 // The game's own string IDs in the events format, for `event_cli check --used`.
 std::string gameStringsText(const events::GameStrings& strings);
 

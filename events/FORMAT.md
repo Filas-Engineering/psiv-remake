@@ -207,7 +207,7 @@ Labels belong to their event. A loop that never waits is stopped with a runtime 
 - `move ... via` is the multi-point path: the actor walks to each `via` marker in turn, then to the target.
 - `show ... with` and `hide ... with` play the animation as the transition: the action lasts as long as an `anim` of it would, and a standard animation must leave the actor the same way (`show ... with fade_in`; `hide ... with fade_out`, `dissolve` or `blink_out`; `hop` and `shake` fit either). A hide with one of the hiding standard animations is rebuilt after a skip or a restore as that animation, as an `anim` of it is. With a registry, a name that is not standard must be on an `animation` line.
 - `look` changes how the game draws the actor: with an enemy's field figure (with a registry, a listed `enemy`), with a look the game names (not listed), or with its own figure again (`default`). It is game state, like `give`: it applies at once, applies while skipping, is saved with the game, and is not allowed inside `together` or `race`. A look cannot be named `enemy` or `default`.
-- A game may reserve actor names for things that are not actors; `../game` addresses a visible field enemy as `enemy.<zone>.<n>` (`../game/README.md`, "Actors").
+- A game may reserve actor names for things that are not actors; `../game` addresses a visible field enemy as `enemy.<zone>.<n>` and a party member by place as `party.<n>` (`../game/README.md`, "Actors").
 
 ### Standard animations
 

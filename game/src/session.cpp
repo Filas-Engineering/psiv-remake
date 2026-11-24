@@ -758,7 +758,24 @@ class Session::GameHost : public events::Host {
 public:
 	explicit GameHost(Session& session) : s_(session) {}
 
-	events::Handle start_action(const events::Action& action) override {
+	events::Handle start_action(const events::Action& script) override {
+		// A `party.<n>` subject or face target is the lineup's n-th member now; with no one there the action does nothing.
+		events::Action action = script;
+		for (std::string* name : {&action.subject, &action.target}) {
+			int n = 0;
+			if (name == &action.target && action.type != events::ActionType::face) {
+				continue;
+			}
+			if (parsePartySlotActor(*name, n)) {
+				if (n > static_cast<int>(s_.world_.lineup.size())) {
+					HandleState state;
+					state.kind = HandleKind::Action;
+					state.done = true;
+					return s_.newHandle(state);
+				}
+				*name = s_.world_.lineup[static_cast<std::size_t>(n - 1)];
+			}
+		}
 		// game.json may give an animation its own length, which stands in for the script's.
 		events::Action shown = action;
 		const PresentationNames& names = s_.data_.config.presentation;

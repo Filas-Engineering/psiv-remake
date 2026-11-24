@@ -149,6 +149,8 @@ A script's `look` (`../events/FORMAT.md`, "Actors") replaces the actor's figure:
 
 A visible enemy is addressed in scripts as `enemy.<zone>.<n>`, the n-th of that zone's visible enemies still in the field, in spawn order (`Session::enemyActor(id)` gives an enemy's name; the registry lists one per place of each zone's `cap`). `move` and `place` put it on the cell (along its route; it then wanders, leashed, from there, idle), `face` turns it, and `remove` (either form) takes it off the field without a battle until the area's visible enemies next spawn. `anim`, `show` and `hide` go to the host only, and `look` refuses it. Nothing new is saved: the world chunk keeps visible enemies.
 
+A party member is addressed by place as `party.<n>`, the lineup's n-th member (1 the leader) when the action starts, whoever that is (`partySlotActor`, `parsePartySlotActor`; the registry lists `party.1` to `party.5`). An action's subject, and a `face`'s target, so named is that member's id for the host; with nobody in that place the action does nothing. For scenes that walk or turn "the second member" whoever the player put there.
+
 ## Story pictures and the scene camera
 
 * Pictures (R117): scripts' `picture show`, `picture hide [NAME]` and `picture clear` change `World::pictures`, an ordered stack (a hide by name takes the upper copy of that name; a hide without one the top). The stack is game state: it applies while skipping, stays through lines, the event's end and area changes, and the save keeps it (world chunk `picture` lines). A host draws `pictures()` bottom first.

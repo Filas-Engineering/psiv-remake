@@ -406,3 +406,25 @@ end
 	const std::vector<FollowerView> followers = s.followers();
 	CHECK(followers.size() == 1u && followers[0].cell == before);
 }
+
+// `party.<n>` is the lineup's n-th member when the action starts: the leader turns and is faced, and a place nobody holds
+// does nothing.
+TEST(partySlotActorsAreTheLineupsMembers) {
+	const GameData d = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tface party.1 west\n\tface guide party.2\n\tface party.5 north\n\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	s.world().lineup = {"mystic", "fighter"};
+	const std::string leader = "mystic";
+	const std::string second = "fighter";
+	s.drainOutput();
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+	const std::vector<Output> out = s.drainOutput();
+	CHECK(test::outputHas(out, "face " + leader + " west"));
+	CHECK(test::outputHas(out, "face guide " + second));
+	CHECK(!test::outputHas(out, "north"));
+	int n = 0;
+	CHECK(parsePartySlotActor("party.3", n) && n == 3 && !parsePartySlotActor("party.0", n) && !parsePartySlotActor("party.6", n));
+	CHECK(!parsePartySlotActor("party.12", n) && !parsePartySlotActor("partyx1", n) && partySlotActor(2) == "party.2");
+}

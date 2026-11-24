@@ -5,6 +5,7 @@
 
 #include "events/compiler.h"
 #include "events/glossary.h"
+#include "rules/battle.h"
 #include "rules/formulas.h"
 #include "rules/loader.h"
 
@@ -1113,6 +1114,9 @@ events::Registry buildRegistry(const GameData& data, Problems& problems) {
 		r.add(events::NameKind::actor, id);
 		r.add(events::NameKind::member, id);
 	}
+	for (int n = 1; n <= rules::kMaxPartySize; ++n) {
+		r.add(events::NameKind::actor, partySlotActor(n));
+	}
 	for (const auto& [id, item] : data.db.items) {
 		r.add(events::NameKind::item, id);
 	}
@@ -1987,6 +1991,18 @@ bool parseVisibleEnemyActor(const std::string& actor, std::string& zone, int& n)
 	zone = actor.substr(6, dot - 6);
 	n = std::stoi(actor.substr(dot + 1));
 	return n >= 1;
+}
+
+std::string partySlotActor(int n) {
+	return "party." + std::to_string(n);
+}
+
+bool parsePartySlotActor(const std::string& actor, int& n) {
+	if (actor.size() != 7 || actor.rfind("party.", 0) != 0 || actor[6] < '1' || actor[6] > '9') {
+		return false;
+	}
+	n = actor[6] - '0';
+	return n <= rules::kMaxPartySize;
 }
 
 std::string registryText(const events::Registry& registry) {
