@@ -50,9 +50,8 @@ public sealed partial class GameData
 	public HashSet<string> FieldVehicles { get; } = [];
 	// game.json `presentation.sounds.vehicles`: each vehicle's move sound and its `move_ms` (0: every step).
 	public Dictionary<string, (string Move, int MoveMs)> VehicleMoveSounds { get; } = [];
-	// What each of those crosses (`crosses`, and `barrier` when it `breaks` barriers), and each area's conveyor cells
-	// with their time per cell: where the real-time field input expects the leader's next step to go, and how fast.
-	public Dictionary<string, HashSet<string>> VehicleCrosses { get; } = [];
+	// Each area's conveyor cells with their time per cell: where the real-time field input expects the leader's next step
+	// to go, and how fast.
 	public Dictionary<string, List<Belt>> Belts { get; } = [];
 	public HashSet<string> Enemies { get; } = [];
 	public HashSet<string> Encounters { get; } = [];
@@ -165,7 +164,6 @@ public sealed partial class GameData
 		{
 			string id = v.GetProperty("id").GetString()!;
 			d.FieldVehicles.Add(id);
-			d.VehicleCrosses[id] = [.. Array(v, "crosses").Concat(Array(v, "breaks")).Select(Text).OfType<string>()];
 		});
 		var scripted = new Dictionary<string, string>();
 		d.Each(Array(root, "events"), "game.json events", script =>

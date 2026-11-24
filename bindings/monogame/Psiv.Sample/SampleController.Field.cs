@@ -180,30 +180,10 @@ public sealed partial class SampleController
 		_ => (x - 1, y),
 	};
 
-	// Whether the session will take the leader onto the cell: the map's walkable cells on foot, what the vehicle crosses
-	// aboard, never a parked vehicle or a visible enemy (walking into one is the session's to answer: a battle or a turn).
-	private bool Enterable(FieldView view, int x, int y)
-	{
-		FieldInfo f = view.Info;
-		if (view.Vehicles.Any(v => !v.Aboard && v.X == x && v.Y == y) || view.Enemies.Any(e => e.X == x && e.Y == y))
-		{
-			return false;
-		}
-		if (f.Aboard.Length == 0)
-		{
-			return view.Cell(x, y).HasFlag(CellFlags.Walkable);
-		}
-		CellFlags cell = view.Cell(x, y);
-		string terrain = cell.HasFlag(CellFlags.Barrier) ? "barrier" : (cell & CellFlags.TerrainMask) switch
-		{
-			CellFlags.Floor => "floor",
-			CellFlags.Water => "water",
-			CellFlags.Soft => "soft",
-			_ => "wall",
-		};
-		return x >= 0 && y >= 0 && x < f.Width && y < f.Height && _data.VehicleCrosses.GetValueOrDefault(f.Aboard)?.Contains(terrain) == true &&
-			!view.Points.Any(p => p.X == x && p.Y == y && p.Kind is PointKind.Talk or PointKind.Chest or PointKind.Shop or PointKind.Rest or PointKind.Port or PointKind.Helm);
-	}
+	// Whether the session will take the leader onto the cell on foot: the map's walkable cells, never a parked vehicle or
+	// a visible enemy (walking into one is the session's to answer: a battle or a turn).
+	private bool Enterable(FieldView view, int x, int y) =>
+		!view.Vehicles.Any(v => !v.Aboard && v.X == x && v.Y == y) && !view.Enemies.Any(e => e.X == x && e.Y == y) && view.Cell(x, y).HasFlag(CellFlags.Walkable);
 
 	// The real-time walk for one frame, which gives the session the frame's time itself. A step starts the moment a
 	// direction is wanted and its cell can be entered, and is drawn from then over the session's step time; the session
@@ -299,7 +279,8 @@ public sealed partial class SampleController
 			(int x, int y) = StepFrom(f.LeaderX, f.LeaderY, next);
 			// A docked platform is entered though its cell is not walkable, so where there are platforms the session's step
 			// mask says where a step goes; while one carries the party the mask is 0 and the held input waits for the dock.
-			bool masked = SessionRun || f.RidingPlatform.Length > 0 || _s.Platforms().Count > 0;
+			// Aboard, the mask holds what the vehicle crosses and the square its body fits on.
+			bool masked = SessionRun || f.RidingPlatform.Length > 0 || _s.Platforms().Count > 0 || f.Aboard.Length > 0;
 			if (f.RidingPlatform.Length > 0 && (f.StepMask & (1 << (int)next)) == 0)
 			{
 				Carry(left);

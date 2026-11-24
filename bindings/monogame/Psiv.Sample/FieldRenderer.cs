@@ -1522,6 +1522,11 @@ public sealed class FieldRenderer
 				Person(id, back.PX, back.PY, back.Facing, back.Frame, back.Walking, -0.01f);
 				continue;
 			}
+			if (f.Aboard.Length > 0)
+			{
+				// Aboard, the followers ride inside the vehicle: only the vehicle and its driver are drawn.
+				continue;
+			}
 			Glide g = _followers[i];
 			if (RideAt() is { } riding)
 			{

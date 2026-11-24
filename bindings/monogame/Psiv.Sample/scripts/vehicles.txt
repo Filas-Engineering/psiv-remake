@@ -1,9 +1,10 @@
 # Vehicles and travel: through the reeds and Bell Cove to Saltgrass Market and west to the brine flats; the reed
-# skimmer given at its mooring and boarded with Confirm; the water crossed by click-walk aboard, which no walk on foot
-# can, with a vehicle battle on the way played through the battle presentation; Confirm aboard stepping off onto the
-# islet; the crate and the beacon behind the water; saves aboard and on foot, each loaded again; the skimmer left
-# outside the market; the ferry's destination screen to Cinder Quay; a Homing Shell from the Items page back to the
-# quay from Ember Steps; and a Waymark Chalk out of the Drowned Kiln.
+# skimmer given at its mooring and boarded with Confirm, two cells by a held key aboard with the followers unseen; the
+# water crossed by click-walk aboard, which no walk on foot can, with a vehicle battle on the way played through the
+# battle presentation; Confirm aboard stepping off onto the islet; the crate and the beacon behind the water; saves
+# aboard and on foot, each loaded again; the skimmer left outside the market; the ferry's destination screen to Cinder
+# Quay; a Homing Shell from the Items page back to the quay from Ember Steps; and a Waymark Chalk out of the Drowned
+# Kiln.
 # With --window, the shot lines save screenshots under build/shots/ (run from bindings/); headless runs write nothing.
 
 cmd set text instant
@@ -46,6 +47,13 @@ wait 4
 expect state aboard reed_skimmer
 expect state vehicles reed_skimmer 7 4 aboard
 shot build/shots/vehicle_aboard.png
+# Aboard, a held key steps where the session's step mask allows, and the followers ride unseen.
+wait 10
+hold Right 20
+wait 20
+expect state vehicles reed_skimmer 9 4 aboard
+expect actor mystic hidden
+expect actor scout hidden
 
 # Across the water by click-walk; the first battle on the way is a vehicle battle.
 clickcell 19 4

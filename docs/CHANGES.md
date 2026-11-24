@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* sample aboard (fix): the held-key walk aboard steps where the session's step mask allows (`FieldInfo.StepMask`), so a step `vehicle_body` refuses no longer leaves the leader drawn a cell ahead with the input stuck on it; aboard, the followers are not drawn or listed as drawn (`expect actor ID hidden` holds).
 * game.json `bag_counts_equipment` (data key, `GameConfig::bagCountsEquipment`): unworn pieces take bag slots as items do; taking one off, or putting on one that sends two back, is refused with `game.refuse.bag_full` when the bag has no room; default unchanged.
 * equipment.json `discardable` (data key, `EquipmentDef::discardable`, default true): the discard refuses a piece marked false (`game.refuse.not_discardable`); `psiv_inventory_entry.discardable` follows it for pieces.
 * `Session::devVehicleCell`, `psiv_dev_vehicle_cell`, C# `DevVehicleCell`, the sample's `dev vehicle ID AREA X Y` (session, C API, C#, sample): the developer vehicle placed at a cell.
