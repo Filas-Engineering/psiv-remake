@@ -428,3 +428,28 @@ TEST(partySlotActorsAreTheLineupsMembers) {
 	CHECK(parsePartySlotActor("party.3", n) && n == 3 && !parsePartySlotActor("party.0", n) && !parsePartySlotActor("party.6", n));
 	CHECK(!parsePartySlotActor("party.12", n) && !parsePartySlotActor("partyx1", n) && partySlotActor(2) == "party.2");
 }
+
+// A move to an actor ends on that actor's cell, and to a party member on the leader's; `party.<n>` as the target is the
+// member in that place for the host.
+TEST(moveToAnActorEndsOnItsCell) {
+	const GameData d = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove guide to dockhand\n\tmove party.2 to party.1\n\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	s.world().lineup = {"mystic", "fighter"};
+	s.drainOutput();
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+	const std::vector<Output> out = s.drainOutput();
+	CHECK(test::outputHas(out, "move fighter to mystic"));
+	const std::vector<ActorView> here = s.actorsHere();
+	CHECK(find(here, "guide") && find(here, "guide")->cell == (Cell{10, 2}));
+
+	const GameData toLeader = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove guide to fighter\n\tsay guide \"Hm.\"\nend\n");
+	Session t(toLeader, SessionOptions());
+	test::placeParty(t, "tidewater", "guide_front", Facing::North);
+	CHECK(t.interact().empty());
+	const std::vector<ActorView> walked = t.actorsHere();
+	CHECK(find(walked, "guide") && find(walked, "guide")->cell == t.world().position);
+}

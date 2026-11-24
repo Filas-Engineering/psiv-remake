@@ -192,8 +192,8 @@ public sealed partial class SampleController
 	}
 
 	// A party member's move or turn is presentation the game does not keep (it keeps only the leader's cell, which a
-	// script does not move), so the sample follows it: a move walks the member to the marker or position, a turn faces
-	// it toward a marker, actor or member. Instant records (the rebuild after a skip or a restore) put the end state
+	// script does not move), so the sample follows it: a move walks the member to the marker, position, actor or member,
+	// a turn faces it toward a marker, actor or member. Instant records (the rebuild after a skip or a restore) put the end state
 	// up at once. Null when the target is not in the area.
 	private int? MemberAction(PresentationAction a, FieldView view, List<string> lineup)
 	{
@@ -202,9 +202,8 @@ public sealed partial class SampleController
 			? ((int)Math.Round(a.X, MidpointRounding.AwayFromZero), (int)Math.Round(a.Z, MidpointRounding.AwayFromZero))
 			: a.Type == ActionType.Face && DirectionNamed(a.Target) is { } way && _field.MemberCell(a.Subject, lineup) is { } at ? StepFrom(at.X, at.Y, way)
 			: view.Markers.FirstOrDefault(m => m.Name == a.Target) is { } marker ? (marker.X, marker.Y)
-			: a.Type == ActionType.Face && view.Actors.FirstOrDefault(x => x.Id == a.Target) is { } actor ? _field.ActorCell(actor.Id) ?? (actor.X, actor.Y)
-			: a.Type == ActionType.Face ? _field.MemberCell(a.Target, lineup)
-			: null;
+			: view.Actors.FirstOrDefault(x => x.Id == a.Target) is { } actor ? _field.ActorCell(actor.Id) ?? (actor.X, actor.Y)
+			: _field.MemberCell(a.Target, lineup);
 		if (target is not { } cell)
 		{
 			return null;

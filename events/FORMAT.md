@@ -185,9 +185,9 @@ Labels belong to their event. A loop that never waits is stopped with a runtime 
 
 | Command | Example |
 | --- | --- |
-| `move <actor> [via <marker>...] to <marker> [speed <n>] [pathfind] [nowait]` | `move traveler to pier_end speed 1.5` |
+| `move <actor> [via <marker>...] to <marker or actor> [speed <n>] [pathfind] [nowait]` | `move traveler to pier_end speed 1.5`, `move traveler to guide` |
 | `move <actor> [via <marker>...] to <x> <y> <z> [speed <n>] [pathfind] [nowait]` | `move vendor via stall_counter to 4 0 -2.5 nowait` |
-| `place <actor> <marker> [facing <direction>] [nowait]` | `place keeper stall_counter facing south` |
+| `place <actor> <marker or actor> [facing <direction>] [nowait]` | `place keeper stall_counter facing south` |
 | `place <actor> <x> <y> <z> [facing <direction>] [nowait]` | `place vendor 4 0 -2.5` |
 | `place leader at <actor> [facing <direction>\|facing same] [followers stay\|stacked]` | `place leader at drifter facing same followers stay` |
 | `face <actor> <actor, marker or direction> [nowait]` | `face guide traveler`, `face guide west` |
@@ -200,6 +200,7 @@ Labels belong to their event. A loop that never waits is stopped with a runtime 
 | `look <actor> default` | `look keeper default` |
 
 - `move` walks to each `via` marker in turn, then to the target. `pathfind` asks the game to find its own way around what stands in the way; without it each leg is straight, as the game defines it.
+- The target of `move` and `place` may name an actor instead of a marker (a marker of that name wins): the actor goes to the cell that actor stands on when the action starts, a party member's being the game's business (`../game` takes the leader's, as for `face`). With a registry the name is a listed `marker` or `actor`. Scripts without the form keep their fingerprint.
 - `place` puts the actor there at once, with no walk, facing `facing` if given (`north`, `east`, `south` or `west`), otherwise as it faced.
 - `place leader at` puts the party leader on the cell the named actor stands on now, for good (`followers stay` leaves the followers where they stand, the old leader's cell becoming the first follower's; `stacked` or nothing stacks them on the leader): game state, like `warp`, so it applies while skipping and is not allowed inside `together` or `race` or in a background event. `facing` turns the leader that way, `facing same` the way the actor faces; left out, the leader keeps its facing. It is how a member who joins and leads takes the place of the actor that stood for it (`party add drifter`, `party order drifter`, `hide drifter`, `place leader at drifter facing same`); the actor stays where it is, so hide or remove it. What the game does when the actor is not in the area, or the party rides a vehicle, is its own business (`../game` warns and changes nothing). With a registry the actor is a listed `actor`. A line `place leader at <name>` always reads this way; an actor named `leader` is still placed on a marker named `at` when nothing, `facing` or `nowait` follows it. Scripts without the form keep their fingerprint.
 - A direction (`north`, `east`, `south`, `west`) after `face` always means the direction, so an actor or marker with such a name cannot be faced by name.

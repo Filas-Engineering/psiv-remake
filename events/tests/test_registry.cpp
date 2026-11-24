@@ -396,3 +396,10 @@ end
 	CHECK(test::has_diagnostic(bad, 2, "unknown ability 'hollow'"));
 	CHECK(test::has_diagnostic(bad, 3, "unknown actor 'stranger'"));
 }
+
+TEST(a_move_or_place_may_name_an_actor_as_its_target) {
+	Registry r = registry_ok();
+	std::vector<Diagnostic> d = compile_with(r, "event e unskippable\n\tmove guide to traveler\n\tplace traveler guide\n\tmove guide to pier\n\tmove guide to raft\nend\n");
+	CHECK_EQ(d.size(), 1u);
+	CHECK(!d.empty() && d[0].key == "script.unknown_name" && d[0].params[0] == "marker" && d[0].params[1] == "raft");
+}

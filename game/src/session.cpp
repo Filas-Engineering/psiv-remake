@@ -766,11 +766,13 @@ public:
 	explicit GameHost(Session& session) : s_(session) {}
 
 	events::Handle start_action(const events::Action& script) override {
-		// A `party.<n>` subject or face target is the lineup's n-th member now; with no one there the action does nothing.
+		// A `party.<n>` subject or face, move or place target is the lineup's n-th member now; with no one there the
+		// action does nothing.
 		events::Action action = script;
 		for (std::string* name : {&action.subject, &action.target}) {
 			int n = 0;
-			if (name == &action.target && action.type != events::ActionType::face) {
+			if (name == &action.target && action.type != events::ActionType::face && action.type != events::ActionType::move &&
+				action.type != events::ActionType::place_actor) {
 				continue;
 			}
 			if (parsePartySlotActor(*name, n)) {
@@ -1690,9 +1692,18 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 		const auto found = here ? here->markers.find(marker) : std::map<std::string, Cell>::const_iterator();
 		return here && found != here->markers.end() ? std::optional<Cell>(found->second) : std::nullopt;
 	};
-	auto goalOf = [&]() {
-		return action.has_position ? std::optional<Cell>(Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))})
-								   : cellOf(action.target);
+	auto goalOf = [&]() -> std::optional<Cell> {
+		if (action.has_position) {
+			return Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
+		}
+		if (const std::optional<Cell> marker = cellOf(action.target)) {
+			return marker;
+		}
+		// A move or place to an actor ends on its cell; to a party member, on the leader's, as a face toward one turns.
+		if (data_.db.character(action.target)) {
+			return world_.position;
+		}
+		return action.target != action.subject ? actorCell(action.target) : std::nullopt;
 	};
 	auto stopsTo = [&](Cell goal) {
 		std::vector<Cell> stops;
