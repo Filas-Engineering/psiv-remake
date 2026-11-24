@@ -318,6 +318,7 @@ public sealed class ScriptPlayer
 	private readonly ScriptRunner _runner;
 	private readonly StringWriter _commandOutput = new();
 	private readonly Func<IReadOnlyList<string>> _frameText;
+	private readonly Func<IReadOnlyList<string>> _visibleText;
 	private readonly Func<int> _frame;
 	private readonly Action<string>? _shot;
 	private readonly string? _saves;
@@ -338,7 +339,8 @@ public sealed class ScriptPlayer
 	// `shot` saves the next drawn frame to a file; null (headless) skips shot lines. `restart` makes a new controller
 	// for `controls restart`.
 	public ScriptPlayer(GameSession session, SampleController controller, string path, Func<IReadOnlyList<string>> frameText, Func<int> frame,
-		Action<string>? shot = null, Func<SampleController>? restart = null, string? saves = null, Action<int, int, bool>? resize = null)
+		Action<string>? shot = null, Func<SampleController>? restart = null, string? saves = null, Action<int, int, bool>? resize = null,
+		Func<IReadOnlyList<string>>? visibleText = null)
 	{
 		_shot = shot;
 		_resize = resize;
@@ -348,6 +350,7 @@ public sealed class ScriptPlayer
 		_controller = controller;
 		_runner = new ScriptRunner(session, _commandOutput, autoBattle: false);
 		_frameText = frameText;
+		_visibleText = visibleText ?? frameText;
 		_frame = frame;
 		_name = Path.GetFileName(path);
 		_lines = File.ReadAllLines(path);
@@ -717,8 +720,9 @@ public sealed class ScriptPlayer
 				break;
 			case "shot" when w.Length == 2:
 				return Shot(w[1]).GetEnumerator();
+			// The last frame's text that no later fill or picture hides.
 			case "dump":
-				foreach (string text in _frameText())
+				foreach (string text in _visibleText())
 				{
 					Console.WriteLine($"[{_frame()}] | {text}");
 				}
@@ -927,7 +931,8 @@ public static class Headless
 		var input = new InputState();
 		try
 		{
-			var player = new ScriptPlayer(session, controller, scriptPath, () => surface.FrameText, () => frame, restart: NewController, saves: saves);
+			var player = new ScriptPlayer(session, controller, scriptPath, () => surface.FrameText, () => frame, restart: NewController, saves: saves,
+				visibleText: surface.VisibleText);
 			while (frame < frames && !controller.QuitRequested)
 			{
 				InputFrame next = player.Next();

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the two asset directories the scene presentation runs play, from the sample's built-in layouts in UI. SCENE
-(scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt and
-map_fade_out.txt):
+(scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt,
+dump_covered.txt and map_fade_out.txt):
 
 * pictures/: the four story pictures the scene data's scripts show (harbor_dawn, storm, beacon, farewell) and one only
   the dialogue's `picture` tag shows (tag_card), each a plain generated pattern.
@@ -15,6 +15,8 @@ map_fade_out.txt):
   front layout with `result_back` "page", `result_advance_sound` "confirm" and the `result_sequence` victory, result.
 * alt/battle_front_kept.json (battle_cursor_kept.txt): the built-in front layout with `command_top` 1 and
   `command_cursor` "kept".
+* alt/battle_front_cover.json (dump_covered.txt): the built-in front layout with an empty window drawn over the command
+  window and the enemies' labels.
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
 * alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm).
 
@@ -97,6 +99,10 @@ def main():
 	layout = json.loads((ui / "battle_front.json").read_text())
 	layout["params"] = dict(layout.get("params", {}), command_top=1, command_cursor="kept")
 	save(out / "alt" / "battle_front_kept.json", layout)
+	layout = json.loads((ui / "battle_front.json").read_text())
+	at = next(i for i, w in enumerate(layout["windows"]) if w["name"] == "command") + 1
+	layout["windows"].insert(at, {"name": "cover", "x": 0, "y": 200, "w": "W", "h": 380, "frame": "battle", "visible": "true", "elements": []})
+	save(out / "alt" / "battle_front_cover.json", layout)
 	field = json.loads((ui / "field.json").read_text())
 	field["params"] = dict(field.get("params", {}), followers_arrive="behind")
 	save(out / "alt" / "field_behind.json", field)

@@ -501,9 +501,13 @@ public sealed class RecordingSurface : IDrawSurface
 	public List<string> FrameText { get; } = [];
 	public List<ulong> Digests { get; } = [];
 
+	// Each text of the frame with its box and how many fills and pictures came before its end, for VisibleText.
+	private readonly List<(string Text, Rectangle Box, int Ops)> _texts = [];
+
 	public void BeginFrame()
 	{
 		FrameText.Clear();
+		_texts.Clear();
 		_ops.Clear();
 		_digest = 14695981039346656037ul;
 	}
@@ -543,6 +547,40 @@ public sealed class RecordingSurface : IDrawSurface
 
 	public void EndFrame() => Digests.Add(_digest);
 
+	// The frame's texts less those a later fill or picture hides: one whose box's middle and one of its ends, at half its
+	// height, lie under opaque pixels drawn after it (a window opened over most of another's words).
+	public List<string> VisibleText() => [.. _texts.Where(t => !Covered(t.Box, t.Ops)).Select(t => t.Text)];
+
+	private bool Covered(Rectangle box, int after)
+	{
+		int y = box.Y + box.Height / 2;
+		return box.Width > 0 && Opaque(box.X + box.Width / 2, y, after) && (Opaque(box.X, y, after) || Opaque(box.Right - 1, y, after));
+	}
+
+	private bool Opaque(int x, int y, int after)
+	{
+		for (int i = after; i < _ops.Count; i++)
+		{
+			(int image, Rectangle rect, Color color, bool flipX, Rectangle? clip, Rectangle? part) = _ops[i];
+			if (!rect.Contains(x, y) || clip is { } c && !c.Contains(x, y) || color.A < 255)
+			{
+				continue;
+			}
+			if (image < 0)
+			{
+				return true;
+			}
+			(int iw, int ih, Color[] pixels) = _pixels[image];
+			Rectangle from = part ?? new Rectangle(0, 0, iw, ih);
+			int u = from.X + (x - rect.X) * from.Width / rect.Width, v = from.Y + (y - rect.Y) * from.Height / rect.Height;
+			if (pixels[v * iw + (flipX ? iw - 1 - u : u)].A == 255)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void Mix(params long[] values)
 	{
 		foreach (long v in values)
@@ -578,6 +616,7 @@ public sealed class RecordingSurface : IDrawSurface
 			Mix(8, x + fx, y + fy);
 			Mix(run);
 		});
+		_texts.Add((text, new Rectangle(x, y, Measure(text, size), Math.Max(1, (int)MathF.Round(size * _fontScale))), _ops.Count));
 	}
 
 	public int Measure(string text, int size = Style.Body) => _bitmap is null ? FallbackWidth(text, size) : _bitmap.Layout(text, size, run => FallbackWidth(run, size));

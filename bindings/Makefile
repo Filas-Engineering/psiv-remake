@@ -602,7 +602,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/hall_data/game/data --check-assets --assets $(BUILD)/scene_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --check-assets --assets $(BUILD)/above_assets
 	@for run in scene:$(BUILD)/hall_data/game/data:2400 shop_voice:$(BUILD)/hall_data/game/data:1200 vehicle_commands:$(GAME)/data:5000 game_over:$(GAME)/data:3000 arrive_behind:$(GAME)/data:1400 \
-		battle_results:$(GAME)/data:1600 battle_cursor_kept:$(GAME)/data:1400 \
+		battle_results:$(GAME)/data:1600 battle_cursor_kept:$(GAME)/data:1400 dump_covered:$(GAME)/data:900 \
 		scene_overlay:$(BUILD)/hall_data/game/data:600; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run_assets; \
@@ -611,6 +611,8 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 			--script $(SAMPLE_SCRIPTS)/$$name.txt --frames $$frames > $(BUILD)/sample_$${name}_headless.txt || { cat $(BUILD)/sample_$${name}_headless.txt; exit 1; }; \
 		tail -n 1 $(BUILD)/sample_$${name}_headless.txt; \
 	done
+	grep -q '] | Test Fighter$$' $(BUILD)/sample_dump_covered_headless.txt
+	! grep -q '] | Attack$$' $(BUILD)/sample_dump_covered_headless.txt
 	rm -rf $(BUILD)/sample_above_cover_saves
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --dev --saves $(BUILD)/sample_above_cover_saves --assets $(BUILD)/above_assets \
 		--script $(SAMPLE_SCRIPTS)/above_cover.txt --frames 1400 > $(BUILD)/sample_above_cover_headless.txt || (cat $(BUILD)/sample_above_cover_headless.txt; exit 1)
