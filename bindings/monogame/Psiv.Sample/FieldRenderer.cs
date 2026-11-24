@@ -238,6 +238,8 @@ public sealed class FieldRenderer
 	// Party members a script moved or turned during the current scene, drawn there instead of in the walking line,
 	// and members outside the lineup a script moved, turned or posed, drawn until the scene ends.
 	private readonly Dictionary<string, MemberPlace> _members = [];
+	// Party members a script hid during the current scene (`hide <member>`), not drawn until shown or the scene ends.
+	private readonly HashSet<string> _hiddenMembers = [];
 	// Members a scene left out of the line, walking back to their places in it once the scene is over.
 	private readonly Dictionary<string, ActorWalk> _returns = [];
 	// The pose each person is playing, from a script's `anim`.
@@ -605,12 +607,28 @@ public sealed class FieldRenderer
 			}
 		}
 		_members.Clear();
+		_hiddenMembers.Clear();
+	}
+
+	// A script's `hide` or `show` of a party member: it is drawn or not, wherever it stands, at once.
+	public int HideMember(string id, bool hide)
+	{
+		if (hide)
+		{
+			_hiddenMembers.Add(id);
+		}
+		else
+		{
+			_hiddenMembers.Remove(id);
+		}
+		return 0;
 	}
 
 	// A new area or the title: nothing a scene did is drawn any more.
 	public void ClearScene()
 	{
 		_members.Clear();
+		_hiddenMembers.Clear();
 		_returns.Clear();
 		_poseRuns.Clear();
 	}
@@ -1189,6 +1207,10 @@ public sealed class FieldRenderer
 		void Person(string id, float px, float py, Direction facing, int frame, bool walking, float sortBias = 0f, Action<int, int>? extra = null, ActorLook? look = null,
 			int raise = 0, string? figure = null, string? creatureKey = null, (string Animation, float T)? played = null)
 		{
+			if (_hiddenMembers.Contains(id))
+			{
+				return;
+			}
 			string who = figure ?? id;
 			bool creature = look is null && (creatureKey is not null || (figure is null && CreatureLook(id)));
 			int image = creature ? art.FieldEnemy(creatureKey ?? id, clockMs, 0) : look is null ? art.PersonFrame(who, facing, frame) : art.ActorFrame(look, facing, frame);
@@ -1537,7 +1559,7 @@ public sealed class FieldRenderer
 			}
 			if ((g.X, g.Y) == (_scriptedLeaderCell ?? (_leader.X, _leader.Y)))
 			{
-				if (record)
+				if (record && !_hiddenMembers.Contains(id))
 				{
 					DrawnActors[id] = new DrawnPerson(g.PX, g.PY, false, g.Facing, Pose.None, false, true);
 				}

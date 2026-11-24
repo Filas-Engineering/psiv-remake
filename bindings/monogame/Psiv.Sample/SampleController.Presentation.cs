@@ -105,6 +105,7 @@ public sealed partial class SampleController
 		{
 			ActionType.Move or ActionType.Place or ActionType.Face or ActionType.ShowActor or ActionType.HideActor when actor => ActorAction(a, view),
 			ActionType.Move or ActionType.Place or ActionType.Face when member => MemberAction(a, view, lineup),
+			ActionType.ShowActor or ActionType.HideActor when member => _field.HideMember(a.Subject, a.Type == ActionType.HideActor),
 			ActionType.Animate when actor && LibraryAnimationMs(a, view) is int timed => timed,
 			ActionType.Animate when member || actor => PoseAction(a),
 			_ => null,

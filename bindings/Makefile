@@ -312,6 +312,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_actors_saves --script $(SAMPLE_ACTORS_SCRIPT) --frames 1300 --frame-digests $(BUILD)/digests_actors.txt > $(BUILD)/sample_actors_headless.txt \
 		|| (cat $(BUILD)/sample_actors_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_actors_headless.txt
+	# A scene's hide and show of a party member (make_member_hide_data.py over the placeholder data): not drawn between.
+	python3 -I $(SAMPLE_SCRIPTS)/make_member_hide_data.py $(GAME)/data $(CORE)/data $(BUILD)/member_hide_data
+	rm -rf $(BUILD)/sample_member_hide_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/member_hide_data/game/data --saves $(BUILD)/sample_member_hide_saves \
+		--script $(SAMPLE_SCRIPTS)/member_hide.txt --frames 900 > $(BUILD)/sample_member_hide_headless.txt || { cat $(BUILD)/sample_member_hide_headless.txt; exit 1; }
+	@tail -n 1 $(BUILD)/sample_member_hide_headless.txt
 	rm -rf $(BUILD)/sample_party_saves
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_party_saves --script $(SAMPLE_PARTY_SCRIPT) --frames 1100 > $(BUILD)/sample_party_headless.txt \
 		|| (cat $(BUILD)/sample_party_headless.txt; exit 1)
