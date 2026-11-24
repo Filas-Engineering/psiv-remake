@@ -400,10 +400,10 @@ TEST(theStepOffCanNeedPlainFloorUnderTheVehicle) {
 	}
 }
 
-// game.json vehicle_body 2: the vehicle is a 2 by 2 square reaching east and north of the party's cell and stops where the
-// square no longer fits; a step of vehicle_step_cells 2 is checked as it starts, at the square it ends on; with
-// vehicle_body_order the square stands on the highest-ranked terrain of its cells. By default the party's cell alone
-// collides.
+// game.json vehicle_body 2: boarding puts the vehicle on the 2-cell grid, the party on the south-west cell of its square;
+// the square reaches east and north of the party's cell and the vehicle stops where it no longer fits; a step of
+// vehicle_step_cells 2 is checked as it starts, at the square it ends on; with vehicle_body_order the square stands on the
+// highest-ranked terrain of its cells. By default the party's cell alone collides.
 TEST(aVehicleCanCollideAsASquareOfCells) {
 	const auto board = [](Session& s) {
 		CHECK(s.newGame().empty());
@@ -421,6 +421,7 @@ TEST(aVehicleCanCollideAsASquareOfCells) {
 		data.config.vehicleStepCells = cells;
 		Session s(data, SessionOptions());
 		board(s);
+		CHECK_EQ(s.world().position.y, body == 1 ? 2 : 3);
 		while (s.walk(Facing::East).empty()) {
 		}
 		CHECK_EQ(s.world().position.x, stop);
@@ -437,6 +438,7 @@ TEST(aVehicleCanCollideAsASquareOfCells) {
 			CHECK(s.walk(Facing::East).empty());
 		}
 		CHECK_EQ(s.world().position.x, 7);
+		CHECK(s.walk(Facing::North).empty());
 		CHECK_EQ(s.walk(Facing::North).empty(), ranked);
 		CHECK_EQ(s.world().position.y, ranked ? 1 : 2);
 	}

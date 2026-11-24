@@ -4586,6 +4586,10 @@ rules::Message Session::board() {
 	}
 	VehiclePlace& place = world_.vehicles[id];
 	world_.aboard = id;
+	if (const int n = data_.config.vehicleBody; n > 1) {
+		// The vehicle takes the square of the N-cell grid that holds its cell, the party its south-west corner.
+		place.cell = {place.cell.x / n * n, place.cell.y / n * n + n - 1};
+	}
 	world_.position = place.cell;
 	place.facing = world_.facing;
 	place.homeArea = place.area;

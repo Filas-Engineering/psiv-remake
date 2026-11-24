@@ -88,7 +88,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `vehicle_step_cells` | 1 | aboard, only every Nth cell (1 to 4) counts as a step toward the grace and as a battle roll; the original's vehicles cross a two-cell chunk a step |
 | `vehicle_menu` | true | whether the field menu opens aboard a vehicle; false refuses it (the original's menu button steps off) |
 | `vehicle_exit_floor` | false | true: the party steps off only from a vehicle standing on plain floor, not on water or soft ground |
-| `vehicle_body` | 1 | aboard, the vehicle collides as a square of N by N cells (1 to 4) reaching east and north of the party's cell; a step of `vehicle_step_cells` is checked as it starts, at the square it ends on; the original's vehicles collide as a 2 by 2 chunk |
+| `vehicle_body` | 1 | aboard, the vehicle collides as a square of N by N cells (1 to 4) reaching east and north of the party's cell, snapped onto that grid on boarding; a step of `vehicle_step_cells` is checked as it starts, at the square it ends on; the original's vehicles collide as a 2 by 2 chunk |
 | `vehicle_body_order` | none | terrain names, lowest first: the square stands on the highest of them among its cells (the original takes the highest collision code); empty: every cell must be crossed |
 | `interact_after_step` | false | interact during the leader's unfinished step waits until the step ends |
 | `actors_avoid_party` | false | wanderers and patrols keep off the followers' cells and the cell the leader is stepping into |

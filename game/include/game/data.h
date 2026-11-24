@@ -453,7 +453,7 @@ struct GameConfig {
 	// water, soft ground or a broken barrier's terrain it still crosses.
 	bool vehicleExitFloor = false;
 	// game.json `vehicle_body`: aboard, the vehicle is a square of N by N cells (1 to 4) whose south-west corner is the
-	// party's cell. A step enters only where the whole square fits, and a step of `vehicle_step_cells` cells is checked
+	// party's cell; boarding moves it onto the square of the N-cell grid that holds its cell. A step enters only where the whole square fits, and a step of `vehicle_step_cells` cells is checked
 	// once, as it starts, at the square it ends on.
 	int vehicleBody = 1;
 	// game.json `vehicle_body_order`: terrain characters, lowest first. The square stands on the highest of them among its
