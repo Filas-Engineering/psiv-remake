@@ -51,7 +51,7 @@ public sealed partial class SampleController
 		.Set("entry_page", MenuTab)
 		.Set("money", T("ui.common.money", _s.WorldInfo().Money))
 		.Set("money_value", _s.WorldInfo().Money)
-		.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => !i.IsEquipment))
+		.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => ItemPieces || !i.IsEquipment))
 		.Set("macro_count", _s.Macros().Count)
 		.Set("party", LineupMembers().Select(m => new UiContext().Set("name", m.Name).Set("level", m.Level).Set("hp", m.Hp).Set("max_hp", m.MaxHp)
 			.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("alive", m.Hp > 0).Set("status", PanelStatus(m))).ToList());
@@ -133,6 +133,7 @@ public sealed partial class SampleController
 	private void ResetMenuPages()
 	{
 		_third.Reset();
+		_itemPage = 0;
 		_orderFrom = null;
 		_statusPage = 0;
 		_equipSlot = null;
@@ -357,12 +358,22 @@ public sealed partial class SampleController
 
 	private void UpdateItems(ActionInput input)
 	{
-		if (_pickAction is null && _itemActing is null && input.Pressed(GameAction.PartyTalk))
+		if (_pickAction is null && _itemActing is null && !ItemsAcquired && input.Pressed(GameAction.PartyTalk))
 		{
-			_itemSort = (ItemSort)(((int)_itemSort + 1) % Enum.GetValues<ItemSort>().Length);
+			_itemSort = (ItemSort)(((int)_itemSort + 1) % (int)ItemSort.Acquired);
 			_list.Reset();
 		}
-		List<InventoryEntry> items = ItemRows();
+		int pages = ItemPages(ItemRows().Count);
+		int turn = _pickAction is null && _itemActing is null && ItemPageRows > 0
+			? input.Pressed(GameAction.Right) ? 1 : input.Pressed(GameAction.Left) ? -1 : 0 : 0;
+		if (turn != 0 && _itemPage + turn >= 0 && _itemPage + turn < pages)
+		{
+			_itemPage += turn;
+			_list.Reset();
+			_audio.PlayCue("cursor");
+		}
+		_itemPage = Math.Clamp(_itemPage, 0, pages - 1);
+		List<InventoryEntry> items = ShownItemRows();
 		if (_itemActing is not null)
 		{
 			UpdateItemActions(input, items.FirstOrDefault(i => i.Id == _itemActing));
@@ -412,7 +423,12 @@ public sealed partial class SampleController
 
 	private void UseItem(InventoryEntry item)
 	{
-		if (item.Travel is { } kind)
+		if (item.IsEquipment)
+		{
+			ResetItemCursor();
+			Say(T("ui.items.piece_used", item.Name));
+		}
+		else if (item.Travel is { } kind)
 		{
 			PickTravel(kind, null, item.Id);
 		}
@@ -518,11 +534,7 @@ public sealed partial class SampleController
 	{
 		_itemResult = "";
 		_itemResultOk = used.Ok;
-		// The menu_items layout's `reset_cursor` 1: after a use, a discard or a refusal the list starts again at its top.
-		if (Ui.Param("menu_items", "reset_cursor", UiData(), 0) != 0)
-		{
-			_list.Reset();
-		}
+		ResetItemCursor();
 		if (used.Error is { } error && ItemResultShown)
 		{
 			_itemResult = Shown(error.Text);
@@ -590,7 +602,7 @@ public sealed partial class SampleController
 			.Set("hint", MenuHint())
 			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(s, s.Width - x - w, y + h, right: true)))
 			.Set("money_value", _s.WorldInfo().Money)
-			.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => !i.IsEquipment))
+			.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => ItemPieces || !i.IsEquipment))
 			.Set("macro_count", _s.Macros().Count)
 			.Set("party", LineupMembers().Select(m => new UiContext().Set("name", m.Name).Set("level", m.Level).Set("hp", m.Hp).Set("max_hp", m.MaxHp)
 				.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("portrait", art.Portrait("", m.Id)).Set("alive", m.Hp > 0).Set("status", PanelStatus(m))).ToList()));
@@ -781,13 +793,43 @@ public sealed partial class SampleController
 		return string.Join("   ", page);
 	}
 
+	// The menu_items layout's `reset_cursor` 1: after a use, a discard or a refusal the list starts again at its top, on its
+	// first page.
+	private void ResetItemCursor()
+	{
+		if (Ui.Param("menu_items", "reset_cursor", UiData(), 0) != 0)
+		{
+			_list.Reset();
+			_itemPage = 0;
+		}
+	}
+
+	// The menu_items layout's `bag_order` "acquired" (default "sort", the sort the PartyTalk key turns): the bag in the order
+	// things came into it (ItemSort.Acquired), with no sort to turn.
+	private bool ItemsAcquired => Ui.ParamText("menu_items", "bag_order", UiData(), "sort") == "acquired";
+
+	// The menu_items layout's `pieces` 1: unworn equipment pieces are rows among the items; Use on one says
+	// `ui.items.piece_used` and keeps it.
+	private bool ItemPieces => Ui.Param("menu_items", "pieces", UiData(), 0) != 0;
+
+	// The menu_items layout's `page_rows` N (default 0, one scrolling list): the rows go in pages of N, Up and Down wrap
+	// inside the page, and Left and Right turn to the page before or after (not past the first or last) with the cursor
+	// on its first row.
+	private int ItemPageRows => Math.Max(0, Ui.Param("menu_items", "page_rows", UiData(), 0));
+	private int _itemPage;
+
+	private int ItemPages(int rows) => ItemPageRows > 0 ? Math.Max(1, (rows + ItemPageRows - 1) / ItemPageRows) : 1;
+
 	// The Items page's rows: one per item with its count, or under the menu_items layout's `stack_rows` "single" one per
 	// copy.
 	private List<InventoryEntry> ItemRows()
 	{
-		List<InventoryEntry> items = [.. _s.Inventory(_itemSort).Where(i => !i.IsEquipment)];
+		List<InventoryEntry> items = [.. _s.Inventory(ItemsAcquired ? ItemSort.Acquired : _itemSort).Where(i => ItemPieces || !i.IsEquipment)];
 		return Ui.ParamText("menu_items", "stack_rows", UiData(), "stacked") == "single" ? [.. items.SelectMany(i => Enumerable.Repeat(i, i.Count))] : items;
 	}
+
+	// The rows of the page shown.
+	private List<InventoryEntry> ShownItemRows() => ItemPageRows > 0 ? [.. ItemRows().Skip(_itemPage * ItemPageRows).Take(ItemPageRows)] : ItemRows();
 
 	// An item row's fields for a layout that draws the count apart: `name`, `count` (the copies the row stands for) and
 	// `count_text`, the count by the screen's `count_format` ("{0}" when left out) or, for a count of 1, its
@@ -801,7 +843,8 @@ public sealed partial class SampleController
 
 	private void DrawItemsPage(IDrawSurface s, IDrawSurface t, int x, int y, int w, int h)
 	{
-		List<InventoryEntry> items = ItemRows();
+		int pages = ItemPages(ItemRows().Count);
+		List<InventoryEntry> items = ShownItemRows();
 		bool single = Ui.ParamText("menu_items", "stack_rows", UiData(), "stacked") == "single";
 		string description = "";
 		if (items.Count > 0)
@@ -814,7 +857,9 @@ public sealed partial class SampleController
 		string[] actions = ItemActions(acting);
 		Ui.Draw("menu_items", s, t, SetBag(UiArea(x, y, w, h))
 			.Set("picking", _pickAction is not null)
-			.Set("sort_name", T(NameKind.ItemSort, (int)_itemSort))
+			.Set("sort_name", T(NameKind.ItemSort, (int)(ItemsAcquired ? ItemSort.Acquired : _itemSort)))
+			.Set("page", _itemPage)
+			.Set("pages", pages)
 			.Set("item_count", items.DistinctBy(i => i.Id).Count())
 			.Set("item_total", items.DistinctBy(i => i.Id).Sum(i => i.Count))
 			.Set("items", items.Select(i => ItemRowText(i, single)).ToList())

@@ -706,6 +706,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 	// Screen params that take one of two words, the first being what the screen does without the param.
 	private static readonly Dictionary<string, (string A, string B, string What)> WordParams = new()
 	{
+		["bag_order"] = ("sort", "acquired", "whether the Items page lists the bag in the sort turned with a key or in the order things came into it"),
 		["click_actor"] = ("walk", "interact", "whether a click on an actor walks up to it and faces it, or also interacts"),
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
 		["discard_flow"] = ("count", "yes_no", "whether Discard asks how many and then for a confirm, or throws one copy away after a YES / NO that starts on NO"),

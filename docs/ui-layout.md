@@ -683,7 +683,9 @@ Fields:
 
 Param `actions` (an expression, default 0): not 0, Confirm on an item opens its actions instead of using it. `use` goes on as Confirm did before (the target choice for an item used on one ally, the travel choice for a travel item, else the use); `look` shows the description until Confirm or Back; Back closes the actions, as does the item running out. A file that turns `actions` on with a number but draws no element that reads `actions` is a problem (the list would not show). The page's `page` probe reads `actions` and `look` for the two steps.
 
-Param `reset_cursor` (default 0): 1 puts the item list's cursor back on its first row after a use, a discard or a refusal.
+Param `reset_cursor` (default 0): 1 puts the item list's cursor back on its first row (and its first page) after a use, a discard or a refusal.
+
+Param `bag_order`: `"sort"` (default: the sort the party talk key turns, `sort_name` its name) or `"acquired"` (the bag in the order things came into it, `ItemSort.Acquired`, one row a slot; no sort to turn). Param `pieces` (default 0): 1 lists unworn equipment pieces among the items; Use on one says `ui.items.piece_used` (`{0}` the piece) and keeps it, and `item_count` counts them too. Param `page_rows` (default 0: one list that scrolls): N shows the rows in pages of N; Up and Down wrap inside the page, Left and Right turn to the page before or after, not past the first or the last, with the cursor on its first row and the `cursor` cue; fields `page` (from 0) and `pages`. The rows, the cursor and `items` / `item_rows` are the page's.
 
 Param `discard_flow` (`count` default, `yes_no`): `yes_no` lists `discard` for every item (the session's `game.refuse.not_discardable` answers one the data keeps), skips the count (one copy) and makes the confirm a YES / NO choice that starts on NO (fields `discard_cursor`, 0 YES, 1 NO, and `confirm_options`, the two words; Up and Down switch; Confirm on NO or Back cancels).
 

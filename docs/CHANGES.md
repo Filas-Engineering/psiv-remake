@@ -2,6 +2,8 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* bag order: `ItemSort::Acquired` (`PSIV_SORT_ACQUIRED`, C# `ItemSort.Acquired`, name `acquired`) lists the bag in the order things came into it, one entry a slot (each copy under `bag_stacking` `single`), an emptied slot closing up; `World::bagOrder`, saved in the `inventory` chunk (version 2, `order` lines; older saves list in id order until something is given).
+* sample items page: menu_items params `bag_order` (`sort`, `acquired`), `pieces` (unworn pieces among the items, Use says `ui.items.piece_used` in `en` and `ja`) and `page_rows` (pages turned with Left and Right; fields `page`, `pages`); `ui.item_sort.acquired` in `en` and `ja`.
 * sample menu: with the menu's `alone` on and one member, an entry's label key with `.alone` after it replaces the label when the text has it; the speakers' window gets `talk_label`, the Talk entry's label.
 * actor names `party.1` to `party.5` (game, `partySlotActor`, `parsePartySlotActor`; in the registry): a script's action subject or `face` target naming the lineup's n-th member when the action starts; an empty place does nothing.
 * battle animation `settings.speed_steps` (sample asset key, probe `steptimescale`): the battle speed can scale only the listed step kinds (an action's name, its results' hold), the rest and the layouts' window timings playing at 1x; default every step, unchanged.
