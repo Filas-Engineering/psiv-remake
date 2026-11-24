@@ -2,6 +2,8 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* area `saving` (data key, `Area::saving`, default true; refusal `game.refuse.save_here` in `en` and `ja`): the field menu's save can be refused in an area, checked before the slot; a save prompt still saves.
+* sample save page: the slot list opens on the manual slot written last; Save in an area that refuses it shows `game.refuse.save_here` without opening the slots; `save_slots` flow step `close` closes the menu after a save's notice.
 * field use (fix): a member held by a `cannot_act` status uses no field technique or skill (`field.user_paralyzed`, `{0}` the member, `{1}` the status).
 * rules.json `field_ability_no_reach` (`refuse` default, `spend`; data key, `BattleRules::fieldAbilityNoReachSpends`): a field technique or skill on an ally it cannot reach can be paid for with no effect (message `field.no_effect`, shown by the session as a notice after `game.used_ability`) instead of refused, and no ally is then out of reach for abilities; default unchanged.
 * script `money give|take <n> silent`, `equip <member> <piece> [replace] [silent]` and `heal <member>` (script syntax, `Instruction::silent`, `Op::heal`, `Host::change_money_silently`, `equip_piece_silently`, `replace_piece`, `heal_member`): money and equipment changes without the game's notice; a piece put on from nowhere whose displaced piece is dropped rather than bagged; one member's hit points and technique points refilled with statuses and skill uses untouched; scripts without them keep their fingerprint.

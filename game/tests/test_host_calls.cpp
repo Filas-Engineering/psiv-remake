@@ -339,3 +339,22 @@ TEST(anItemWithNoEffectSaysWhetherItWasKeptOrUsedUp) {
 		CHECK(out.str().find(consume ? "  Tonic has no effect and is used up.\n" : "  Tonic has no effect and is kept.\n") != std::string::npos);
 	}
 }
+
+// An area marked `saving: false` refuses the field menu's save before the slot is looked at, so any slot name asks.
+TEST(anAreaCanRefuseTheMenuSave) {
+	GameData data = test::data();
+	data.areas.at("tidewater").saving = false;
+	SessionOptions options;
+	options.saveDirectory = test::freshDirectory("save_here");
+	Session s(data, options);
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.saveManual("manual_1").key, std::string("game.refuse.save_here"));
+	CHECK_EQ(s.saveManual("").key, std::string("game.refuse.save_here"));
+	const std::vector<SaveSummary> list = s.store()->list();
+	CHECK(std::none_of(list.begin(), list.end(), [](const SaveSummary& x) { return x.slot == "manual_1"; }));
+	Session open(test::data(), options);
+	test::placeParty(open, "tidewater", "start", Facing::East);
+	CHECK(open.openMenu().empty());
+	CHECK(open.saveManual("manual_1").empty());
+}

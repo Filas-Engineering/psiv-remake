@@ -350,6 +350,8 @@ struct Area {
 	std::optional<DungeonExitTarget> dungeonExit;
 	// `town_travel` false: the town-travel item and technique are refused here as in a dungeon.
 	bool townTravel = true;
+	// `saving` false: the field menu's save is refused here (game.refuse.save_here); a script's save prompt still saves.
+	bool saving = true;
 	// `return`: where a return to this town lands, in another area (the field beside it), in place of `arrival`.
 	std::optional<DungeonExitTarget> returnTo;
 	std::vector<std::string> rows;

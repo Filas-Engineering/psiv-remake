@@ -169,6 +169,7 @@
 		"game.refuse.profile_not_written": "The settings were not saved: {0}",
 		"game.refuse.save_damaged": "Save slot {0} cannot be loaded: {1}",
 		"game.refuse.save_failed": "The save was not written: {0}",
+		"game.refuse.save_here": "You cannot save here.",
 		"game.refuse.save_in_event": "You cannot save while an event runs.",
 		"game.refuse.save_invalid": "Save slot {0} cannot be loaded: {1}.",
 		"game.refuse.save_unknown_area": "Save slot {0} is in an unknown area, {1}.",

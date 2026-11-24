@@ -189,8 +189,7 @@ public sealed partial class SampleController
 			_optSub.Reset();
 			break;
 		case "save":
-			_saveMode = "save";
-			_list.Reset();
+			OpenSaveSlots();
 			break;
 		case "quit":
 			_confirm.Ask(T("ui.pause.quit_confirm"), () => Report(_s.QuitToTitle()));

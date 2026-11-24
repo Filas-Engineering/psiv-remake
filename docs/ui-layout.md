@@ -1724,10 +1724,13 @@ Each optional as the flows above: a set without them behaves and draws as before
 
 ### Saving from the system page
 
-`save_slots.json` top-level `flow`, as the shop's and inn's: steps from `slots` (required), `confirm` and `saved`, in that order, on the field menu's Save page and the system page (the save prompt and the Load screen keep theirs). Without `flow` the overwrite question is the confirm box and the save's notice a toast, as before.
+`save_slots.json` top-level `flow`, as the shop's and inn's: steps from `slots` (required), `confirm`, `saved` and `close`, in that order, on the field menu's Save page and the system page (the save prompt and the Load screen keep theirs). Without `flow` the overwrite question is the confirm box and the save's notice a toast, as before.
 
 * `confirm`: Confirm on a slot that holds a save asks `ui.saves.overwrite` (`{0}` the slot) in the layout itself, Yes or No (`ui.confirm.yes`, `ui.confirm.no`; any direction switches); Yes saves, No or Back return to the slots. An empty slot saves at once.
 * `saved`: the save's notice (`game.saved`) shows in the layout, with no toast, until Confirm or Back return to the slots; a refusal shows there too (`message_ok` false).
+* `close` (after `saved`): dismissing the notice of a save that worked closes the whole menu back to the field instead of returning to the slots.
+
+The slot list opens with the cursor on the manual slot written last (before, slot 1). When the area refuses the menu's save (area `saving` false, `game.refuse.save_here`), Save shows that refusal and the slots do not open.
 
 Fields of `save_slots`: `flow_step` (`slots`, `confirm` or `saved`; `''` without `flow`), `message` (the question or the saved text, else `''`), `message_ok` (bool), `confirm_options` (Yes, No), `confirm_cursor` (int).
 

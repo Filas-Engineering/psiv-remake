@@ -170,6 +170,7 @@
 		"game.refuse.profile_not_written": "設定を保存できなかった: {0}",
 		"game.refuse.save_damaged": "セーブ枠{0}はロードできない: {1}",
 		"game.refuse.save_failed": "セーブを書き込めなかった: {0}",
+		"game.refuse.save_here": "ここではセーブできない。",
 		"game.refuse.save_in_event": "イベント中はセーブできない。",
 		"game.refuse.save_invalid": "セーブ枠{0}はロードできない: {1}。",
 		"game.refuse.save_unknown_area": "セーブ枠{0}は知らないエリア{1}にある。",

@@ -375,6 +375,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 	reader.text(json, "music", area.music, false);
 	reader.text(json, "region", area.region, false);
 	reader.boolean(json, "town_travel", area.townTravel, false);
+	reader.boolean(json, "saving", area.saving, false);
 	reader.text(json, "arrival", area.arrival, false);
 	std::string kind = "field";
 	reader.text(json, "kind", kind, false);

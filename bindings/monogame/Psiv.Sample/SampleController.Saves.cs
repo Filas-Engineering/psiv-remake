@@ -80,6 +80,24 @@ public sealed partial class SampleController
 
 	private bool SaveAtTop => !SystemMenuOn || _saveMode is null;
 
+	// The slot list opens on the newest manual save's slot; an area that refuses the menu's save (the session checks it before
+	// the slot, so an empty slot name asks) shows its refusal instead.
+	private void OpenSaveSlots()
+	{
+		if (_s.SaveManual("").Error is { Key: "game.refuse.save_here" } refused)
+		{
+			Report(new PsivResult(refused));
+			return;
+		}
+		_saveMode = "save";
+		_list.Reset();
+		List<string> slots = ManualSlots();
+		if (_s.Saves()?.Where(v => !v.Autosave && slots.Contains(v.Slot)).OrderByDescending(v => v.WriteTime).ThenByDescending(v => v.Sequence).FirstOrDefault() is { } last)
+		{
+			_list.Cursor = slots.IndexOf(last.Slot);
+		}
+	}
+
 	private void UpdateSavePage(ActionInput input)
 	{
 		List<string> slots = ManualSlots();
@@ -96,6 +114,10 @@ public sealed partial class SampleController
 			if (input.Confirm && SystemMenu[_systemCursor] == "quit")
 			{
 				_confirm.Ask(T("ui.pause.quit_confirm"), () => Report(_s.QuitToTitle()));
+			}
+			else if (input.Confirm && SystemMenu[_systemCursor] == "save")
+			{
+				OpenSaveSlots();
 			}
 			else if (input.Confirm)
 			{
@@ -170,8 +192,14 @@ public sealed partial class SampleController
 		{
 			if (input.Confirm || input.Back)
 			{
+				// Flow step `close`: a save that worked closes the whole menu once its notice is dismissed.
+				bool close = _saveOk && SaveFlow.Contains("close");
 				_saveStep = "";
 				_saveMessage = "";
+				if (close)
+				{
+					Report(_s.CloseMenu());
+				}
 			}
 			return true;
 		}

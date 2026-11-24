@@ -712,6 +712,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.profile_not_written",
 		"game.refuse.save_damaged",
 		"game.refuse.save_failed",
+		"game.refuse.save_here",
 		"game.refuse.save_in_event",
 		"game.refuse.save_invalid",
 		"game.refuse.save_unknown_area",
@@ -5789,6 +5790,9 @@ rules::Message Session::saveManual(const std::string& slot) {
 	}
 	if (fieldMenu && interpreter_) {
 		return refusal("save_in_event");
+	}
+	if (fieldMenu && area() && !area()->saving) {
+		return refusal("save_here");
 	}
 	if (!store_) {
 		return refusal("saving_disabled");
