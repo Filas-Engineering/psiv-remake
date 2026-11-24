@@ -1204,6 +1204,16 @@ class Translator:
 			# An empty party slot holds $FF: the test is whether the party has fewer members than that slot's number.
 			st["cc"], st["cc_text"] = ("slot", int(slot.group(1))), ln.text
 			return
+		vehicle_cleared = op == "clr" and args and re.fullmatch(r"\(Vehicle_Index\)(?:\.w)?", args[0])
+		if op == "move" and len(args) == 2 and re.fullmatch(r"\(Vehicle_Index\)(?:\.w)?", args[1]) and args[0] in regs:
+			vehicle_cleared = self.names.const.num(regs[args[0]]) == 0
+		if vehicle_cleared:
+			# Event_EclipseTorchUsed, Event_CarnivorousTrees and Event_SavingKyra set the members down on the vehicle's
+			# place and clear Vehicle_Index: the party gets off.
+			sc.add("cmd", "vehicle off")
+			self.stats["vehicle off"] += 1
+			st["cc"] = None
+			return
 		if op == "tst" and args and re.fullmatch(r"\(Vehicle_Index\)(?:\.w)?", args[0]):
 			st["cc"], st["cc_text"] = ("vehicle", None), ln.text
 			return

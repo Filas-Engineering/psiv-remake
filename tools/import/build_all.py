@@ -92,6 +92,14 @@ GAME_RULES = {
 	"vehicle_step_cells": 2,
 	"vehicle_menu": False,
 	"vehicle_exit_floor": True,
+	# UpdateVehicleCollision checks the 2x2 cells a vehicle moves into, 32 px ahead, and takes the highest collision
+	# code among them (UpdateVehicleStandCollision likewise under it): floor 0 < solid 8 < water 9 < sand $A < ice
+	# block $B, the only codes on the three world maps.
+	"vehicle_body": 2,
+	"vehicle_body_order": ["floor", "wall", "water", "soft", "barrier"],
+	# The battle setup clears Battle_Priority and skips loc_B62A (the preemptive and ambush roll) while
+	# Vehicle_Index is set: a battle aboard always opens normally.
+	"vehicle_opening": "normal",
 	# Map_Start_Char_Align (byte 9 of each transition record) puts the members on the leader's cell after most exits
 	# and behind it after north-facing doors; one rule for all is `stacked`, the rule of most (INTEGRATION.md, 71).
 	"followers_arrive": "stacked",
