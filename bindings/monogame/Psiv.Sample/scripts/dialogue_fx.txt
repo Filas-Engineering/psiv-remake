@@ -1,7 +1,7 @@
 # Run with --dev and --assets on a copy of build/anim_assets (scripts/make_anim_assets.py) on the copy
 # scripts/make_tag_data.py writes: the dialogue layout swapped in maps the `flash` tag to the `fx` action (the example
 # set's red flash over the whole frame and its dusk tint, and a name no fx script has, logged once), and `hush` and
-# `resume` to `music_pause` and `music_resume` and `cut` to `music_cut`. With --window the shot lines save screenshots under build/shots/.
+# `resume` to `music_pause` and `music_resume` and `cut` to `music_cut`, then a line the script marks `auto`. With --window the shot lines save screenshots under build/shots/.
 
 expect screen Title
 assets swap ui/dialogue.json alt/dialogue_fx.json
@@ -26,4 +26,12 @@ waitstatehas 200 tags resume
 expect audio music resume
 waitstatehas 200 tags cut
 expect audio music stop fade 0
+# The script's `auto` line goes on by itself, with no advance cue, to the next line, which waits.
+press Enter
+audio mark
+waitstatehas 200 line fades away
+waitstatehas 300 line Gone for good
+expect noaudio cue line
+wait 60
+expect state line Gone for good.
 pressuntil Enter Field 200

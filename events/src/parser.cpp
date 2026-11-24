@@ -878,9 +878,11 @@ private:
 			if (a.keyword("as")) {
 				a.name(s.ins.dialogue.portrait, "a portrait name after 'as'");
 			}
+			s.ins.dialogue.auto_advance = a.keyword("auto");
 		} else if (cmd == "narrate") {
 			s = simple(Op::say);
 			a.text(s.ins.dialogue.text, text_what);
+			s.ins.dialogue.auto_advance = a.keyword("auto");
 		} else if (cmd == "set" || cmd == "clear") {
 			s = simple(cmd == "set" ? Op::set_flag : Op::clear_flag);
 			a.name(s.ins.name, "a flag name");

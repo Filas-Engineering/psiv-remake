@@ -5148,6 +5148,7 @@ std::optional<LineView> Session::line() const {
 	view.textId = line.text.is_id ? line.text.value : "";
 	view.text = scriptText(line.text);
 	view.portrait = line.portrait;
+	view.autoAdvance = line.auto_advance;
 	return view;
 }
 

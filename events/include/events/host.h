@@ -23,6 +23,8 @@ struct Line {
 	std::string speaker;
 	Text text;
 	std::string portrait;
+	// `auto`: the line goes on by itself after the host's own timed reveal and hold, with no press, page arrow or open cue.
+	bool auto_advance = false;
 };
 
 struct ChoiceRequest {

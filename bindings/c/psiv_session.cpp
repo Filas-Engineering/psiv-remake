@@ -1947,6 +1947,7 @@ psiv_status psiv_line_get(psiv_session* session, psiv_line* out) {
 		out->text = session->arena.str(line.text);
 		out->portrait = session->arena.str(line.portrait);
 		out->display = session->arena.str(session->session->lineText());
+		out->auto_advance = line.autoAdvance ? 1 : 0;
 		return PSIV_OK;
 	});
 }

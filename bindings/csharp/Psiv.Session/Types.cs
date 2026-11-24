@@ -307,7 +307,11 @@ public sealed record FieldView(FieldInfo Info, IReadOnlyList<CellFlags> Grid, IR
 	public CellFlags Cell(int x, int y) => x < 0 || y < 0 || x >= Info.Width || y >= Info.Height ? CellFlags.Wall : Grid[y * Info.Width + x];
 }
 
-public sealed record Line(string SpeakerId, string SpeakerName, string TextId, string Text, string Portrait, string Display);
+// AutoAdvance: the script's `auto`, the line going on by itself after the front end's timed reveal and hold, with no press.
+public sealed record Line(string SpeakerId, string SpeakerName, string TextId, string Text, string Portrait, string Display)
+{
+	public bool AutoAdvance { get; init; }
+}
 
 // States: each option's state word from the script, "" for none, empty when no option has one. Keep: the choice stays on
 // screen once answered (GameSession.KeptChoice). Picked: the kept choice's picked option, -1 for one waiting on an answer.

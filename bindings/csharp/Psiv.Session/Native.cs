@@ -199,7 +199,7 @@ public struct PsivZone
 public struct PsivTravelDestination { public IntPtr Id, Area, AreaName, Region; public int X, Y; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivLine { public IntPtr SpeakerId, SpeakerName, TextId, Text, Portrait, Display; }
+public struct PsivLine { public IntPtr SpeakerId, SpeakerName, TextId, Text, Portrait, Display; public int AutoAdvance; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivChoice { public IntPtr Prompt; public int YesNo, OptionCount; public IntPtr Options, Header, HeaderId; public int Keep; public IntPtr States; public int Picked, Back; }
@@ -487,7 +487,7 @@ public struct PsivPacingBoss { public IntPtr Flag, Encounter, Area; public int A
 public static unsafe partial class Native
 {
 	public const string Library = "psiv_session";
-	public const uint AbiVersion = 24;
+	public const uint AbiVersion = 25;
 	// PSIV_SLOT_COUNT: the places a member wears equipment, which the member structs index by psiv_equip_slot.
 	public const int SlotCount = 7;
 

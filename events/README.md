@@ -190,7 +190,13 @@ Every CLI command is a library call, so a build pipeline can run them without th
 
 ## Changes a host must make
 
-Newest: `vehicle off` ([FORMAT.md](FORMAT.md), "Game state").
+Newest: `say ... auto`, `narrate ... auto` and `music stop cut` ([FORMAT.md](FORMAT.md), "Dialogue", "Audio").
+
+- `host.h`: `Line::auto_advance`, true for a line the script marks `auto`: the host reveals and holds it for its own timed lengths and finishes it with no press, page arrow or open cue. `describe` ends such a line with ` auto`. A host that ignores the flag shows the line as any other.
+- `host.h`: `Action::fade_ms` is 0 on a `music_stop` the script marks `cut` (the music stops at once), else -1 as before. `describe` prints `music stop cut`.
+- No code layout or save text version change; scripts without them keep their fingerprint.
+
+Before that: `vehicle off` ([FORMAT.md](FORMAT.md), "Game state").
 
 - `program.h`: `Op::vehicle_off` (appended, name `vehicle off`), no operands. A `switch` over `Op` needs the new case.
 - `host.h`: the virtual `Host::leave_vehicle()`, synchronous game state like `remove_vehicle`, which does nothing by default; it applies while skipping. `RecordingHost` logs `vehicle off`.

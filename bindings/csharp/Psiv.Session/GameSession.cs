@@ -530,7 +530,10 @@ public sealed unsafe class GameSession : IDisposable
 		{
 			return null;
 		}
-		return new Line(Native.Str(l.SpeakerId), Native.Str(l.SpeakerName), Native.Str(l.TextId), Native.Str(l.Text), Native.Str(l.Portrait), Native.Str(l.Display));
+		return new Line(Native.Str(l.SpeakerId), Native.Str(l.SpeakerName), Native.Str(l.TextId), Native.Str(l.Text), Native.Str(l.Portrait), Native.Str(l.Display))
+		{
+			AutoAdvance = l.AutoAdvance != 0,
+		};
 	}
 
 	public PsivResult ConfirmLine() => Result(Native.LineConfirm(_handle));

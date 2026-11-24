@@ -218,6 +218,14 @@ TEST(music_stop_takes_a_cut) {
 	CHECK_EQ(events::describe(p.code[1].action), std::string("music stop cut"));
 }
 
+TEST(say_and_narrate_take_auto) {
+	Program p = test::compile_ok("event a unskippable\n\tsay guide \"Hi.\" as smiling auto\n\tsay guide \"Hi.\"\n\tnarrate \"Dusk.\" auto\nend\n");
+	CHECK(p.code[0].dialogue.auto_advance && p.code[0].dialogue.portrait == "smiling");
+	CHECK(!p.code[1].dialogue.auto_advance && p.code[2].dialogue.auto_advance);
+	CHECK_EQ(events::describe(p.code[0].dialogue), std::string("say guide \"Hi.\" as smiling auto"));
+	CHECK_EQ(events::describe(p.code[2].dialogue), std::string("narrate \"Dusk.\" auto"));
+}
+
 TEST(the_command_table_is_what_the_parser_knows) {
 	for (const events::CommandInfo& c : events::script_commands()) {
 		const events::CompileResult result = events::compile({{"t.ev", "event a unskippable\n\t" + c.name + "\nend\n"}});

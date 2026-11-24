@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 24
+#define PSIV_ABI_VERSION 25
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -984,6 +984,9 @@ typedef struct psiv_line {
 	const char* portrait;
 	/* "Speaker: text", or the text for narration: what the terminal shows. */
 	const char* display;
+	/* 1 for the script's `auto`: the line goes on by itself after the front end's own timed reveal and hold, with no
+	 * press, page arrow or open cue; psiv_line_confirm ends it as for any line. */
+	int32_t auto_advance;
 } psiv_line;
 
 typedef struct psiv_choice {

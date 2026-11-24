@@ -33,6 +33,9 @@ public sealed partial class SampleController
 	// Frame time since the box came up, which reveals the text at the profile's speed, and since it was all shown.
 	private int _lineMs;
 	private int _shownMs;
+	// The line up is the script's `auto`: it reveals at `auto_cps`, holds `auto_hold_ms_per_char` a character a box and
+	// goes on with no press, page arrow, hint or cue.
+	private bool _autoLine;
 	private List<DialoguePage> _pages = [];
 	private string _pagesOf = "";
 	private int _page;
@@ -115,7 +118,7 @@ public sealed partial class SampleController
 	private (int Count, bool Done) Revealed(DialogueBox box, int? ms = null)
 	{
 		int lineMs = ms ?? _lineMs;
-		int cps = ProfileCps();
+		int cps = _autoLine && DialogueParam("auto_cps", 0) is > 0 and int auto ? auto : ProfileCps();
 		if (cps == int.MaxValue)
 		{
 			return (box.End, true);
@@ -296,6 +299,7 @@ public sealed partial class SampleController
 		_tagsLogged.Clear();
 		_portraitId = line.Portrait;
 		_portraitOff = false;
+		_autoLine = line.AutoAdvance;
 		SkipEmptyPages();
 	}
 
@@ -460,7 +464,10 @@ public sealed partial class SampleController
 			_lineMs = 0;
 			_shownMs = 0;
 			_pageStart += box.Next;
-			PlayDialogueCues("advance_sound");
+			if (!_autoLine)
+			{
+				PlayDialogueCues("advance_sound");
+			}
 			ActOnTags(box.Page, _pageStart, 0);
 			return;
 		}
@@ -473,13 +480,19 @@ public sealed partial class SampleController
 			_pageStart = 0;
 			_tagsDone = 0;
 			SkipEmptyPages();
-			PlayDialogueCues("advance_sound");
+			if (!_autoLine)
+			{
+				PlayDialogueCues("advance_sound");
+			}
 			ActOnTags(_pages[_page], 0, 0);
 			return;
 		}
 		_s.ConfirmLine();
 		_lastLine = "";
-		PlayDialogueCues("advance_sound");
+		if (!_autoLine)
+		{
+			PlayDialogueCues("advance_sound");
+		}
 	}
 
 	private void UpdateDialogue(int dtMs, ActionInput input)
@@ -508,11 +521,23 @@ public sealed partial class SampleController
 			bool fresh = line.Display != _lastLine;
 			if (fresh)
 			{
-				PlayDialogueOpen(dtMs);
+				if (!line.AutoAdvance)
+				{
+					PlayDialogueOpen(dtMs);
+				}
 				StartLine(line);
 			}
 			_dialogueBoxMs = _clockMs;
 			DialogueBox box = FitBox(line);
+			if (_autoLine)
+			{
+				RevealBox(box, fresh, dtMs, new ActionInput(new InputState(), _bindings));
+				if (!fresh && Revealed(box).Done && _shownMs >= box.End * DialogueParam("auto_hold_ms_per_char", 50))
+				{
+					NextBox(box);
+				}
+				return;
+			}
 			bool press = RevealBox(box, fresh, dtMs, input);
 			bool done = Revealed(box).Done;
 			if (press && !done && !RevealHolds)
@@ -799,8 +824,9 @@ public sealed partial class SampleController
 			.Set("revealed", promptPaging ? pageText.Length : revealed)
 			.Set("all_shown", line is not null && done || promptPaging)
 			.Set("more", more)
+			.Set("auto_line", line is not null && started && _autoLine)
 			.Set("shown_ms", line is not null && done ? _shownMs : 0)
-			.Set("hint", line is null && !promptPaging ? "" : T("ui.dialogue.next", Hint(GameAction.Confirm)) + (_s.CanSkip ? "   " + T("ui.dialogue.skip", Hint(GameAction.Skip)) : ""))
+			.Set("hint", line is null && !promptPaging || line is not null && started && _autoLine ? "" : T("ui.dialogue.next", Hint(GameAction.Confirm)) + (_s.CanSkip ? "   " + T("ui.dialogue.skip", Hint(GameAction.Skip)) : ""))
 			.Set("arrow", art.Pointer)
 			.Set("page_arrow", PageArrow)
 			.Set("has_choice", choice is not null && !promptPaging && (asked is null || asking))

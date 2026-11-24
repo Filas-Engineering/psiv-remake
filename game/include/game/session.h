@@ -108,6 +108,8 @@ struct LineView {
 	std::string text;
 	// The portrait the line starts with, or empty.
 	std::string portrait;
+	// The script's `auto`: the line goes on by itself after the host's timed reveal and hold, with no press.
+	bool autoAdvance = false;
 };
 
 // The pending choice, ready to show. An ask's options are the string table's choice.yes and choice.no.

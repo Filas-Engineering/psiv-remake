@@ -58,15 +58,15 @@ A skippable event can be called from an unskippable one. If the player skips whi
 
 | Command | Example |
 | --- | --- |
-| `say <speaker> <text> [as <portrait>]` | `say guide "Mind the gap." as smiling` |
-| `narrate <text>` | `narrate "The tide is coming in."` |
+| `say <speaker> <text> [as <portrait>] [auto]` | `say guide "Mind the gap." as smiling` |
+| `narrate <text> [auto]` | `narrate "The tide is coming in."` |
 
 ```
 say traveler @harbor.traveler_thanks
 narrate @harbor.fog_rolls_in
 ```
 
-Each line waits until the player confirms it.
+Each line waits until the player confirms it. With `auto` the line goes on by itself: the host reveals and holds it for its own timed lengths, with no press, page arrow or open cue (`Line::auto_advance`), as a credits or ending sequence does. Scripts without it keep their fingerprint.
 
 ## Choices
 

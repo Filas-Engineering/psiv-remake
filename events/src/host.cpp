@@ -235,14 +235,15 @@ std::string describe(const Action& action) {
 }
 
 std::string describe(const Line& line) {
+	const std::string automatic = line.auto_advance ? " auto" : "";
 	if (line.speaker.empty()) {
-		return "narrate " + describe(line.text);
+		return "narrate " + describe(line.text) + automatic;
 	}
 	std::string out = "say " + line.speaker + " " + describe(line.text);
 	if (!line.portrait.empty()) {
 		out += " as " + line.portrait;
 	}
-	return out;
+	return out + automatic;
 }
 
 std::string describe(const ChoiceRequest& request) {

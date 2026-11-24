@@ -3,6 +3,7 @@
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
 * battle animation `settings.speed_steps` (sample asset key, probe `steptimescale`): the battle speed can scale only the listed step kinds (an action's name, its results' hold), the rest and the layouts' window timings playing at 1x; default every step, unchanged.
+* script `say ... auto` and `narrate ... auto` (script syntax, `Line::auto_advance`, `LineView::autoAdvance`, `psiv_line.auto_advance`, C# `Line.AutoAdvance`; `PSIV_ABI_VERSION` 25, library 0.25.0) and dialogue params `auto_cps`, `auto_hold_ms_per_char`, field `auto_line` (sample): a line that goes on by itself after a timed reveal and a hold per character, with no press, page arrow, hint or cue; scripts without it keep their fingerprint.
 * script `music stop cut` (script syntax, `Action::fade_ms` 0 on `music_stop`, `psiv_action.fade_ms` on `PSIV_ACTION_MUSIC_STOP`) and dialogue tag action `music_cut` (sample): the music stops at once instead of over the host's stop fade; scripts without it keep their fingerprint.
 * sample layouts (fix): the layout check knows menu `party` `status` and param `alone`, menu_status `stats_shown`, menu_items `discard_flow` (word param `count`/`yes_no`), `reset_cursor`, `discard_cursor` and `confirm_options`, and save_slots flow step `close`.
 * sample items page: menu_items param `reset_cursor` puts the list's cursor on its first row after a use, a discard or a refusal.

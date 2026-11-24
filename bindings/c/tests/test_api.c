@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 24,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 25,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -624,7 +624,7 @@ static void testPresentation(void) {
 	psiv_line line;
 	CHECK_OK(psiv_line_get(s, &line));
 	CHECK(strcmp(line.speaker_id, "") == 0);
-	CHECK(strcmp(line.text, line.display) == 0);
+	CHECK(strcmp(line.text, line.display) == 0 && line.auto_advance == 0);
 	CHECK_OK(psiv_line_confirm(s));
 	/* The dockhand walks over and turns before speaking; each step waits for the engine, while psiv_field_actors
 	 * already reports where it ends. */
