@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* `bag_full_choice` chest (game behavior under the option): a chest that leaves a find waiting gives its opening notice (`chest_opened_notice`) before `game.bag_full`, as one opened.
 * sample find screen (`ui/find.json`, screen `Find`, `page` probe `find_STEP`, params `page_rows`, `pieces`, `stack_rows`, the sample's words `ui.find.*`): under `bag_full_choice` a waiting find blocks the field and asks to throw a bag thing away for it, use it or a bag item, or leave it; `PendingFind.Entry` (`psiv_pending_find.entry`) gives the find's name, field use and targeting; run `library_find.txt` on `make_library_data.py --find`.
 * sample menus: menu_abilities field `none_text` (`ui.abilities.none.techniques`, `.skills`, `.abilities`, `{0}` the member, sample's words); an item use refused with `field.not_usable_here` shows the text tables' `ui.items.use_line.ITEM` or `ui.items.use_line` when they have it.
 * sample items page: menu_items fields `look_piece` and `look_members` (`name`, `can_wear`): Look on a piece lists the lineup and who can wear it.

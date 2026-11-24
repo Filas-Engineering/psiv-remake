@@ -230,12 +230,21 @@ TEST(aBagItemUsedForAFindMakesRoomForIt) {
 	data.config.bagSlots = 2;
 	data.config.bagFullChoice = true;
 	data.areas.at("tidewater").chests.at(0).items = {{"clear_gel", 1}};
+	data.config.presentation.chestOpenedNotice = true;
 	Session s(data, SessionOptions());
 	test::placeParty(s, "tidewater", "crate_front", Facing::South);
 	s.world().items = {{"tonic", 1}, {"spark_flask", 1}};
 	s.world().roster.front().hp = 1;
 	CHECK_EQ(s.useBagForFind("tonic", s.world().lineup.front()).key, std::string("game.refuse.no_find"));
+	s.drainOutput();
 	CHECK(s.interact().empty());
+	std::vector<std::string> keys;
+	for (const Output& o : s.drainOutput()) {
+		if (o.kind == OutputKind::Notice) {
+			keys.push_back(o.message.key);
+		}
+	}
+	CHECK(keys == (std::vector<std::string>{"game.chest_opened", "game.bag_full"}));
 	CHECK(s.useBagForFind("tonic", s.world().lineup.front()).empty());
 	CHECK(!s.pendingFind() && s.world().flag("chest.tidewater_crate"));
 	CHECK(s.world().items == (std::map<std::string, int>{{"clear_gel", 1}, {"spark_flask", 1}}));

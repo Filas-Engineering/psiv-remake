@@ -5033,11 +5033,16 @@ void Session::openChest(const Chest& chest) {
 			}
 		}
 		if (bagSlotsUsed() + slots > data_.config.bagSlots) {
-			emit(OutputKind::Notice, "game.bag_full");
-			// One thing and no money: the bag_full_choice answers decide.
+			// One thing and no money: the chest opens and the bag_full_choice answers decide.
 			const std::size_t things = chest.items.size() + chest.equipment.size();
 			const auto& one = chest.items.empty() ? chest.equipment : chest.items;
-			if (data_.config.bagFullChoice && things == 1 && one.begin()->second == 1 && chest.money == 0) {
+			const bool waits = data_.config.bagFullChoice && things == 1 && one.begin()->second == 1 && chest.money == 0;
+			if (waits && data_.config.presentation.chestOpenedNotice) {
+				const std::string own = "game.chest_opened." + chest.kind;
+				emit(OutputKind::Notice, !chest.kind.empty() && language().text.count(own) ? own : "game.chest_opened");
+			}
+			emit(OutputKind::Notice, "game.bag_full");
+			if (waits) {
 				pendingFinds_.push_back({one.begin()->first, chest.items.empty(), chest.flag});
 			}
 			return;
