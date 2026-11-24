@@ -798,6 +798,12 @@ ROM_WORDS = {
 	# A lost battle's message after the member who fell last (Battle_DefeatedMsg).
 	"ui.battle.result.defeat": (0x27E732, 0, "{{0}}{}"),
 }
+# The level-up pages' lines (BattleResults_LevelUp, loc_4156's table, loc_42C8): the name before " LV increased!", the
+# stat's gain in the string's run of blanks, the ability's name after "Technique " or "Skill ".
+LEVEL_WORDS = {"ui.battle.result.level_step": 0x27E7EE, "ui.battle.result.stat_up.strength": 0x27E7FE, "ui.battle.result.stat_up.mental": 0x27E810,
+	"ui.battle.result.stat_up.agility": 0x27E820, "ui.battle.result.stat_up.dexterity": 0x27E830, "ui.battle.result.stat_up.max_hp": 0x27E842,
+	"ui.battle.result.stat_up.max_tp": 0x27E852, "ui.battle.result.learned_technique": 0x27E862, "ui.battle.result.learned_skill": 0x27E86E,
+	"ui.battle.result.learned_end": 0x27E876}
 # Two strings that print around a number: "Each got" n " EXP" (loc_27E5BA, loc_27E5C3).
 ROM_PAIRS = {"ui.battle.result.experience": (0x27E5BA, 0x27E5C3)}
 # The shop's BUY/SELL window draws "buy" and "sell" from its tile map, not from a string; the title's start screen
@@ -996,6 +1002,10 @@ def ui_words(rom, charset):
 	for key, (address, index, template) in ROM_WORDS.items():
 		text = rom_strings(rom, address, index + 1)[index]
 		words[key] = template.format(text.rstrip() if template.startswith("{{0}}") else text.strip())
+	for key, address in LEVEL_WORDS.items():
+		text = rom_strings(rom, address, 1)[0]
+		words[key] = ("{0}" + text if text.startswith(" ") else re.sub(r" {2,}", " {0} ", text) if "  " in text
+			else text + "{0}" if text.endswith(" ") else text)
 	for key, (before, after) in ROM_PAIRS.items():
 		words[key] = rom_strings(rom, before, 1)[0].strip() + " {0}" + rom_strings(rom, after, 1)[0].rstrip()
 	for key, (label, index, template) in UI_WORDS.items():

@@ -21,6 +21,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from convert_assets import SEGA_END, SEGA_FINAL, SEGA_LOOP, sega_strip  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
 
 # The Mega Drive DAC ladder convert_assets.py draws the art with; the extraction's colors are level x 36.
@@ -529,7 +532,11 @@ class Builder:
 		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
 		# The first Start press skips the intro to the title picture (PRESS START BUTTON), the second opens the menu; the
 		# music plays on through the crawl and its skip and stops when Start opens the menu (`start_music`).
-		params = {"continue": "choose", "after_defeat": "intro", "intro_end_music": "keep", "start_music": "stop"}
+		# The intro opens on the SEGA logo (GameMode_Sega), at power on and after the reset that is the original's only way
+		# back to the title (`after_quit`); its music starts once the logo has faded in, and Start during the logo goes on
+		# to its fade (`intro_logo_step`).
+		params = {"continue": "choose", "after_defeat": "intro", "after_quit": "intro", "intro_end_music": "keep", "start_music": "stop",
+			"intro_logo_step": "sega", "intro_music_ms": round(SEGA_LOOP * 1000 / 60)}
 		return {"version": 1, "start": True, "intro": self.intro_steps(), "params": params, "options": options, "windows": [
 			self.title_art(),
 			# The logo picture holds PRESS START BUTTON and the copyright line under it (convert_assets.py's title_art).
@@ -549,8 +556,8 @@ class Builder:
 	INTRO_LOGO = 2140
 
 	def intro_steps(self) -> list[dict]:
-		marks = [0] + [frame for screen in self.INTRO_LINES for frame in screen] + [self.INTRO_LOGO]
-		names = ["dark"] + [f"s{i}{part}" for i in range(len(self.INTRO_LINES)) for part in "abcd"]
+		marks = [0, SEGA_FINAL, SEGA_END] + [frame for screen in self.INTRO_LINES for frame in screen] + [self.INTRO_LOGO]
+		names = ["sega", "sega_out", "dark"] + [f"s{i}{part}" for i in range(len(self.INTRO_LINES)) for part in "abcd"]
 		ms = lambda frames: round(frames * 1000 / 60)  # noqa: E731
 		return [{"name": name, "ms": ms(b) - ms(a)} for name, a, b in zip(names, marks, marks[1:])]
 
@@ -572,13 +579,28 @@ class Builder:
 		# `src` in the picture's own pixels, the rest on the screen's.
 		column = {"type": "image", "image": "'title:background'", "visible": f"{down} < 224", "src": [48, 0, 64, f"224 - {down}"],
 			"x": self.n(48), "y": f"({down}) * {self.k}", "w": self.n(64), "h": f"(224 - {down}) * {self.k}"}
-		elements = [{"type": "fill", "w": "W", "h": "H", "color": "black"}, column, {"type": "role", "role": "dialogue"}]
+		elements = [{"type": "fill", "w": "W", "h": "H", "color": "black"}, column, *self.sega_logo(), {"type": "role", "role": "dialogue"}]
 		for i in range(len(self.INTRO_LINES)):
 			for line, steps, y in ((2 * i, ("a", "b"), 88), (2 * i + 1, ("b", "c"), 120)):
 				elements.append({"type": "text", "key": f"ui.title.intro.{line}", "x": self.n(72), "y": self.n(y), "size": self.size, "color": "white",
 					"visible": " || ".join(f"intro_step == 's{i}{step}'" for step in steps)})
 		elements.append({"type": "role", "role": "menu"})
 		return {"name": "intro", "visible": "intro", "elements": elements}
+
+	def sega_logo(self) -> list[dict]:
+		"""The SEGA logo's two steps: convert_assets.py's title/sega.png, the frame of the palette each moment shows."""
+		_, runs = sega_strip()
+		ms = lambda frames: round(frames * 1000 / 60)  # noqa: E731
+		out = []
+		for step, first, last in (("sega", 0, SEGA_FINAL), ("sega_out", SEGA_FINAL, None)):
+			mine = [(f - first, i) for f, i in runs if f >= first and (last is None or f < last)]
+			frame = str(mine[-1][1])
+			for f, i in reversed(mine[:-1]):
+				nxt = mine[mine.index((f, i)) + 1][0]
+				frame = f"intro_ms < {ms(nxt)} ? {i} : {frame}"
+			out.append({"type": "image", "image": "'title/sega.png'", "visible": f"intro_step == '{step}'", "src": [0, f"224 * ({frame})", 320, 224],
+				"x": f"(W - {self.n(320)}) / 2", "y": 0, "w": self.n(320), "h": self.n(224)})
+		return out
 
 	def sound_test(self) -> dict:
 		bx, by, bw, bh = self.rect("title", "Other.$9")
@@ -1494,9 +1516,13 @@ class Builder:
 			# round's COMD / MACR / RUN and each member's icons open where they were, and Back from a list
 			# (Battle_BackFromTechs and the like) leaves the icon on it.
 			"command_cursor": "kept",
-			# Every press that turns the victory message, a level-up or its stats plays SFXID_Selection
-			# (Battle_VictoryMessage, BattleResults_LevelUp, BattleResults_LevelUpStats).
-			"result_advance_sound": "confirm"})
+			# The press that turns the victory message (Battle_VictoryMessage) and each that opens a level's page
+			# (BattleResults_LevelUp) plays SFXID_Selection; BattleResults_LevelUpStats' pages play nothing.
+			"result_advance_sound": "confirm", "level_advance_sound": "level",
+			# Each level gained is its own run of pages (BattleResults_PartyExp, one level a pass): "<name> LV increased!"
+			# alone, then the stats it raised two a page from loc_4156's table (strength, mental, agility, dexterity, max
+			# HP, max TP), then the technique and the skill learned, each a page of two lines (loc_42A6, loc_4318).
+			"level_lines": "steps"})
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}

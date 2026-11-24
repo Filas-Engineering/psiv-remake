@@ -915,6 +915,19 @@ class Converter:
 			"tracks": tracks}
 		self.select["turn:escape"] = "psiv.escape"
 
+	def escape_refused(self):
+		"""A failed run (Battle_ProcessRUN to loc_54B6): Battle_OpenRunFailMsg's "Cannot escape!" window for $EE66 frames,
+		nobody moving, then the enemies' round; the turn lasts from the RUN press to the recording's next turn."""
+		a = self.anims.get("system.flee_refused")
+		if not a:
+			return
+		self.used.add("system.flee_refused")
+		chosen = next((t for t, _, n in a["sounds"] if n == "sfx_Selection"), 0) + 1
+		after = next((t for t in a["marks"].get("turns", []) if t > chosen), a["length"])
+		self.scripts["psiv.escape_failed"] = {"phases": {"forward": 0, "banner": 0, "animate": 0, "effect": 0, "result": after - chosen, "back": 0},
+			"tracks": []}
+		self.select["turn:escape.failed"] = "psiv.escape_failed"
+
 	def defeat_states(self):
 		for enemy, acts in self.amap["enemies"].items():
 			k = acts.get("felled")
@@ -1045,6 +1058,7 @@ class Converter:
 		if "shape:defend/character:alys" in self.select:
 			self.select["shape:defend"] = self.select["shape:defend/character:alys"]
 		self.escape()
+		self.escape_refused()
 		self.defeat_states()
 		# The table's own reactions draw what the original does not: a shake and a red tint at the release.
 		self.scripts["psiv.react_none"] = {"length": "$rest", "tracks": []}

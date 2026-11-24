@@ -1213,6 +1213,96 @@ def title_art(rom: bytes, disasm: Path, labels: dict[str, str], out: Path) -> di
 	return {"background": "ui/title.png", "logo": "title/logo.png", "traveler": clear, "creature": clear, "reference_height": REFERENCE_HEIGHT}
 
 
+# GameMode_Sega, in frames from the reset: the display comes on black at 20 (Pal_FadeIn's VDP_EnableDisplay), every
+# colour nibble steps up to the all-blue table ($0E00) one a frame until 34, the music starts at 36 and
+# GameMode_SegaLoop runs 180 frames from 36; loc_410E2's palette shows at 216 and PalFadeOut_ClrSpriteTbl takes every
+# nibble down one a frame to black at 230; GameMode_Title starts at 231. Start during the loop goes on at once to
+# loc_410E2 and the fade.
+SEGA_ON, SEGA_LOOP, SEGA_FINAL, SEGA_END = 20, 36, 216, 231
+
+
+def _nibbles_toward(word: int, target: int, up: bool) -> int:
+	out = 0
+	for shift in (0, 4, 8, 12):
+		a, b = (word >> shift) & 0xF, (target >> shift) & 0xF
+		out |= ((a + 1 if up and a < b else a - 1 if not up and a > 0 else a) & 0xF) << shift
+	return out
+
+
+def sega_palettes() -> list[tuple[int, ...]]:
+	"""The 64 palette words of every frame from the reset to the title (SEGA_END frames); None-free, the display off
+	frames black."""
+	frames, pal = [], [0] * 64
+	for f in range(SEGA_END):
+		if SEGA_ON < f < SEGA_LOOP:
+			pal = [_nibbles_toward(w, 0x0E00, True) for w in pal]
+		elif SEGA_LOOP <= f < SEGA_FINAL:
+			# DoSegaPaletteCycling: a step on every fifth call after the first five, 21 steps (RAM_Start 0 to $14).
+			call = f - SEGA_LOOP + 1
+			step = (call - 6) // 5 if call >= 6 and (call - 6) % 5 == 0 else -1
+			if 0 <= step < 8:
+				pal[0] = pal[1] = (0x0E, 0x0C, 0x0A, 0x08, 0x06, 0x04, 0x02, 0x00)[step] << 8
+			elif 8 <= step < 14:
+				d2 = step - 8 + 1
+				for i in range(5):
+					pal[2 + i] = (0x0E, 0x0C, 0x0C, 0x0A, 0x08, 0x06, 0x04)[d2] << 8
+					d2 = max(0, d2 - 1)
+				d2 = step - 8 + 1
+				for i in range(6):
+					pal[13 - i] = (pal[13 - i] & 0xFF00) | (0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0x00)[d2]
+					d2 = max(0, d2 - 1)
+			elif 14 <= step < 21:
+				pal[1] += 0x222
+		elif f == SEGA_FINAL:
+			# loc_410E2
+			pal[:16] = [0, 0xEEE, 0, 0x400, 0x600, 0x800, 0xA00, 0xC00, 0xE00, 0xE00, 0xE20, 0xE40, 0xE60, 0xE80, 0, 0]
+		elif f > SEGA_FINAL:
+			pal = [_nibbles_toward(w, 0, False) for w in pal]
+		frames.append(tuple(pal))
+	return frames
+
+
+def sega_strip() -> tuple[list[tuple[int, ...]], list[tuple[int, int]]]:
+	"""The distinct palettes in order, and (first frame, palette index) for each run of frames that shows one."""
+	states, runs = [], []
+	for f, pal in enumerate(sega_palettes()):
+		if not states or states[-1] != pal:
+			states.append(pal)
+			runs.append((f, len(states) - 1))
+	return states, runs
+
+
+def sega_logo(rom: bytes, disasm: Path, labels: dict[str, str], out: Path) -> None:
+	"""GameMode_Sega's screen under each palette of sega_strip(), 320x224 frames one under another, title/sega.png:
+	MapEni_SegaLogo (17x5 from tile $10, PlaneMapToRAM at plane A's $598: cell (12, 11)) over the backdrop, palette
+	line 0's colour 0."""
+	import assets_enemies as enemies
+
+	labels = {"ArtNem_SegaLogo": "sega/art/nemesis/Sega.bin", "MapEni_SegaLogo": "sega/art/enigma/Sega.bin", **labels}
+	raw = enemies.nem_decompress(label_bytes(rom, disasm, labels, "ArtNem_SegaLogo")[0])
+	tiles = [raw[i : i + 64] for i in range(0, len(raw) - 63, 64)]
+	words = enemies.eni_decompress((disasm / labels["MapEni_SegaLogo"]).read_bytes(), 0, 0x10)
+	states, _ = sega_strip()
+	strip = Image(320, 224 * len(states))
+	for n, pal in enumerate(states):
+		back = bytes(cram(pal[0]))
+		strip.px[n * 320 * 224 * 4 : (n + 1) * 320 * 224 * 4] = back * (320 * 224)
+		for i, wd in enumerate(words[: 17 * 5]):
+			t = (wd & 0x7FF) - 0x10
+			if not 0 <= t < len(tiles):
+				continue
+			line = (wd >> 13) & 3
+			hf, vf = bool(wd & 0x800), bool(wd & 0x1000)
+			ox, oy = (12 + i % 17) * 8, n * 224 + (11 + i // 17) * 8
+			for y in range(8):
+				for x in range(8):
+					c = tiles[t][(7 - y if vf else y) * 8 + (7 - x if hf else x)]
+					if c:
+						o = ((oy + y) * 320 + ox + x) * 4
+						strip.px[o : o + 4] = bytes(cram(pal[16 * line + c]))
+	strip.save(out / "title" / "sega.png")
+
+
 def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, game: dict, core_dir: Path, extras: dict, manifest: dict, report: dict,
 		idle_types: set | None = None, indexed: set | None = None, made: dict | None = None) -> tuple[dict, set]:
 	"""Returns per area the idle loops of the object actors whose routine animates them in place (`idle_types`, the
@@ -1853,6 +1943,8 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	if (out / "ui" / "page_arrow.png").exists():
 		manifest["ui"]["page_arrow"] = "ui/page_arrow.png"
 	manifest["title_art"] = title_art(rom, disasm, labels, out)
+	# The SEGA logo before the title (convert_ui.py's intro draws it by frame from sega_strip()).
+	sega_logo(rom, disasm, labels, out)
 	# The party panel's chosen-command slot shows the command window's icon of the command chosen; a combination is a
 	# technique to the original, and its party-wide RUN has no icon of a member's own (the slot keeps the "?").
 	manifest["command_icons"] = {c: f"ui/battle_{c}.png" for c in ("attack", "technique", "skill", "item", "defend")} | {
