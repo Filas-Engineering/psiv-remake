@@ -500,6 +500,7 @@ const char* toString(ItemSort sort) {
 	case ItemSort::Kind: return "kind";
 	case ItemSort::Name: return "name";
 	case ItemSort::Count: return "count";
+	case ItemSort::Acquired: return "acquired";
 	}
 	return "";
 }
@@ -1163,7 +1164,9 @@ public:
 			return;
 		}
 		rules::EquipmentBag scratch = {{piece, 1}};
+		s_.settleBagOrder();
 		const rules::Message refused = rules::equip(*m, s_.data_.db, replace ? scratch : s_.world_.equipmentBag, piece);
+		s_.settleBagOrder();
 		if (!refused.empty()) {
 			s_.warn("cannot equip " + piece + " on " + member + ": " + s_.render(refused));
 			return;
@@ -1196,7 +1199,9 @@ public:
 			s_.warn("cannot unequip " + piece + " from " + member + ": not worn");
 			return;
 		}
+		s_.settleBagOrder();
 		rules::unequip(*m, s_.data_.db, s_.world_.equipmentBag, *slot);
+		s_.settleBagOrder();
 		s_.emit(OutputKind::Notice, "game.unequipped", {member, piece});
 	}
 
@@ -1334,8 +1339,10 @@ private:
 		if (!leaving || leaving->equipment.empty()) {
 			return;
 		}
+		s_.settleBagOrder();
 		while (!leaving->equipment.empty()) {
 			rules::unequip(*leaving, s_.data_.db, s_.world_.equipmentBag, leaving->equipment.begin()->first);
+			s_.settleBagOrder();
 		}
 		s_.emit(OutputKind::Notice, "game.equipment_returned", {member});
 	}
@@ -5079,8 +5086,44 @@ int Session::bagRoom(const std::string& id) const {
 }
 
 void Session::giveThing(const std::string& id, int count) {
+	settleBagOrder();
 	std::map<std::string, int>& bag = data_.db.item(id) ? world_.items : world_.equipmentBag;
 	bag[id] = std::min(data_.config.itemCap, bag[id] + count);
+	settleBagOrder();
+}
+
+// World::bagOrder with each id's slots cut to those it fills now (the last ones go), then the slots it does not list yet,
+// items before pieces, each in id order.
+std::vector<std::string> Session::bagSlotOrder() const {
+	std::map<std::string, int> slots;
+	for (const std::map<std::string, int>* bag : {&world_.items, &world_.equipmentBag}) {
+		for (const auto& [id, n] : *bag) {
+			if (n > 0) {
+				slots[id] = data_.config.bagSingle ? n : 1;
+			}
+		}
+	}
+	std::vector<std::string> out;
+	std::map<std::string, int> listed;
+	for (const std::string& id : world_.bagOrder) {
+		const auto found = slots.find(id);
+		if (found != slots.end() && listed[id] < found->second) {
+			++listed[id];
+			out.push_back(id);
+		}
+	}
+	for (const std::map<std::string, int>* bag : {&world_.items, &world_.equipmentBag}) {
+		for (const auto& [id, n] : *bag) {
+			for (int i = listed[id]; i < (n > 0 ? slots[id] : 0); ++i) {
+				out.push_back(id);
+			}
+		}
+	}
+	return out;
+}
+
+void Session::settleBagOrder() {
+	world_.bagOrder = bagSlotOrder();
 }
 
 // Events
@@ -6162,7 +6205,9 @@ rules::Message Session::equip(const std::string& member, const std::string& equi
 			return refusal("bag_full", {std::to_string(data_.config.bagSlots)});
 		}
 	}
+	settleBagOrder();
 	const rules::Message refused = rules::equip(*m, data_.db, world_.equipmentBag, equipment, position);
+	settleBagOrder();
 	if (!refused.empty()) {
 		return refused;
 	}
@@ -6190,7 +6235,9 @@ rules::Message Session::unequip(const std::string& member, rules::EquipSlot slot
 		}
 	}
 	const std::string piece = worn->second;
+	settleBagOrder();
 	rules::unequip(*m, data_.db, world_.equipmentBag, slot);
+	settleBagOrder();
 	emit(OutputKind::Notice, "game.unequipped", {member, piece});
 	return {};
 }
@@ -6648,6 +6695,14 @@ std::optional<MemberDetail> Session::memberDetail(const std::string& member) con
 
 std::vector<BagEntry> Session::bag(ItemSort order) const {
 	std::vector<BagEntry> out;
+	if (order == ItemSort::Acquired) {
+		for (const std::string& id : bagSlotOrder()) {
+			const bool item = world_.items.count(id) > 0;
+			const int held = (item ? world_.items : world_.equipmentBag).at(id);
+			out.push_back({id, data_.config.bagSingle ? 1 : held, !item});
+		}
+		return out;
+	}
 	for (const auto& [id, count] : world_.items) {
 		out.push_back({id, count, false});
 	}

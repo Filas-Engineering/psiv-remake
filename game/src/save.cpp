@@ -187,6 +187,9 @@ std::string inventoryChunk(const World& w) {
 	for (const auto& [id, n] : w.equipmentBag) {
 		o.key("bag").text(id).num(n).end();
 	}
+	for (const std::string& id : w.bagOrder) {
+		o.key("order").text(id).end();
+	}
 	return o.str();
 }
 
@@ -545,6 +548,7 @@ bool readInventory(const std::string& payload, World& w, std::string& error) {
 	Lines in("inventory", payload);
 	w.items.clear();
 	w.equipmentBag.clear();
+	w.bagOrder.clear();
 	for (const auto& l : in.lines()) {
 		const std::string& k = l[0];
 		if (k == "money" && in.need(l, 1)) {
@@ -553,6 +557,8 @@ bool readInventory(const std::string& payload, World& w, std::string& error) {
 			w.items[in.text(l[1])] = in.integer(l[2]);
 		} else if (k == "bag" && in.need(l, 2)) {
 			w.equipmentBag[in.text(l[1])] = in.integer(l[2]);
+		} else if (k == "order" && in.need(l, 1)) {
+			w.bagOrder.push_back(in.text(l[1]));
 		} else {
 			in.fail("unknown line '" + k + "'");
 		}
@@ -904,7 +910,7 @@ struct KnownChunk {
 const KnownChunk kWorldChunks[] = {
 	{"location", 1, locationChunk, readLocation, 1},
 	{"party", 5, partyChunk, readParty, 2},
-	{"inventory", 1, inventoryChunk, readInventory, 1},
+	{"inventory", 2, inventoryChunk, readInventory, 1},
 	{"world", 3, worldChunk, readWorld, 1},
 	{"battle", 3, battleChunk, readBattle, 2},
 	{"random", 1, randomChunk, readRandom, 1},

@@ -89,7 +89,8 @@ public enum Presentation { Instant, Wait }
 public enum WalkStatus { Walking, Arrived, LeftArea, Stopped, NoPath, TooLong }
 public enum DescriptionKind { Item, Equipment, Ability, Status, Enemy, Difficulty }
 // The bag has no order of its own; a sort only lists it.
-public enum ItemSort { Id, Kind, Name, Count }
+// Acquired: the order things came into the bag, one entry a slot (each copy under bag_stacking single).
+public enum ItemSort { Id, Kind, Name, Count, Acquired }
 public enum CameraTarget { None, Marker, Follow, Leader }
 
 [Flags]

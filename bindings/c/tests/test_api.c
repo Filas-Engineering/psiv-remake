@@ -1697,6 +1697,9 @@ static void testInventorySort(void) {
 	CHECK(count == 3 && strcmp(items[0].id, "tonic") == 0 && items[0].count == 3);
 	CHECK_OK(psiv_inventory_sorted(s, PSIV_SORT_KIND, &items, &count));
 	CHECK(count == 3 && !items[0].equipment && items[1].targeting_or_slot == PSIV_SLOT_WEAPON && items[2].targeting_or_slot == PSIV_SLOT_HEAD);
+	CHECK_OK(psiv_inventory_sorted(s, PSIV_SORT_ACQUIRED, &items, &count));
+	CHECK(count == 3 && strcmp(items[0].id, "tonic") == 0 && strcmp(items[1].id, "copper_blade") == 0 && strcmp(items[2].id, "tin_cap") == 0);
+	CHECK(strcmp(psiv_name_of(PSIV_NAME_ITEM_SORT, PSIV_SORT_ACQUIRED), "acquired") == 0);
 	CHECK(psiv_inventory_sorted(s, 7, &items, &count) == PSIV_INVALID_ARGUMENT);
 	CHECK(strcmp(psiv_name_of(PSIV_NAME_ITEM_SORT, PSIV_SORT_KIND), "kind") == 0);
 	psiv_session_destroy(s);

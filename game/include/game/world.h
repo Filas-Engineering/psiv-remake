@@ -154,6 +154,9 @@ struct World {
 	std::map<std::string, PartySnapshot> partySnapshots;
 	rules::Inventory items;
 	rules::EquipmentBag equipmentBag;
+	// Item and piece ids in the order they came into the bag, one entry a slot (ItemSort::Acquired). The session brings it
+	// in line as things are given; ids not in it yet list after it.
+	std::vector<std::string> bagOrder;
 	int money = 0;
 
 	std::vector<rules::Macro> macros;

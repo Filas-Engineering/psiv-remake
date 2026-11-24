@@ -1108,6 +1108,8 @@ public class SessionTests
 		Assert.Equal(["tonic", "copper_blade", "tin_cap"], s.Inventory(ItemSort.Count).Select(i => i.Id));
 		Assert.Equal([false, true, true], s.Inventory(ItemSort.Kind).Select(i => i.IsEquipment));
 		Assert.Equal("count", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Count));
+		Assert.Equal(["tonic", "copper_blade", "tin_cap"], s.Inventory(ItemSort.Acquired).Select(i => i.Id));
+		Assert.Equal("acquired", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Acquired));
 	}
 
 	[Fact]

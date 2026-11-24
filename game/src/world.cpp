@@ -206,6 +206,7 @@ bool sameWorld(const World& a, const World& b, std::string* diff) {
 	if (a.partySnapshots != b.partySnapshots) return differs("partySnapshots");
 	if (a.items != b.items) return differs("items");
 	if (a.equipmentBag != b.equipmentBag) return differs("equipmentBag");
+	if (a.bagOrder != b.bagOrder) return differs("bagOrder");
 	if (a.money != b.money) return differs("money");
 	if (!sameList(a.macros, b.macros, sameMacro)) return differs("macros");
 	if (a.autoMacro != b.autoMacro) return differs("autoMacro");

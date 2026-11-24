@@ -75,7 +75,7 @@ static_assert(PSIV_ACTION_CANCEL == static_cast<int>(game::ActionPhase::Cancel),
 static_assert(PSIV_PRESENTATION_WAIT == static_cast<int>(game::Presentation::Queued), "psiv_presentation");
 static_assert(PSIV_WALK_TOO_LONG == static_cast<int>(game::WalkStatus::TooLong), "psiv_walk_status");
 static_assert(PSIV_CAMERA_LEADER == static_cast<int>(game::CameraTarget::Leader), "psiv_camera_target");
-static_assert(PSIV_SORT_COUNT == static_cast<int>(game::ItemSort::Count), "psiv_item_sort");
+static_assert(PSIV_SORT_ACQUIRED == static_cast<int>(game::ItemSort::Acquired), "psiv_item_sort");
 static_assert(PSIV_DESCRIPTION_DIFFICULTY == static_cast<int>(game::DescriptionKind::Difficulty), "psiv_description_kind");
 static_assert(PSIV_AREA_DUNGEON == static_cast<int>(game::AreaKind::Dungeon), "psiv_area_kind");
 static_assert(PSIV_DEV_CHARACTERS == static_cast<int>(game::DevList::Characters), "psiv_dev_list");
@@ -615,7 +615,7 @@ const char* psiv_name_of(int32_t kind, int32_t value) {
 	case PSIV_NAME_CAMERA_TARGET:
 		return value >= 0 && value <= PSIV_CAMERA_LEADER ? game::toString(static_cast<game::CameraTarget>(value)) : "";
 	case PSIV_NAME_ITEM_SORT:
-		return value >= 0 && value <= PSIV_SORT_COUNT ? game::toString(static_cast<game::ItemSort>(value)) : "";
+		return value >= 0 && value <= PSIV_SORT_ACQUIRED ? game::toString(static_cast<game::ItemSort>(value)) : "";
 	case PSIV_NAME_DESCRIPTION_KIND:
 		return value >= 0 && value <= PSIV_DESCRIPTION_DIFFICULTY ? game::toString(static_cast<game::DescriptionKind>(value)) : "";
 	case PSIV_NAME_TRAVEL_KIND:
@@ -2851,7 +2851,7 @@ psiv_status psiv_inventory_sorted(psiv_session* session, int32_t order, const ps
 		if (!out || !count) {
 			return nullArgument(session, out ? "count" : "out");
 		}
-		if (order < 0 || order > PSIV_SORT_COUNT) {
+		if (order < 0 || order > PSIV_SORT_ACQUIRED) {
 			return outOfRange(session, "order", order);
 		}
 		const std::vector<game::BagEntry> bag = session->session->bag(static_cast<game::ItemSort>(order));

@@ -213,7 +213,8 @@ typedef enum psiv_camera_target { PSIV_CAMERA_NONE, PSIV_CAMERA_MARKER, PSIV_CAM
 /* Orders for psiv_inventory_sorted. The bag has no order of its own, so sorting changes nothing in the game or its
  * saves. KIND: field items, battle-only items, then pieces by slot; NAME: display name; COUNT: most held first. Ties go
  * to the display name, then the id. */
-typedef enum psiv_item_sort { PSIV_SORT_ID, PSIV_SORT_KIND, PSIV_SORT_NAME, PSIV_SORT_COUNT } psiv_item_sort;
+/* PSIV_SORT_ACQUIRED: the order things came into the bag, one entry a slot (each copy under bag_stacking single). */
+typedef enum psiv_item_sort { PSIV_SORT_ID, PSIV_SORT_KIND, PSIV_SORT_NAME, PSIV_SORT_COUNT, PSIV_SORT_ACQUIRED } psiv_item_sort;
 /* Cell flags in psiv_field_grid. The low two bits are the terrain. */
 /* A cell's terrain (masked by PSIV_CELL_TERRAIN_MASK) and flags. Soft ground is crossed by a vehicle only; a barrier is a
  * wall (PSIV_CELL_WALL | PSIV_CELL_BARRIER) that a vehicle can break through. */

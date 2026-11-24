@@ -302,10 +302,11 @@ struct MemberDetail {
 	bool vulnerable = false;
 };
 
-// Orders for listing the bag. The bag itself has no order (items and pieces are kept by id), so a sort is a read and
-// nothing about it is saved. Kind: field items, battle-only items, then pieces by slot; Name: display name; Count: most
-// held first. Ties go to the display name, then the id.
-enum class ItemSort { Id, Kind, Name, Count };
+// Orders for listing the bag. Kind: field items, battle-only items, then pieces by slot; Name: display name; Count: most
+// held first; ties go to the display name, then the id. Acquired: the order things came into the bag (World::bagOrder),
+// one entry a slot: an id once under `bag_stacking` `stacks`, each copy on its own under `single`, a slot that empties
+// closing up behind it.
+enum class ItemSort { Id, Kind, Name, Count, Acquired };
 
 const char* toString(ItemSort sort);
 
@@ -1143,6 +1144,9 @@ private:
 	std::optional<events::Action> placeLeaderAt(const events::Action& action);
 	void advanceActors(int ms);
 	void giveThing(const std::string& id, int count);
+	// Brings World::bagOrder in line with the bag: emptied slots leave it and new ones join its end.
+	void settleBagOrder();
+	std::vector<std::string> bagSlotOrder() const;
 	void reportFieldUse(const std::vector<rules::Event>& events, const std::vector<rules::PartyMember>& party);
 	rules::Message payRest(const RestPoint* point);
 	void openScriptMenu(Mode mode, MenuKind kind, events::Handle handle);

@@ -544,6 +544,7 @@
 		"ui.inn.title": "Inn",
 		"ui.inn.welcome": "Welcome. Will you rest?",
 
+		"ui.item_sort.acquired": "order found",
 		"ui.item_sort.count": "count",
 		"ui.item_sort.id": "id",
 		"ui.item_sort.kind": "kind",
@@ -552,6 +553,7 @@
 		"ui.items.battle_only": "(battle only)",
 		"ui.items.calls": "(calls the {0})",
 		"ui.items.none": "No items.",
+		"ui.items.piece_used": "{0} does nothing here.",
 		"ui.items.sorted_by": "Sorted by {0}",
 		"ui.items.totals": "{0} kinds, {1} in all",
 

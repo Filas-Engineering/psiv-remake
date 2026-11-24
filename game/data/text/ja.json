@@ -540,6 +540,7 @@
 		"ui.inn.title": "宿屋",
 		"ui.inn.welcome": "いらっしゃい。休んでいくかい？",
 
+		"ui.item_sort.acquired": "入手順",
 		"ui.item_sort.count": "個数",
 		"ui.item_sort.id": "登録順",
 		"ui.item_sort.kind": "種類",
@@ -548,6 +549,7 @@
 		"ui.items.battle_only": "（戦闘中のみ）",
 		"ui.items.calls": "（{0}を呼ぶ）",
 		"ui.items.none": "アイテムはない。",
+		"ui.items.piece_used": "{0}を使ったが、何も起こらなかった。",
 		"ui.items.sorted_by": "並び: {0}",
 		"ui.items.totals": "{0}種類、全部で{1}個",
 
