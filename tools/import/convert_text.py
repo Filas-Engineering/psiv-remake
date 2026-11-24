@@ -858,7 +858,13 @@ LETTER_CODES = {0x78: "H", 0x7A: "T", 0x79: "P"}
 # A field use's outcome after its "is used!" (HealingTextPtrs, loc_5BDA2): one member raised, one brought to its
 # maximum, all of them, the dying stood up; game.json field_use_summary picks among them.
 FIELD_USE_TEXT = {"game.field_use.healed": 0x2AA8E2, "game.field_use.healed_full": 0x2AA8F6, "game.field_use.healed_all": 0x2AA93E,
-	"game.field_use.revived": 0x2AA982}
+	"game.field_use.revived": 0x2AA982,
+	# An all-allies heal with Demi or Wren in the party (loc_5BD18 sets $E286 bit 1: WinTiles_HumanHPIncreasedStr), and
+	# an antidote's or a paralysis cure's line (HealingTextPtrs by the item).
+	"game.field_use.healed_all.living": 0x2AA926, "game.field_use.cured.poison": 0x2AA956, "game.field_use.cured.paralysis": 0x2AA96C}
+# A consumable spent to no effect (loc_5BDA2): WinTiles_NoEffectString, and on Demi or Wren (ItemUsed_NoEffectAndroids)
+# or a Repair Kit on a human (ItemUsed_RepairKitNoEffect) the kind's line, each after "<name> is used!".
+NO_EFFECT_TEXT = {"game.no_effect_used": 0x2AA9AC, "game.no_effect_used.machine": 0x2AA9C6, "game.no_effect_used.living": 0x2AA9DE}
 
 
 def rom_window_text(rom, address):
@@ -1011,7 +1017,8 @@ def ui_words(rom, charset):
 	# An item used up to no effect (loc_5C1E0): the name, loc_2AA0FC's ` is used!` and, on the next line, `But nothing
 	# happened.`; the battle log's line is the second alone, after the use's own line.
 	used, nothing = (p.strip() for p in rom_label_strings(rom, "loc_2AA0FC"))
-	words["game.no_effect_used"] = "{0} " + used + "\n" + nothing
+	for key, address in NO_EFFECT_TEXT.items():
+		words[key] = "{0} " + used + "\n" + rom_window_text(rom, address)
 	# An item or a field technique or skill used (Win_ItemUsedMsg; loc_60B32 puts WinTiles_IsUsedString, the same
 	# words, after the technique's name).
 	words["game.used"] = "{0} " + used
@@ -1027,8 +1034,30 @@ def ui_words(rom, charset):
 	words["ui.status.profile.age_none"] = "--"
 	for key, address in FIELD_USE_TEXT.items():
 		words[key] = rom_window_text(rom, address)
-	# USE on an equipment piece (loc_5C1E0): the same two lines, and the piece stays.
-	words["ui.items.piece_used"] = words["game.no_effect_used"]
+	# USE on an equipment piece (loc_5C1E0): the name, ` is used!` and `But nothing happened.`, and the piece stays; a
+	# battle-only or key item the table has no line for says the same (core's field.not_usable_here).
+	words["ui.items.piece_used"] = "{0} " + used + "\n" + nothing
+	# The full bag's find (FieldRoutine_ItemFound loc_66CA4: 40 slots taken): "Itempack is full!" under the chest's
+	# opening line, then "Discard one of your items." over the find (Win_ChestFoundItem) and the bag (Win_ChestItemList);
+	# a bag item of type 9 or priced 0 is kept (loc_67B22); DSC / USE for a bag item, RET / USE for the find
+	# (Win_ChestItemDecide); the YES / NO questions (Win_ChestItemConfirm); the outcomes (loc_67B96, loc_67D3E).
+	def lines(label):
+		return [p.strip() for p in rom_label_strings(rom, label)]
+	words["game.bag_full"] = lines("loc_2AA748")[0]
+	for key, label in (("ui.find.prompt", "loc_2AA75A"), ("ui.find.keep", "loc_2AA776"), ("ui.find.confirm_discard", "loc_2AA796"),
+			("ui.find.confirm_leave", "loc_2AA7FC")):
+		words[key] = "\n".join(lines(label))
+	words["ui.find.left"] = "{0} " + lines("loc_2AA7BC")[0]
+	words["ui.find.swapped"] = "{0} " + lines("loc_2AA7DA")[0] + "\n{1} " + lines("loc_2AA7CC")[0]
+	words["ui.find.used"] = "{0} " + lines("loc_2AA7E6")[0]
+	words["ui.find.used_bag"] = "{0} " + lines("loc_2AA7F0")[0] + "\n{1} " + lines("loc_2AA7E6")[0]
+	words["ui.find.discard"], words["ui.find.use"] = lines("loc_2AA81E")
+	words["ui.find.leave"] = lines("loc_2AA82C")[0]
+	# LOOK on a piece (LookOpt_ChkCreateEquipWindow): the who-can-equip window's caption.
+	words["ui.items.can_equip"] = lines("loc_2AE1BC")[0]
+	# TECH or SKILL on a member with none usable here (Win_TechCharList loc_2AA84A, Win_SkillCharList loc_2AAA06).
+	words["ui.abilities.none.techniques"] = "{0} " + "\n".join(lines("loc_2AA84A"))
+	words["ui.abilities.none.skills"] = "{0} " + "\n".join(lines("loc_2AAA06"))
 	words["game.used_ability"] = "{1} " + used
 	words["ui.battle.log.no_effect_used"] = "  " + nothing
 	if "ui.inn.offer" in words:

@@ -1286,9 +1286,26 @@ FIELD_TEXT = {
 	"field.not_enough_tp": ("loc_2AA8D2", ""),
 	"field.no_uses_left": ("loc_2AAA26", ""),
 	"field.no_effect": ("loc_2AA9AC", ""),
+	# A technique or skill on Demi or Wren that heals the living (loc_60B32: WinTiles_NoEffectAndroidStr).
+	"field.no_effect.machine": ("loc_2AA9C6", ""),
 	# A battle-only item used from the menu: loc_5C1E0's default, the name, ` is used!`, `But nothing happened.`.
 	"field.not_usable_here": ("loc_2AA0FC", "{0}"),
 }
+
+
+# loc_5C1E0's table (loc_5C2EA): USE on one of these items in the field prints the item's own line in place of
+# "<name> is used! But nothing happened.", and none of them is used up. By ROM item id.
+USE_LINES = {0x39: "loc_2AA17E", 0x8A: "loc_2AA1A8", 0x8B: "loc_2AA1D2", 0x8C: "loc_2AA8BC", 0x8D: "loc_2AA200", 0x8E: "loc_2AA22E",
+	0x8F: "loc_2AA25C", 0x94: "loc_2AA28C", 0x95: "loc_2AA2AA", 0x96: "loc_2AA2C8", 0x97: "loc_2AA2C8", 0x98: "loc_2AA2C8"}
+
+
+def use_lines(rom, ids):
+	"""The sample's ui.items.use_line.ID for the items of USE_LINES the import keeps."""
+	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	from convert_text import rom_label_strings  # noqa: PLC0415
+
+	return {f"ui.items.use_line.{ids[index - 1]}": "\n".join(p.strip() for p in rom_label_strings(rom, label))
+		for index, label in USE_LINES.items() if index - 1 < len(ids)}
 
 
 def field_words(rom):
@@ -1394,7 +1411,9 @@ def main():
 	kinds.update({e["id"]: "equipment" for e in core["equipment.json"]["equipment"]})
 	descriptions = {f"desc.{kinds[item_id]}.{item_id}": text
 		for text, item_id in zip(src["item_descriptions"], unique_ids(src["item_names"])) if item_id in kinds and text.strip()}
-	write_game(core, out / "game", Path(args.placeholder_game), join_levels, prices, descriptions)
+	lines = {key: text for key, text in use_lines(Path(args.rom).read_bytes(), unique_ids(src["item_names"])).items()
+		if key.rsplit(".", 1)[1] in kinds}
+	write_game(core, out / "game", Path(args.placeholder_game), join_levels, prices, {**descriptions, **lines})
 	print(f"descriptions: {len(descriptions)} items and equipment")
 	print(f"wrote {out / 'core'} and {out / 'game'}")
 	print(f"no remake effect, left out: {', '.join(converter.dropped)}")

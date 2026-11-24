@@ -37,7 +37,7 @@ HP_LABEL, TP_LABEL = "\ue000\ue001:", "\ue002\ue001:"
 USES_MARK = "\ue003"
 
 # The letters of the list captions' cartridge words (convert_text.py's UI_WORDS): ITEM, WHO?, WHOSE?, TO?, SYS.
-CAPTIONS = {"ui.menu.tab.items": 4, "ui.menu.caption.who": 4, "ui.menu.caption.whose": 6, "ui.menu.caption.to": 3, "ui.menu.caption.system": 3}
+CAPTIONS = {"ui.menu.tab.items": 4, "ui.menu.caption.who": 4, "ui.menu.caption.whose": 6, "ui.menu.caption.to": 3, "ui.menu.caption.system": 3, "ui.items.can_equip": 5}
 
 # convert_assets.py's ui/battle_NAME.png: loc_771C's icons in the command byte's order. The sample's command menu starts
 # with the command window's five (attack, technique, skill, item, defend), then escape, macro and auto.
@@ -708,6 +708,13 @@ class Builder:
 			self.window("actions", ax, ay, aw, "{16} * len(actions) + {16}", visible="acting", elements=[
 				self.list_rows("actions", "action_list", 8, 8, aw - 16, 48, active="acting && !looking && !discarding")]),
 			self.message_window("look", "look_text", "looking"),
+			# LOOK on a piece (LookOpt_ChkCreateEquipWindow, Menu.$4C, 12 cells tall whatever the party): the party's
+			# names two cells in from row 10, the flipped $66 mark before each who can equip it, EQUIP on the frame.
+			self.window("can_equip", *self.rect("field_menu.items", "Menu.$4C"), visible="looking && look_piece", elements=[
+				{"type": "repeater", "items": "look_members", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
+					{"type": "pointer", "cursor": "mark", "x": 0, "y": 0, "size": self.n(8), "visible": "can_wear"},
+					self.text("name", 16, 0, max_width=48, ellipsis=False)]},
+				*self.caption("ui.items.can_equip", 8, "5")]),
 			self.message_window("discard", "discard_text", "discarding"),
 			self.yes_no("discard_confirm", "confirm_options", "discard_cursor", self.rect("field_menu.items", "Menu.$2F"), visible="discard_step == 'confirm'"),
 			self.message_window("result", "result_text", "!looking && !discarding && result_text != ''"),
@@ -911,7 +918,8 @@ class Builder:
 			self.who("members", "members", "list", who, "view == 'members'"),
 			self.window("abilities", lx, ly, width, f"{{16}} * clamp(len(abilities), 1, {rows}) + {{16}}", visible="view == 'list' && len(abilities) > 0",
 				elements=[listing]),
-			self.message_window("none", "", "view == 'list' && len(abilities) == 0", key="ui.status.no_abilities"),
+			# A member with none usable here: "<name> cannot use the Technique!" (loc_60772's first line).
+			self.message_window("none", "none_text", "view == 'list' && len(abilities) == 0"),
 			# A travel technique refused (Ryuka, Hinas) in the message window, as the cartridge's.
 			self.message_window("result", "result_text", "view == 'list' && result_text != ''"),
 			self.who("targets", "targets", "target_list", self.rect("field_menu.tech", "Menu.$61"), "picking", caption="ui.menu.caption.to"),
@@ -1143,6 +1151,30 @@ class Builder:
 					active="flow_step == 'list'")]),
 			self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("shop.buy", "Shop.$5"), visible="open && flow_step == 'confirm'"),
 			message,
+		]}
+
+	def find(self) -> dict:
+		"""The full bag's find (FieldRoutine_ItemFound, TreasureChest windows): the message window (TreasureChest.$0) with
+		the chest's lines, "Itempack is full!" and then "Discard one of your items."; the find (TreasureChest.$1) and the
+		bag in pages of 8 (TreasureChest.$4 to $8, a cell right a page) with the cursor first on the find; DSC / USE or
+		RET / USE (TreasureChest.$2), YES / NO starting on NO (TreasureChest.$3), TO? (TreasureChest.$9). The party panel
+		the original opens beside TO? is left out."""
+		mx, my, mw, mh = self.rect("chest", "TreasureChest.$0")
+		fx, fy, fw, fh = self.rect("chest", "TreasureChest.$1")
+		bx, by, bw, _ = self.rect("chest", "TreasureChest.$4")
+		choosing = "step != 'full' && step != 'result'"
+		message = self.window("message", mx, my, mw, mh, elements=[
+			self.text("message", 8, 8, wrap=True, max_width=mw - 16, lines=2, line_height=16)])
+		return {"version": 1, "params": {"page_rows": 8, "pieces": 1, "stack_rows": "single"}, "windows": [
+			message,
+			self.window("found", fx, fy, fw, fh, visible=choosing, elements=[
+				self.slot(8, 8), self.red(8, 8, visible="on_found && step == 'list'"), self.text("found_name", 24, 8, max_width=fw - 32, ellipsis=False)]),
+			self.window("bag", f"{{{bx}}} + {{8}} * page", by, bw, "{16} * clamp(len(item_rows), 1, 8) + {8}", visible=choosing, elements=[
+				self.list_rows("item_rows", "list", 8, 8, bw - 16, 128, text="name", active="!on_found && step == 'list'")]),
+			self.window("decide", *self.rect("chest", "TreasureChest.$2"), visible="step == 'decide' || step == 'member'",
+				elements=[self.options("options", "option_cursor", 8, 8)]),
+			self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("chest", "TreasureChest.$3"), visible="step == 'confirm'"),
+			self.who("members", "member_rows", "member_list", self.rect("chest", "TreasureChest.$9"), "step == 'member'", caption="ui.menu.caption.to"),
 		]}
 
 	def save_prompt(self) -> dict:
@@ -1525,6 +1557,7 @@ def main() -> int:
 		"save_slots": b.save_slots(),
 		"shop": b.shop(),
 		"save_prompt": b.save_prompt(),
+		"find": b.find(),
 		"pause": b.pause(),
 		"travel": b.travel(),
 		"quest_log": b.overlay("quests"),

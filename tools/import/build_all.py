@@ -73,6 +73,9 @@ GAME_RULES = {
 	"bag_slots": 40,
 	"bag_stacking": "single",
 	"bag_counts_equipment": True,
+	# FieldRoutine_ItemFound with 40 slots taken (loc_66CA4) opens the chest anyway and offers a swap, a use or giving the
+	# find up (Win_ChestItemList and the windows after it), and Battle_CheckItemDrop the same for a drop.
+	"bag_full_choice": True,
 	# RecoverStats (the inns and the story's rests) heals the Current_Party_Slots members only.
 	"rest_heals": "lineup",
 	# Win_ItemUsedMsg and the technique's own: after "<name> is used!" one line for the whole use (HealingTextPtrs,
