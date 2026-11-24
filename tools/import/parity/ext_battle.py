@@ -332,7 +332,11 @@ def r_bar(build, step):
 
 def r_pick(build, step):
 	build.lines.append("waitstatehas 300 battlephase Option")
-	for _ in range(int(step.words[-1])):
+	# from the first row, the original's keys (o_pick): Right to the row's column of four, then Down within it
+	want = int(step.words[-1])
+	for _ in range(want // 4):
+		build.lines += ["press Right", "wait 12"]
+	for _ in range(want % 4):
 		build.lines += ["press Down", "wait 12"]
 	build.lines += ["press Enter", "wait 15"]
 
