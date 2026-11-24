@@ -14,6 +14,7 @@ press Enter
 wait 2
 expect statenot narrationreveal 40/40
 waitstate 120 narrationreveal 40/40
+expect state reveal 40/40
 press Enter
 wait 2
 expect state narration The fog came in off the sea before dawn.

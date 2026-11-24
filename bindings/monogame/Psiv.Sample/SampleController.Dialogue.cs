@@ -907,6 +907,8 @@ public sealed partial class SampleController
 		int page = started ? Math.Min(_page, pages.Count - 1) : 0;
 		switch (key)
 		{
+		case "reveal" when IsNarration(line):
+			return NarrationState("narrationreveal");
 		case "reveal":
 			return $"{pages.Take(page).Sum(p => p.Text.Length) + box.Start + Revealed(box).Count}/{pages.Sum(p => p.Text.Length)}";
 		case "fontmissing":
