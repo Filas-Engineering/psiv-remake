@@ -1729,7 +1729,8 @@ def main() -> int:
 					continue
 				a.zones.append({"id": f"group_{g}_{n}", "from": [x0 * 4, top], "to": [right, bottom], "table": table(g), "random": rules})
 		elif group < len(groups):
-			a.zones.append({"id": f"group_{group}", "from": [0, 0], "to": [a.width - 1, a.height - 1], "table": table(group), "random": rules})
+			top = BATTLES_BELOW[a.name] // 16 + 2 if a.name in BATTLES_BELOW else 0
+			a.zones.append({"id": f"group_{group}", "from": [0, top], "to": [a.width - 1, a.height - 1], "table": table(group), "random": rules})
 		else:
 			report["dropped"].append(f"{a.id}: random battles on but formation group {group:#x} does not exist")
 
@@ -2210,6 +2211,9 @@ STREAM_STOPS = {
 	"GaruberkTower_Part5": ("TempEveFlag_GrbkTwEyeball2Door", lambda x, y: x >= 0x3E0 and y <= 0x180),  # MapDataMan_GaruberkTowerPart5
 }
 DOOR_FLAG = "import.door.{area}.{k}"
+# MapUpdate_RandomBattlesFlag clears Random_Battles_Flag each frame the leader's curr_y_pos is at most this: battles
+# roll only on the rows below it (feet row = curr_y_pos / 16 + 1).
+BATTLES_BELOW = {"GaruberkTower_Part7": 0x160}
 
 
 def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]:
