@@ -754,7 +754,7 @@ class Builder:
 		# STATE's window and the WHOSE? list stay open under the status pages, as the original leaves them; the member
 		# rows start with the name, which is all the original's list shows.
 		# $CB's six rows (Win_StatusTechBattle): STR, MNT, AGI, DEX, ATK, DEF, equipment included.
-		return {"version": 1, "params": {"stat_bonus": 0, "stats_shown": "strength mental agility dexterity attack defense"}, "windows": [
+		return {"version": 1, "params": {"stat_bonus": 0, "stats_shown": "'strength mental agility dexterity attack defense'"}, "windows": [
 			self.state_window(0),
 			self.window("members", mx, my, mw, "{16} * len(members) + {16}",
 				elements=[self.list_rows("members", "list", 8, 8, mw - 16, 80, text_width=48), *self.caption("ui.menu.caption.whose", 16, "len(members)")]),
