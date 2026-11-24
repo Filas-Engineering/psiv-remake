@@ -1006,7 +1006,8 @@ class Translator:
 			if value == 0:
 				return self.destroy(sc, st, key)
 			st.setdefault("made", set()).add(key)
-			st.setdefault("making", {})[key] = {"type": value}
+			copied = st.get("making", {}).get(key, {}).get("copy")
+			st.setdefault("making", {})[key] = {"type": value, **({"copy": copied} if copied is not None else {})}
 			return True
 		making = st.get("making", {}).get(key)
 		if making is None:
@@ -1023,19 +1024,129 @@ class Translator:
 		self.stats["made objects cleared"] += 1
 		return True
 
+	def routine_bits(self, type_word):
+		"""What the object routine of a type word does with render_flags: bit 3 (solid: FieldObj_DoObjCollision stops the
+		leader at an object with it) and bit 1 (hidden) as its init block leaves them, None where it does not touch
+		them, whether it clears or flips bit 1 later itself ("shows": FieldObj_Zio appears after a count) and whether it
+		clears its own slot ("vanishes": an effect gone once its animation ends)."""
+		table = self.asm.table("FieldObjectsJmpTbl", "bra")
+		index = (type_word & 0x7FFF) // 4 if type_word is not None and type_word >= 0 else None
+		bits = {"solid": None, "hidden": None, "shows": False, "vanishes": False}
+		if index is None or index >= len(table) or table[index] not in self.asm.labels:
+			return bits
+		init_end = None
+		entries = set(table)
+		for ln in self.asm.lines[self.asm.labels[table[index]] + 1:]:
+			if ln.label and (ln.label in entries or not ln.label.startswith(("loc_", "+", "-", "/"))):
+				break
+			if init_end is None and ln.op in ("bne", "beq") and ln.args:
+				init_end = ln.args[0]
+				continue
+			if init_end is not None and ln.label == init_end:
+				init_end = ""
+			on = ln.op in ("bset", "bclr", "bchg") and ln.args[1:] in (["$2(a4)"], ["render_flags(a4)"])
+			if on and init_end != "" and ln.args[0] in ("#1", "#3") and ln.op != "bchg":
+				bits["hidden" if ln.args[0] == "#1" else "solid"] = ln.op == "bset"
+			elif on and init_end == "" and ln.args[0] == "#1" and ln.op in ("bclr", "bchg"):
+				bits["shows"] = True
+			elif init_end == "" and ln.op == "clr" and ln.size == "w" and ln.args == ["(a4)"]:
+				bits["vanishes"] = True
+		return bits
+
+	def shows_itself(self, type_word):
+		"""Whether the routine clears or flips bit 1 itself: an event's hiding of the object is the routine's business."""
+		return self.routine_bits(type_word)["shows"]
+
+	def visibility(self, sc, st, op, offset, reg, after):
+		"""render_flags bit 1 of an object or party member set (hidden), cleared (shown) or flipped: `hide` or `show`.
+		`after` is the instructions that follow, where an object may take the hidden member's place."""
+		off = 2 if offset == "render_flags" else number(offset)
+		slot = st.get(reg) if reg in ("a3", "a4") else st.get(f"{reg}_slot")
+		if off is None or (off - 2) % OBJECT_SIZE or not slot:
+			self.note(sc, "visibility", f"{op} #1 of {offset}({reg}): an object the event cannot name")
+			return
+		if (off - 2) // OBJECT_SIZE:
+			# $42(a0), $82(a0): the objects after the one a0 points at (Event_ZioFortBarrier's four).
+			if slot[0] == "member":
+				self.note(sc, "visibility", f"{op} #1 of {offset}({reg}): an object after a party member's")
+				return
+			slot = (slot[0], slot[1] + (off - 2) // OBJECT_SIZE)
+		key = (st["area"], slot[1]) if slot[0] == "obj" and slot not in st.get("alias", {}) else None
+		making = st.get("making", {}).get(key) if key else None
+		made = key in self.created_here(st) if key else False
+		if (making or made) and self.shows_itself((making or self.created[key])["type"]):
+			self.stats["made objects shown by their own routine"] += 1
+			return
+		hidden = st.setdefault("hidden", {})
+		if making is not None:
+			# Hidden or shown before its first cell: place_made hides it there.
+			making["hidden"] = op == "bset" if op != "bchg" else not making.get("hidden", False)
+			return
+		actor = self.slot_actor(st, slot)
+		if not actor:
+			if slot[0] == "char" and st["lineup"] is not None and slot[1] > len(st["lineup"]):
+				return  # nobody in that place of the lineup
+			self.note(sc, "visibility", f"{op} #1 of {offset}({reg}): an object the event cannot name")
+			return
+		if op == "bset" and slot[0] in ("member", "char") and (any(v == slot for v in st.get("alias", {}).values()) or
+				any(ln.op == "move" and ln.args in (["$30(a4)", "$30(a3)"], ["curr_x_pos(a4)", "curr_x_pos(a3)"]) for ln in after)):
+			# A copy of the member walks for it (Event_MeetingSaya's Hahn) or an object the event cannot place takes its
+			# cell (Cutscene_RajaSick, Event_RuneFlaeli): the member stays drawn, standing in for it.
+			self.stats["member hides kept for a stand-in"] += 1
+			return
+		if op == "bchg":
+			if actor not in hidden:
+				self.note(sc, "visibility", f"bchg #1 of {actor}: shown or hidden as it was at run time")
+				return
+			now = not hidden[actor]
+		else:
+			now = op == "bset"
+		hidden[actor] = now
+		sc.add("cmd", f"{'hide' if now else 'show'} {actor}")
+		self.stats["hides and shows"] += 1
+
 	def place_made(self, sc, st, key, cell):
 		"""The first cell of an object the event makes: its home, where its flag shows it."""
 		making = st.get("making", {}).pop(key, None)
 		if making is None:
 			return
+		hidden = making.pop("hidden", False)
+		if st.get("uploads"):
+			making["uploads"] = [list(u) for u in st["uploads"]]
 		c = self.created.setdefault(key, {**making, "at": list(cell), "events": []})
-		if (c["type"], c.get("art"), c.get("palette")) != (making["type"], making.get("art"), making.get("palette")):
-			c.setdefault("others", []).append(sc.name)
 		if sc.name not in c["events"]:
 			c["events"].append(sc.name)
 		sc.add("cmd", f"set {self.created_flag(*key)}")
 		self.names.flags.add(self.created_flag(*key))
 		self.stats["objects made"] += 1
+		# Made again with another type, art tile, palette or art (Event_CourageTowerTop's shots): a look of its own, its
+		# figure drawn as that making draws it; the first making's is the default.
+		figure = lambda m: (m["type"], m.get("art"), m.get("palette"), m.get("uploads"), m.get("copy"))
+		looks = c.setdefault("looks", [])
+		if figure(making) == figure(c):
+			look = "default"
+		else:
+			if all(figure(making) != figure(v) for v in looks):
+				looks.append({**{k: making[k] for k in ("type", "art", "palette", "uploads", "copy") if making.get(k) is not None},
+					"id": f"obj.{key[0]}.{key[1]}.look{len(looks) + 1}"})
+				if sc.name not in c.setdefault("others", []):
+					c["others"].append(sc.name)
+			look = next(v["id"] for v in looks if figure(making) == figure(v))
+		if self.routine_bits(making["type"])["vanishes"]:
+			st.setdefault("vanishing", set()).add(key)
+		worn = st.setdefault("looks", {})
+		if key not in worn:
+			# What the object wears from an earlier making stays with the game: its first making in an event sets it,
+			# once the whole program shows it has more than one look (main turns the item into a `look` or drops it).
+			sc.add("look_first", key, look)
+		elif worn[key] != look:
+			sc.add("cmd", f"look obj.{key[0]}.{key[1]} {look}")
+			self.stats["made objects with another look"] += 1
+		worn[key] = look
+		if hidden:
+			sc.add("cmd", f"hide obj.{key[0]}.{key[1]}")
+			st.setdefault("hidden", {})[f"obj.{key[0]}.{key[1]}"] = True
+			self.stats["hides and shows"] += 1
 
 	def position(self, st, actor):
 		if actor in st["pos"]:
@@ -1323,6 +1434,23 @@ class Translator:
 		self.stats["instructions"] += 1
 		self.current_index = i
 
+		far = re.fullmatch(r"\$([0-9A-Fa-f]+)\(a4\)", args[1]) if op == "move" and len(args) == 2 and "(a4)" not in args[0] else None
+		if far and int(far.group(1), 16) >= OBJECT_SIZE and st["a4"] and st["a4"][0] in ("obj", "char"):
+			# A field of an object after the one a4 points at ($40(a4) is the next slot's type word: Event_StrippersAppearing).
+			held = st["a4"]
+			k, rest = divmod(int(far.group(1), 16), OBJECT_SIZE)
+			st["a4"] = (held[0], held[1] + k)
+			self.step(sc, st, Line(ln.no, ln.label, op, ln.size, [args[0], f"${rest:X}(a4)" if rest else "(a4)"], ln.text), i, lines, target_of, label_name)
+			if st["a4"] == (held[0], held[1] + k):
+				st["a4"] = held
+			self.stats["instructions"] -= 1
+			return
+		if op == "move" and args[1:] == ["(a4)"] and re.fullmatch(r"\(\$[0-9A-Fa-f]+\)\.w", args[0]) and self.create_field(sc, st, st["a4"], "type", -1):
+			# A type word read from memory (Event_FaintingPriest's `move.w ($74).w, (a4)`): an object made with a type
+			# known only once a FieldObj_ routine runs on it.
+			st["cc"] = None
+			return
+
 		field = self.object_field(st, args[0]) if op == "move" and len(args) == 2 else None
 		if field and field[1] in ("curr_x_pos", "curr_y_pos"):
 			# An object's cell read: into a register (a walk's goal from it), or copied into another's goal.
@@ -1386,8 +1514,18 @@ class Translator:
 			alias = st.setdefault("alias", {})
 			if src[0] == "member" and dst[0] == "obj":
 				alias[dst] = src
+			elif src[0] == "obj" and dst[0] == "obj" and st["area"] and (st["area"], src[1]) in self.object_actors:
+				# A map object copied into a slot its map leaves empty (Cutscene_RajaSick's doctor): an object the event
+				# makes with that object's figure, its type word written next with the init bit set.
+				if self.create_field(sc, st, dst, "type", -1):
+					st["making"][(st["area"], dst[1])]["copy"] = src[1]
 			elif dst[0] == "member":
 				alias.pop(src, None)
+				if st.get("hidden", {}).get(dst[1]):
+					# The copy carries the object's render flags back: the member hidden while it stood in shows again.
+					st["hidden"][dst[1]] = False
+					sc.add("cmd", f"show {dst[1]}")
+					self.stats["hides and shows"] += 1
 			st["cc"] = None
 			return
 		if op == "trap" and args and args[0] == "#0" and st.get("a0_slot") and st["a0_slot"][0] == "obj":
@@ -1440,6 +1578,11 @@ class Translator:
 			bit = 1 << self.names.const.num(self.names.const.resolve(args[0]))
 			st["move_flags"] = st["move_flags"] | bit if op == "bset" else st["move_flags"] & ~bit
 			return
+		drawn = re.fullmatch(r"(\$[0-9A-Fa-f]+|render_flags)\((a[0134])\)", args[1]) if op in ("bset", "bclr", "bchg") and len(args) == 2 and args[0] == "#1" else None
+		if drawn:
+			self.visibility(sc, st, op, drawn.group(1), drawn.group(2), lines[i + 1:i + 9])
+			st["cc"] = None
+			return
 		if op == "move" and len(args) == 2:
 			# Cutscene_BeforeElsydeonCave and Event_AngerTowerTop copy the lineup to Saved_Char_ID_Mem (a long and the
 			# fifth byte); Cutscene_Elsydeon and Event_AngerTowerExitTop copy it back.
@@ -1474,6 +1617,11 @@ class Translator:
 			return
 		if op == "move" and len(args) == 2 and args[0].startswith("#"):
 			self.store(sc, st, args[0], args[1], ln)
+			st["cc"] = None
+			return
+		made_field = {"(a4)": "type", "$13(a4)": "palette", "$16(a4)": "art"}.get(args[1]) if op == "move" and len(args) == 2 and args[0] in regs else None
+		if made_field and self.names.const.num(regs[args[0]]) is not None and self.create_field(sc, st, st["a4"], made_field, self.names.const.num(regs[args[0]])):
+			# A field of an object the event makes, from a register (Event_EclipseTorchStolen's art tile in d0).
 			st["cc"] = None
 			return
 		# A track chosen into a register first (Event_StrippersAppearing: Pao Pao).
@@ -1596,6 +1744,8 @@ class Translator:
 		if op == "lea" and dest == "a0":
 			st["a0"] = None
 			st["a0_slot"] = self.object_slot(st, args[0])
+			art = re.fullmatch(r"\((\w+)\)\.l", args[0])
+			st["a0_label"] = art.group(1) if art else None
 			stats_of = re.fullmatch(r"\((\w+)_Stats\)(?:\.w)?", args[0])
 			if args[0].startswith("(Inventory)"):
 				# The inline free-slot scan: tst.b (a0)+ / bne back / move.b #ItemID_X, -$1(a0).
@@ -2001,6 +2151,12 @@ class Translator:
 		st["cc"] = None
 		done = False
 		if kind == "global":
+			if ref == "LoadVRAMAddressFromTileNumber":
+				st["vram_tile"] = self.names.const.num(d0) if d0 is not None else None
+			elif ref == "NemDecomp" and st.get("a0_label") and st.get("vram_tile") is not None:
+				# Art the event decompresses into VRAM (Event_ZioNurvus's Zio and its beam): what the objects it makes are
+				# drawn from, over the map's own sprite uploads.
+				st["uploads"] = [u for u in st.get("uploads", []) if u[0] != st["vram_tile"]] + [(st["vram_tile"], st["a0_label"])]
 			if ref in ("EventFlags_Set", "EventFlags_Clear", "ChestFlags_Set", "TempEveFlags_Set", "TempEveFlags_Clear"):
 				prefix = {"Ev": "EventFlag_", "Ch": "ChestFlag_", "Te": "TempEveFlag_"}[ref[:2]]
 				flag = self.names.flag(prefix, d0) if d0 is not None else None
@@ -2139,6 +2295,11 @@ class Translator:
 						st["text_hold"] = False
 						self.stats["text holds kept"] += 1
 					sc.add("cmd", f"wait {round((n + 1) / 60, 2)}")
+					for key in sorted(st.pop("vanishing", ())):
+						# An effect whose routine clears its slot once its animation ends (Event_EclipseTorchUsed's
+						# flashes): gone after the event's next wait.
+						if self.destroy(sc, st, key):
+							self.stats["made effects gone after a wait"] += 1
 				done = True
 			elif ref in TEXT_REVEAL:
 				st["text_hold"] = True
@@ -2164,6 +2325,13 @@ class Translator:
 				st["cc"], st["cc_text"] = (("member", char) if char else None), f"Event_GetCharacter {d0}"
 				done = True
 			elif ref in ENGINE or ref.startswith(("FieldObj_", "Field_")):
+				table = self.asm.table("FieldObjectsJmpTbl", "bra")
+				key = (st["area"], st["a4"][1]) if st["area"] and st["a4"] and st["a4"][0] == "obj" else None
+				made = st.get("making", {}).get(key) or (self.created.get(key) if key in self.created_here(st) else None) if key else None
+				if made is not None and made["type"] == -1 and ref in table:
+					# A routine run on an object made with a type known only at run time: it is that routine's object
+					# (Event_FaintingPriest's invisible block).
+					made["type"] = table.index(ref) * 4
 				self.stats["engine calls dropped"] += 1
 				done = True
 			elif ref in self.events_by_label:
@@ -3431,6 +3599,9 @@ def main():
 			new.append(it)
 		s.items = new
 
+	for s in scripts:
+		s.items = [("cmd", f"look obj.{it[1][0]}.{it[1][1]} {it[2]}") if it[0] == "look_first" else it for it in s.items
+			if it[0] != "look_first" or tr.created[it[1]].get("looks")]
 	kept = [s for s in scripts if s.name not in empty or s.name.startswith(("msg.", "talk."))]
 	# Map updates that set a story flag from chest flags run every frame in the original; each chest is a flag
 	# hook here. With several chests each hook marks its own chest done, and the last one sets the story flag.
@@ -3577,10 +3748,16 @@ def main():
 	actors = sorted(names.actors)
 	# The objects events make in slots their maps leave empty: actors at home where first put, shown by their flag, and
 	# what the art import draws them from (the type word's routine, art tile and palette byte the event writes).
+	# Solid as the routine's init leaves render_flags bit 3 (FieldObj_DoObjCollision), but not at home on an exit, the
+	# stairs one comes up (Cutscene_RajaSick's doctor): the game allows no solid actor there.
+	exit_cells = lambda a: {tuple(e["at"]) for e in areas.data.get(a, {}).get("exits", [])}
 	made = [{"id": f"obj.{a}.{n}", "area": a, "at": c["at"], "facing": c.get("facing", "south"), "require_flag": tr.created_flag(a, n),
-		"solid": False} for (a, n), c in sorted(tr.created.items())]
+		"solid": bool(tr.routine_bits(c["type"])["solid"]) and tuple(c["at"]) not in exit_cells(a)} for (a, n), c in sorted(tr.created.items())]
 	made_art = {f"obj.{a}.{n}": {"map_id": areas.extras[a]["map_id"], "type": c["type"], "art": c.get("art"), "palette": c.get("palette"),
-		"facing": c.get("facing", "south"), "events": c["events"]} for (a, n), c in sorted(tr.created.items())}
+		"facing": c.get("facing", "south"), "events": c["events"], **({"uploads": c["uploads"]} if c.get("uploads") else {}),
+		**({"hidden": True} if tr.routine_bits(c["type"])["hidden"] and not tr.routine_bits(c["type"])["shows"] else {}),
+		**({"copy": c["copy"]} if c.get("copy") is not None else {}), **({"looks": c["looks"]} if c.get("looks") else {})}
+		for (a, n), c in sorted(tr.created.items())}
 	for (a, n), c in sorted(tr.created.items()):
 		if c.get("others"):
 			print(f"obj.{a}.{n}: made with another type, art or palette by {', '.join(c['others'])}; drawn as {c['events'][0]} makes it")

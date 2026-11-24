@@ -1244,23 +1244,34 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 		extra = extras.get(parts[1]) if len(parts) == 3 and parts[0] == "obj" and parts[2].isdigit() else None
 		o = objects.get((int(extra["map_id"].lstrip("$"), 16), int(parts[2]))) if extra else None
 		if cid in (made or {}):
-			# An object an event makes in a slot the map leaves empty (convert_events.py, made_objects.json).
+			# An object an event makes in a slot the map leaves empty (convert_events.py, made_objects.json), and each
+			# other look a later making of it gives it.
 			m = made[cid]
-			o = people.made_object_sprite(rom, disasm, int(m["map_id"].lstrip("$"), 16), m["type"], m["art"], m["palette"], m["facing"])
-			if not o:
-				characters.append({"id": cid, "image": "characters/clear.png", "frame": [16, 16], "walk": {f: [0, 0, 0] for f in people.FACINGS}})
-				report["notes"].append(f"{cid}: made by {', '.join(m['events'])}, drawn as nothing (no art for type {m['type']:#x} in the map's uploads)")
-				continue
-			frames = frames_of(o)
-			img, _ = sheet(frames, min(len(frames), 12))
-			name = f"characters/obj/{hashlib.sha1(bytes(img.px) + bytes([img.w // 256, img.w % 256])).hexdigest()[:12]}.png"
-			if name not in written:
-				img.save(out / name)
-				written.add(name)
-			entry = {"id": cid, "image": name, "frame": [o["width"], o["height"]], "walk": o["walk"]}
-			if "foot" in o:
-				entry["foot"] = o["foot"]
-			characters.append(entry)
+			for eid, v in [(cid, m)] + [(look["id"], {**m, "art": None, "palette": None, "uploads": (), "copy": None, **look}) for look in m.get("looks", [])]:
+				if v.get("hidden"):
+					# Its routine hides it for good (FieldObj_InvisibleBlock): nothing to draw.
+					characters.append({"id": eid, "image": "characters/clear.png", "frame": [16, 16], "walk": {f: [0, 0, 0] for f in people.FACINGS}})
+					continue
+				if v.get("copy") is not None:
+					# A copy of one of the map's objects: its figure.
+					o = objects.get((int(v["map_id"].lstrip("$"), 16), v["copy"]))
+				else:
+					o = people.made_object_sprite(rom, disasm, int(v["map_id"].lstrip("$"), 16), v["type"], v["art"], v["palette"], v["facing"],
+						v.get("uploads") or ())
+				if not o:
+					characters.append({"id": eid, "image": "characters/clear.png", "frame": [16, 16], "walk": {f: [0, 0, 0] for f in people.FACINGS}})
+					report["notes"].append(f"{eid}: made by {', '.join(m['events'])}, drawn as nothing (no art for type {v['type']:#x} in the map's uploads)")
+					continue
+				frames = frames_of(o)
+				img, _ = sheet(frames, min(len(frames), 12))
+				name = f"characters/obj/{hashlib.sha1(bytes(img.px) + bytes([img.w // 256, img.w % 256])).hexdigest()[:12]}.png"
+				if name not in written:
+					img.save(out / name)
+					written.add(name)
+				entry = {"id": eid, "image": name, "frame": [o["width"], o["height"]], "walk": o["walk"]}
+				if "foot" in o:
+					entry["foot"] = o["foot"]
+				characters.append(entry)
 			continue
 		if not o and extra:
 			mo = ctx.maps[int(extra["map_id"].lstrip("$"), 16)][0].objects[int(parts[2])]
