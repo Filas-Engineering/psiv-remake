@@ -28,6 +28,13 @@ struct Combatant {
 	std::string basicAttack;
 	// Element the basic attack's physical damage takes, from the weapon.
 	Element attackElement = Element::None;
+	// rules.json `dual_wield: both`: the other hand's weapon element, and its attack ability's effects other than damage.
+	Element offhandElement = Element::None;
+	std::string offhandAttack;
+	// A party member with no weapon in either hand.
+	bool unarmed = false;
+	// rules.json `cured_loses_turn`: the cannot_act status an effect cured this round, which still costs the turn.
+	std::string curedThisRound;
 	// The attack bonuses of the weapons in both hands (equipment `stats.attack`), which strength does not include.
 	int attackBonus = 0;
 	std::vector<std::string> abilities;

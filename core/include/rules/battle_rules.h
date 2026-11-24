@@ -65,6 +65,28 @@ struct BattleRules {
 	bool damageWraparound = false;
 	// Escape always works in the first round of a Party first opening.
 	bool escapePartyFirstRound = false;
+	// `run_phase: party`: Escape is settled once for the whole party before the turn order, with one roll; a failure
+	// spends every member's command and the round goes on as an enemy-only one.
+	bool escapeBeforeOrder = false;
+	// `escape_forbidden_rating: fail`: an escape rating at or above kEscapeForbiddenRating makes Escape fail in place of
+	// refusing the command.
+	bool escapeRatingFails = false;
+	// `combo_roll: sum`: a combination's effect rolls take the participants' summed attacking stats, as its damage does,
+	// in place of their average.
+	bool comboRollSum = false;
+	// `combo_fallen_enemy: stops`: a fallen enemy queued between two parts ends a combination as a living one does.
+	bool comboStopsAtFallenEnemy = false;
+	// `cured_loses_turn`: a combatant whose cannot_act status an effect cures during a round still loses its turn in
+	// that round.
+	bool curedLosesTurn = false;
+	// `dual_wield: both`: with a weapon in each hand the basic attack takes, per target, whichever hand's element that
+	// target is weaker to, and the other hand's attack ability adds its effects other than damage.
+	bool dualWieldBoth = false;
+	// `defend_rolls`: Defend also holds the affinity of status, stat-lowering and instant-defeat rolls of the elements it
+	// reaches.
+	bool defendRolls = false;
+	// A party member's basic attack with no weapon in either hand takes this affinity (`unarmed_affinity`).
+	std::optional<int> unarmedAffinity;
 	// By the number of party members in an enemy's foe draw: each one's weight in 256ths, in party order; a size left
 	// out draws count, count - 1, ... 1.
 	std::map<int, std::vector<int>> targetWeights = {};

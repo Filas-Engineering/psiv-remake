@@ -2349,3 +2349,264 @@ TEST(fieldStatusRulesLoadAndCheckTheirStatuses) {
 	replaceOnce(texts["rules.json"], "\"by\": 25", "\"by\": 5");
 	CHECK(!loadDatabaseFromTexts(texts).ok());
 }
+
+// rules.json run_phase party: one escape for the whole party before the turn order; a failure leaves the round to the
+// enemies.
+TEST(aPartyRunIsSettledOnceBeforeTheTurns) {
+	Database db = data();
+	db.battleRules.escapeBeforeOrder = true;
+	for (auto& [id, character] : db.characters) {
+		character.base.agility = 1;
+	}
+	int failures = 0;
+	for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+		BattleSetup setup = makeSetup(db, {"gel_mite"}, seed);
+		setup.escapeRating = 230;
+		Battle battle = makeBattle(db, setup);
+		sturdyParty(battle);
+		battle.setCommand(kFighter, Command::escape());
+		battle.setCommand(kMystic, Command::escape());
+		battle.setCommand(kScout, Command::attack(kFirstEnemy));
+		const std::vector<Event> events = battle.resolveRound();
+		CHECK_EQ(ofType(events, EventType::EscapeAttempted).size(), std::size_t(1));
+		const auto attempt = std::find_if(events.begin(), events.end(), [](const Event& e) { return e.type == EventType::EscapeAttempted; });
+		const auto order = std::find_if(events.begin(), events.end(), [](const Event& e) { return e.type == EventType::OrderResolved; });
+		CHECK(attempt < order);
+		if (attempt->succeeded) {
+			CHECK(battle.outcome() == Outcome::Escaped);
+			continue;
+		}
+		++failures;
+		for (int member = 0; member < battle.partyCount(); ++member) {
+			CHECK(!firstBy(events, EventType::ActionStarted, member).has_value());
+		}
+		CHECK(firstBy(events, EventType::ActionStarted, kFirstEnemy).has_value());
+	}
+	CHECK(failures > 0);
+}
+
+// rules.json escape_forbidden_rating fail: an escape rating of 240 or more lets the party try, and the try fails.
+TEST(aHighEscapeRatingCanFailInsteadOfRefusing) {
+	Database db = data();
+	BattleSetup setup = makeSetup(db, {"gel_mite"}, 3);
+	setup.escapeRating = 240;
+	Battle refused = makeBattle(db, setup);
+	CHECK_EQ(refused.setCommand(kFighter, Command::escape()).key, std::string("command.escape_forbidden"));
+	db.battleRules.escapeRatingFails = true;
+	for (auto& [id, character] : db.characters) {
+		character.base.agility = 250;
+	}
+	for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+		setup = makeSetup(db, {"gel_mite"}, seed);
+		setup.escapeRating = 240;
+		Battle battle = makeBattle(db, setup);
+		sturdyParty(battle);
+		CHECK(battle.setCommand(kFighter, Command::escape()).key.empty());
+		othersDefend(battle);
+		const std::optional<Event> attempt = firstBy(battle.resolveRound(), EventType::EscapeAttempted, kFighter);
+		CHECK(attempt && !attempt->succeeded);
+	}
+}
+
+// rules.json combo_roll sum: a combination's effect rolls take the participants' summed stat, as its damage does.
+TEST(aComboEffectRollCanTakeTheSummedStat) {
+	Database db = data();
+	for (auto& [id, character] : db.characters) {
+		character.base.agility = 0;
+	}
+	for (auto& [id, enemy] : db.enemies) {
+		enemy.stats.agility = 0;
+	}
+	db.characters["mystic"].base.agility = 400;
+	db.characters["engineer"].base.agility = 200;
+	db.abilities["quiet_hour"].effects.resize(1);
+	db.abilities["quiet_hour"].effects.front().threshold = 100;
+	auto sleeps = [&db] {
+		Battle battle = makeBattle(db, {"brass_warden"}, 5);
+		sturdy(battle, kFirstEnemy);
+		battle.combatant(kMystic).stats.mental = 100;
+		battle.combatant(kEngineer).stats.mental = 100;
+		battle.combatant(kFirstEnemy).stats.mental = 150;
+		battle.combatant(kFirstEnemy).affinities.clear();
+		battle.combatant(kFirstEnemy).statusResist.clear();
+		battle.setCommand(kMystic, Command::ability("hush", kFirstEnemy));
+		battle.setCommand(kEngineer, Command::ability("drowse", kFirstEnemy));
+		battle.setCommand(kFirstEnemy, Command::defend());
+		othersDefend(battle);
+		const std::vector<Event> events = battle.resolveRound();
+		CHECK_EQ(ofType(events, EventType::ComboTriggered).size(), std::size_t(1));
+		return !ofType(events, EventType::StatusApplied).empty();
+	};
+	CHECK(!sleeps());
+	db.battleRules.comboRollSum = true;
+	CHECK(sleeps());
+}
+
+// rules.json cured_loses_turn: a sleeper woken by an ally before its turn still loses that turn, and acts the next round.
+TEST(aCuredSleeperCanStillLoseItsTurn) {
+	Database db = data();
+	for (auto& [id, character] : db.characters) {
+		character.base.agility = 0;
+	}
+	for (auto& [id, enemy] : db.enemies) {
+		enemy.stats.agility = 0;
+	}
+	db.characters["medic"].base.agility = 400;
+	db.characters["scout"].base.agility = 200;
+	auto acts = [&db] {
+		Battle battle = makeBattle(db, {"brass_warden"}, 5, Inventory{{"wake_chime", 1}});
+		sturdy(battle, kFirstEnemy);
+		addStatus(battle, kScout, "sleep", 0);
+		battle.setCommand(kMedic, Command::item("wake_chime", -1));
+		battle.setCommand(kScout, Command::attack(kFirstEnemy));
+		battle.setCommand(kFirstEnemy, Command::defend());
+		othersDefend(battle);
+		const std::vector<Event> events = battle.resolveRound();
+		CHECK(!battle.combatant(kScout).hasStatus("sleep"));
+		const bool acted = firstBy(events, EventType::ActionStarted, kScout).has_value();
+		battle.setCommand(kScout, Command::attack(kFirstEnemy));
+		battle.setCommand(kFirstEnemy, Command::defend());
+		othersDefend(battle);
+		CHECK(firstBy(battle.resolveRound(), EventType::ActionStarted, kScout).has_value());
+		return acted;
+	};
+	CHECK(acts());
+	db.battleRules.curedLosesTurn = true;
+	CHECK(!acts());
+}
+
+// modify_stat stacks: each use moves the stat from its current battle value, so raises add up.
+TEST(aStackingRaiseAddsToTheCurrentValue) {
+	Database db = data();
+	db.abilities["rally"].effects.front().power = 10;
+	auto raised = [&db] {
+		Battle battle = makeBattle(db, {"brass_warden"}, 2);
+		sturdyParty(battle);
+		sturdy(battle, kFirstEnemy);
+		battle.combatant(kFighter).tp = 99;
+		const int before = battle.combatant(kFighter).effective(Stat::Strength);
+		for (int round = 0; round < 2; ++round) {
+			battle.setCommand(kFighter, Command::ability("rally", -1));
+			othersDefend(battle);
+			battle.resolveRound();
+		}
+		return battle.combatant(kFighter).effective(Stat::Strength) - before;
+	};
+	CHECK_EQ(raised(), 10);
+	db.abilities["rally"].effects.front().stacks = true;
+	CHECK_EQ(raised(), 20);
+}
+
+// rules.json dual_wield both: the basic attack takes, per target, the hand's element it is weaker to, and both hands'
+// attack abilities add their other effects.
+TEST(twoWeaponsCanBothCount) {
+	Database db = data();
+	db.equipment["copper_blade"].element = Element::Shock;
+	db.equipment["ember_rod"].category = "blade";
+	auto jab = [&db](const std::string& id, const std::string& status) {
+		AbilityDef ability;
+		ability.id = id;
+		ability.name = id;
+		ability.kind = AbilityKind::Attack;
+		ability.targeting = Targeting::OneEnemy;
+		Effect damage;
+		damage.kind = EffectKind::PhysicalDamage;
+		Effect inflict;
+		inflict.kind = EffectKind::ApplyStatus;
+		inflict.status = status;
+		inflict.alwaysLands = true;
+		ability.effects = {damage, inflict};
+		db.abilities[id] = ability;
+	};
+	jab("sleepy_jab", "sleep");
+	jab("venom_jab", "poison");
+	db.equipment["ember_rod"].attack = "sleepy_jab";
+	db.equipment["copper_blade"].attack = "venom_jab";
+	auto strike = [&db] {
+		BattleSetup setup = makeSetup(db, {"brass_warden"}, 4);
+		setup.party[kFighter].equipment[EquipSlot::Weapon] = "ember_rod";
+		setup.party[kFighter].equipment[EquipSlot::LeftHand] = "copper_blade";
+		Battle battle = makeBattle(db, setup);
+		sturdy(battle, kFirstEnemy);
+		battle.combatant(kFirstEnemy).affinities = {{Element::Heat, 50}, {Element::Shock, 200}};
+		battle.combatant(kFirstEnemy).statusResist.clear();
+		battle.combatant(kFighter).stats.dexterity = 250;
+		battle.setCommand(kFighter, Command::attack(kFirstEnemy));
+		othersDefend(battle);
+		const std::vector<Event> events = battle.resolveRound();
+		const std::optional<Event> dealt = firstBy(events, EventType::DamageDealt, kFighter);
+		CHECK(dealt.has_value());
+		const Combatant& foe = battle.combatant(kFirstEnemy);
+		return std::make_tuple(dealt ? dealt->effectiveness : Effectiveness::Normal, foe.hasStatus("sleep"), foe.hasStatus("poison"));
+	};
+	CHECK(strike() == std::make_tuple(Effectiveness::Resisted, true, false));
+	db.battleRules.dualWieldBoth = true;
+	CHECK(strike() == std::make_tuple(Effectiveness::Weak, true, true));
+}
+
+// rules.json unarmed_affinity: a member with no weapon hits with that affinity, so 0 with immune_min_damage deals 1.
+TEST(anUnarmedAttackCanTakeItsOwnAffinity) {
+	Database db = data();
+	db.battleRules.immuneMinDamage = true;
+	auto dealt = [&db] {
+		BattleSetup setup = makeSetup(db, {"brass_warden"}, 4);
+		setup.party[kFighter].equipment.erase(EquipSlot::Weapon);
+		Battle battle = makeBattle(db, setup);
+		sturdy(battle, kFirstEnemy);
+		battle.combatant(kFighter).stats.dexterity = 250;
+		battle.combatant(kFighter).stats.strength = 200;
+		battle.setCommand(kFighter, Command::attack(kFirstEnemy));
+		othersDefend(battle);
+		const std::optional<Event> hit = firstBy(battle.resolveRound(), EventType::DamageDealt, kFighter);
+		return hit ? hit->amount : -1;
+	};
+	CHECK(dealt() > 1);
+	db.battleRules.unarmedAffinity = 0;
+	CHECK_EQ(dealt(), 1);
+}
+
+// statuses.json blocked_by: sleep is not applied to a paralyzed target, with no roll.
+TEST(aStatusCanBeBlockedByAnother) {
+	Database db = data();
+	db.abilities["drowse"].effects.front().alwaysLands = true;
+	auto sleeps = [&db] {
+		Battle battle = makeBattle(db, {"brass_warden"}, 6);
+		sturdy(battle, kFirstEnemy);
+		battle.combatant(kFirstEnemy).statusResist.clear();
+		addStatus(battle, kFirstEnemy, "paralysis", 0);
+		battle.setCommand(kEngineer, Command::ability("drowse", kFirstEnemy));
+		othersDefend(battle);
+		return !ofType(battle.resolveRound(), EventType::StatusApplied).empty();
+	};
+	CHECK(sleeps());
+	db.statuses["sleep"].blockedBy = {"paralysis"};
+	CHECK(!sleeps());
+	std::map<std::string, std::string> texts = dataTexts();
+	replaceOnce(texts["statuses.json"], "\"recover_chance\": 50", "\"recover_chance\": 50, \"blocked_by\": [\"stupor\"]");
+	CHECK(!loadDatabaseFromTexts(texts).ok());
+}
+
+// rules.json defend_rolls: Defend's affinity also holds for status, stat-lowering and instant-defeat rolls of an element
+// it guards.
+TEST(defendCanGuardEffectRollsOfItsElements) {
+	Database db = data();
+	db.battleRules.defendElements = std::vector<Element>{Element::Gale};
+	db.battleRules.defendAffinity = 0;
+	db.abilities["weaken"].effects.front().element = Element::Gale;
+	db.abilities["weaken"].effects.front().alwaysLands = true;
+	auto resisted = [&db](bool defending) {
+		Battle battle = makeBattle(db, {"brass_warden"}, 6);
+		sturdyParty(battle);
+		battle.combatant(kFirstEnemy).affinities[Element::Gale] = 100;
+		battle.setCommand(kScout, Command::ability("weaken", kFirstEnemy));
+		battle.setCommand(kFirstEnemy, defending ? Command::defend() : Command::attack(kFighter));
+		othersDefend(battle);
+		const std::vector<Event> events = battle.resolveRound();
+		const std::optional<Event> blocked = firstBy(events, EventType::StatusResisted, kScout);
+		return blocked && blocked->effectiveness == Effectiveness::Immune;
+	};
+	CHECK(!resisted(true));
+	db.battleRules.defendRolls = true;
+	CHECK(!resisted(false));
+	CHECK(resisted(true));
+}

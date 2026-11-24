@@ -511,32 +511,40 @@ TEST(anAbilityOfTheSameFamilyFillsARecipe) {
 	CHECK(combos.size() == 1 && combos[0].combo == "storm_spark");
 }
 
-// B2: an enemy that fell earlier in the round no longer stands between two parts.
+// B2: an enemy that fell earlier in the round no longer stands between two parts, unless rules.json
+// combo_fallen_enemy says it stops the combination.
 TEST(aFallenEnemyNoLongerSeparatesComboParts) {
-	Database db = data();
-	db.characters["engineer"].base.agility = 400;
-	int checked = 0;
-	for (std::uint64_t seed = 1; seed <= 3000 && checked < 3; ++seed) {
-		Battle battle = makeBattle(db, {"gel_mite", "brass_warden"}, seed);
-		battle.combatant(kFirstEnemy).hp = 1;
-		sturdy(battle, kFirstEnemy + 1);
-		battle.setCommand(kEngineer, Command::ability("flare_burst", -1));
-		battle.setCommand(kScout, Command::ability("gust", kFirstEnemy + 1));
-		battle.setCommand(kMystic, Command::ability("spark", kFirstEnemy + 1));
-		battle.setCommand(kFirstEnemy, Command::defend());
-		battle.setCommand(kFirstEnemy + 1, Command::defend());
-		othersDefend(battle);
-		const std::vector<Event> events = battle.resolveRound();
-		const std::vector<int>& order = battle.lastTurnOrder();
-		const auto scout = std::find(order.begin(), order.end(), kScout);
-		if (order.front() != kEngineer || scout + 2 >= order.end() || *(scout + 1) != kFirstEnemy || *(scout + 2) != kMystic) {
-			continue;
+	for (const bool stops : {false, true}) {
+		Database db = data();
+		db.characters["engineer"].base.agility = 400;
+		db.battleRules.comboStopsAtFallenEnemy = stops;
+		int checked = 0;
+		for (std::uint64_t seed = 1; seed <= 3000 && checked < 3; ++seed) {
+			Battle battle = makeBattle(db, {"gel_mite", "brass_warden"}, seed);
+			battle.combatant(kFirstEnemy).hp = 1;
+			sturdy(battle, kFirstEnemy + 1);
+			battle.setCommand(kEngineer, Command::ability("flare_burst", -1));
+			battle.setCommand(kScout, Command::ability("gust", kFirstEnemy + 1));
+			battle.setCommand(kMystic, Command::ability("spark", kFirstEnemy + 1));
+			battle.setCommand(kFirstEnemy, Command::defend());
+			battle.setCommand(kFirstEnemy + 1, Command::defend());
+			othersDefend(battle);
+			const std::vector<Event> events = battle.resolveRound();
+			const std::vector<int>& order = battle.lastTurnOrder();
+			const auto scout = std::find(order.begin(), order.end(), kScout);
+			if (order.front() != kEngineer || scout + 2 >= order.end() || *(scout + 1) != kFirstEnemy || *(scout + 2) != kMystic) {
+				continue;
+			}
+			++checked;
+			const std::vector<Event> combos = ofType(events, EventType::ComboTriggered);
+			if (stops) {
+				CHECK(combos.empty());
+			} else {
+				CHECK(combos.size() == 1 && combos[0].participants == (std::vector<int>{kScout, kMystic}));
+			}
 		}
-		++checked;
-		const std::vector<Event> combos = ofType(events, EventType::ComboTriggered);
-		CHECK(combos.size() == 1 && combos[0].participants == (std::vector<int>{kScout, kMystic}));
+		CHECK_EQ(checked, 3);
 	}
-	CHECK_EQ(checked, 3);
 }
 
 // B5: a one-ally raise in a macro goes to the first member in line, as the original's pick does.

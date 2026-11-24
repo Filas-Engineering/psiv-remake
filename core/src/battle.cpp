@@ -150,6 +150,7 @@ Combatant memberCombatant(const Database& db, const PartyMember& member) {
 		return def && (def->targeting == Targeting::AllEnemies || def->targeting == Targeting::EnemyGroup);
 	};
 	bool attackFromWeapon = false;
+	bool armed = false;
 	for (EquipSlot hand : {EquipSlot::Weapon, EquipSlot::LeftHand}) {
 		const auto worn = member.equipment.find(hand);
 		const EquipmentDef* piece = worn == member.equipment.end() ? nullptr : db.equipmentPiece(worn->second);
@@ -163,8 +164,15 @@ Combatant memberCombatant(const Database& db, const PartyMember& member) {
 		}
 		if (piece->element != Element::None && c.attackElement == Element::None) {
 			c.attackElement = piece->element;
+		} else if (db.battleRules.dualWieldBoth && piece->element != c.attackElement) {
+			c.offhandElement = piece->element;
 		}
+		if (db.battleRules.dualWieldBoth && !piece->attack.empty() && piece->attack != c.basicAttack) {
+			c.offhandAttack = piece->attack;
+		}
+		armed = true;
 	}
+	c.unarmed = !armed;
 	// Defeat clears every other status, so a fallen member carries none in.
 	if (c.alive()) {
 		c.statuses = member.statuses;
@@ -270,7 +278,7 @@ Result<Battle> Battle::create(const Database& db, const BattleSetup& setup, Comb
 			kept.escapeRating = std::max(kept.escapeRating, battle.combatants_[i].effective(Stat::Agility));
 		}
 	}
-	kept.flags.escapeAllowed = kept.flags.escapeAllowed && kept.escapeRating < formulas::kEscapeForbiddenRating;
+	kept.flags.escapeAllowed = kept.flags.escapeAllowed && (rulesDb.battleRules.escapeRatingFails || kept.escapeRating < formulas::kEscapeForbiddenRating);
 	battle.commands_.resize(battle.combatants_.size());
 	battle.lastCommands_.resize(battle.combatants_.size());
 	battle.forced_.assign(battle.combatants_.size(), false);
@@ -483,7 +491,7 @@ void Battle::fillMissingCommands() {
 	for (int i = 0; i < static_cast<int>(combatants_.size()); ++i) {
 		forced_[i] = false;
 		aiTurn_[i] = false;
-		if (!combatants_[i].alive() || combatants_[i].aboard || surprised(combatants_[i].side, round_)) {
+		if (!combatants_[i].alive() || combatants_[i].aboard || surprised(combatants_[i].side, round_) || (partySitsOut_ && isParty(i))) {
 			continue;
 		}
 		// A forced command replaces whatever was chosen (BAT-012).
@@ -558,10 +566,22 @@ std::vector<Event> Battle::resolveRound() {
 	// The host may have changed statuses between rounds.
 	for (int i = 0; i < static_cast<int>(combatants_.size()); ++i) {
 		syncPins(i);
+		combatants_[i].curedThisRound.clear();
 	}
 	for (int i = 0; i < static_cast<int>(combatants_.size()); ++i) {
 		if (surprised(combatants_[i].side, round_)) {
 			commands_[i] = Command();
+		}
+	}
+	// rules.json `run_phase: party`: one escape for the whole party, before anyone acts; a failure leaves the round to
+	// the enemies.
+	partySitsOut_ = false;
+	if (db_->battleRules.escapeBeforeOrder) {
+		const auto escaping = std::find_if(commands_.begin(), commands_.begin() + partyCount_, [](const Command& command) { return command.kind == CommandKind::Escape; });
+		if (escaping != commands_.begin() + partyCount_) {
+			attemptEscape(static_cast<int>(escaping - commands_.begin()), out);
+			std::fill(commands_.begin(), commands_.begin() + partyCount_, Command());
+			partySitsOut_ = true;
 		}
 	}
 	fillMissingCommands();

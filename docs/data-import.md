@@ -55,6 +55,11 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `critical_bonus` | `quarter` | the critical bonus formula (`low_byte` the original's byte rule) |
 | `immune_min_damage`, `damage_wraparound`, `stat_wraparound` | false, false, none | the original's floors and 8-bit wraparounds |
 | `escape_party_first_round` | false | escape always works in a round the party opens |
+| `run_phase`, `escape_forbidden_rating` | `turn`, `refuse` | escape once for the party before the round (`party`); a rating of 240 or more fails instead of refusing |
+| `combo_roll`, `combo_fallen_enemy` | `average`, `passes` | combination effect rolls with the summed stat; a fallen enemy between parts ends the combination |
+| `cured_loses_turn` | false | a member woken or cured during a round still loses that turn |
+| `defend_rolls` | false | Defend also guards status, stat-down and instant-defeat rolls |
+| `dual_wield`, `unarmed_affinity` | `first`, none | both hands' elements and weapon effects count; the affinity of a hit with no weapon |
 | `target_weights` | none | weights of enemies' random target picks by slot |
 | `instant_defeat_kinds` | none | creature kinds instant defeat reaches |
 | `ambush_opening` | `party_first` | who acts first when the party ambushes |

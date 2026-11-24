@@ -36,6 +36,7 @@ const TextTable& problemText() {
 		{"load.bad_element_id", "element '{0}' is not a new lowercase id (letters, digits and _, not a built-in element)"},
 		{"load.base_or_level_stats", "give base or level_stats, not both"},
 		{"load.basic_attack_have_kind_attack", "basic attack '{0}' must have kind attack"},
+		{"load.blocked_by_names_missing_status", "blocked_by names missing status '{0}'"},
 		{"load.cannot_equip_category", "cannot equip '{0}' (category '{1}')"},
 		{"load.cannot_open", "cannot open file"},
 		{"load.character_can_never_use", "character '{0}' can never use '{1}'"},

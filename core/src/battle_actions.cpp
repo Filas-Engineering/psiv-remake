@@ -27,6 +27,10 @@ int Battle::elementAffinity(const Combatant& target, const Element& element) con
 	return target.defending && rules.defends(element) ? std::min(affinity, rules.defendedAffinity()) : affinity;
 }
 
+int Battle::rollAffinity(const Combatant& target, const Element& element) const {
+	return db_->battleRules.defendRolls ? elementAffinity(target, element) : target.affinity(element);
+}
+
 CancelReason Battle::checkUsable(int actor, const AbilityDef& ability) const {
 	const Combatant& c = combatants_[actor];
 	if (ability.kind == AbilityKind::Technique) {
@@ -72,6 +76,10 @@ void Battle::payCost(int actor, const AbilityDef& ability, std::vector<Event>& o
 }
 
 bool Battle::cancelledByStatus(int actor, const Command& command, std::vector<Event>& out) {
+	if (!combatants_[actor].curedThisRound.empty()) {
+		cancel(actor, command, CancelReason::ActorUnable, combatants_[actor].curedThisRound, out);
+		return true;
+	}
 	const std::vector<ActiveStatus> statuses = combatants_[actor].statuses;
 	for (const ActiveStatus& active : statuses) {
 		const StatusDef* def = db_->status(active.id);
@@ -117,7 +125,9 @@ int Battle::takeTurn(const std::vector<int>& order, std::size_t index, std::vect
 		break;
 	}
 	case CommandKind::Escape:
-		attemptEscape(actor, out);
+		if (!db_->battleRules.escapeBeforeOrder) {
+			attemptEscape(actor, out);
+		}
 		break;
 	case CommandKind::Attack:
 		if (const AbilityDef* ability = db_->ability(combatants_[actor].basicAttack)) {
@@ -160,7 +170,16 @@ void Battle::useAbility(int actor, const AbilityDef& ability, int target, Comman
 	payCost(actor, ability, out);
 	Attacker attacker = abilityAttacker(actor, ability, kind);
 	attacker.rollsToHit = ability.kind == AbilityKind::Attack;
-	applyEffects(actor, attacker, ability.id, ability.effects, targets, false, out);
+	std::vector<Effect> effects = ability.effects;
+	const AbilityDef* offhand = kind == CommandKind::Attack ? db_->ability(combatants_[actor].offhandAttack) : nullptr;
+	if (offhand) {
+		for (const Effect& effect : offhand->effects) {
+			if (effect.kind != EffectKind::PhysicalDamage && effect.kind != EffectKind::ElementalDamage) {
+				effects.push_back(effect);
+			}
+		}
+	}
+	applyEffects(actor, attacker, ability.id, effects, targets, false, out);
 	for (const Effect& effect : ability.effects) {
 		if (effect.kind == EffectKind::RemoveBeside && !isParty(actor) && !combatants_[actor].gone && combatants_[actor].alive()) {
 			removeBeside(actor, effect.rewards, out);
@@ -390,7 +409,8 @@ void Battle::attemptEscape(int actor, std::vector<Event>& out) {
 	e.actor = actor;
 	e.command = CommandKind::Escape;
 	const bool openingRound = db_->battleRules.escapePartyFirstRound && round_ == 1 && record_.setup.opening == Opening::PartyFirst;
-	e.succeeded = !enemyCanAct || openingRound || formulas::chanceScore(rng_.range(0, formulas::kChanceRollMax), partyAgility, record_.setup.escapeRating) > formulas::kEscapeFloor;
+	const bool hopeless = db_->battleRules.escapeRatingFails && record_.setup.escapeRating >= formulas::kEscapeForbiddenRating;
+	e.succeeded = !enemyCanAct || openingRound || (!hopeless && formulas::chanceScore(rng_.range(0, formulas::kChanceRollMax), partyAgility, record_.setup.escapeRating) > formulas::kEscapeFloor);
 	if (e.succeeded) {
 		outcome_ = Outcome::Escaped;
 	}
@@ -456,8 +476,14 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 				}
 				const BattleRules& rules = db_->battleRules;
 				const Element weapon = effect.weaponElement && user >= 0 ? combatants_[user].attackElement : Element::None;
-				const Element element = effect.weaponElement ? weapon : effect.element != Element::None ? effect.element : attacker.element;
-				const int affinity = element != Element::None ? elementAffinity(t, element) : (t.defending && rules.defends(Element::None) ? rules.defendedAffinity() : rules.elementlessHitAffinity());
+				Element element = effect.weaponElement ? weapon : effect.element != Element::None ? effect.element : attacker.element;
+				// The other hand's element when this target is weaker to it.
+				const Element offhand = user >= 0 && element != Element::None && element == combatants_[user].attackElement ? combatants_[user].offhandElement : Element::None;
+				if (offhand != Element::None && elementAffinity(t, offhand) > elementAffinity(t, element)) {
+					element = offhand;
+				}
+				const bool unarmed = element == Element::None && attacker.rollsToHit && user >= 0 && combatants_[user].unarmed && rules.unarmedAffinity;
+				const int affinity = unarmed ? *rules.unarmedAffinity : element != Element::None ? elementAffinity(t, element) : (t.defending && rules.defends(Element::None) ? rules.defendedAffinity() : rules.elementlessHitAffinity());
 				const int damage = rollDamage(attack, t.effective(Stat::Defense), bonus, affinity, attacker);
 				const Effectiveness effectiveness = element != Element::None ? effectivenessOf(affinity, rules.normalAffinity(element)) : Effectiveness::Normal;
 				changed = dealDamage(user, target, damage, element, effectiveness, out) > 0 || changed;
@@ -508,8 +534,17 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 					e.message = statusMessageKey(effect.status, "unchanged");
 					break;
 				}
+				const bool blocked = std::any_of(def->blockedBy.begin(), def->blockedBy.end(), [&t](const std::string& id) { return t.hasStatus(id); });
+				if (blocked) {
+					Event& e = emit(out, EventType::StatusResisted);
+					e.actor = user;
+					e.target = target;
+					e.status = effect.status;
+					e.message = statusMessageKey(effect.status, "resisted");
+					break;
+				}
 				const int resistance = t.resistance(effect.status);
-				const int affinity = effect.element == Element::None ? db_->battleRules.affinityDivisor : t.affinity(effect.element);
+				const int affinity = effect.element == Element::None ? db_->battleRules.affinityDivisor : rollAffinity(t, effect.element);
 				const bool immune = resistance >= 100 || affinity <= 0;
 				if (immune || (!effect.alwaysLands && rollEffect(user, attacker, effect, t, affinity, resistance) <= effect.threshold)) {
 					Event& e = emit(out, EventType::StatusResisted);
@@ -552,6 +587,10 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 			}
 			case EffectKind::CureStatus:
 				if (t.hasStatus(effect.status)) {
+					const StatusDef* def = db_->status(effect.status);
+					if (db_->battleRules.curedLosesTurn && def && def->action == StatusAction::CannotAct) {
+						t.curedThisRound = effect.status;
+					}
 					emitStatusRemoved(user, target, effect.status, StatusEnd::Cured, out);
 					changed = true;
 				}
@@ -559,7 +598,7 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 			case EffectKind::ModifyStat: {
 				// Lowering a foe's stat is a secondary effect and rolls like a status; raising always lands.
 				const bool rolls = !effect.raises && user >= 0 && combatants_[user].side != t.side;
-				const int affinity = effect.element == Element::None ? db_->battleRules.affinityDivisor : t.affinity(effect.element);
+				const int affinity = effect.element == Element::None ? db_->battleRules.affinityDivisor : rollAffinity(t, effect.element);
 				const bool immune = rolls && affinity <= 0;
 				if (immune || (rolls && !effect.alwaysLands && rollEffect(user, attacker, effect, t, affinity, 0) <= effect.threshold)) {
 					Event& e = emit(out, EventType::StatusResisted);
@@ -572,17 +611,21 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 				}
 				const int amount = flatPower || effect.power > 0 ? effect.power : attacker.changeAmount;
 				const int base = t.base(effect.stat);
+				int from = base;
+				for (const ActiveModifier& modifier : t.modifiers) {
+					from += effect.stacks && modifier.stat == effect.stat ? modifier.amount : 0;
+				}
 				// A lowering never raises a stat that is already below the floor (0 in the data).
-				const int floor = std::min(base, effect.stat == Stat::Agility || effect.stat == Stat::Dexterity ? 1 : 0);
+				const int floor = std::min(from, effect.stat == Stat::Agility || effect.stat == Stat::Dexterity ? 1 : 0);
 				const BattleRules& rules = db_->battleRules;
 				const bool wraps = effect.raises && std::count(rules.statWraparound.begin(), rules.statWraparound.end(), effect.stat) > 0;
-				const int value = wraps ? (base + amount) % 256 : effect.raises ? base + amount : std::max(floor, base - amount);
+				const int value = wraps ? (from + amount) % 256 : effect.raises ? from + amount : std::max(floor, from - amount);
 				t.setModifier(effect.stat, value - base);
 				Event& e = emit(out, EventType::StatModified);
 				e.actor = user;
 				e.target = target;
 				e.stat = effect.stat;
-				e.amount = value - base;
+				e.amount = value - from;
 				changed = true;
 				break;
 			}
@@ -592,7 +635,7 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 			case EffectKind::InstantDefeat: {
 				// With an element the roll's factor is the target's affinity for it, as the original's death effect reads it
 				// (original-battle-rules.md, section 6); an affinity of 0 is immunity.
-				const int affinity = effect.element == Element::None ? db_->battleRules.affinityDivisor : t.affinity(effect.element);
+				const int affinity = effect.element == Element::None ? db_->battleRules.affinityDivisor : rollAffinity(t, effect.element);
 				const bool immune = !t.vulnerable || affinity <= 0;
 				if (immune || (!effect.alwaysLands && rollEffect(user, attacker, effect, t, affinity, 0) <= effect.threshold)) {
 					Event& e = emit(out, EventType::Message);

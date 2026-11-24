@@ -357,6 +357,7 @@ void parseEffects(Reader& reader, const Database& db, const JsonValue& object, b
 			if (reader.integer(*entry, "threshold", effect.threshold, false, 0, 255) && effect.raises) {
 				reader.fail(*entry->find("threshold"), "load.only_lowering_has_threshold", {});
 			}
+			reader.boolean(*entry, "stacks", effect.stacks);
 			readRoll(reader, db, *entry, item, combo, effect);
 			for (const char* key : {"user_stat", "target_stat", "user_power", "element", "always_lands"}) {
 				if (effect.raises && entry->find(key)) {
@@ -571,6 +572,24 @@ void parseRules(Reader& reader, const JsonValue& root, Database& db) {
 	reader.boolean(root, "immune_min_damage", rules.immuneMinDamage);
 	reader.boolean(root, "damage_wraparound", rules.damageWraparound);
 	reader.boolean(root, "escape_party_first_round", rules.escapePartyFirstRound);
+	reader.boolean(root, "cured_loses_turn", rules.curedLosesTurn);
+	reader.boolean(root, "defend_rolls", rules.defendRolls);
+	for (const auto& [key, flag, usual, other] : {std::make_tuple("run_phase", &rules.escapeBeforeOrder, "turn", "party"),
+			 std::make_tuple("escape_forbidden_rating", &rules.escapeRatingFails, "refuse", "fail"),
+			 std::make_tuple("combo_roll", &rules.comboRollSum, "average", "sum"),
+			 std::make_tuple("combo_fallen_enemy", &rules.comboStopsAtFallenEnemy, "passes", "stops"),
+			 std::make_tuple("dual_wield", &rules.dualWieldBoth, "first", "both")}) {
+		if (reader.string(root, key, choice, false)) {
+			*flag = choice == other;
+			if (choice != usual && choice != other) {
+				reader.fail(*root.find(key), "load.unknown_choice", {key, choice, std::string(usual) + ", " + other});
+			}
+		}
+	}
+	int unarmed = 0;
+	if (reader.integer(root, "unarmed_affinity", unarmed, false, 0, 1000)) {
+		rules.unarmedAffinity = unarmed;
+	}
 	if (const JsonValue* weights = reader.get(root, "target_weights", Type::Object, false)) {
 		for (std::size_t i = 0; i < weights->keys.size(); ++i) {
 			const JsonValue& list = weights->values[i];
@@ -719,6 +738,7 @@ void parseRules(Reader& reader, const JsonValue& root, Database& db) {
 void parseStatuses(Reader& reader, const JsonValue& root, Database& db) {
 	reader.rejectUnknownKeys(root, dataKeys("statuses.json", ""));
 	std::vector<std::pair<std::string, const JsonValue*>> removals;
+	std::vector<std::pair<std::string, const JsonValue*>> blockers;
 	for (const JsonValue* entry : reader.objects(root, "statuses", true)) {
 		StatusDef status;
 		if (!reader.string(*entry, "id", status.id)) {
@@ -759,6 +779,10 @@ void parseStatuses(Reader& reader, const JsonValue& root, Database& db) {
 		if (!status.removes.empty() && !db.status(status.id)) {
 			removals.emplace_back(status.id, entry->find("removes"));
 		}
+		status.blockedBy = reader.strings(*entry, "blocked_by", false);
+		if (!status.blockedBy.empty() && !db.status(status.id)) {
+			blockers.emplace_back(status.id, entry->find("blocked_by"));
+		}
 		reader.integer(*entry, "duration", status.duration, false, 0, 99);
 		reader.integer(*entry, "enemy_duration", status.enemyDuration, false, 0, 99);
 		reader.integer(*entry, "recover_chance", status.recoverChance, false, 0, 100);
@@ -787,6 +811,15 @@ void parseStatuses(Reader& reader, const JsonValue& root, Database& db) {
 		for (const std::string& removed : db.statuses.at(id).removes) {
 			if (!db.status(removed) || removed == kDefeatedStatus || removed == id) {
 				reader.fail(*at, "load.removes_names_missing_status", {removed});
+			}
+		}
+		reader.setContext("");
+	}
+	for (const auto& [id, at] : blockers) {
+		reader.setContext("status '" + id + "'");
+		for (const std::string& blocker : db.statuses.at(id).blockedBy) {
+			if (!db.status(blocker) || blocker == kDefeatedStatus || blocker == id) {
+				reader.fail(*at, "load.blocked_by_names_missing_status", {blocker});
 			}
 		}
 		reader.setContext("");

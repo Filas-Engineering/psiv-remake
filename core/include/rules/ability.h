@@ -19,6 +19,8 @@ struct Effect {
 	Stat stat = Stat::Strength;
 	// ModifyStat: raises the stat rather than lowering it.
 	bool raises = false;
+	// ModifyStat (`stacks`): moves the stat from its current battle value, so each use adds up, in place of from its base.
+	bool stacks = false;
 	TravelTarget travel = TravelTarget::Town;
 	// The kinds of target the effect works on; empty works on every kind.
 	std::vector<CreatureKind> kinds = {};

@@ -2,6 +2,14 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* rules.json `run_phase` (`turn`, `party`) and `escape_forbidden_rating` (`refuse`, `fail`) (data keys, `BattleRules::escapeBeforeOrder`, `escapeRatingFails`): an escape can be settled once for the party before the turn order, a failure giving an enemy-only round; an escape rating of 240 or more can fail the try instead of refusing the command; defaults unchanged.
+* rules.json `combo_roll` (`average`, `sum`) and `combo_fallen_enemy` (`passes`, `stops`) (data keys, `BattleRules::comboRollSum`, `comboStopsAtFallenEnemy`): a combination's effect rolls can take the participants' summed stat, and a fallen enemy queued between parts can end the combination; defaults unchanged.
+* rules.json `cured_loses_turn` (data key, `BattleRules::curedLosesTurn`, `Combatant::curedThisRound`): a combatant whose `cannot_act` status is cured during a round can still lose that round's turn; default unchanged.
+* rules.json `dual_wield` (`first`, `both`) and `unarmed_affinity` (data keys, `BattleRules::dualWieldBoth`, `unarmedAffinity`, `Combatant::offhandElement`, `offhandAttack`, `unarmed`): two weapons can each count, the better element per target and both weapons' attack effects; a basic attack with no weapon can take its own affinity; defaults unchanged.
+* `modify_stat` `stacks` (effect key, `Effect::stacks`): a stat change worked out from the current battle value, so uses add up.
+* statuses.json `blocked_by` (status key, `StatusDef::blockedBy`): a status not applied to a holder of the listed ones; problem `load.blocked_by_names_missing_status`.
+* rules.json `defend_rolls` (data key, `BattleRules::defendRolls`, `Battle::rollAffinity`): `apply_status`, a lowering `modify_stat` and `instant_defeat` can read the target's affinity with Defend included, as damage does; default unchanged.
+
 * script `vehicle off` (script syntax, `Op::vehicle_off`, `Host::leave_vehicle`): the party gets off the vehicle it rides, which stays parked where it stands; on foot it does nothing; scripts without it keep their fingerprint.
 * game.json `vehicle_body` and `vehicle_body_order` (data keys, `GameConfig::vehicleBody`, `vehicleBodyOrder`): aboard, the vehicle can collide as a square of cells reaching east and north of the party's cell, snapped onto that grid on boarding, a multi-cell step checked as it starts at the square it ends on, and the square can stand on the highest-ranked terrain of its cells; problem `data.bad_vehicle_body_order`; defaults unchanged.
 * styles param `field_interact_faced` (0 default, 1): the sample's Confirm, Interact key and prompt act only on the faced cell and never turn the leader to a neighbor, as game.json `interact` `faced` does in the session.
