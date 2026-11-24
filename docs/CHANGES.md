@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* sample menu layouts: the menu's `party` rows carry `status` (`dead`, else a held status's id, else the first status's); menu_status param `stats_shown` lists the stat rows the status page shows, in order.
 * sample techniques and skills pages: a fallen member, or one held by a `cannot_act` status (statuses.json `action`), is refused at the member pick (`field.user_down`, `field.user_paralyzed`), and a technique short of TP or a skill without uses at its pick (`field.not_enough_tp`, `field.no_uses_left`), before any target list.
 * area `saving` (data key, `Area::saving`, default true; refusal `game.refuse.save_here` in `en` and `ja`): the field menu's save can be refused in an area, checked before the slot; a save prompt still saves.
 * sample save page: the slot list opens on the manual slot written last; Save in an area that refuses it shows `game.refuse.save_here` without opening the slots; `save_slots` flow step `close` closes the menu after a save's notice.

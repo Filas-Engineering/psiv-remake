@@ -49,7 +49,12 @@ public sealed partial class SampleController
 		.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => !i.IsEquipment))
 		.Set("macro_count", _s.Macros().Count)
 		.Set("party", LineupMembers().Select(m => new UiContext().Set("name", m.Name).Set("level", m.Level).Set("hp", m.Hp).Set("max_hp", m.MaxHp)
-			.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("alive", m.Hp > 0)).ToList());
+			.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("alive", m.Hp > 0).Set("status", PanelStatus(m))).ToList());
+
+	// A party row's status word: `dead` for a fallen member, else a status that stops it acting, else its first status;
+	// '' when healthy.
+	private string PanelStatus(Member m) =>
+		m.Hp <= 0 ? "dead" : (m.Statuses.FirstOrDefault(st => _data.HoldingStatuses.Contains(st.Id)) ?? m.Statuses.FirstOrDefault())?.Id ?? "";
 
 	// The page an `immediate` entry acted on last, with its tab, so it acts once each time it opens.
 	private string? _immediateActed;
@@ -512,7 +517,7 @@ public sealed partial class SampleController
 			.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => !i.IsEquipment))
 			.Set("macro_count", _s.Macros().Count)
 			.Set("party", LineupMembers().Select(m => new UiContext().Set("name", m.Name).Set("level", m.Level).Set("hp", m.Hp).Set("max_hp", m.MaxHp)
-				.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("portrait", art.Portrait("", m.Id)).Set("alive", m.Hp > 0)).ToList()));
+				.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("portrait", art.Portrait("", m.Id)).Set("alive", m.Hp > 0).Set("status", PanelStatus(m))).ToList()));
 	}
 
 	// The data of a layout drawn into the rectangle another layout's slot gave it.

@@ -604,7 +604,7 @@ Fields:
 - `money_value` (int): the money as a number (a `text` element's `format` can group it, `N0`).
 - `hint` (string): the key hints for the page.
 - `page_ids` (list of strings): each tab's page id (below, "Menu entries").
-- `party` (list of items): the lineup in marching order; item fields `name` (string), `level`, `hp`, `max_hp`, `tp`, `max_tp` (int), `portrait` (image), `alive` (bool, HP above 0). The built-in file draws neither of the last two fields.
+- `party` (list of items): the lineup in marching order; item fields `name` (string), `level`, `hp`, `max_hp`, `tp`, `max_tp` (int), `portrait` (image), `alive` (bool, HP above 0), `status` (string: `dead` for a fallen member, else the id of a status that stops it acting, else of its first status; `''` when healthy). The built-in file draws none of the last three fields.
 
 ```json
 {"type": "repeater", "items": "party", "y": 240, "dy": "t(28)", "template": [
@@ -1358,6 +1358,7 @@ Followers stand where the session puts them (`Followers()`, each lineup member a
 
 `menu_status`:
 
+* Param `stats_shown` (default `''`): space-separated stat ids (`strength`, `mental`, `agility`, `dexterity`, `attack`, `defense`, `critical`, `evasion`, `magic_defense`); when set, the left column is those stat rows alone, in that order, with no heading, element, affinities or resistances.
 * Param `stat_bonus` (default 1): 0 leaves the equipment bonus out of each stat's `value`. The cells of `stat_rows` gain `total` (the stat's number) and `bonus` (the equipment's, signed, `''` for none) either way.
 * Fields `portrait_w`, `portrait_h`: the portrait's size in pixels, for a portrait drawn at a whole multiple.
 * Fields from the member detail (`MemberDetail`): `attack` (strength plus both hands' weapon attack, what a basic attack hits with), `base_hp`, `base_tp`, `base_strength`, `base_mental`, `base_agility`, `base_dexterity`, `base_defense` (the level's own numbers, before equipment, to set against the totals), `experience_for_level` (the experience the current level takes from start to end, 0 at the cap; with `experience_next` an experience bar), `total_experience` and `kind` (`living`, `spirit`, `machine`). The built-in file shows none of them.
