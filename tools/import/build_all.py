@@ -78,6 +78,9 @@ GAME_RULES = {
 	"bag_full_choice": True,
 	# RecoverStats (the inns and the story's rests) heals the Current_Party_Slots members only.
 	"rest_heals": "lineup",
+	# Event_AddMacro, called where a member joins (Alys, Hahn, Rune and the party slot changes at loc_72142), puts that
+	# member's ATTACK at the end of every macro that has a step; loc_63B3A takes a leaving member's step out.
+	"join_macro_steps": True,
 	# Win_ItemUsedMsg and the technique's own: after "<name> is used!" one line for the whole use (HealingTextPtrs,
 	# loc_5BDA2), not one per member.
 	"field_use_summary": True,

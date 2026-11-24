@@ -1036,7 +1036,11 @@ class Converter:
 			if affinities(vehicle["props"]):
 				entry["affinities"] = affinities(vehicle["props"])
 			vehicles.append(entry)
-		return {"characters": characters, "vehicles": vehicles, "lineup": ["chaz", "alys"], "inventory": {}}
+		# The new game's Macro_Data (loc_44592): macro A holds Chaz's ATTACK, and Event_AddMacro adds Alys's when she joins
+		# in the opening, before the first battle; the lineup starts with both here, so A holds both.
+		lineup = ["chaz", "alys"]
+		return {"characters": characters, "vehicles": vehicles, "lineup": lineup, "inventory": {},
+			"macros": [{"name": "A", "steps": [{"member": m, "command": "attack"} for m in lineup]}]}
 
 	def name_byte_raises(self, characters):
 		"""A party skill whose row names stat code 0 reads offset 0 of the user's stat block (AbilityStatsOffs), the
