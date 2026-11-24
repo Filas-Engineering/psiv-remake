@@ -115,6 +115,7 @@ REST_PER_MEMBER = "per_member"
 # walks to minutes; so keepers are actors with a home that stand behind the counter, not solid (nothing walks there).
 KEEPERS_BY_ACTOR_AT = False
 DUNGEON_EXIT = "dungeon_exit"
+TOWN_TRAVEL = "town_travel"
 EXIT_CLOSED_TILE = "closed_tile"
 EXIT_FIRES = "fires"
 EXIT_FOLLOWERS = "followers"
@@ -637,6 +638,7 @@ class Area:
 		self.region: str | None = None
 		self.arrival: str | None = None
 		self.dungeon_exit: dict | None = None
+		self.town_travel = True
 		self.named = True
 		self.ship_landing: tuple[int, int] | None = None
 		self.warp_targets: set[tuple[int, int]] = set()
@@ -1486,7 +1488,7 @@ def main() -> int:
 	entered = place_name_escapipes(asm, map_ids)
 	inherited: dict[int, int] = {}
 	for a in areas.values():
-		if a.kind != "dungeon" or a.record["dungeon_teleport"]:
+		if a.kind != "dungeon" or a.record["dungeon_teleport"] is not None:
 			continue
 		seen, todo = {a.map_id}, deque([a])
 		while todo:
@@ -1496,21 +1498,24 @@ def main() -> int:
 				break
 			for e in b.door_exits + b.edge_exits:
 				c = e["to"]
-				if c.map_id not in seen and c.kind == "dungeon" and not c.record["dungeon_teleport"]:
+				if c.map_id not in seen and c.kind == "dungeon" and c.record["dungeon_teleport"] is None:
 					seen.add(c.map_id)
 					todo.append(c)
 	for a in areas.values():
 		index = a.record["dungeon_teleport"] or inherited.get(a.map_id, 0)
 		place = teleports[index] if a.kind == "dungeon" and 0 < index < len(teleports) else None
 		dest = areas.get(place[0]) if place else None
-		if dest and dest.kind != "dungeon":
+		# ProcessTownTeleportData refuses Ryuka and the Telepipe while Dungeon_Teleport_Index or the header's
+		# Town_Teleport_Flag is set.
+		a.town_travel = not (index or a.record["town_teleport"])
+		if dest:
 			# The place is the door the party leaves by; it lands on the floor beside it, as a warp there does.
 			door_cells = {c for e in dest.door_exits + dest.edge_exits for c in e["cells"]}
 			at, _ = dest.free_near((place[1] // 2, place[2] // 2 + 1), door_cells)
 			if at:
 				a.dungeon_exit = {"area": dest.id, "at": list(at), "facing": FACINGS.get(place[3], "south")}
 		if a.kind == "dungeon" and index and not a.dungeon_exit:
-			report["dropped"].append(f"{a.id}: Escapipe place {index} ({place}) is no place outside a dungeon")
+			report["dropped"].append(f"{a.id}: Escapipe place {index} ({place}) is no place to land on")
 	for a in areas.values():
 		if a.name in SHIP_PORTS:
 			at, flag = SHIP_PORTS[a.name]
@@ -1710,8 +1715,9 @@ def main() -> int:
 		# rolls once it reaches 0, so the first roll is on the 10th step: 9 steps of grace. loc_585C8 sets the timer to
 		# 10 again as every battle starts. The rates are the ones measured on the cartridge (verify/encounters.py:
 		# 1 in 37.3 per step on foot, 1 in 32.6 over the three vehicles).
+		# A step in the ring returns before the countdown too: it counts no grace step.
 		rules = {"grace_steps": GRACE_STEPS, "grace_after_battle": True, "step_chance": STEP_CHANCE_FOOT,
-			"vehicle_step_chance": STEP_CHANCE_VEHICLE, "safe_near_exits": "doors_around"}
+			"vehicle_step_chance": STEP_CHANCE_VEHICLE, "safe_near_exits": "doors_around", "grace_near_exits": False}
 		group = map_groups[a.map_id] if a.map_id < len(map_groups) else 0xFF
 		if a.map_id in WORLD_MAPS:
 			grid = rom.group_grid(a.map_id)
@@ -2380,6 +2386,8 @@ def area_json(a: Area) -> dict:
 		area["return"] = a.town_return
 	if a.dungeon_exit:
 		area[DUNGEON_EXIT] = a.dungeon_exit
+	if not a.town_travel and a.kind != "dungeon":
+		area[TOWN_TRAVEL] = False
 	if not a.named:
 		area[AREA_ARRIVE_NOTICE] = False
 	elif a.notice_from is not None:

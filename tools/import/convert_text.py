@@ -761,6 +761,7 @@ UI_WORDS = {
 	"ui.stat.mental": ("loc_2AA3E6", 1, "{}"),
 	"ui.stat.agility": ("loc_2AA3E6", 2, "{}"),
 	"ui.stat.dexterity": ("loc_2AA3E6", 3, "{}"),
+	"ui.stat.attack": ("loc_2AA3E6", 4, "{}"),
 	"ui.stat.defense": ("loc_2AA3E6", 5, "{}"),
 	"ui.battle.command.item": ("WinTiles_MainOptions", 0, "{}"),
 	"ui.battle.command.technique": ("WinTiles_MainOptions", 1, "{}"),

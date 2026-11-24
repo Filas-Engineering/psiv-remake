@@ -895,7 +895,7 @@ class Converter:
 					entry["use_power"] = min(999, item["power"])
 				else:
 					self.notes["equipment use effects with no remake effect"] += 1
-			equipment.append(entry)
+			equipment.append(kept_from_discard(entry, item))
 			self.equipment_ids[item["index"]] = item_id
 		return equipment
 

@@ -63,15 +63,23 @@ GAME_RULES = {
 	# RunRandomBattles' only grace is its 10-step countdown after a map load or a battle (the zones' grace_steps 9 and
 	# grace_after_battle); the template's 3,000 ms on top blocked about 22 more steps on foot.
 	"grace_ms": 0,
-	# The original's bag (Inventory, $F410 to $F437) is 40 slots of one item each, no stacks: no item more than 40 here;
-	# a cap on the bag's total waits for the engine. The original saves to 3 files (no autosave, which the engine keeps).
+	# The original's bag (Inventory, $F410 to $F437) is 40 slots of one item each, no stacks, pieces included
+	# (Win_EquipItemList lists the pieces from it): taking one off needs a free slot (loc_5FC48), a two-handed weapon
+	# that sends two back needs room for the second (loc_5FB4E). The original saves to 3 files.
 	"item_cap": 40,
 	# Battle_VictoryMessage caps meseta at 9,999,999.
 	"money_cap": 9999999,
 	"manual_slots": 3,
-	# Inventory: 40 slots of one item each (R166); no autosave in the original.
 	"bag_slots": 40,
 	"bag_stacking": "single",
+	"bag_counts_equipment": True,
+	# RecoverStats (the inns and the story's rests) heals the Current_Party_Slots members only.
+	"rest_heals": "lineup",
+	# Loading a save loads its map, which sets the step countdown ($ECE4) to 10 and the poison and paralysis counts to 0.
+	"restart_on_load": True,
+	# ProcessDungeonTeleportData refuses Hinas and the Escapipe where Dungeon_Teleport_Index is 0: no dungeon_exit, no
+	# way out.
+	"dungeon_exit_fallback": False,
 	"autosave": False,
 	# MapTransTile_MapChange: a door takes the leader only on a step from a cell that is no door (R161); the maps
 	# import marks the edge exits `always`.
