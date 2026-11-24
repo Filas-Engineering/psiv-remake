@@ -131,10 +131,12 @@ FLAG_RESET = ("reset", "area")
 NEXT_PUSH = True
 EXIT_SOUND = "sound"
 MUSIC_FADE_MS = ("fade_ms", 0)
-# presentation: a new profile starts at the original's flashing. RefreshMap keeps the screen black about 45 frames while a
-# map loads, before the handler's own waits, the fade and the music (the capture's academy arrival: music at frame 77,
-# the remake's 32), on a save's load too.
-PRESENTATION_RULES = {"flash_default": "original", "map_load_hold_ms": 750, "map_load_hold_on_load": True}
+# presentation: a new profile starts at the original's flashing. On an exit the original's first visible frame of the new
+# map comes 68 frames after the map changes (Genesis Plus GX from the principal state through six Academy and Piata
+# exits: PalFadeOut_ClrSpriteTbl black on the 13th frame, then RefreshMap black 32 to 67 frames, 55 most often, then
+# Pal_FadeIn). The hold is what is left after the 14-frame fade-out (convert_ui.py's `map_fade_out_ms`), on a save's
+# load too.
+PRESENTATION_RULES = {"flash_default": "original", "map_load_hold_ms": round((68 - 14) * 1000 / 59.92), "map_load_hold_on_load": True}
 # The original's MESSAGE and BTL SPD settings: five cursor positions each, the third at a new game (loc_44414). A
 # character waits Message_Speed frames plus one (RunText), and a battle message (speed + 1) * 12 frames ($FFFFEE66),
 # as a percentage of the default's 36. The labels are text keys (`ui.text_speed.<id>`, `ui.battle_speed.<id>`).
