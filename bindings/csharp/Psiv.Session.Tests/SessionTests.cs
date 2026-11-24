@@ -1112,6 +1112,7 @@ public class SessionTests
 		Assert.Equal("acquired", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Acquired));
 		Assert.Null(s.PendingFind());
 		Assert.Equal("game.refuse.no_find", s.FindLeave().Error?.Key);
+		Assert.Equal("game.refuse.no_find", s.FindUseBag("tonic").Error?.Key);
 	}
 
 	[Fact]

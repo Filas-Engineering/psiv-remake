@@ -1006,6 +1006,9 @@ public sealed unsafe class GameSession : IDisposable
 	public PsivResult FindUse(string? member = null) => Result(Native.FindUse(_handle, member));
 
 	public PsivResult FindLeave() => Result(Native.FindLeave(_handle));
+
+	// A bag item used on a member as FindUse uses the find; the find is taken when that left room for it.
+	public PsivResult FindUseBag(string bagItem, string? member = null) => Result(Native.FindUseBag(_handle, bagItem, member));
 	public PsivResult Rest() => Result(Native.Rest(_handle));
 	public PsivResult UseItem(string item, string? member = null) => Result(Native.UseItem(_handle, item, member));
 	public PsivResult UseAbility(string user, string ability, string? member = null) => Result(Native.UseAbility(_handle, user, ability, member));

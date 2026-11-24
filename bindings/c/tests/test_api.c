@@ -1708,6 +1708,8 @@ static void testInventorySort(void) {
 	CHECK(psiv_find_swap(s, NULL) == PSIV_INVALID_ARGUMENT);
 	CHECK(psiv_find_leave(s) == PSIV_REFUSED);
 	CHECK(psiv_find_use(s, NULL) == PSIV_REFUSED);
+	CHECK(psiv_find_use_bag(s, NULL, NULL) == PSIV_INVALID_ARGUMENT);
+	CHECK(psiv_find_use_bag(s, "tonic", NULL) == PSIV_REFUSED);
 	psiv_session_destroy(s);
 }
 

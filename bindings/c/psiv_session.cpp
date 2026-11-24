@@ -2996,6 +2996,17 @@ psiv_status psiv_find_leave(psiv_session* session) {
 	return guard(session, true, [&] { return refused(session, session->session->leaveFind()); });
 }
 
+psiv_status psiv_find_use_bag(psiv_session* session, const char* bag_item, const char* member) {
+	const std::string item = str(bag_item);
+	const std::string name = str(member);
+	return guard(session, true, [&] {
+		if (!bag_item) {
+			return nullArgument(session, "bag_item");
+		}
+		return refused(session, session->session->useBagForFind(item, name));
+	});
+}
+
 psiv_status psiv_rest(psiv_session* session) {
 	return guard(session, true, [&] { return refused(session, session->session->rest()); });
 }

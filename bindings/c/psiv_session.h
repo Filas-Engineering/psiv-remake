@@ -1738,6 +1738,9 @@ PSIV_API psiv_status psiv_find_swap(psiv_session* session, const char* bag_thing
 PSIV_API psiv_status psiv_find_use(psiv_session* session, const char* member);
 /* MUTATES. Leaves the find: a chest stays shut, a drop is lost (notice game.drop_left). */
 PSIV_API psiv_status psiv_find_leave(psiv_session* session);
+/* MUTATES. Uses bag_item on member (NULL/"" for none) as psiv_find_use uses the find, then takes the find when that left
+ * room for it (notice game.found); otherwise the find keeps waiting. */
+PSIV_API psiv_status psiv_find_use_bag(psiv_session* session, const char* bag_item, const char* member);
 PSIV_API psiv_status psiv_rest(psiv_session* session); /* MUTATES */
 /* MUTATES. Field use from the menu. member is a character id of the active party, or NULL/"" for everyone. */
 PSIV_API psiv_status psiv_use_item(psiv_session* session, const char* item, const char* member);

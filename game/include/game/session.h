@@ -863,6 +863,9 @@ public:
 	rules::Message useFind(const std::string& member);
 	// Leaves the find: a chest stays shut, to be opened again; a drop is lost (game.drop_left).
 	rules::Message leaveFind();
+	// Uses a bag item on a lineup member (empty for none) as useFind would use the find, then takes the find when that left
+	// room for it (game.found); otherwise the find keeps waiting.
+	rules::Message useBagForFind(const std::string& bagItem, const std::string& member);
 	rules::Message rest();
 	// Field use through core (BAT-044). `member` is a character id of the active party, or empty for items and
 	// techniques that work on everyone. An item that would change nothing is not used up.
@@ -1165,6 +1168,11 @@ private:
 	void settleBagOrder();
 	rules::Message useItemNow(const std::string& item, const std::string& member);
 	void takeFind(const PendingFind& find);
+	// A field use's answer that still spent the item (game.no_effect_used and its kind forms).
+	static bool spentToNoEffect(const rules::Message& used);
+	// `key` when the text tables of the text language have it, else `fallback`.
+	std::string textOr(const std::string& key, const std::string& fallback) const;
+	rules::CreatureKind characterKind(const std::string& id) const;
 	std::vector<std::string> bagSlotOrder() const;
 	void reportFieldUse(const std::vector<rules::Event>& events, const std::vector<rules::PartyMember>& party);
 	rules::Message payRest(const RestPoint* point);

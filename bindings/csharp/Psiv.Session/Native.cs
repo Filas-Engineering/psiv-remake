@@ -637,6 +637,7 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_find_swap", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindSwap(SessionHandle s, string bagThing);
 	[LibraryImport(Library, EntryPoint = "psiv_find_use", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindUse(SessionHandle s, string? member);
 	[LibraryImport(Library, EntryPoint = "psiv_find_leave")] public static partial int FindLeave(SessionHandle s);
+	[LibraryImport(Library, EntryPoint = "psiv_find_use_bag", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindUseBag(SessionHandle s, string bagItem, string? member);
 	[LibraryImport(Library, EntryPoint = "psiv_rest")] public static partial int Rest(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_use_item", StringMarshalling = StringMarshalling.Utf8)] public static partial int UseItem(SessionHandle s, string item, string? member);
 	[LibraryImport(Library, EntryPoint = "psiv_use_ability", StringMarshalling = StringMarshalling.Utf8)] public static partial int UseAbility(SessionHandle s, string user, string ability, string? member);

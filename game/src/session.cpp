@@ -6096,12 +6096,22 @@ void Session::reportFieldUse(const std::vector<rules::Event>& events, const std:
 		if (revived) {
 			emit(OutputKind::Notice, "game.field_use.revived", {who(revived->target)});
 		} else if (healed.size() > 1) {
-			emit(OutputKind::Notice, "game.field_use.healed_all");
+			// Every member healed of one kind while the party has members of another: the kind's own line when the tables
+			// have it (game.field_use.healed_all.KIND).
+			std::optional<rules::CreatureKind> kind;
+			bool oneKind = true;
+			for (int index : healed) {
+				const rules::CreatureKind k = characterKind(party[index].characterId);
+				oneKind = oneKind && (!kind || *kind == k);
+				kind = k;
+			}
+			const bool others = oneKind && std::any_of(party.begin(), party.end(), [&](const rules::PartyMember& m) { return characterKind(m.characterId) != *kind; });
+			emit(OutputKind::Notice, others ? textOr("game.field_use.healed_all." + std::string(rules::toString(*kind)), "game.field_use.healed_all") : "game.field_use.healed_all");
 		} else if (healed.size() == 1) {
 			const rules::PartyMember& m = party[healed[0]];
 			emit(OutputKind::Notice, m.hp >= rules::memberStats(data_.db, m).maxHp ? "game.field_use.healed_full" : "game.field_use.healed", {m.characterId});
 		} else if (cured) {
-			emit(OutputKind::Notice, cured->message, {who(cured->target), cured->status});
+			emit(OutputKind::Notice, textOr("game.field_use.cured." + cured->status, cured->message), {who(cured->target), cured->status});
 		}
 		return;
 	}
@@ -6173,7 +6183,8 @@ rules::Message Session::useFind(const std::string& member) {
 	const rules::Message refused = useItemNow(find.id, member);
 	auto after = world_.items.find(find.id);
 	const int left = after == world_.items.end() ? 0 : after->second;
-	if (!refused.empty() || left > held) {
+	const bool spent = spentToNoEffect(refused);
+	if ((!refused.empty() && !spent) || left > held) {
 		// Refused, or used without being used up: the bag keeps what it held.
 		if (held > 0) {
 			world_.items[find.id] = held;
@@ -6181,11 +6192,41 @@ rules::Message Session::useFind(const std::string& member) {
 			world_.items.erase(find.id);
 		}
 	}
-	if (!refused.empty()) {
+	if (!refused.empty() && !spent) {
 		return refused;
 	}
 	takeFind(find);
-	return {};
+	return refused;
+}
+
+rules::Message Session::useBagForFind(const std::string& bagItem, const std::string& member) {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	const rules::Message used = useItemNow(bagItem, member);
+	if (!used.empty() && !spentToNoEffect(used)) {
+		return used;
+	}
+	if (bagRoom(find.id) >= 1) {
+		giveThing(find.id, 1);
+		emit(OutputKind::Notice, "game.found", {"1", find.id});
+		takeFind(find);
+	}
+	return used;
+}
+
+std::string Session::textOr(const std::string& key, const std::string& fallback) const {
+	return language().text.count(key) ? key : fallback;
+}
+
+rules::CreatureKind Session::characterKind(const std::string& id) const {
+	const rules::CharacterDef* def = data_.db.character(id);
+	return def ? def->kind : rules::CreatureKind::Living;
+}
+
+bool Session::spentToNoEffect(const rules::Message& used) {
+	return used.key == "game.no_effect_used" || used.key.rfind("game.no_effect_used.", 0) == 0;
 }
 
 rules::Message Session::leaveFind() {
@@ -6232,7 +6273,11 @@ rules::Message Session::useItemNow(const std::string& item, const std::string& m
 		const bool spent = std::any_of(use.events.begin(), use.events.end(), [](const rules::Event& e) {
 			return e.type == rules::EventType::ResourceSpent && e.resource == rules::ResourceKind::Item;
 		});
-		return {spent ? "game.no_effect_used" : "game.no_effect", {item}};
+		const std::string key = spent ? "game.no_effect_used" : "game.no_effect";
+		// A member the item's effects cannot reach for its kind: the kind's own line when the tables have it.
+		const bool unreached = target >= 0 && def && !def->effects.empty() && std::none_of(def->effects.begin(), def->effects.end(),
+			[&](const rules::Effect& e) { return e.reaches(characterKind(party[target].characterId)); });
+		return {unreached ? textOr(key + "." + rules::toString(characterKind(party[target].characterId)), key) : key, {item}};
 	}
 	for (std::size_t i = 0; i < party.size(); ++i) {
 		*world_.member(world_.lineup[i]) = party[i];
@@ -6302,7 +6347,11 @@ rules::Message Session::useAbility(const std::string& user, const std::string& a
 	emit(OutputKind::Notice, "game.used_ability", {user, ability});
 	for (const rules::Event& e : use.events) {
 		if (e.type == rules::EventType::Message && e.message == "field.no_effect") {
-			emit(OutputKind::Notice, e.message, e.params);
+			// On a member the ability's effects cannot reach for its kind: the kind's own line when the tables have it.
+			const rules::AbilityDef* used = data_.db.ability(ability);
+			const bool unreached = target >= 0 && used && !used->effects.empty() && std::none_of(used->effects.begin(), used->effects.end(),
+				[&](const rules::Effect& fx) { return fx.reaches(characterKind(member)); });
+			emit(OutputKind::Notice, unreached ? textOr(e.message + "." + rules::toString(characterKind(member)), e.message) : e.message, e.params);
 		}
 	}
 	reportFieldUse(use.events, party);

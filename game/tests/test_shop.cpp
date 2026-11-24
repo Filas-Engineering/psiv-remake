@@ -224,6 +224,24 @@ TEST(aFullBagCanSwapUseOrLeaveAFind) {
 	CHECK(use.world().roster.front().hp > 1);
 }
 
+// bag_full_choice: a bag item used up while a find waits leaves the slot the find then takes.
+TEST(aBagItemUsedForAFindMakesRoomForIt) {
+	GameData data = test::data();
+	data.config.bagSlots = 2;
+	data.config.bagFullChoice = true;
+	data.areas.at("tidewater").chests.at(0).items = {{"clear_gel", 1}};
+	Session s(data, SessionOptions());
+	test::placeParty(s, "tidewater", "crate_front", Facing::South);
+	s.world().items = {{"tonic", 1}, {"spark_flask", 1}};
+	s.world().roster.front().hp = 1;
+	CHECK_EQ(s.useBagForFind("tonic", s.world().lineup.front()).key, std::string("game.refuse.no_find"));
+	CHECK(s.interact().empty());
+	CHECK(s.useBagForFind("tonic", s.world().lineup.front()).empty());
+	CHECK(!s.pendingFind() && s.world().flag("chest.tidewater_crate"));
+	CHECK(s.world().items == (std::map<std::string, int>{{"clear_gel", 1}, {"spark_flask", 1}}));
+	CHECK(s.world().roster.front().hp > 1);
+}
+
 // game.json bag_counts_equipment: unworn pieces take slots too; taking one off needs a free slot, and putting on one that
 // sends two pieces back needs room for the second.
 TEST(equipmentCanTakeBagSlots) {
