@@ -17,7 +17,12 @@ public sealed partial class SampleController
 
 	private string? _menuOnly;
 
-	private string MenuLabel(string page) => Layout.Screen("menu").Entries?.FirstOrDefault(e => e.Page == page).Label ?? "ui.menu.tab." + page;
+	// With the menu's `alone` on and one member, an entry's label key with `.alone` after it, when the text has one.
+	private string MenuLabel(string page)
+	{
+		string label = Layout.Screen("menu").Entries?.FirstOrDefault(e => e.Page == page).Label ?? "ui.menu.tab." + page;
+		return Alone && _s.FormatText(label + ".alone", []) != label + ".alone" ? label + ".alone" : label;
+	}
 
 	private string MenuTab => MenuTabs[Math.Clamp(_tab, 0, MenuTabs.Length - 1)];
 

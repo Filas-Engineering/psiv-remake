@@ -367,7 +367,7 @@ public static class UiFields
 			parameters: ["wrap_width", "rows"]),
 		["menu_options"] = new("menu_options",
 			[.. Area, "options", "talking", "talk", "talk_speaker_name", "talk_speaker_id", "talk_portrait", "talk_text", "talk_shown", "talk_page", "talk_pages",
-				"talk_index", "talk_count", "talk_more", "page_arrow"],
+				"talk_index", "talk_count", "talk_more", "talk_label", "page_arrow"],
 			itemFields: ["speaker", "speaker_id", "portrait", "line", "pages"],
 			slots: ["talk_box"],
 			parameters: ["party_talk", "talk_hide_menu", "talk_name_size", "talk_pad", "talk_row_h", "talk_rows", "talk_size"]),

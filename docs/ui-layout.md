@@ -604,7 +604,7 @@ Fields:
 - `money_value` (int): the money as a number (a `text` element's `format` can group it, `N0`).
 - `hint` (string): the key hints for the page.
 - `page_ids` (list of strings): each tab's page id (below, "Menu entries").
-- Param `alone` (menu, default 0): 1, with one member in the lineup, skips the member lists of the Status, technique, skill and ability pages and the target list of a single-ally item, technique or skill (that member is used; Back leaves the page), and Order and Macros refuse with `ui.order.alone` and `ui.macros.alone`.
+- Param `alone` (menu, default 0): 1, with one member in the lineup, skips the member lists of the Status, technique, skill and ability pages and the target list of a single-ally item, technique or skill (that member is used; Back leaves the page), and Order and Macros refuse with `ui.order.alone` and `ui.macros.alone`. An entry's label (the entry's `label`, else `ui.menu.tab.PAGE`) is then the key with `.alone` after it when the text table has that key, in the menu and in the speakers' `talk_label`.
 - `party` (list of items): the lineup in marching order; item fields `name` (string), `level`, `hp`, `max_hp`, `tp`, `max_tp` (int), `portrait` (image), `alive` (bool, HP above 0), `status` (string: `dead` for a fallen member, else the id of a status that stops it acting, else of its first status; `''` when healthy). The built-in file draws none of the last three fields.
 
 ```json
@@ -796,6 +796,7 @@ With `"speakers"`, Confirm on the row (or the entry's `immediate`) steps through
 - `talk_text` (string): the box's text, from the box's start to the page's end (tags out, values in); the `talk_text` element shows the rows that fit.
 - `talk_shown` (int): characters of it revealed (the element's `reveal`).
 - `talk_page`, `talk_pages` (int): the box among the speaker's boxes, from 1, every page's boxes counted.
+- `talk_label` (string): the Talk entry's label, as the menu shows it.
 - `talk_index`, `talk_count` (int): the speaker among the speakers, from 1, and how many speak; `talk_count > 0` is the window's `visible`.
 - `talk_more` (bool): the box is all shown and Confirm goes on to another box or speaker (the page arrow's `visible`).
 - `page_arrow` (image): as the dialogue's.

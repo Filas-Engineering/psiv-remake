@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* sample menu: with the menu's `alone` on and one member, an entry's label key with `.alone` after it replaces the label when the text has it; the speakers' window gets `talk_label`, the Talk entry's label.
 * actor names `party.1` to `party.5` (game, `partySlotActor`, `parsePartySlotActor`; in the registry): a script's action subject or `face` target naming the lineup's n-th member when the action starts; an empty place does nothing.
 * battle animation `settings.speed_steps` (sample asset key, probe `steptimescale`): the battle speed can scale only the listed step kinds (an action's name, its results' hold), the rest and the layouts' window timings playing at 1x; default every step, unchanged.
 * script `say ... auto` and `narrate ... auto` (script syntax, `Line::auto_advance`, `LineView::autoAdvance`, `psiv_line.auto_advance`, C# `Line.AutoAdvance`; `PSIV_ABI_VERSION` 25, library 0.25.0) and dialogue params `auto_cps`, `auto_hold_ms_per_char`, field `auto_line` (sample): a line that goes on by itself after a timed reveal and a hold per character, with no press, page arrow, hint or cue; scripts without it keep their fingerprint.
