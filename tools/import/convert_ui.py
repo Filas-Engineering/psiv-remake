@@ -689,17 +689,20 @@ class Builder:
 
 	def menu_items(self) -> dict:
 		x, y, w, h = self.rect("field_menu.items", "Menu.$7")
-		# One row per copy with no count (`stack_rows` "single"), as the original holds one item a slot. An item opens
+		# One row per copy with no count (`stack_rows` "single"), as the original holds one item a slot: the Inventory
+		# bytes in the order they came, equipment pieces among them, compacted as one goes (ReorderInventory); pages of 8
+		# (Win_ItemList) that Left and Right turn, Up and Down wrapping inside the page (Win_ItemListMain). An item opens
 		# USE / LOOK / DSCD (Menu.$2F); LOOK's description, DSCD's question ("Do You want to discard?") and every outcome
-		# show in the message window (Menu.$35), as the original's.
+		# show in the message window (Menu.$35), as the original's. A row is the name alone.
 		ax, ay, aw, _ = self.rect("field_menu.items", "Menu.$2F")
 		# DSCD (Win_ItemActionDiscard) is always listed, refuses a key item, throws one slot away and asks YES / NO with
 		# the cursor on NO; the YES / NO stands where the actions window was. After a USE, a discard or a message the list
 		# opens again at its top (bset #0,$FFFFEC4D).
-		return {"version": 1, "params": {"actions": 1, "discard": 1, "discard_flow": "yes_no", "reset_cursor": 1, "stack_rows": "single", "count_format_one": ""}, "windows": [
+		return {"version": 1, "params": {"actions": 1, "bag_order": "acquired", "discard": 1, "discard_flow": "yes_no", "page_rows": 8, "pieces": 1, "reset_cursor": 1,
+			"stack_rows": "single", "count_format_one": ""}, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
-				self.list_rows("items", "list", 8, 8, w - 16, 128, active="!picking && !acting"),
+				self.list_rows("item_rows", "list", 8, 8, w - 16, 128, text="name", active="!picking && !acting"),
 				# Win_ItemList's ITEM five cells in.
 				*self.caption("ui.menu.tab.items", 40, "clamp(len(items), 1, 8)")]),
 			self.window("actions", ax, ay, aw, "{16} * len(actions) + {16}", visible="acting", elements=[
@@ -757,7 +760,7 @@ class Builder:
 		# STATE's window and the WHOSE? list stay open under the status pages, as the original leaves them; the member
 		# rows start with the name, which is all the original's list shows.
 		# $CB's six rows (Win_StatusTechBattle): STR, MNT, AGI, DEX, ATK, DEF, equipment included.
-		return {"version": 1, "params": {"stat_bonus": 0, "stats_shown": "'strength mental agility dexterity attack defense'"}, "windows": [
+		return {"version": 1, "params": {"stat_bonus": 0, "stats_shown": "'strength mental agility dexterity attack defense'"}, "profile": ["data"], "windows": [
 			self.state_window(0),
 			self.window("members", mx, my, mw, "{16} * len(members) + {16}",
 				elements=[self.list_rows("members", "list", 8, 8, mw - 16, 80, text_width=48), *self.caption("ui.menu.caption.whose", 16, "len(members)")]),
@@ -765,9 +768,14 @@ class Builder:
 				{"type": "image", "image": "portrait", "x": self.n(16), "y": self.n(16), "w": self.n(48), "h": self.n(48)}]),
 			self.window("header", cx, cy, cw, ch, visible=detail, elements=[
 				# The name from cell (15, 3), " LV  :" from cell (14, 7), the level's three digits from cell 20; the profession
-				# (row 5) and age (row 9) are no member detail the session gives.
+				# from cell (15, 5) and " AGE :" from cell (14, 9) with its digits from cell 20, the character's party.json
+				# profile rows in that order.
 				self.text("name", 120 - cx, 24 - cy, max_width=72),
 				self.text("'LV'", 120 - cx, 56 - cy), self.text("':'", 152 - cx, 56 - cy), self.number("level", 184 - cx, 56 - cy, 3),
+				{"type": "repeater", "items": "profile", "count": 2, "y": self.n(40 - cy), "dy": self.n(32), "template": [
+					{"type": "group", "visible": "i == 0", "elements": [self.text("value", 120 - cx, 0, max_width=72)]},
+					{"type": "group", "visible": "i == 1", "elements": [self.text("label", 120 - cx, 0), self.text("':'", 152 - cx, 0),
+						self.number("value", 184 - cx, 0, 3)]}]},
 				self.text(f"'{HP_LABEL}'", 112 - cx, 88 - cy), *self.hp_number("hp", 160 - cx, 88 - cy, 3), self.text("'/'", 160 - cx, 88 - cy),
 				*self.hp_number("max_hp", 192 - cx, 88 - cy, 3),
 				self.text(f"'{TP_LABEL}'", 112 - cx, 96 - cy), *self.hp_number("tp", 160 - cx, 96 - cy, 3), self.text("'/'", 160 - cx, 96 - cy),
@@ -1090,7 +1098,7 @@ class Builder:
 		speaker = {"name": "talk_speaker", "visible": "talk_count > 0", "x": self.n(bx), "y": self.n(top), "w": self.n(bw), "h": self.n(by + bh - top),
 			"frame": "none", "elements": [
 			{"type": "box", "frame": "panel", "x": at(lx, bx), "y": at(ly, top), "w": self.n(lw), "h": self.n(lh)},
-			{"type": "text", "key": "ui.menu.tab.party_talk", "x": at(lx + 8, bx), "y": at(ly + 8, top), "size": self.size},
+			{"type": "text", "value": "talk_label", "x": at(lx + 8, bx), "y": at(ly + 8, top), "size": self.size},
 			# The menu's talk portraits (Menu.$DD-$DF) stand 12 cells apart from cell 5 by the line's slot, the speakers'
 			# order here.
 			{"type": "image", "name": "portrait", "image": "talk_portrait", "visible": "talk_portrait >= 0",

@@ -75,6 +75,9 @@ GAME_RULES = {
 	"bag_counts_equipment": True,
 	# RecoverStats (the inns and the story's rests) heals the Current_Party_Slots members only.
 	"rest_heals": "lineup",
+	# Win_ItemUsedMsg and the technique's own: after "<name> is used!" one line for the whole use (HealingTextPtrs,
+	# loc_5BDA2), not one per member.
+	"field_use_summary": True,
 	# Loading a save loads its map, which sets the step countdown ($ECE4) to 10 and the poison and paralysis counts to 0.
 	"restart_on_load": True,
 	# ProcessDungeonTeleportData refuses Hinas and the Escapipe where Dungeon_Teleport_Index is 0: no dungeon_exit, no

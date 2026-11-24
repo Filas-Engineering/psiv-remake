@@ -749,6 +749,8 @@ UI_WORDS = {
 	"ui.menu.tab.skills": ("WinTiles_MainOptions", 2, "{}"),
 	"ui.menu.tab.state": ("WinTiles_MainOptions", 4, "{}"),
 	"ui.menu.tab.party_talk": ("WinTiles_MainOptions", 5, "{}"),
+	# With one member TALK reads MUMBL, in the menu and over the talk (WinTiles_MainOptionsAlone, WinTiles_MumblString).
+	"ui.menu.tab.party_talk.alone": ("WinTiles_MainOptionsAlone", 5, "{}"),
 	# The captions lists print on their bottom frame row: a member list's WHO? and WHOSE?, a target's TO?.
 	"ui.menu.caption.who": ("loc_2AA83A", 0, "{}"),
 	"ui.menu.caption.whose": ("loc_2AA42E", 0, "{}"),
@@ -826,7 +828,7 @@ def rom_strings(rom, address, count):
 # retranslation's rewrites some of them).
 LABEL_ROM = {"DyingString": 0x2AA01C, "ParalyzedString": 0x2AA022, "PoisonedString": 0x2AA028, "SYSTileData": 0x2AA4B2, "SystemTileData": 0x2AA48A, "WinTiles_ContStartEraseString": 0x2A9EE0,
 	"WinTiles_ItemAction": 0x2AA0D6, "WinTiles_ItemString": 0x2AA0C8, "WinTiles_MACROString": 0x2AA2DE,
-	"WinTiles_MainOptions": 0x2A9F7E, "WinTiles_Meseta": 0x2A9FF6, "WinTiles_OrderString": 0x2AA436}
+	"WinTiles_MainOptions": 0x2A9F7E, "WinTiles_MainOptionsAlone": 0x2A9FBA, "WinTiles_Meseta": 0x2A9FF6, "WinTiles_OrderString": 0x2AA436}
 # TitleText: the title's intro lines (Title_FadingTextData's eight), $FF-ended, in the dialogue charset (RunText2).
 TITLE_TEXT, TITLE_LINES = 0x2AAB9C, 8
 
@@ -848,6 +850,25 @@ def rom_label_strings(rom, label):
 			cur = []
 		if b in (0xFE, 0xFF):
 			return out
+
+
+PROFESSION_NAMES, PROFESSION_COUNT = 0x2A8DD8, 8
+# The window's HP and TP letters: two tiles each, H or T then P.
+LETTER_CODES = {0x78: "H", 0x7A: "T", 0x79: "P"}
+# A field use's outcome after its "is used!" (HealingTextPtrs, loc_5BDA2): one member raised, one brought to its
+# maximum, all of them, the dying stood up; game.json field_use_summary picks among them.
+FIELD_USE_TEXT = {"game.field_use.healed": 0x2AA8E2, "game.field_use.healed_full": 0x2AA8F6, "game.field_use.healed_all": 0x2AA93E,
+	"game.field_use.revived": 0x2AA982}
+
+
+def rom_window_text(rom, address):
+	"""A window string to its $FE, the HP and TP letters spelled out, $FC a line break."""
+	out, pos = [], address
+	while rom[pos] != 0xFE:
+		b = rom[pos]
+		out.append("\n" if b == 0xFC else WINDOW_CODES.get(b, LETTER_CODES.get(b, "")))
+		pos += 1
+	return "".join(out).strip()
 
 
 def title_text(rom, charset):
@@ -994,6 +1015,20 @@ def ui_words(rom, charset):
 	# An item or a field technique or skill used (Win_ItemUsedMsg; loc_60B32 puts WinTiles_IsUsedString, the same
 	# words, after the technique's name).
 	words["game.used"] = "{0} " + used
+	# The status page's profession words and AGE (Win_StatusCharList, ProfessionNameData, loc_2AA3C6's second line);
+	# the profession has no label of its own and an age of 0 prints "--".
+	pos = PROFESSION_NAMES
+	for index in range(PROFESSION_COUNT):
+		end = rom.index(0xFF, pos)
+		words[f"ui.profession.{index}"] = "".join(WINDOW_CODES.get(b, "") for b in rom[pos:end])
+		pos = end + 1
+	words["ui.status.profile.profession"] = ""
+	words["ui.status.profile.age"] = rom_label_strings(rom, "loc_2AA3C6")[1].strip(" :")
+	words["ui.status.profile.age_none"] = "--"
+	for key, address in FIELD_USE_TEXT.items():
+		words[key] = rom_window_text(rom, address)
+	# USE on an equipment piece (loc_5C1E0): the same two lines, and the piece stays.
+	words["ui.items.piece_used"] = words["game.no_effect_used"]
 	words["game.used_ability"] = "{1} " + used
 	words["ui.battle.log.no_effect_used"] = "  " + nothing
 	if "ui.inn.offer" in words:

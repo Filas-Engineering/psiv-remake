@@ -36,6 +36,11 @@ COMBO_SETUP_DATA = 0x28549C
 VEHICLE_DATA = 0x2855E2
 VEHICLE_SKILL_DATA = 0x285670
 INITIAL_CHAR_STATS = 0x2A8ACA
+# The status page's header (Win_StatusCharList): the profession word by the character's `profession` (loc_5DE10,
+# ProfessionNameData, $FF after each) and the AGE number by character (loc_2A8E12, a word each; 0 prints "--").
+PROFESSION_NAMES = 0x2A8DD8
+PROFESSION_COUNT = 8
+CHARACTER_AGES = 0x2A8E12
 LEVEL_TABLE_POINTERS = 0x4074
 BOSS_FORMATION_DATA = 0x284F7C
 ENEMY_NAMES = 0x280D42
@@ -434,6 +439,7 @@ def load_source(dump_dir, rom_path):
 		"skills": [parse_ability_row(r) for r in rom.rows(SKILL_DATA, SKILL_COUNT, 8)],
 		"skill_names": item_names[ITEM_COUNT + TECH_COUNT:],
 		"characters": [parse_character(r) for r in rom.rows(INITIAL_CHAR_STATS, len(CHARACTERS), 66)],
+		"ages": [rom.word(CHARACTER_AGES + 2 * i) for i in range(len(CHARACTERS))],
 		"levels": levels,
 		"vehicles": [parse_vehicle(r) for r in rom.rows(VEHICLE_DATA, len(VEHICLE_ITEMS), 26)],
 		"vehicle_skills": [parse_ability_row(r) for r in rom.rows(VEHICLE_SKILL_DATA, len(VEHICLE_SKILLS), 8)],
@@ -982,6 +988,9 @@ class Converter:
 				entry["teachable"] = taught
 			if character["profession"] == PROFESSION_ANDROID:
 				entry["kind"] = "machine"
+			age = self.src["ages"][CHARACTERS.index(name)]
+			entry["profile"] = [{"key": "ui.status.profile.profession", "value": f"ui.profession.{character['profession']}"},
+				{"key": "ui.status.profile.age", "value": age or "ui.status.profile.age_none"}]
 			props = character["props"]
 			if any(props[p - 1] for p in DEATH_PROPERTIES):
 				entry["vulnerable"] = True
@@ -1277,6 +1286,8 @@ FIELD_TEXT = {
 	"field.not_enough_tp": ("loc_2AA8D2", ""),
 	"field.no_uses_left": ("loc_2AAA26", ""),
 	"field.no_effect": ("loc_2AA9AC", ""),
+	# A battle-only item used from the menu: loc_5C1E0's default, the name, ` is used!`, `But nothing happened.`.
+	"field.not_usable_here": ("loc_2AA0FC", "{0}"),
 }
 
 
