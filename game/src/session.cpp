@@ -589,6 +589,10 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.event_damaged",
 		"game.fallen",
 		"game.fell",
+		"game.field_use.healed",
+		"game.field_use.healed_all",
+		"game.field_use.healed_full",
+		"game.field_use.revived",
 		"game.follower_joined",
 		"game.follower_left",
 		"game.found",
@@ -6059,6 +6063,33 @@ rules::Message Session::rest() {
 
 void Session::reportFieldUse(const std::vector<rules::Event>& events, const std::vector<rules::PartyMember>& party) {
 	auto who = [&](int index) { return index >= 0 && index < static_cast<int>(party.size()) ? party[index].characterId : std::string(); };
+	if (data_.config.fieldUseSummary) {
+		// One notice: a revival, else hit points (several members, one brought to its maximum, or one raised), else the
+		// first status taken off.
+		std::vector<int> healed;
+		const rules::Event* revived = nullptr;
+		const rules::Event* cured = nullptr;
+		for (const rules::Event& e : events) {
+			if (e.type == rules::EventType::Revived && !revived) {
+				revived = &e;
+			} else if (e.type == rules::EventType::Healed && std::find(healed.begin(), healed.end(), e.target) == healed.end()) {
+				healed.push_back(e.target);
+			} else if (e.type == rules::EventType::StatusRemoved && !cured) {
+				cured = &e;
+			}
+		}
+		if (revived) {
+			emit(OutputKind::Notice, "game.field_use.revived", {who(revived->target)});
+		} else if (healed.size() > 1) {
+			emit(OutputKind::Notice, "game.field_use.healed_all");
+		} else if (healed.size() == 1) {
+			const rules::PartyMember& m = party[healed[0]];
+			emit(OutputKind::Notice, m.hp >= rules::memberStats(data_.db, m).maxHp ? "game.field_use.healed_full" : "game.field_use.healed", {m.characterId});
+		} else if (cured) {
+			emit(OutputKind::Notice, cured->message, {who(cured->target), cured->status});
+		}
+		return;
+	}
 	for (const rules::Event& e : events) {
 		if (e.type == rules::EventType::Healed) {
 			emit(OutputKind::Notice, "game.healed", {who(e.target), std::to_string(e.amount)});

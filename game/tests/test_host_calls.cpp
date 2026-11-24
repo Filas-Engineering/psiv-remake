@@ -164,6 +164,43 @@ TEST(aFieldReviveOfZeroAndHealEndsAtTheHeal) {
 	}
 }
 
+// game.json field_use_summary: one notice for a field use: several members healed, one brought to its maximum, one
+// raised, a revival.
+TEST(aFieldUseCanReportItsOutcomeInOneNotice) {
+	GameData data = test::data();
+	data.config.fieldUseSummary = true;
+	data.db.items["wide_tonic"] = data.db.items.at("tonic");
+	data.db.items.at("wide_tonic").id = "wide_tonic";
+	data.db.items.at("wide_tonic").targeting = rules::Targeting::AllAllies;
+	auto notices = [](Session& s) {
+		std::vector<std::string> out;
+		for (const Output& o : s.drainOutput()) {
+			out.push_back(o.message.key + (o.message.params.empty() ? "" : " " + o.message.params[0]));
+		}
+		return out;
+	};
+	Session s(data, SessionOptions());
+	test::placeParty(s, "reed_path", "west_gate", Facing::East);
+	setParty(s, {"medic", "scout"}, 20);
+	const int most = rules::memberStats(s.data().db, *s.world().member("scout")).maxHp;
+	s.world().items = {{"tonic", 2}, {"wide_tonic", 1}, {"second_wind", 1}};
+	CHECK(s.openMenu().empty());
+	s.drainOutput();
+	s.world().member("scout")->hp = 1;
+	CHECK(s.useItem("tonic", "scout").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used tonic", "game.field_use.healed scout"}));
+	s.world().member("scout")->hp = most - 1;
+	CHECK(s.useItem("tonic", "scout").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used tonic", "game.field_use.healed_full scout"}));
+	s.world().member("scout")->hp = 1;
+	s.world().member("medic")->hp = 1;
+	CHECK(s.useItem("wide_tonic", "").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used wide_tonic", "game.field_use.healed_all"}));
+	s.world().member("scout")->hp = 0;
+	CHECK(s.useItem("second_wind", "scout").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used second_wind", "game.field_use.revived scout"}));
+}
+
 // A field skill with an `attack_stat` heals with that stat from the field menu, as in battle, not with the user's mental:
 // a fighter with no mental stands the fallen scout at the heal and heals the others by it.
 TEST(aFieldAbilityHealsWithItsAttackStat) {

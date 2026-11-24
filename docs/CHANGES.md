@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `field_use_summary` (data key, `GameConfig::fieldUseSummary`; `game.field_use.healed`, `healed_full`, `healed_all`, `revived` in `en` and `ja`): a field use reports its outcome in one notice instead of one per member reached.
 * bag order: `ItemSort::Acquired` (`PSIV_SORT_ACQUIRED`, C# `ItemSort.Acquired`, name `acquired`) lists the bag in the order things came into it, one entry a slot (each copy under `bag_stacking` `single`), an emptied slot closing up; `World::bagOrder`, saved in the `inventory` chunk (version 2, `order` lines; older saves list in id order until something is given).
 * sample items page: menu_items params `bag_order` (`sort`, `acquired`), `pieces` (unworn pieces among the items, Use says `ui.items.piece_used` in `en` and `ja`) and `page_rows` (pages turned with Left and Right; fields `page`, `pages`); `ui.item_sort.acquired` in `en` and `ja`.
 * sample menu: with the menu's `alone` on and one member, an entry's label key with `.alone` after it replaces the label when the text has it; the speakers' window gets `talk_label`, the Talk entry's label.

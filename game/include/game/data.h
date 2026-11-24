@@ -427,6 +427,9 @@ struct GameConfig {
 	// slot, and putting one on that sends two back needs room for the second.
 	bool bagCountsEquipment = false;
 	RestHeals restHeals = RestHeals::Roster;
+	// game.json `field_use_summary`: an item, technique or skill used in the field reports its outcome in one notice
+	// (`game.field_use.*`) instead of one per member it reached.
+	bool fieldUseSummary = false;
 	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0, as entering the area does.
 	bool restartOnLoad = false;
 	// game.json `dungeon_exit_fallback`: a dungeon area without `dungeon_exit` leads back to where the party went in; false:
