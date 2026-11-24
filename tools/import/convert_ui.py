@@ -372,8 +372,9 @@ class Builder:
 		# 20 frames of GameStart_FadeToWhite's loop and the 900 of VInt_PrepareLoop $383, then fades it out (the
 		# window's close). The window takes a fifth row so a four-line screen does not fill it (a full window waits for a
 		# press); the next screen starts it afresh. The events must not wait those 920 frames again after the line.
+		# VInt_PrepareLoop clears Joypad_Held each frame of the hold, so no press hurries or ends a screen.
 		params.update({"narration_when": "tagged", "narration_lines": 5, "narration_cps": 100000, "narration_delay_ms": 0,
-			"narration_wait": "auto", "narration_hold_ms": round(920 * 1000 / 59.92)})
+			"narration_wait": "auto", "narration_hold_ms": round(920 * 1000 / 59.92), "narration_press": "ignore"})
 		# A held button speeds the reveal to a character a frame (RunText skips its wait while A, B or C is held) but never
 		# completes the page at once.
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
