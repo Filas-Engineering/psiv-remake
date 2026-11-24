@@ -64,6 +64,21 @@ def one_box(box, rects) -> list:
 	return []
 
 
+def growing(part, whole) -> bool:
+	"""`part` (x, y, w, h) is `whole` part of the way through opening from its middle: the same rows, centered in it."""
+	return part != whole and part[1] == whole[1] and part[3] == whole[3] and part[0] >= whole[0] and part[0] + part[2] <= whole[0] + whole[2] \
+		and abs(2 * part[0] + part[2] - 2 * whole[0] - whole[2]) <= 16
+
+
+def nested_on_edge(inner, outer) -> bool:
+	"""`inner` (x, y, w, h) lies inside `outer` and ends on one of its edges."""
+	ix, iy, iw, ih = inner
+	ox, oy, ow, oh = outer
+	if not (ix >= ox and iy >= oy and ix + iw <= ox + ow and iy + ih <= oy + oh):
+		return False
+	return ix == ox or iy == oy or ix + iw == ox + ow or iy + ih == oy + oh
+
+
 class Side:
 	def __init__(self, data: dict):
 		self.d = data
@@ -259,7 +274,8 @@ class Compare:
 			tb = b.get("text") if "text" in b else b.get("text_drawn", [])
 			tb = [y for y in tb if "no way there" not in y]       # the second click of a walk's translation, already there
 			only_a = [x for x in ta if not any(similar(x, y) > 0.9 or norm(x) in norm(y) for y in tb)]
-			only_b = [y for y in tb if not any(similar(x, y) > 0.9 or norm(y) in norm(x) for x in ta)]
+			# (a line still being revealed on one side is the same line: the reveal's pace is the timing.text check's)
+			only_b = [y for y in tb if not any(similar(x, y) > 0.9 or norm(y) in norm(x) or len(norm(x)) >= 4 and norm(y).startswith(norm(x)) for x in ta)]
 			if "text" not in b:
 				# headless, the sample's draw list has a number and its unit, a name and its price as items of their own
 				drawn = {w for y in tb for w in norm(y).split()}
@@ -284,12 +300,15 @@ class Compare:
 			else:
 				wa = [tuple(w) for w in a["windows"]]
 				# headless: the rectangles the sample names, less a portrait's frame (no box of fill in the original's pixels)
-				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16 and not w[0].endswith("/keeper")]
+				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16 and not w[0].endswith(("/keeper", "/portrait"))]
 				# and windows that touch are one box of fill in the original's pixels
 				for w in [w for w in wa if w not in wb]:
 					parts = one_box(w, wb)
 					if parts:
 						wb = [x for x in wb if x not in parts] + [w]
+				# as is a window inside one the original shows that ends on that window's frame (a YES / NO over the bottom
+				# rows of a list): its fill joins the outer window's
+				wb = [w for w in wb if not any(o != w and o in wa and nested_on_edge(w, o) for o in wb)]
 			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
 			# Two windows that touch read as one box of fill in the pixels (the interaction prompt over a message):
 			# such a box is taken apart by the rectangles the sample says it drew.
@@ -304,6 +323,12 @@ class Compare:
 				or any(w[:3] == r[:3] and w[3] == r[3] + 40 for r in prompts))]
 			self.notices += [f"{named.get(w, 'notice box')} {list(w)}" for w in furniture] if not blocked else []
 			wb = [w for w in wb if w not in furniture]
+			# a window caught opening or closing on one side (Window_Draw grows it from its middle, as the layouts' do) is
+			# the same window as the whole one the other side shows
+			for w in [w for w in wa if w not in wb]:
+				whole = next((r for r in wb if r not in wa and (growing(w, r) or growing(r, w))), None)
+				if whole:
+					wb = [x for x in wb if x != whole] + [w]
 			if a["mode"] != "title" and sorted(wa) != sorted(wb):
 				self.add("mark.windows", where, "Different windows open", [list(w) for w in sorted(set(wa) - set(wb))] or "(none that the remake lacks)",
 					[f"{named.get(w, 'window')} {list(w)}" for w in sorted(set(wb) - set(wa))] or "(none that the original lacks)")
@@ -535,6 +560,8 @@ class Compare:
 				continue          # a short line the original shows for less than the glyph match needs to call it a page
 			if not xa and all(norm(y) in self.orig_lines() for y in xb):
 				continue          # the original shows them in another window than the dialogue box (the guild's, under its header)
+			if not xb and all(len(norm(x)) >= 4 and norm(x) in self.said() for x in xa):
+				continue          # the remake shows them as notices (a chest's lines), which the notices check compares
 			near = ta[i1 - 1] if i1 else (ta[i2] if i2 < len(ta) else "start")
 			cause = None
 			if xa and not xb:

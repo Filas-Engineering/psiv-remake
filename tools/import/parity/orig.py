@@ -34,6 +34,9 @@ EXT, _ = scenario.extensions()
 FPS = 59.9228
 MODES = {0x00: "sega", 0x04: "title", 0x08: "load_map", 0x0C: "field", 0x10: "load_battle", 0x14: "battle"}
 FACING = {0: "south", 4: "north", 8: "east", 0xC: "west"}
+VEHICLE_INDEX = 0xF43C      # Vehicle_Index: 0 on foot, 1 Land Rover, 2 Ice Digger, 3 Hydrofoil
+GAME_ROUTINE, ROUTINE_MENU = 0xEC20, 4      # Game_Mode_Routine, FieldRoutine_Menu's
+WINDOWS_OPEN = 0xEC9A       # Windows_Opened_Num
 CHARS = [n.lower() for n in psivram.NAMES]
 OBJ, OBJ_SIZE, OBJ_COUNT = 0xC000, 0x40, 64
 FLAGS = (0xF100, 0x80)      # Event_Flags, Chest_Flags, Temp_Event_Flags, Town_Flags
@@ -86,6 +89,14 @@ class Observed(Emu):
 		index = struct.unpack_from(">H", m, psivram.FIELD_MAP)[0]
 		return self.maps.ids[index] if index < len(self.maps.ids) else f"map_{index:02x}"
 
+	def shown_area(self, m, mode) -> str:
+		"""The area on screen: a Telepipe or an Escapipe picked on the field menu writes Field_Map_Index while the menu's
+		windows are still open; the trip starts once they close (DestroyAllWindows, then MenuExit_Teleport)."""
+		routine, = struct.unpack_from(">H", m, GAME_ROUTINE)
+		if mode == 0x0C and routine == ROUTINE_MENU and m[WINDOWS_OPEN] and self.last.get("map"):
+			return self.last["map"]
+		return self.area(m)
+
 	def objects(self, m):
 		out = {}
 		for i in range(OBJ_COUNT):
@@ -113,7 +124,9 @@ class Observed(Emu):
 
 	def read_screen(self):
 		rgb = screen.normalize(self.frame(), "orig")
-		return screen.text_lines(rgb), screen.windows(rgb)
+		m = self.ram()
+		mode, vehicle = struct.unpack_from(">H", m, psivram.GAME_MODE)[0], struct.unpack_from(">H", m, VEHICLE_INDEX)[0]
+		return screen.text_lines(rgb), screen.windows(rgb, vehicle=mode == 0x14 and vehicle != 0)
 
 	def observe(self):
 		m = self.ram()
@@ -121,7 +134,7 @@ class Observed(Emu):
 		mode_name = MODES.get(mode, f"{mode:02X}")
 		if self.changed("mode", mode_name):
 			self.emit("mode", mode_name)
-		area = self.area(m)
+		area = self.shown_area(m, mode)
 		if mode in (0x0C, 0x10, 0x14) and self.changed("map", area):
 			self.emit("map", area)
 		# Sound_Index holds a command for the frame it is written on; the driver clears it at the next vertical blank
@@ -209,7 +222,7 @@ class Observed(Emu):
 		party = self.party(m)
 		lines, wins = self.read_screen()
 		snap = {"frame": self.frames - self.frame0, "mode": MODES.get(mode, f"{mode:02X}"),
-			"area": self.area(m) if mode in (0x0C, 0x10, 0x14) else None, "party": party, "stats": self.stats(m),
+			"area": self.shown_area(m, mode) if mode in (0x0C, 0x10, 0x14) else None, "party": party, "stats": self.stats(m),
 			"money": struct.unpack_from(">I", m, psivram.MONEY)[0], "items": [f"{i:02X}" for i in m[0xF410:0xF410 + 40] if i],
 			"text": lines, "windows": wins, "windows_open": m[0xEC9A], "camera": list(psivram.camera(self))}
 		if 0 in objs:

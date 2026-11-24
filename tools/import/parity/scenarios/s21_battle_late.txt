@@ -4,9 +4,9 @@ dev: on
 # the original's party is set by logged RAM writes (Rune in slot 4, experience of level 30): the first win levels them
 # up, the field menu's EQUIP and STATE windows bring the battle stats to the new levels (as a player opening the menu
 # would) and logged writes refill them (an inn); the remake is warped here from the basement (a marked game), Rune joins
-# by his event, and `dev level` after the first battle sets and refills the levels; both fight the formations the
-# original drew (`dev battle`)
-# `dev level` leaves no experience, so no checkpoint is taken in the field after it; the original's menu windows read as
+# by his event, `dev experience` gives the same experience of level 30, so the first win levels them up there too, and
+# `dev rest` refills them after it; both fight the formations the original drew (`dev battle`)
+# the original's menu windows read as
 # text pages the remake does not show (text, page.*); the original's formation group is Field_Map_Index for the frames
 # the battle loads, which reads as a visit to that map (order.areas); battle.reward pairs the first battle's window with
 # the last battle's line (both battles' rewards agree); the original walks until its second random battle, the remake
@@ -126,16 +126,17 @@ setup:
 	wait 20
 end
 o: lateparty 30 alys chaz hahn rune
+r: dev experience alys 30
+r: dev experience chaz 30
+r: dev experience hahn 30
+r: dev experience rune 30
 samebattle
 mark first_battle
 fight
 settle
 o: menustats
 o: inn
-r: dev level alys 30
-r: dev level chaz 30
-r: dev level hahn 30
-r: dev level rune 30
+r: dev rest
 samebattle 8A
 mark late_top
 top comd

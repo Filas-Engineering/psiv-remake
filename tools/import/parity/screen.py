@@ -6,7 +6,7 @@ one file pixel a screen pixel. So the same glyph match reads both screens, with 
 game's state: a frame is cut into 8x8 cells, each cell's light pixels are looked up among the glyphs.
 
     text_items(rgb)   -> [{"x", "y", "font", "text"}] runs of matched glyphs, reading order
-    windows(rgb)      -> [[x, y, w, h]] boxes filled with the window colour (frame included)
+    windows(rgb)      -> [[x, y, w, h]] boxes filled with the window colour (frame included); vehicle=True in a vehicle battle
     diff(a, b, mask)  -> share of differing pixels and their bounding box
 """
 import json
@@ -18,6 +18,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[3]
 FONTS = ROOT / "source-material/import/assets_full/fonts"
 FILLS = ((0, 36, 108), (0, 0, 108))   # window fill in the field and in battle, Mega Drive levels (0, 1, 3) and (0, 0, 3) x 36
+VEHICLE_FILL = (0, 108, 72)           # a vehicle battle's windows, (0, 3, 2) x 36; its cockpit's screens share it
+COCKPIT_TOP = 136                     # the vehicle battle's cockpit picture starts on this row: no window of the battle's below it
 CURSOR = ((216, 0, 0), (252, 216, 36), (252, 36, 108))   # the red cursor and its highlight, in its grey outline
 OUTLINE = (180, 180, 180)
 LIGHT = 150                 # a text pixel: every channel at least this (white, and the grey of a disabled row)
@@ -128,11 +130,18 @@ def text_lines(rgb: np.ndarray) -> list[str]:
 	return ["  ".join(i["text"] for i in sorted(v, key=lambda i: i["x"])) for _, v in sorted(rows.items())]
 
 
-def windows(rgb: np.ndarray) -> list[list[int]]:
-	"""Boxes of window fill (a normalized frame): connected 8x8 cells that are mostly fill, grown by the 8 px frame around them."""
+def windows(rgb: np.ndarray, vehicle: bool = False) -> list[list[int]]:
+	"""Boxes of window fill (a normalized frame): connected 8x8 cells that are mostly fill, grown by the 8 px frame around them.
+	`vehicle`: a vehicle battle, whose windows have a fill of their own, read above the cockpit picture."""
+	if vehicle:
+		return [b for b in windows_of(rgb, FILLS + (VEHICLE_FILL,)) if b[1] + b[3] <= COCKPIT_TOP]
+	return windows_of(rgb, FILLS)
+
+
+def windows_of(rgb: np.ndarray, fills) -> list[list[int]]:
 	h, w = rgb.shape[0] // 8, rgb.shape[1] // 8
 	fill = np.zeros(rgb.shape[:2], bool)
-	for colour in FILLS:
+	for colour in fills:
 		fill |= (rgb == np.array(colour, dtype=rgb.dtype)).all(axis=-1)
 	cells = lambda m: m[:h * 8, :w * 8].reshape(h, 8, w, 8).transpose(0, 2, 1, 3).reshape(h, w, 64).sum(axis=-1)       # noqa: E731
 	share = cells(fill) / 64

@@ -1,7 +1,8 @@
 title: Telepipe and Escapipe from the field menu: the Escapipe refused in the principal's office, the Telepipe's destinations and the trip, the Escapipe out of the Academy basement
 resume: principal
 dev: on
-# the pipes are given (the original by logged Inventory writes, the remake by `dev give`, which marks it) and the basement is reached by a warp
+# the pipes are given (the original by logged Inventory writes, the remake by `dev give`, which marks it: its notice is
+# waited out, as it covers the menu's money) and the basement is reached by a warp
 ignore: notices
 setup:
 	wait 30
@@ -35,6 +36,7 @@ setup:
 end
 give_item 85 escapipe
 give_item 84 telepipe
+r: waitstate 900 toasts none
 wait 20
 mark given
 tap A

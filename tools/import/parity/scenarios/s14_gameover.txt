@@ -123,7 +123,7 @@ o: tap C
 r: dev lose
 # the defeat message (119 frames in the original)
 o: until r16 4108 == 002A max 3000 keys C every 20
-r: waitstatehas 2000 battlelog fallen
+r: waitstate 2000 battlephase Ended
 wait 30
 mark defeat_message
 # Both games go back to the title by themselves. The checkpoints count from there on each side: the original's

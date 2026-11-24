@@ -81,15 +81,26 @@ class Build:
 		self.n = 0
 		self.lines.append("trace " + ",".join(self.probes()))
 		self.lines += ["audio mark", "wait 2"]
+		self.deferred = None       # a settle's run of presses held back past the checkpoints that follow it
+		self.late_status = []      # checkpoints among them that the field's status is read for once the presses are done
 		for step in sc.steps:
 			if step.side in ("both", "remake"):
+				if self.deferred and not (step.side == "both" and step.words[0] in ("wait", "mark")):
+					self.flush_deferred()
 				self.marker(f"step:{step.index}")
 				self.step(step)
+		if self.deferred:
+			self.flush_deferred()
 		self.marker("end")
 		self.lines += ["trace off", "wait 2"]
 
 	def probes(self):
 		return TRACE
+
+	def flush_deferred(self):
+		"""A settle's held-back presses (the party's numbers for the checkpoints taken meanwhile follow them, `loop`)."""
+		self.loop(*self.deferred)
+		self.deferred = None
 
 	def marker(self, name):
 		self.lines.append(f"expect statehas language @@{name}")
@@ -151,6 +162,12 @@ class Build:
 			self.shot(f"pages/{key}_{j}")
 			self.lines.append(f"wait {LOOP_WAIT[1]}")
 		self.marker(f"loopend:{key}")
+		# The party's numbers for checkpoints taken while a line was up, once the presses have read it (the status
+		# command reads lines through, and a line changes none of them).
+		for name in self.late_status:
+			self.marker(f"status:{name}")
+			self.lines.append("cmd status")
+		self.late_status = []
 
 	def shot(self, name):
 		self.marker(f"shot:{name}")
@@ -208,8 +225,15 @@ class Build:
 			out.append(f"wait {frames(a[1] if len(a) > 1 else 60)}")
 		elif op == "clear":
 			self.loop(step, self.taps_in(step.index) * 2 + 20)
-			# the original goes on once no window has been open for QUIET frames
-			out.append(f"wait {frames(a[1] if len(a) > 1 else 60)}")
+			# the original goes on once no window has been open for QUIET frames: the last of its own `o:` clears that
+			# read the rest of the scene after this one, if any
+			quiet = a[1] if len(a) > 1 else 60
+			for nxt in self.sc.steps[step.index + 1:]:
+				if nxt.side != "orig":
+					break
+				if nxt.words[0] == "clear":
+					quiet = nxt.words[2] if len(nxt.words) > 2 else 60
+			out.append(f"wait {frames(quiet)}")
 		elif op == "untilmap":
 			self.loop(step, self.taps_in(step.index) * 2 + 20)
 		elif op == "fight":
@@ -237,7 +261,14 @@ class Build:
 				if nxt.words[0] in READERS:
 					break
 				taps += self.taps_in(nxt.index) if nxt.side == "both" else 0
-			self.loop(step, taps * 2 + 20)
+			# The original's settle presses nothing: an event that starts on arrival is still on its first line at a
+			# checkpoint that follows (waits between), so the presses come after those checkpoints.
+			after = [n for n in self.sc.steps[step.index + 1:] if n.side != "orig"]
+			ahead = next((n for n in after if not (n.side == "both" and n.words[0] == "wait")), None)
+			if ahead is not None and ahead.side == "both" and ahead.words[0] == "mark":
+				self.deferred = (step, taps * 2 + 20)
+			else:
+				self.loop(step, taps * 2 + 20)
 		elif op == "mark":
 			# a checkpoint is of the area once shown, not of the black of its load
 			out += ["waitstate 400 maphold 0"] if MAPHOLD else []
@@ -246,6 +277,8 @@ class Build:
 			out += ["audio log", "audio mark"]
 			if self.learned is not None and self.learned.get("field_marks", {}).get(a[0]):
 				out.append("cmd status")
+			elif self.learned is not None and self.deferred:
+				self.late_status.append(a[0])
 			self.actors(self.area_at(f"mark:{a[0]}"))
 			self.shot(a[0])
 		elif op == "watch":
@@ -410,8 +443,8 @@ def parse(log_text: str, tracks: dict[str, str]):
 				emit(f, "cue_id", words[1])
 			elif words[0] != "cue":
 				emit(f, "audio", body[7:])
-		elif body.startswith("cmd| ") and at_marker and at_marker.startswith("mark:"):
-			statuses.setdefault(at_marker[5:], []).append(body[5:])
+		elif body.startswith("cmd| ") and at_marker and at_marker.startswith(("mark:", "status:")):
+			statuses.setdefault(at_marker.split(":", 1)[1], []).append(body[5:])
 		elif body.startswith("| ") and at_marker and at_marker.startswith("mark:"):
 			dumps.setdefault(at_marker[5:], []).append(body[2:])
 		elif body.startswith("screenshot: "):
