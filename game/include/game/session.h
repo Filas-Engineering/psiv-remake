@@ -1001,6 +1001,8 @@ private:
 	bool canEnter(const Area& area, Cell cell) const;
 	// The same with the cells solid actors stand on given (actorCells()), for many cells at a time.
 	bool canEnter(const Area& area, Cell cell, const std::set<Cell>& standing) const;
+	// game.json `vehicle_body`: whether the vehicle's square, its south-west corner on `cell`, fits there.
+	bool vehicleBodyFits(const Area& area, const FieldVehicle& vehicle, Cell cell) const;
 	// The id of a vehicle of the party standing on `cell` of the party's area, the ridden one left out.
 	std::string vehicleAt(Cell cell) const;
 	// Leaves the ridden vehicle where it stands without stepping off, when a warp or a travel takes the party away.
@@ -1171,6 +1173,8 @@ private:
 	int vehicleMoveMs_ = 0;
 	// Cells crossed aboard since the last counted step (game.json `vehicle_step_cells`); not saved.
 	int vehicleCells_ = 0;
+	// The way the vehicle's unfinished counted step goes (game.json `vehicle_body`); not saved.
+	Facing vehicleStepFacing_ = Facing::South;
 	std::int64_t clockCounter_ = 0;
 
 	int tickRemainderMs_ = 0;

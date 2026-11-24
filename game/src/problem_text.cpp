@@ -190,6 +190,7 @@ const rules::TextTable& problemText() {
 			{"data.unknown_field", "unknown field '{0}'"},
 			{"data.unknown_item_prices", "unknown item '{0}' in prices"},
 			{"data.unknown_item_starting_items", "unknown item '{0}' in the starting items"},
+			{"data.bad_vehicle_body_order", "vehicle_body_order: '{0}' is no terrain (floor, wall, water, soft, barrier, counter) or comes twice"},
 			{"data.unknown_terrain", "unknown terrain '{0}'; a vehicle crosses or breaks floor, water, soft or barrier"},
 			{"data.vehicle_listed_twice", "vehicle '{0}' is listed twice"},
 			{"data.vehicle_needs_terrain", "vehicle '{0}' needs at least one terrain to cross"},

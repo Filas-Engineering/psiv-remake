@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <set>
 
 namespace game {
@@ -834,6 +835,20 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	reader.integer(json, "vehicle_step_cells", c.vehicleStepCells, false, 1, 4);
 	reader.boolean(json, "vehicle_menu", c.vehicleMenu, false);
 	reader.boolean(json, "vehicle_exit_floor", c.vehicleExitFloor, false);
+	reader.integer(json, "vehicle_body", c.vehicleBody, false, 1, 4);
+	{
+		std::vector<std::string> order;
+		reader.texts(json, "vehicle_body_order", order, false);
+		for (const std::string& t : order) {
+			static const std::map<std::string, char> kTerrains{{"floor", '.'}, {"wall", '#'}, {"water", '~'}, {"soft", ':'}, {"barrier", '%'}, {"counter", '='}};
+			const auto it = kTerrains.find(t);
+			if (it == kTerrains.end() || c.vehicleBodyOrder.find(it->second) != std::string::npos) {
+				reader.fail(json, "data.bad_vehicle_body_order", {t});
+			} else {
+				c.vehicleBodyOrder += it->second;
+			}
+		}
+	}
 	reader.boolean(json, "interact_after_step", c.interactAfterStep, false);
 	reader.boolean(json, "actors_avoid_party", c.actorsAvoidParty, false);
 	reader.boolean(json, "actor_steps_first", c.actorStepsFirst, false);

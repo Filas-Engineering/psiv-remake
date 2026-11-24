@@ -3637,6 +3637,7 @@ void Session::arrive(Cell cell, bool belt) {
 	if (counts && !world_.aboard.empty() && data_.config.vehicleStepCells > 1) {
 		vehicleCells_ = (vehicleCells_ + 1) % data_.config.vehicleStepCells;
 		stepEnds = vehicleCells_ == 0;
+		vehicleStepFacing_ = cell.x > from.x ? Facing::East : cell.x < from.x ? Facing::West : cell.y > from.y ? Facing::South : Facing::North;
 	}
 	int longestGrace = 0;
 	for (const Zone& zone : area()->zones) {
@@ -4506,8 +4507,47 @@ bool Session::canEnter(const Area& area, Cell cell, const std::set<Cell>& standi
 		const bool walkable = objects ? area.walkable(cell) : area.inside(cell) && area.rows[cell.y][cell.x] == '.' && !area.closed.count(cell);
 		return walkable || dockedPlatformAt(cell);
 	}
-	return area.inside(cell) && vehicle->canCross(area.rows[cell.y][cell.x]) && !area.closed.count(cell) &&
+	bool fits = vehicle->canCross(area.inside(cell) ? area.rows[cell.y][cell.x] : '#');
+	if (data_.config.vehicleBody > 1) {
+		// A step that starts a counted step of several cells is checked at the square it ends on; the cells inside a
+		// step already checked need no other check while it goes on the same way.
+		const int n = data_.config.vehicleStepCells;
+		const int dx = cell.x - world_.position.x;
+		const int dy = cell.y - world_.position.y;
+		const bool beside = std::abs(dx) + std::abs(dy) == 1;
+		if (beside && n > 1 && vehicleCells_ != 0 && cell == stepFrom(world_.position, vehicleStepFacing_)) {
+			fits = true;
+		} else if (beside && n > 1 && vehicleCells_ == 0) {
+			fits = vehicleBodyFits(area, *vehicle, {world_.position.x + dx * n, world_.position.y + dy * n});
+		} else {
+			fits = vehicleBodyFits(area, *vehicle, cell);
+		}
+	}
+	return area.inside(cell) && fits && !area.closed.count(cell) &&
 		(!objects || (!area.hookAt(cell, HookTrigger::Interact) && !area.shopAt(cell) && !area.restAt(cell) && !area.chestAt(cell) && !area.portAt(cell)));
+}
+
+bool Session::vehicleBodyFits(const Area& area, const FieldVehicle& vehicle, Cell cell) const {
+	const std::string& order = data_.config.vehicleBodyOrder;
+	std::size_t top = std::string::npos;
+	for (int dy = 0; dy < data_.config.vehicleBody; ++dy) {
+		for (int dx = 0; dx < data_.config.vehicleBody; ++dx) {
+			const Cell c{cell.x + dx, cell.y - dy};
+			if (!area.inside(c) || area.closed.count(c)) {
+				return false;
+			}
+			const char terrain = area.rows[c.y][c.x];
+			const std::size_t rank = order.find(terrain);
+			if (rank == std::string::npos) {
+				if (!vehicle.canCross(terrain)) {
+					return false;
+				}
+			} else if (top == std::string::npos || rank > top) {
+				top = rank;
+			}
+		}
+	}
+	return top == std::string::npos || vehicle.canCross(order[top]);
 }
 
 std::vector<VehicleView> Session::vehiclesHere() const {

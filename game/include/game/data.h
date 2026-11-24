@@ -452,6 +452,14 @@ struct GameConfig {
 	// game.json `vehicle_exit_floor`: true: the party steps off only from a vehicle that stands on plain floor, not on
 	// water, soft ground or a broken barrier's terrain it still crosses.
 	bool vehicleExitFloor = false;
+	// game.json `vehicle_body`: aboard, the vehicle is a square of N by N cells (1 to 4) whose south-west corner is the
+	// party's cell. A step enters only where the whole square fits, and a step of `vehicle_step_cells` cells is checked
+	// once, as it starts, at the square it ends on.
+	int vehicleBody = 1;
+	// game.json `vehicle_body_order`: terrain characters, lowest first. The square stands on the highest of them among its
+	// cells and fits when the vehicle crosses that one; a cell of an unlisted terrain must be crossed on its own. Empty:
+	// every cell must be crossed.
+	std::string vehicleBodyOrder;
 	InteractReach interactReach = InteractReach::Faced;
 	// Every point is used across a counter, as a hook with `across` is.
 	bool interactAcross = false;

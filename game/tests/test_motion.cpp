@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -396,6 +397,48 @@ TEST(theStepOffCanNeedPlainFloorUnderTheVehicle) {
 			CHECK(s.leaveVehicle().empty());
 			CHECK(s.world().aboard.empty());
 		}
+	}
+}
+
+// game.json vehicle_body 2: the vehicle is a 2 by 2 square reaching east and north of the party's cell and stops where the
+// square no longer fits; a step of vehicle_step_cells 2 is checked as it starts, at the square it ends on; with
+// vehicle_body_order the square stands on the highest-ranked terrain of its cells. By default the party's cell alone
+// collides.
+TEST(aVehicleCanCollideAsASquareOfCells) {
+	const auto board = [](Session& s) {
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {1, 2}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("dune_crawler", "fell_moor", "crawler_bay").empty());
+		s.face(Facing::East);
+		CHECK(s.board().empty());
+		CHECK(s.devEncounters(false).empty());
+	};
+	for (auto [body, cells, stop] : {std::tuple{1, 1, 12}, std::tuple{2, 1, 11}, std::tuple{2, 2, 10}}) {
+		GameData data = test::data();
+		data.config.vehicleBody = body;
+		data.config.vehicleStepCells = cells;
+		Session s(data, SessionOptions());
+		board(s);
+		while (s.walk(Facing::East).empty()) {
+		}
+		CHECK_EQ(s.world().position.x, stop);
+		CHECK(!s.world().aboard.empty());
+	}
+	// Under the walls of the top row: soft ground ranked above walls lets the square in.
+	for (bool ranked : {false, true}) {
+		GameData data = test::data();
+		data.config.vehicleBody = 2;
+		data.config.vehicleBodyOrder = ranked ? ".#:" : "";
+		Session s(data, SessionOptions());
+		board(s);
+		for (int i = 0; i < 5; ++i) {
+			CHECK(s.walk(Facing::East).empty());
+		}
+		CHECK_EQ(s.world().position.x, 7);
+		CHECK_EQ(s.walk(Facing::North).empty(), ranked);
+		CHECK_EQ(s.world().position.y, ranked ? 1 : 2);
 	}
 }
 
