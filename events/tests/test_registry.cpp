@@ -364,7 +364,7 @@ end
 	CHECK(test::has_diagnostic(bad, 2, "unknown vehicle 'raft'"));
 	CHECK(test::has_diagnostic(bad, 3, "marker 'pier' is not on map 'harbor'"));
 	CHECK(test::has_diagnostic(bad, 4, "unknown vehicle 'raft'"));
-	CHECK(test::has_diagnostic(bad, 7, "expected 'give', 'place' or 'remove'"));
+	CHECK(test::has_diagnostic(bad, 7, "expected 'give', 'place', 'remove' or 'off'"));
 }
 
 TEST(party_and_item_tests_name_listed_members_and_items) {

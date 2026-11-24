@@ -190,7 +190,13 @@ Every CLI command is a library call, so a build pipeline can run them without th
 
 ## Changes a host must make
 
-Newest: `place leader at <actor>` ([FORMAT.md](FORMAT.md), "Actors").
+Newest: `vehicle off` ([FORMAT.md](FORMAT.md), "Game state").
+
+- `program.h`: `Op::vehicle_off` (appended, name `vehicle off`), no operands. A `switch` over `Op` needs the new case.
+- `host.h`: the virtual `Host::leave_vehicle()`, synchronous game state like `remove_vehicle`, which does nothing by default; it applies while skipping. `RecordingHost` logs `vehicle off`.
+- No code layout or save text version change; scripts without it keep their fingerprint.
+
+Before that: `place leader at <actor>` ([FORMAT.md](FORMAT.md), "Actors").
 
 - `host.h`: `ActionType::place_leader` (appended after `camera_reset`, name `place leader`): `subject` the actor, `facing` a direction, `same` (the actor's facing) or empty (keep the leader's). A `switch` over `ActionType` needs the new case. It is game state like `warp`: `presentation_only` is false for it, it reaches the host also while skipping (`instant` set then), it is not recorded in `SaveState::presentation` and is never rebuilt. `describe(Action)` gives `place leader at <actor> [facing <word>]`; `parse_action_type` reads `place_leader`.
 - The compiler refuses it inside `together`, `race` and background events (`script.allowed_inside_only_actor_camera`, `script.background_not_allowed`, naming `place leader`). No new op, code layout or save text version; scripts without it keep their fingerprint.

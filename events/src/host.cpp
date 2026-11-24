@@ -351,6 +351,8 @@ void Host::place_vehicle(const std::string&, const std::string&, const std::stri
 
 void Host::remove_vehicle(const std::string&) {}
 
+void Host::leave_vehicle() {}
+
 bool Host::has_vehicle(const std::string&) {
 	return false;
 }

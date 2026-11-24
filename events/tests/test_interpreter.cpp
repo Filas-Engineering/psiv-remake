@@ -544,6 +544,24 @@ end
 	check_clean(host);
 }
 
+// `vehicle off` takes no vehicle and reaches the host as leave_vehicle; a vehicle name after it is an error.
+TEST(vehicle_off_reaches_the_host) {
+	Program p = test::compile_ok(R"(event a skippable
+	vehicle off
+end
+)");
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	CHECK(std::find(host.trace.begin(), host.trace.end(), "vehicle off") != host.trace.end());
+	CHECK(!test::compile_errors(R"(event a skippable
+	vehicle off skiff
+end
+)").empty());
+}
+
 TEST(vehicle_commands_reach_the_host_and_vehicle_tests_read_it) {
 	Program p = test::compile_ok(R"(event a skippable
 	if not vehicle skiff

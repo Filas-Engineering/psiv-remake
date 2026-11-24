@@ -85,6 +85,7 @@ enum class Op {
 	picture,
 	register_town,
 	choice_clear,
+	vehicle_off,
 };
 
 const char* op_name(Op op);
@@ -102,7 +103,7 @@ struct Instruction {
 	int source_line = 0;
 	// choice: the variable (choice) or flag (ask) the answer is written to,
 	// if any. shop, rest, name_entry: the shop, rest point or party member.
-	// vehicle_*: the vehicle; vehicle_give and vehicle_place keep the map in
+	// vehicle_* but vehicle_off: the vehicle; vehicle_give and vehicle_place keep the map in
 	// action.subject and the marker in action.target. learn: the member, with
 	// the ability in action.subject. follower: the actor, empty for none.
 	// money: the change in `number`. equip, unequip: the member, with the

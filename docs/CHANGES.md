@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* script `vehicle off` (script syntax, `Op::vehicle_off`, `Host::leave_vehicle`): the party gets off the vehicle it rides, which stays parked where it stands; on foot it does nothing; scripts without it keep their fingerprint.
 * game.json `vehicle_body` and `vehicle_body_order` (data keys, `GameConfig::vehicleBody`, `vehicleBodyOrder`): aboard, the vehicle can collide as a square of cells reaching east and north of the party's cell, a multi-cell step checked as it starts at the square it ends on, and the square can stand on the highest-ranked terrain of its cells; problem `data.bad_vehicle_body_order`; defaults unchanged.
 * styles param `field_interact_faced` (0 default, 1): the sample's Confirm, Interact key and prompt act only on the faced cell and never turn the leader to a neighbor, as game.json `interact` `faced` does in the session.
 * game.json `interact_after_step`, `actors_avoid_party` and `actor_steps_first` (data keys, `GameConfig::interactAfterStep`, `actorsAvoidParty`, `actorStepsFirst`): interact during the leader's unfinished step can wait for it to end (a refusal then comes as a notice); wanderers and patrols can keep off the followers and the cell the leader is stepping into, and can take their next cell as the step starts and walk it before pausing; defaults unchanged.

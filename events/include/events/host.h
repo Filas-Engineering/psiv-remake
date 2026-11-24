@@ -220,6 +220,8 @@ public:
 	virtual void give_vehicle(const std::string& vehicle, const std::string& map, const std::string& marker);
 	virtual void place_vehicle(const std::string& vehicle, const std::string& map, const std::string& marker);
 	virtual void remove_vehicle(const std::string& vehicle);
+	// `vehicle off`: the party gets off the vehicle it rides, which stays where it stands; nothing when on foot.
+	virtual void leave_vehicle();
 	virtual bool has_vehicle(const std::string& vehicle);
 	virtual bool aboard_vehicle(const std::string& vehicle);
 	// For the `party` and `item` tests: whether the member is in the active party, and how many of the item the party

@@ -1235,6 +1235,15 @@ public:
 		s_.world_.vehicles.erase(vehicle);
 	}
 
+	void leave_vehicle() override {
+		if (s_.world_.aboard.empty()) {
+			return;
+		}
+		const std::string id = s_.world_.aboard;
+		s_.dismount();
+		s_.emit(OutputKind::Notice, "game.left_vehicle", {id});
+	}
+
 	bool has_vehicle(const std::string& vehicle) override { return s_.world_.vehicles.count(vehicle) > 0; }
 
 	bool aboard_vehicle(const std::string& vehicle) override { return s_.world_.aboard == vehicle; }

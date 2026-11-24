@@ -1249,11 +1249,15 @@ private:
 				s.ins.op = Op::vehicle_place;
 			} else if (a.keyword("remove")) {
 				s.ins.op = Op::vehicle_remove;
+			} else if (a.keyword("off")) {
+				s.ins.op = Op::vehicle_off;
 			} else if (!a.keyword("give")) {
-				a.expected("'give', 'place' or 'remove'");
+				a.expected("'give', 'place', 'remove' or 'off'");
 			}
-			a.name(s.ins.name, "a vehicle name");
-			if (s.ins.op != Op::vehicle_remove) {
+			if (s.ins.op != Op::vehicle_off) {
+				a.name(s.ins.name, "a vehicle name");
+			}
+			if (s.ins.op != Op::vehicle_remove && s.ins.op != Op::vehicle_off) {
 				a.name(s.ins.action.subject, "a map name");
 				a.name(s.ins.action.target, "a marker name");
 			}

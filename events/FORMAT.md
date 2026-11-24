@@ -348,6 +348,7 @@ end
 | `vehicle give <vehicle> <map> <marker>` | `vehicle give skiff harbor pier_end` (the party now has it, standing there) |
 | `vehicle place <vehicle> <map> <marker>` | `vehicle place skiff harbor pier_end` (moves a vehicle the party has) |
 | `vehicle remove <vehicle>` | `vehicle remove skiff` (the party no longer has it) |
+| `vehicle off` | `vehicle off` (the party gets off the vehicle it rides, which stays where it stands; on foot, nothing happens) |
 | `learn <member> <ability>` | `learn guide ward_song` (the member learns a technique or skill for good) |
 | `follower <actor>` | `follower peddler` (walks with the party without joining it); `follower none` ends it |
 | `money give <amount>` | `money give 30` (at least 1) |

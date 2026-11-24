@@ -184,6 +184,30 @@ end
 	CHECK(s.world().flag("travel.isles_open"));
 }
 
+// `vehicle off` sets the party down on the vehicle's cell and leaves the vehicle parked there; on foot it does nothing.
+TEST(aScriptCanTakeThePartyOffItsVehicle) {
+	const GameData d = test::withScript("events/flats.ev", R"(event flats_mooring unskippable
+	vehicle give reed_skimmer brine_flats mooring
+end
+event flats_beacon unskippable
+	vehicle off
+end
+)");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "brine_flats", "post_front", Facing::East);
+	CHECK(s.interact().empty());
+	test::placeParty(s, "brine_flats", "beacon_front", Facing::East);
+	s.world().vehicles["reed_skimmer"].cell = {21, 4};
+	s.world().aboard = "reed_skimmer";
+	s.world().position = {21, 4};
+	CHECK(s.devRunEvent("flats_beacon").empty());
+	CHECK(s.world().aboard.empty());
+	CHECK(s.world().position == (Cell{21, 4}));
+	CHECK(s.world().vehicles.at("reed_skimmer").area == "brine_flats" && s.world().vehicles.at("reed_skimmer").cell == (Cell{21, 4}));
+	CHECK(s.devRunEvent("flats_beacon").empty());
+	CHECK(s.world().aboard.empty());
+}
+
 TEST(vehicleStateRoundTripsThroughSavesAboardAndOnFoot) {
 	Session s(test::data(), SessionOptions());
 	moored(s);

@@ -63,7 +63,7 @@ const std::vector<CommandInfo>& script_commands() {
 		{"unlock", {"unlock player"}, false, false},
 		{"unregister", {"unregister town <map>"}, false, false},
 		{"var", {"var <name> = <integer>", "var <name> += <integer>", "var <name> -= <integer>"}, true, false},
-		{"vehicle", {"vehicle give <vehicle> <map> <marker>", "vehicle place <vehicle> <map> <marker>", "vehicle remove <vehicle>"}, false, false},
+		{"vehicle", {"vehicle give <vehicle> <map> <marker>", "vehicle place <vehicle> <map> <marker>", "vehicle remove <vehicle>", "vehicle off"}, false, false},
 		{"wait", {"wait <seconds>"}, true, true},
 		{"warp", {"warp <map> <marker> [followers <placement>]"}, false, false},
 		{"while", {"while <condition> ... end"}, true, false},
