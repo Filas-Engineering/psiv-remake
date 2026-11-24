@@ -118,6 +118,11 @@ public sealed partial class SampleController
 			StartNarration(line);
 		}
 		string text = NarrationText(line);
+		// `narration_press` "ignore": a line that goes on by itself reads no button, and plays out its reveal and hold.
+		if (Ui.ParamText("dialogue", "narration_press", UiData(), "advance") == "ignore" && NarrationGoesOn(line, text))
+		{
+			input = new ActionInput(new InputState(), _bindings);
+		}
 		if (!fresh && !NarrationRevealed(text).Done)
 		{
 			_lineMs += dtMs + HeldRevealMs(dtMs, input, NarrationCps());

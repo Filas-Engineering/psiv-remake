@@ -1,0 +1,25 @@
+# Narration that goes on by itself and reads no button (make_narration_assets.py's alt/dialogue_auto_ignore.json:
+# `narration_wait` "auto", `narration_hold_ms` 400, `narration_press` "ignore"): a press neither hurries line one's reveal
+# nor ends its hold, and line two still joins the window on its own. The fourth line fills the window, so it is no line
+# that goes on by itself, and a press goes on from it as before.
+
+assets swap ui/dialogue.json alt/dialogue_auto_ignore.json
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev event narration
+waitstate 10 narrationreveal 0/40
+wait 30
+press Enter
+wait 2
+expect statenot narrationreveal 40/40
+waitstate 120 narrationreveal 40/40
+press Enter
+wait 2
+expect state narration The fog came in off the sea before dawn.
+waitstatehas 60 narration dawn. | B
+waitstate 400 narrationreveal 27/27
+wait 60
+expect state narrationreveal 27/27
+press Enter
+waitstate 10 narrationreveal 0/33

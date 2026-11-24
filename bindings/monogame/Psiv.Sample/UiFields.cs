@@ -273,7 +273,7 @@ public static class UiFields
 				"option_rows", "prompt_page", "prompt_pages", "choice_back", "kept_visible", "kept_prompt", "kept_header", "kept_options", "kept_rows", "kept_cursor", "more", "auto_line"],
 			itemFields: ["picture", "picture_w", "picture_h", "text", "full", "shown", "state", "state_color", "picked"],
 			parameters: ["advance_sound", "auto_cps", "auto_hold_ms_per_char", "back_advances", "back_sound", "box_h", "box_margin", "box_top", "dialogue_open_sound", "pick_sound", "picture_stack", "narration_lines", "narration_cps", "narration_delay_ms",
-				"narration_hold_ms", "narration_wait", "narration_width", "narration_when", "prompt_advance_sound", "prompt_pages", "prompt_reveal", "reveal_confirm", "reveal_hold_cps", "yes_no_back"],
+				"narration_hold_ms", "narration_press", "narration_wait", "narration_width", "narration_when", "prompt_advance_sound", "prompt_pages", "prompt_reveal", "reveal_confirm", "reveal_hold_cps", "yes_no_back"],
 			tags: true),
 		["pause"] = new("pause",
 			["hud", "area", "status", "rows", "cursor", "hint"],

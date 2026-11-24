@@ -535,6 +535,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(call narration_run,narration,)
 	$(call narration_run,narration_ja,--language ja --strict-text)
 	$(call narration_run,narration_auto,)
+	$(call narration_run,narration_press,)
 	# Every newer data shape the library accepts (object flags, pictures, music fade and area lists, field status, name
 	# lists, counters, exit sounds and closing flags, wanderers, patrols, paths, platforms) read with no data problem.
 	python3 -I $(SAMPLE_SCRIPTS)/make_shapes_data.py $(MOTION_DATA)/../.. $(BUILD)/shapes_data

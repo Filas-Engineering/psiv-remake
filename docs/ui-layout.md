@@ -1289,6 +1289,8 @@ Fields: `narration_visible` (bool, the window has lines), `narration_rows` (item
 "params": {"narration_wait": "auto", "narration_hold_ms": 400}
 ```
 
+`narration_press` (param, `"advance"` default or `"ignore"`): under `ignore` a narration line that goes on by itself reads no button while it reveals and holds, so a press neither hurries it nor ends its hold; a line that leaves the window full still waits for Confirm. `make_narration_assets.py` writes `alt/dialogue_auto_ignore.json`; `scripts/narration_press.txt` checks it.
+
 ```json
 "params": {"narration_when": "tagged"}
 ```

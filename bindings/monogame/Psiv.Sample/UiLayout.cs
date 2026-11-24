@@ -717,6 +717,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["item_order"] = ("items_then_equipment", "equipment_then_items", "whether the Item list puts the bag's items or the worn pieces first"),
 		["map_hold_events"] = ("show", "wait", "whether an event's lines and actions go on under the dark screen after an area change or wait for the hold and its fade-in"),
 		["macro_flow"] = ("reset", "remember", "whether the menus open at their first row after a macro's round or on Macro and the macro played last"),
+		["narration_press"] = ("advance", "ignore", "whether a press hurries and ends a narration line that goes on by itself, or the line plays out its reveal and hold"),
 		["navigation"] = ("tabs", "list", "whether the field menu's entries are tabs turned with Left and Right or a list chosen with Up, Down and Confirm"),
 		["one_destination"] = ("list", "go", "whether a travel use with one place to go lists it or goes at once"),
 		["prompt_pages"] = ("page", "together", "whether a choice's prompt of several pages shows its earlier pages first, the options with its last, or all in one box"),
