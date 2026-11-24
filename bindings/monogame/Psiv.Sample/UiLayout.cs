@@ -712,6 +712,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["click_actor"] = ("walk", "interact", "whether a click on an actor walks up to it and faces it, or also interacts"),
 		["command_cursor"] = ("first", "kept", "whether each round's main options and each member's command row open on their first entry or where that cursor was last in the battle"),
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
+		["defeat_member"] = ("fell_last", "leader", "whether defeat_message names the party member who fell last or the one who led the party"),
 		["discard_flow"] = ("count", "yes_no", "whether Discard asks how many and then for a confirm, or throws one copy away after a YES / NO that starts on NO"),
 		["item_list"] = ("usable", "all", "whether the Item list shows only the worn pieces that have a use, or every worn piece and the bag's unworn pieces as well"),
 		["level_advance_sound"] = ("every", "level", "whether every press that turns a level-up page plays result_advance_sound, or only one that turns to a page opening a level"),

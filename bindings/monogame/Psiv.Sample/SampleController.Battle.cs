@@ -165,6 +165,11 @@ public sealed partial class SampleController
 	private string LastFallenMember()
 	{
 		IReadOnlyList<Combatant> all = _s.Combatants();
+		// The battle file's `defeat_member` "leader": the message names the member who led the party into the battle.
+		if (Ui.ParamText(BattleScreen, "defeat_member", UiData(), "fell_last") == "leader")
+		{
+			return all.FirstOrDefault(c => c.Side == Side.Party)?.Name ?? "";
+		}
 		BattleEvent? fell = _s.LastEvents().LastOrDefault(e => e.Type == BattleEventType.CombatantDefeated && all.ElementAtOrDefault(e.Target)?.Side == Side.Party);
 		return fell is not null ? all[fell.Target].Name : all.LastOrDefault(c => c.Side == Side.Party && !c.Alive)?.Name ?? "";
 	}

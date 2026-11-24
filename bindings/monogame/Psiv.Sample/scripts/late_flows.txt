@@ -193,7 +193,8 @@ shot build/shots/late_flows/defeat_result.png
 pressuntil Enter Title 200
 expect screen Title
 
-# With Confirm off the timed defeat step goes on by itself, Confirm does nothing and the return time ends it.
+# With Confirm off the timed defeat step goes on by itself, Confirm does nothing and the return time ends it; the
+# message names the leader (`defeat_member` "leader").
 waitstate 300 uifield.title.start true
 press Enter
 wait 3
@@ -213,7 +214,7 @@ waitstate 400 battlephase Command
 dev lose
 waitstate 900 battlephase Ended
 expect state uifield.battle_front.result_phase defeat
-expect state uifield.battle_front.defeat_name Test Medic
+expect state uifield.battle_front.defeat_name Bryn
 expect state uifield.battle_front.result_confirm false
 waitstate 60 uifield.battle_front.result_phase result
 press Enter
