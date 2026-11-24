@@ -964,6 +964,9 @@ public:
 	rules::Message devRest();
 	// Sets a roster member's level with no experience into it, and refills it as a rest does, reviving it.
 	rules::Message devSetLevel(const std::string& member, int level);
+	// Gives a roster member, at its level, the experience from that level to `level` (none when it is there already), so
+	// the next experience it earns levels it up through them as a win does.
+	rules::Message devExperienceTo(const std::string& member, int level);
 	// Starts a battle with the encounter from the field, as a random battle (a vehicle battle while riding).
 	rules::Message devBattle(const std::string& encounter);
 	// Ends the live battle: every enemy (victory) or every party combatant (defeat) falls, then a round resolves, so the

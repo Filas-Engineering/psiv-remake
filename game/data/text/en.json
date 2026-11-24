@@ -449,6 +449,7 @@
 		"ui.dev.event": "event {0}",
 		"ui.dev.event_at": "event {0}  {1}",
 		"ui.dev.events": "Events",
+		"ui.dev.experience": "{0} has the experience for level {1}",
 		"ui.dev.fallback": "fallback {0}",
 		"ui.dev.finish_battle": "finish the battle first",
 		"ui.dev.flag": "{0} {1}",

@@ -18,6 +18,8 @@ public sealed partial class SampleController
 	// The fade-out's length, 0 without one, and the hold's whole length, both from when it began.
 	private int _mapFadeOutMs;
 	private int _mapHoldTotalMs;
+	// The hold followed another area (not a new game's or a load's first area).
+	private bool _mapHoldAfterArea;
 
 	private int MapFadeOutLeft => _mapHoldMs - (_mapHoldTotalMs - _mapFadeOutMs);
 
@@ -29,6 +31,27 @@ public sealed partial class SampleController
 	// landing, or a scene that warped) waits, drawn as the field with no line, until the screen has faded in; the area's
 	// music starts as the fade-in begins, so it plays before the event can go on and warp the party further.
 	private bool MapHoldWaits => _mapHoldMs > 0 && _s.Mode == Mode.Event && Ui.ParamText("field", "map_hold_events", UiData(), "show") == "wait";
+
+	// Under "wait", an event's music stops and fades from the frame it lands to the end of the hold, played once the screen
+	// has faded in: a landing event that opens by stopping the music stops the area's track after it has begun.
+	private readonly List<PresentationAction> _heldAudio = [];
+
+	private bool HoldsAudio(PresentationAction a)
+	{
+		if (a.Instant || a.Type is not (ActionType.MusicStop or ActionType.MusicFade))
+		{
+			return false;
+		}
+		if (MapHoldWaits)
+		{
+			return _mapHoldAfterArea;
+		}
+		// The frame of the area change itself, before UpdateMapHold starts the hold (not the first area of a new game or a load).
+		GameInfo game = _gameInfo ??= _s.GameInfo();
+		string area = _s.FieldInfo()?.AreaId ?? "";
+		return game.MapLoadHoldMs > 0 && _s.Mode == Mode.Event && area.Length > 0 && _mapHoldArea.Length > 0 && area != _mapHoldArea
+			&& Ui.ParamText("field", "map_hold_events", UiData(), "show") == "wait";
+	}
 
 	private void UpdateMapHold(int dtMs)
 	{
@@ -50,6 +73,7 @@ public sealed partial class SampleController
 			_mapFadeOutMs = _mapHoldArea.Length > 0 ? Timing("map_fade_out_ms") : 0;
 			_mapHoldMs = _mapHoldArea.Length > 0 || game.MapLoadHoldOnLoad ? _mapFadeOutMs + game.MapLoadHoldMs + MapFadeInMs : 0;
 			_mapHoldTotalMs = _mapHoldMs;
+			_mapHoldAfterArea = _mapHoldArea.Length > 0;
 			_mapHoldArea = area;
 			return;
 		}

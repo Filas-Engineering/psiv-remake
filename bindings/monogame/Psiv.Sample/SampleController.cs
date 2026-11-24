@@ -282,12 +282,22 @@ public sealed partial class SampleController
 			}
 		}
 		IReadOnlyList<PresentationAction> actions = _s.PollActions();
+		if (_heldAudio.Count > 0 && !MapHoldWaits)
+		{
+			actions = [.. _heldAudio, .. actions];
+			_heldAudio.Clear();
+		}
 		if (actions.Count > 0)
 		{
 			FieldView? view = _s.Field();
 			List<string> lineup = Lineup();
 			foreach (PresentationAction a in actions)
 			{
+				if (HoldsAudio(a))
+				{
+					_heldAudio.Add(a);
+					continue;
+				}
 				Present(a, view, lineup);
 			}
 		}

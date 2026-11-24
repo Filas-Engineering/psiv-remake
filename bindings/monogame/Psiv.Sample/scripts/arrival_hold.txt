@@ -49,7 +49,8 @@ expect audio music town_canal_market
 expect noaudio music town_tide_bells
 shot build/shots/arrival_hold/line.png
 
-# The event's own warp holds its next line the same way.
+# The event's own warp holds its next line the same way, and the music stop it plays on landing waits for the fade-in:
+# the landing area's track starts, then stops.
 audio mark
 press Enter
 wait 2
@@ -61,4 +62,5 @@ expect state line -
 waitstate 30 maphold 0
 waitstate 10 line The line stands on the leader.
 expect audio music town_tide_bells
+waitstate 60 music -
 pressuntil Enter Field 400

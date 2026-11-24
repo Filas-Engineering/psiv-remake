@@ -2,6 +2,11 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* `Session::devExperienceTo`, C `psiv_dev_experience_to`, C# `DevExperienceTo`, game_cli `dev experience MEMBER LEVEL`, sample console `experience MEMBER LEVEL` (session, C API, C#, sample; additive): a member keeps its level and gets the experience from it to LEVEL, so the next experience it earns levels it up through them; marks the game.
+* battle layout param `playback_confirm` (`hurry` default, `ignore`; sample): under `ignore` Confirm cuts no step of a round's playback; `battle_anim_more.txt`.
+* travel field `listed` (sample): the `leave` message follows a pick from the list, so a layout can keep the list drawn under it; `flows.txt`.
+* `defeat_message` and the party's fall (fix, sample): under the param the `game.fallen` notice is no battle step of its own (logged, its cue played), as the outcome's banner is not; `late_flows.txt`.
+* `map_hold_events` "wait" and music stops (fix, sample): an event's `music stop` or `music fade` from the landing frame of an area change to the end of the fade-in plays once the screen has faded in, so the landing area's track starts first, as the param says of an arrival event; `arrival_hold.txt` (`make_arrival_hold_data.py`'s event stops the music after its warp).
 * sample layout params before the first frame (fix): the layout renderer takes the current layout set whenever the code reads it, so a param read before the first frame is drawn (the title's `intro_music_ms` on its first frame) is the asset directory's, not the built-in layout's.
 * `turn:escape.failed` (battle animation select key; sample): a failed escape's turn script, before `turn:escape`; without it the escape's own plays, as before.
 * battle layout params `level_lines` (`members`, `steps`) and `level_advance_sound` (`every`, `level`) (sample): with `steps` the level-ups show a line for each level gained, the stats it raised and the abilities learned at it, a level a page and an ability's two lines a page under `level_page_lines` (sample text keys `ui.battle.result.level_step`, `stat_up.*`, `learned_technique`, `learned_skill`, `learned_end`); with `level` only a press that turns to a level's page plays `result_advance_sound`; defaults unchanged.

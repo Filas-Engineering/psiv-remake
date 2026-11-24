@@ -673,6 +673,7 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_dev_money")] public static partial int DevMoney(SessionHandle s, int amount);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_rest")] public static partial int DevRest(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_set_level", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevSetLevel(SessionHandle s, string member, int level);
+	[LibraryImport(Library, EntryPoint = "psiv_dev_experience_to", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevExperienceTo(SessionHandle s, string member, int level);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_battle", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevBattle(SessionHandle s, string encounter);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_end_battle")] public static partial int DevEndBattle(SessionHandle s, int victory, out IntPtr list, out int count);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_combo", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevCombo(SessionHandle s, string recipe);

@@ -217,7 +217,7 @@ public static class UiFields
 		"macro_auto_first", "macro_check", "macro_failed", "macro_flow", "miss_marks", "miss_marks_enemy", "miss_marks_party", "motion_percent", "number_critical_size", "number_gap", "number_member_y", "number_rise", "number_size", "number_tp_size", "number_word_size", "number_y", "party_dx",
 		"party_dy", "party_figures", "party_foot", "party_size",
 		.. Enumerable.Range(0, 5).SelectMany(n => new[] { $"party_slot_{n}_foot", $"party_slot_{n}_x" }),
-		"party_x", "pointer_bob", "pointer_member_y", "pointer_size", "pointer_y", "result_advance_sound", "result_back", "result_page_lines", "stage_bottom", "step_aside", "step_gap",
+		"party_x", "playback_confirm", "pointer_bob", "pointer_member_y", "pointer_size", "pointer_y", "result_advance_sound", "result_back", "result_page_lines", "stage_bottom", "step_aside", "step_gap",
 		"step_margin", "vehicle_foot", "vehicle_size", "vehicle_x"];
 
 	// A save slot's row fields (save_slots, and the Load screen's `slots`).
@@ -279,7 +279,7 @@ public static class UiFields
 			["hud", "area", "status", "rows", "cursor", "hint"],
 			slots: ["scene"]),
 		["travel"] = new("travel",
-			["title", "question", "labels", "list", "description", "description_missing", "hint", "destinations", "cancel_row", "phase", "message", "message_ms"],
+			["title", "question", "labels", "list", "description", "description_missing", "hint", "destinations", "cancel_row", "phase", "message", "message_ms", "listed"],
 			itemFields: ["name", "region", "area"],
 			slots: ["backdrop", "toasts"],
 			parameters: [BackdropDim, "arrive_key", "cancel_row", "leave_key", "message_ms", "one_destination", "over_menu", "over_page", "refusal", "used_toast"]),

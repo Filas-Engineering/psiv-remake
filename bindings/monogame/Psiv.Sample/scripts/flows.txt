@@ -252,9 +252,10 @@ wait 3
 expect screen Field
 
 # Travel: at Bell Cove the Homing Shell lists two towns as plain names with their regions and no Cancel row (Back
-# cancels); the message before leaving shows, then the session refuses (a dungeon) and the list stays. At Tidewater its
-# one town goes at once with no list: the message before leaving and after arriving, each by Confirm. Then a Waymark Chalk
-# in the kiln: one way out, at once, its messages timed (alt/travel_timed.json, `message_ms` 400).
+# cancels); the message before leaving shows (`listed`: picked from the list), then the session refuses (a dungeon) and the
+# list stays. At Tidewater its one town goes at once with no list: the message before leaving and after arriving, each
+# by Confirm. Then a Waymark Chalk in the kiln: one way out, at once, its messages timed (alt/travel_timed.json,
+# `message_ms` 400).
 dev give homing_shell 2
 dev give waymark_chalk 1
 dev warp saltgrass inn_front
@@ -291,9 +292,11 @@ press Enter
 wait 3
 expect state uifield.travel.phase leave
 expect state uifield.travel.message Homing Shell carries the party to Saltgrass Market.
+expect state uifield.travel.listed true
 press Enter
 wait 3
 expect state uifield.travel.phase list
+expect state uifield.travel.listed false
 expect toast Homing Shell does not work inside a dungeon.
 press Escape
 press Escape
@@ -309,6 +312,7 @@ wait 3
 expect screen Travel
 expect state uifield.travel.phase leave
 expect state uifield.travel.message Homing Shell carries the party to Saltgrass Market.
+expect state uifield.travel.listed false
 shot build/shots/flows/travel_leave.png
 press Enter
 wait 4

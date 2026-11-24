@@ -19,7 +19,8 @@ example set: distances in "Npx" and scaled ones side by side, `party_others`, a 
 with added light and opacity, a sprite dropped and a flash replaced under reduced flash, the flash limit, release cues
 turned off, a defeat that outlasts its step, a worn piece's `item:` key, a member's defend and a vehicle's attack by
 their actor qualifiers, and a vertical split into vehicle battles stepping at its own rate each way; and in alt/ the battle layouts with the
-slots out of marching order, without the step-aside, and without effectiveness, critical and miss marks.
+slots out of marching order, without the step-aside, and without effectiveness, critical and miss marks (and with Confirm
+ignored during playback, `playback_confirm`).
 
 make_anim_assets.py --leftovers EXPORT OUT writes OUT: a copy of EXPORT with the last additions: number windows with a row
 per side, a padding pair, the battle frame and a closing animation, the member choosing or acting drawn alone, palettes
@@ -392,7 +393,7 @@ def more(export, out):
 	still["params"]["step_aside"] = 0
 	write(out / "alt/battle_front_still.json", still)
 	plain = json.loads(json.dumps(front))
-	plain["params"].update({"effectiveness_marks_enemy": 0, "critical_marks": 0, "miss_marks": 0})
+	plain["params"].update({"effectiveness_marks_enemy": 0, "critical_marks": 0, "miss_marks": 0, "playback_confirm": "ignore"})
 	write(out / "alt/battle_front_plain.json", plain)
 	flashes = [{"id": "f%d" % k, "type": "flash", "at": "result+%d" % (3 * k), "length": 2} for k in range(4)]
 	write(out / "battle_animation.json", {

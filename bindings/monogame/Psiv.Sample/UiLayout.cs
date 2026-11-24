@@ -722,6 +722,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["narration_press"] = ("advance", "ignore", "whether a press hurries and ends a narration line that goes on by itself, or the line plays out its reveal and hold"),
 		["navigation"] = ("tabs", "list", "whether the field menu's entries are tabs turned with Left and Right or a list chosen with Up, Down and Confirm"),
 		["one_destination"] = ("list", "go", "whether a travel use with one place to go lists it or goes at once"),
+		["playback_confirm"] = ("hurry", "ignore", "whether Confirm during a round's playback finishes the step playing or does nothing"),
 		["prompt_pages"] = ("page", "together", "whether a choice's prompt of several pages shows its earlier pages first, the options with its last, or all in one box"),
 		["picker_confirm"] = ("rows", "close", "whether choosing in a settings picker returns to the rows or closes the menu"),
 		["refusal"] = ("toast", "page", "whether a travel item's or technique's refusal shows as a notice or in the page it was used from"),

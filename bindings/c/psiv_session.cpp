@@ -3526,6 +3526,16 @@ psiv_status psiv_dev_set_level(psiv_session* session, const char* member, int32_
 	});
 }
 
+psiv_status psiv_dev_experience_to(psiv_session* session, const char* member, int32_t level) {
+	const std::string m = str(member);
+	return guard(session, true, [&] {
+		if (!member) {
+			return nullArgument(session, "member");
+		}
+		return refused(session, session->session->devExperienceTo(m, level));
+	});
+}
+
 psiv_status psiv_dev_battle(psiv_session* session, const char* encounter) {
 	const std::string e = str(encounter);
 	return guard(session, true, [&] {

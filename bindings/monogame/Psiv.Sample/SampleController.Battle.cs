@@ -394,6 +394,16 @@ public sealed partial class SampleController
 			_battle.Log.Add(n.Text);
 			return;
 		}
+		// Under `defeat_message` the result window says the defeat: the party's fall is no step of its own, only its cue.
+		if (n.Key == "game.fallen" && DefeatKey.Length > 0)
+		{
+			_battle.Log.Add(n.Text);
+			if (NoticeCue(n) is { } fallCue)
+			{
+				_audio.PlayCue(fallCue);
+			}
+			return;
+		}
 		BattleStep step = Context().Step(StepKind.Notice, n.Text, "notice " + n.Text, []);
 		step.Lines.Add(n.Text);
 		step.LineEvents.Add(-1);
@@ -546,7 +556,8 @@ public sealed partial class SampleController
 				_s.CancelAuto();
 				b.Log.Add(T("ui.battle.log.auto_stops"));
 			}
-			PlaybackTimeline(dtMs, input.Down(GameAction.FastForward), input.Confirm);
+			// The battle file's `playback_confirm` "ignore": Confirm cuts no step of the round's playback.
+			PlaybackTimeline(dtMs, input.Down(GameAction.FastForward), input.Confirm && Ui.ParamText(BattleScreen, "playback_confirm", UiData(), "hurry") == "hurry");
 			// The battle file's `command_open_delay`: after the intro the first command window waits that long.
 			if (_timeline.Done && !b.CommandsOpened && _s.Mode == Mode.Battle && !b.Auto && b.CommandWaitMs < Ui.Param(BattleScreen, "command_open_delay", UiData(), 0))
 			{

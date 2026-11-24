@@ -445,6 +445,7 @@
 		"ui.dev.event": "イベント {0}",
 		"ui.dev.event_at": "イベント {0}  {1}",
 		"ui.dev.events": "イベント",
+		"ui.dev.experience": "{0}にレベル{1}までの経験値",
 		"ui.dev.fallback": "代替 {0}",
 		"ui.dev.finish_battle": "先に戦闘を終えること",
 		"ui.dev.flag": "{0} {1}",

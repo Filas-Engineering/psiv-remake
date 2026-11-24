@@ -527,6 +527,8 @@ void Runner::dev(const std::vector<std::string>& w) {
 		report(session_.devRest());
 	} else if (w[1] == "level" && w.size() == 4 && toInt(w[3], n)) {
 		report(session_.devSetLevel(w[2], n));
+	} else if (w[1] == "experience" && w.size() == 4 && toInt(w[3], n)) {
+		report(session_.devExperienceTo(w[2], n));
 	} else if (w[1] == "vehicle" && w.size() == 5) {
 		report(session_.devVehicle(w[2], w[3], w[4]));
 	} else if (w[1] == "combo" && w.size() == 3) {

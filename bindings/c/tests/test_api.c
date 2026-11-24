@@ -2170,6 +2170,11 @@ static void testDevTools(void) {
 	const psiv_member* party = NULL;
 	CHECK_OK(psiv_party(s, &party, &count));
 	CHECK(count >= 1 && party[0].level == 9 && party[0].hp == party[0].max_hp);
+	CHECK_OK(psiv_dev_experience_to(s, "fighter", 11));
+	CHECK_OK(psiv_party(s, &party, &count));
+	CHECK(count >= 1 && party[0].level == 9);
+	CHECK(psiv_dev_experience_to(s, "fighter", 0) != PSIV_OK);
+	CHECK(psiv_dev_experience_to(s, NULL, 11) != PSIV_OK);
 	CHECK_OK(psiv_dev_set_flag(s, "reed.lookout_seen", 1));
 	CHECK(psiv_flag(s, "reed.lookout_seen"));
 	CHECK_OK(psiv_dev_vehicle(s, "reed_skimmer", "reed_path", "skimmer_front"));

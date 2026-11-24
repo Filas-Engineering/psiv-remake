@@ -7241,6 +7241,27 @@ rules::Message Session::devSetLevel(const std::string& member, int level) {
 	return {};
 }
 
+rules::Message Session::devExperienceTo(const std::string& member, int level) {
+	if (rules::Message refused = devNeedsGame(); !refused.empty()) {
+		return refused;
+	}
+	rules::PartyMember* m = world_.member(member);
+	if (!m) {
+		return refusal("dev_unknown_member", {member});
+	}
+	if (level < 1 || level > rules::formulas::kMaxLevel) {
+		return refusal("dev_bad_level", {std::to_string(level), std::to_string(rules::formulas::kMaxLevel)});
+	}
+	devMark();
+	const rules::CharacterDef& character = *data_.db.character(member);
+	int experience = 0;
+	for (int at = m->level; at < level; ++at) {
+		experience += rules::experienceToNextLevel(character, at);
+	}
+	m->experience = std::max(m->experience, experience);
+	return {};
+}
+
 rules::Message Session::devBattle(const std::string& encounter) {
 	if (rules::Message refused = devNeedsField(); !refused.empty()) {
 		return refused;

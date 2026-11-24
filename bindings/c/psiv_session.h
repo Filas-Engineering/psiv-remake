@@ -1956,6 +1956,9 @@ PSIV_API psiv_status psiv_dev_money(psiv_session* session, int32_t amount);
 PSIV_API psiv_status psiv_dev_rest(psiv_session* session);
 /* MUTATES. Sets a roster member's level (1 to 99) with no experience into it and refills it as a rest does, reviving it. */
 PSIV_API psiv_status psiv_dev_set_level(psiv_session* session, const char* member, int32_t level);
+/* MUTATES. Gives a roster member, at its level, the experience from it to `level` (1 to 99; none when the member is there
+ * already), so the next experience it earns levels it up through them. */
+PSIV_API psiv_status psiv_dev_experience_to(psiv_session* session, const char* member, int32_t level);
 /* MUTATES. From the field, a battle with the encounter as a random battle (a vehicle battle while riding). */
 PSIV_API psiv_status psiv_dev_battle(psiv_session* session, const char* encounter);
 /* MUTATES. Ends the live battle: every enemy (victory 1) or every party combatant (0) falls, then one round resolves and
