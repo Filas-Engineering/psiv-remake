@@ -1183,6 +1183,26 @@ def map_object_sprites(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.P
 	return out
 
 
+def made_object_sprite(rom: bytes, disasm_dir: pathlib.Path, map_id: int, type_id: int, art_tile: int | None, pal_byte: int | None,
+		facing: str) -> dict | None:
+	"""An object an event makes in a map slot (the type word, art tile and palette byte it writes), drawn as
+	map_object_sprites draws a map object: its routine's init sets the art tile and palette byte when it has its own
+	(RunSingleObject runs it after the event's writes), its art is whatever the map's sprite uploads put at that tile."""
+	ctx = _ctx(rom, disasm_dir)
+	if map_id not in ctx.maps:
+		return None
+	_pm, ups, pal = ctx.maps[map_id]
+	info = ctx.inits.get(type_id & 0x7FFF, {})
+	tile = info.get("w16", art_tile)
+	if tile is None:
+		return None
+	vram = ctx.vram(ups)
+	tiles = [vram.get(tile + i) for i in range(max(0, 0x800 - tile))]
+	party_pal = palette_line(rom_words(rom, FIELD_PARTY_PAL, 16))
+	return _object_entry(ctx, tiles, info.get(8, STD_WALK_ADULT), tile, info.get("b13", 0x60 if pal_byte is None else pal_byte),
+		[pal, pal, party_pal, pal], FACINGS.index(facing) if facing in FACINGS else 0)
+
+
 def _object_entry(ctx: FieldCtx, tiles: list[bytes], x: int, tile: int, pal_byte: int, pals, facing: int) -> dict | None:
 	try:
 		vram = {tile + i: t for i, t in enumerate(tiles)}

@@ -320,6 +320,12 @@ def finish(full, events_out):
 		entry = {"id": a} if isinstance(a, str) else a
 		if entry["id"] in actor_flags:
 			config["actors"][k] = {**entry, **actor_flags[entry["id"]]}
+	# Objects the events make in slots their maps leave empty (convert_events.py, made_objects.json): nameless actors at
+	# home, shown by their flag.
+	listed = {a if isinstance(a, str) else a["id"] for a in config["actors"]}
+	made = [a for a in load(events_out / "game_events.json").get("made_actors", []) if a["id"] not in listed]
+	config["actors"] += made
+	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | {a["id"] for a in made})
 	config["tick_ms"] = TICK_MS
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)
@@ -437,6 +443,8 @@ def reset_flags(full, areas):
 	"""The flags the maps import clears whenever the party enters an area (its sliding doors, MAPS.md): game.json
 	`flags` entries {"id", "reset": "area"}. Written last, since the steps before read the flags as names."""
 	resets = set(load(areas / "meta" / "game_areas.json").get("reset_flags", []))
+	# The flags of the objects events make, gone once the map loads again (convert_events.py).
+	resets |= {a["require_flag"] for a in load(OUT / "events" / "game_events.json").get("made_actors", [])}
 	if not resets:
 		return 0
 	config = load(full / "game.json")

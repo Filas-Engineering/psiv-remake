@@ -155,6 +155,11 @@ INVISIBLE_OBJECTS = {"$74"}
 # The lineup when Event_GameStart runs (loc_44414: Chaz, then Alys).
 NEW_GAME_LINEUP = ["chaz", "alys"]
 FACINGS = {0: "south", 4: "north", 8: "east", 0xC: "west"}
+# The flags that show an object an event makes in a slot its map leaves empty, reset on every area entry as the
+# original's object is gone once the map loads again.
+CREATED_FLAG = "made"
+# An object's fields the events write by offset as often as by name (ps4.constants.asm, "Common field object properties").
+OBJECT_FIELDS = {"$6": "facing_dir", "$30": "curr_x_pos", "$34": "curr_y_pos", "$38": "dest_x_pos", "$3A": "dest_y_pos"}
 # A routine that brings in text drawn on a plane (the opening's prologue, revealed by turning one colour white).
 # The original holds the text with a wait after it; a line here waits for the player, so that wait is dropped.
 TEXT_REVEAL = {"GameStart_FadeToWhite"}
@@ -784,6 +789,9 @@ class Translator:
 		self.queue = []
 		self.scripts = {}
 		self.music_rule_areas = set()  # areas whose track game.json's music rules choose by flag
+		# (area, slot) -> an object an event puts in a slot its map leaves empty: its type word, palette byte, art tile,
+		# facing and first cell, as the event writes them, and the events that make it.
+		self.created = {}
 
 	def body(self, label):
 		start = self.asm.labels[label]
@@ -815,7 +823,7 @@ class Translator:
 			if ln.label and ln.label[0] not in "+-/":
 				local[ln.label] = i
 		st = {"regs": {}, "cc": None, "cc_text": "", "tree": tree, "cursor": None, "battle": None, "a0": None,
-			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {}, "facing_regs": {},
+			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {}, "facing_regs": {}, "pos_regs": {},
 			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
 			"area": self.start_areas.get(name)}
 		if label == "Event_GameStart":
@@ -941,6 +949,9 @@ class Translator:
 
 	def object_slot(self, st, arg):
 		"""The object slot `lea X, a4` points at: ("char", n) for Character_n, ("obj", n) for the map's object n."""
+		held = re.fullmatch(r"\((a[0134])\)", arg)
+		if held:
+			return st.get(held.group(1) if held.group(1) in ("a3", "a4") else f"{held.group(1)}_slot")
 		m = re.fullmatch(r"\(?([\w$]+)\)?(?:\.[wl])?", arg)
 		if m:
 			sym = m.group(1)
@@ -959,7 +970,10 @@ class Translator:
 	def subject(self, st):
 		"""The actor a4 names: a character of a lineup the event knows, the game's `party.<n>` for Character_n of a lineup
 		known only at run time, or a map object that is an actor."""
-		slot = st["a4"]
+		return self.slot_actor(st, st["a4"])
+
+	def slot_actor(self, st, slot):
+		slot = st.get("alias", {}).get(slot, slot)
 		if not slot:
 			return None
 		if slot[0] == "member":
@@ -969,16 +983,67 @@ class Translator:
 			if lineup is None:
 				return f"party.{slot[1]}"
 			return lineup[slot[1] - 1] if slot[1] <= len(lineup) else None
-		if st["area"] and (st["area"], slot[1]) in self.object_actors:
+		if st["area"] and ((st["area"], slot[1]) in self.object_actors or (st["area"], slot[1]) in self.created_here(st)):
 			return f"obj.{st['area']}.{slot[1]}"
 		return None
+
+	def created_here(self, st):
+		"""The objects this event made so far, in its area, with a cell: script actors it shows by their flag."""
+		return {k for k, c in self.created.items() if "at" in c and k[0] == st["area"] and k in st.setdefault("made", set())}
+
+	def created_flag(self, area, n):
+		return f"{CREATED_FLAG}.{area}_{n}"
+
+	def create_field(self, sc, st, slot, field, value):
+		"""A write to an object slot the map leaves empty: its type word (the object made), palette byte or art tile."""
+		area = st["area"]
+		if not area or not slot or slot[0] != "obj" or slot[1] < len(self.names.areas.extras.get(area, {}).get("npcs", [])):
+			return False
+		key = (area, slot[1])
+		if slot in st.get("alias", {}):
+			return True
+		if field == "type":
+			if value == 0:
+				return self.destroy(sc, st, key)
+			st.setdefault("made", set()).add(key)
+			st.setdefault("making", {})[key] = {"type": value}
+			return True
+		making = st.get("making", {}).get(key)
+		if making is None:
+			return False
+		making[field] = value
+		return True
+
+	def destroy(self, sc, st, key):
+		"""A made object's slot cleared: its flag hides it again."""
+		if key not in self.created_here(st):
+			return False
+		sc.add("cmd", f"clear {self.created_flag(*key)}")
+		st.get("made", set()).discard(key)
+		self.stats["made objects cleared"] += 1
+		return True
+
+	def place_made(self, sc, st, key, cell):
+		"""The first cell of an object the event makes: its home, where its flag shows it."""
+		making = st.get("making", {}).pop(key, None)
+		if making is None:
+			return
+		c = self.created.setdefault(key, {**making, "at": list(cell), "events": []})
+		if (c["type"], c.get("art"), c.get("palette")) != (making["type"], making.get("art"), making.get("palette")):
+			c.setdefault("others", []).append(sc.name)
+		if sc.name not in c["events"]:
+			c["events"].append(sc.name)
+		sc.add("cmd", f"set {self.created_flag(*key)}")
+		self.names.flags.add(self.created_flag(*key))
+		self.stats["objects made"] += 1
 
 	def position(self, st, actor):
 		if actor in st["pos"]:
 			return st["pos"][actor]
 		m = re.fullmatch(r"obj\.(\w+)\.(\d+)", actor)
 		if m:
-			return tuple(self.names.areas.extras[m.group(1)]["npcs"][int(m.group(2))]["at"])
+			npcs = self.names.areas.extras[m.group(1)]["npcs"]
+			return tuple(npcs[int(m.group(2))]["at"]) if int(m.group(2)) < len(npcs) else None
 		return None
 
 	def lineup_change(self, st, remove=(), add=()):
@@ -987,6 +1052,57 @@ class Translator:
 		st["lineup"] = [c for c in st["lineup"] if c not in remove]
 		st["lineup"] += [c for c in add if c not in st["lineup"]]
 
+	def object_field(self, st, operand):
+		"""(slot, field name) for an operand naming a field of the object a0, a3 or a4 points at, by name or offset."""
+		m = re.fullmatch(r"(\$[0-9A-Fa-f]+|\w+)\((a[034])\)", operand)
+		if not m:
+			return None
+		key = "$" + m.group(1)[1:].upper() if m.group(1).startswith("$") else m.group(1)
+		name = OBJECT_FIELDS.get(key, key)
+		slot = st.get("a0_slot") if m.group(2) == "a0" else st.get(m.group(2))
+		return (slot, name) if slot and name in OBJECT_FIELDS.values() else None
+
+	def copy_goal(self, sc, st, mover_slot, source_slot):
+		"""An object sent walking, while the event goes on, to the cell another stands on (Event_TonoeBasementDoor's leader
+		to Gryz's)."""
+		mover, source = self.slot_actor(st, mover_slot), self.slot_actor(st, source_slot)
+		if not mover or not source:
+			self.note(sc, "move", "a goal copied from another object's cell: an object the event cannot name")
+			return
+		cell = self.position(st, source)
+		sc.add("cmd", f"move {mover} to {cell[0]} 0 {cell[1]} nowait" if cell else f"move {mover} to {source} nowait")
+		if cell:
+			st["pos"][mover] = cell
+		else:
+			st["pos"].pop(mover, None)
+		st.setdefault("scripted", set()).add(mover)
+		self.stats["moves"] += 1
+
+	def goal(self, st, actor, regs):
+		"""A walk's goal in d0 (x) and d1 (y) pixels: ("cell", (x, y)), ("by", (dx, dy)) from the mover's own cell, ("to",
+		actor, (dx, dy)) from another's, or None. Each register is a number or an object's cell read with a shift."""
+		num = self.names.const.num
+		axes = []
+		for r, axis in (("d0", "x"), ("d1", "y")):
+			if r in st["pos_regs"]:
+				slot, read, off = st["pos_regs"][r]
+				other = self.slot_actor(st, slot)
+				if read != axis or not other or off % 16:
+					return None
+				here = self.position(st, other)
+				axes.append(("cell", here[0 if axis == "x" else 1] + off // 16) if here else ("rel", other, off // 16))
+			elif regs.get(r) is not None and num(regs[r]) is not None:
+				v = num(regs[r])
+				axes.append(("cell", v // 16 if axis == "x" else v // 16 + 1))
+			else:
+				return None
+		if all(a[0] == "cell" for a in axes):
+			return ("cell", (axes[0][1], axes[1][1]))
+		if all(a[0] == "rel" for a in axes) and axes[0][1] == axes[1][1]:
+			other, shift = axes[0][1], (axes[0][2], axes[1][2])
+			return ("by", shift) if other == actor else ("to", other, shift)
+		return None
+
 	def present(self, sc, st, ref, regs):
 		"""Moves and turns of an actor the event can name, with today's commands; the rest stays a NOTE."""
 		kind = PRESENTATION[ref]
@@ -994,6 +1110,16 @@ class Translator:
 		d0 = num(regs["d0"]) if regs.get("d0") is not None else None
 		d1 = num(regs["d1"]) if regs.get("d1") is not None else None
 		actor = self.subject(st)
+		goal = self.goal(st, actor, regs) if actor and ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") else None
+		if goal and goal[0] != "cell":
+			# A goal from an object's cell known only at run time: a walk by the shift, from the mover's or that object's.
+			dx, dy = goal[-1]
+			sc.add("cmd", f"move {actor} by {dx} 0 {dy}" if goal[0] == "by" else f"move {actor} to {goal[1]}" + (f" by {dx} 0 {dy}" if (dx, dy) != (0, 0) else ""))
+			st["pos"].pop(actor, None)
+			self.stats["moves by a shift"] += 1
+			return
+		if goal:
+			d0, d1 = goal[1][0] * 16, (goal[1][1] - 1) * 16
 		if ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") and actor and d0 is not None and d1 is not None:
 			to = (d0 // 16, d1 // 16 + 1)
 			here = self.position(st, actor)
@@ -1021,6 +1147,14 @@ class Translator:
 				self.stats["turns"] += 1
 				return
 			self.note(sc, kind, f"{ref}: {actor} turns {direction}; nothing to face that way (needs a face by direction)")
+			return
+		cycle = self.facing_cycle(self.current_index) if ref == "Event_UpdateObjFacing" and actor and d0 is None and ENGINE_NEXT["face_direction"] else None
+		if cycle:
+			# The loop unrolled: a turn, then its frames, each pass.
+			for k in range(cycle[0]):
+				sc.add("cmd", ENGINE_NEXT["face_direction"].format(actor=actor, direction=FACINGS[(k % 4) * 4]))
+				sc.add("cmd", f"wait {round(cycle[1] / 60, 3)}")
+			self.stats["turning loops"] += 1
 			return
 		if ref == "Event_UpdateObjFacing" and actor and st["facing_regs"].get("d0") == (("char", 1), True):
 			# d0 is the leader's facing turned around (`move.w facing_dir(Character_1), d0` / `bchg #2, d0`): the object
@@ -1060,12 +1194,15 @@ class Translator:
 				self.note(sc, kind, f"{ref}: {actor} shifts {dx:g} {dy:g} pixels, not a whole number of cells")
 				return
 			if not here:
-				self.note(sc, kind, f"{ref}: {actor} walks {int(dx // 16)} {int(dy // 16)} cells from a cell known only at run time")
+				sc.add("cmd", f"move {actor} by {int(dx // 16)} 0 {int(dy // 16)}")
+				self.stats["moves by a shift"] += 1
 				return
 			to = (here[0] + int(dx // 16), here[1] + int(dy // 16))
 			sc.add("cmd", f"move {actor} to {to[0]} 0 {to[1]}")
 			st["pos"][actor] = to
 			self.stats["moves"] += 1
+			return
+		if ref == "loc_5B0C0" and actor and st["a4"][0] == "obj" and self.destroy(sc, st, (st["area"], st["a4"][1])):
 			return
 		if ref == "loc_5B0C0" and actor:
 			# The object's slot is cleared: a map object is gone until the map loads again, a character is hidden.
@@ -1094,14 +1231,18 @@ class Translator:
 		what = {"move": "move", "face": "turn"}.get(kind)
 		why = ""
 		if what and not actor:
-			why = ": " + ("no object in a4" if not st["a4"] else "a character of a lineup known only at run time" if st["a4"][0] == "char"
-				else "an object of an area known only at run time" if not st["area"]
-				else f"object {st['a4'][1]} of {st['area']}, which the event creates (the map has no object there)"
-				if st["a4"][1] >= len(self.names.areas.extras.get(st["area"], {}).get("npcs", [])) else f"object {st['a4'][1]} of {st['area']}, which is no actor"
-				+ self.why_no_actor(st["area"], st["a4"][1]))
+			why = ": " + self.unnamed(st)
 		elif what:
 			why = ": a target computed at run time"
 		self.note(sc, kind, f"{ref}{why}")
+
+	def unnamed(self, st):
+		"""Why the object a4 points at is no actor."""
+		return ("no object in a4" if not st["a4"] else "a character of a lineup known only at run time" if st["a4"][0] == "char"
+			else "an object of an area known only at run time" if not st["area"]
+			else f"object {st['a4'][1]} of {st['area']}, which the event creates (the map has no object there)"
+			if st["a4"][1] >= len(self.names.areas.extras.get(st["area"], {}).get("npcs", [])) else f"object {st['a4'][1]} of {st['area']}, which is no actor"
+			+ self.why_no_actor(st["area"], st["a4"][1]))
 
 	def why_no_actor(self, area, n):
 		npc = self.names.areas.extras[area]["npcs"][n]
@@ -1180,7 +1321,39 @@ class Translator:
 		op, args, regs = ln.op, ln.args, st["regs"]
 		dest = args[-1] if args else ""
 		self.stats["instructions"] += 1
+		self.current_index = i
 
+		field = self.object_field(st, args[0]) if op == "move" and len(args) == 2 else None
+		if field and field[1] in ("curr_x_pos", "curr_y_pos"):
+			# An object's cell read: into a register (a walk's goal from it), or copied into another's goal.
+			to = self.object_field(st, dest)
+			if re.fullmatch(r"d[0-7]", dest):
+				regs.pop(dest, None)
+				st["facing_regs"].pop(dest, None)
+				st["pos_regs"][dest] = (field[0], field[1][5], 0)
+				st["cc"] = None
+				return
+			if to and to[1] in ("dest_x_pos", "dest_y_pos"):
+				got = st.setdefault("dest_copy", {})
+				got[to[1][5]] = (to[0], field[0], field[1][5])
+				if "x" in got and "y" in got:
+					(mover, src, ax), (mover2, src2, ay) = got.pop("x"), got.pop("y")
+					if src == mover and src2 == mover2 == mover:
+						# Its own cell for a goal: it stays (or the walk the event starts next decides).
+						pass
+					elif (mover, src, ax, ay) == (mover2, src2, "x", "y"):
+						self.copy_goal(sc, st, mover, src)
+					else:
+						self.note(sc, "move", "a goal copied from other objects' cells axis by axis")
+				return
+		if re.fullmatch(r"d[0-7]", dest) and dest in st["pos_regs"]:
+			if op in ("addi", "subi", "addq", "subq") and args[0].startswith("#") and self.names.const.num(self.names.const.resolve(args[0])) is not None:
+				amount = self.names.const.num(self.names.const.resolve(args[0]))
+				slot, axis, off = st["pos_regs"][dest]
+				st["pos_regs"][dest] = (slot, axis, off + (amount if op.startswith("add") else -amount))
+				st["cc"] = None
+				return
+			st["pos_regs"].pop(dest)
 		if re.fullmatch(r"d[0-7]", dest):
 			facing = re.fullmatch(r"(?:\$6|facing_dir)\((a[34])\)", args[0]) if op == "move" and len(args) == 2 else None
 			if facing and st.get(facing.group(1)):
@@ -1203,11 +1376,27 @@ class Translator:
 		if dest == "a4" and op in ("lea", "move", "movea"):
 			st["a4"] = self.object_slot(st, args[0]) if op == "lea" else None
 			return
+		if dest == "a1" and op == "lea":
+			st["a1_slot"] = self.object_slot(st, args[0])
+			return
+		if op == "trap" and args and args[0] == "#1" and st.get("a0_slot") and st.get("a1_slot"):
+			# trap #1 copies a0's object to a1's slot: a member copied into a slot its map leaves empty walks as that
+			# object until copied back (Event_MeetingSaya's Hahn), so the slot names the member.
+			src, dst = st["a0_slot"], st["a1_slot"]
+			alias = st.setdefault("alias", {})
+			if src[0] == "member" and dst[0] == "obj":
+				alias[dst] = src
+			elif dst[0] == "member":
+				alias.pop(src, None)
+			st["cc"] = None
+			return
 		if op == "trap" and args and args[0] == "#0" and st.get("a0_slot") and st["a0_slot"][0] == "obj":
 			# trap #0 zero-fills from a0: an object's slot cleared (Event_MeetingHahn's Hahn once he joins).
 			slot = st["a0_slot"]
 			if st["area"] and (st["area"], slot[1]) in self.object_actors:
 				self.clear_object(sc, st["area"], slot[1])
+			elif st["area"]:
+				self.destroy(sc, st, (st["area"], slot[1]))
 			st["cc"] = None
 			return
 		if dest == "a3" and op in ("lea", "move", "movea"):
@@ -1242,6 +1431,9 @@ class Translator:
 			slot = st.get("a3" if args[0] == "(a3)" else "a4")
 			if slot and slot[0] == "obj" and st["area"] and (st["area"], slot[1]) in self.object_actors:
 				self.clear_object(sc, st["area"], slot[1])
+				st["cc"] = None
+				return
+			if slot and slot[0] == "obj" and st["area"] and self.destroy(sc, st, (st["area"], slot[1])):
 				st["cc"] = None
 				return
 		if op in ("bset", "bclr") and len(args) == 2 and "Char_Move_Flags" in args[1] and args[0].startswith("#"):
@@ -1418,7 +1610,22 @@ class Translator:
 
 	def store(self, sc, st, src, dst, ln):
 		value = self.names.const.resolve(src)
-		pos = re.fullmatch(r"(curr|dest)_([xy])_pos\(a4\)", dst)
+		made = {"(a4)": "type", "$13(a4)": "palette", "$16(a4)": "art"}.get(dst)
+		if made and self.names.const.num(value) is not None and self.create_field(sc, st, st["a4"], made, self.names.const.num(value)):
+			return
+		field = self.object_field(st, dst) if dst.endswith("(a4)") else None
+		pos = re.fullmatch(r"(curr|dest)_([xy])_pos", field[1]) if field else None
+		if field and field[1] == "facing_dir" and self.names.const.num(value) is not None and ENGINE_NEXT["face_direction"]:
+			# An object turned at once.
+			making = st.get("making", {}).get((st["area"], st["a4"][1])) if st["a4"] and st["a4"][0] == "obj" else None
+			if making is not None:
+				making["facing"] = FACINGS[self.names.const.num(value) & 0xC]
+				return
+			actor = self.subject(st)
+			if actor:
+				sc.add("cmd", ENGINE_NEXT["face_direction"].format(actor=actor, direction=FACINGS[self.names.const.num(value) & 0xC]))
+				self.stats["turns"] += 1
+			return
 		if pos:
 			# An object put on a cell (curr_) or sent walking there on its own while the event goes on (dest_).
 			key = pos.group(1)
@@ -1426,6 +1633,9 @@ class Translator:
 			got[pos.group(2)] = self.names.const.num(value)
 			if "x" in got and "y" in got:
 				st["dest"].pop(key)
+				slot = st["a4"]
+				if key == "curr" and slot and slot[0] == "obj" and st["area"] and None not in got.values():
+					self.place_made(sc, st, (st["area"], slot[1]), (got["x"] // 16, got["y"] // 16 + 1))
 				actor = self.subject(st)
 				if actor and None not in got.values():
 					cell = (got["x"] // 16, got["y"] // 16 + 1)
@@ -1444,7 +1654,7 @@ class Translator:
 					st["pos"][actor] = cell
 					self.stats["moves"] += 1
 				else:
-					self.note(sc, "move", f"{dst.split('(')[0]} written: {'no object in a4' if not st['a4'] else 'an object the event cannot name'}")
+					self.note(sc, "move", f"{field[1]} written: {self.unnamed(st) if not actor else 'a cell known only at run time'}")
 			return
 		if "Sound_Index" in dst:
 			kind, audio = self.names.music(value)
@@ -1664,6 +1874,25 @@ class Translator:
 			return None
 		n = self.names.const.num(self.names.const.resolve(count.args[0]))
 		return None if n is None else n + 1
+
+	def facing_cycle(self, i):
+		"""(turns, frames each) for Event_UpdateObjFacing at line i inside a counted loop that turns the object through
+		facing_dir 0, 4, 8, $C in turn (Event_MonsenEarthquake's Gryz spinning): `moveq #0, d1` and `moveq #N, dn`
+		before the label, `move.w d1, d0` and two `add.w d0, d0` before the call, VInt_Prepare calls, `addq.w #1, d1`,
+		`cmpi.w #4, d1` and `dbf dn` back. None for any other code."""
+		lines = self.current_lines
+		end = next((k for k in range(i + 1, min(i + 16, len(lines))) if lines[k].op == "dbf"), None)
+		top = next((k for k in range(i, max(-1, i - 8), -1) if end is not None and lines[k].label == lines[end].args[1]), None)
+		if top is None or top < 2:
+			return None
+		count = self.names.const.num(self.names.const.resolve(lines[top - 1].args[0])) if lines[top - 1].op == "moveq" else None
+		body = [(ln.op, tuple(ln.args)) for ln in lines[top:end] if ln.op]
+		if (count is None or lines[top - 1].args[1] != lines[end].args[0] or (lines[top - 2].op, tuple(lines[top - 2].args)) != ("moveq", ("#0", "d1"))
+				or body[:3] != [("move", ("d1", "d0")), ("add", ("d0", "d0")), ("add", ("d0", "d0"))]
+				or ("addq", ("#1", "d1")) not in body or ("cmpi", ("#4", "d1")) not in body):
+			return None
+		frames = sum(1 for o, a in body if o == "jsr" and a and "VInt_Prepare" in a[0])
+		return count + 1, frames
 
 	def frame_loop(self, i):
 		"""(frames, only_wait) for the counted loop around line i of the handler: `moveq #N,dn` before its label and
@@ -3346,6 +3575,16 @@ def main():
 
 	flags = sorted(f for f in names.flags if f not in areas.chest_flags)
 	actors = sorted(names.actors)
+	# The objects events make in slots their maps leave empty: actors at home where first put, shown by their flag, and
+	# what the art import draws them from (the type word's routine, art tile and palette byte the event writes).
+	made = [{"id": f"obj.{a}.{n}", "area": a, "at": c["at"], "facing": c.get("facing", "south"), "require_flag": tr.created_flag(a, n),
+		"solid": False} for (a, n), c in sorted(tr.created.items())]
+	made_art = {f"obj.{a}.{n}": {"map_id": areas.extras[a]["map_id"], "type": c["type"], "art": c.get("art"), "palette": c.get("palette"),
+		"facing": c.get("facing", "south"), "events": c["events"]} for (a, n), c in sorted(tr.created.items())}
+	for (a, n), c in sorted(tr.created.items()):
+		if c.get("others"):
+			print(f"obj.{a}.{n}: made with another type, art or palette by {', '.join(c['others'])}; drawn as {c['events'][0]} makes it")
+	(args.out / "made_objects.json").write_text(json.dumps(made_art, indent="\t") + "\n", encoding="utf-8")
 	# Win_ShopMain's keeper portraits (ShopPortrGroup_Innkeepers, ShopPortrGroup_Shopkeepers), by the asset import's
 	# portrait ids: the shop window names them, no line does.
 	keepers = set()
@@ -3373,7 +3612,7 @@ def main():
 	# The story panels the scripts and the text show and the opening's prologue background, as the asset import names them.
 	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
 		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
-	fragment = {"events": paths, "flags": flags, "actors": actors, "actor_flags": names.actor_flags, "audio": sorted(names.audio), "portraits": sorted(keepers),
+	fragment = {"events": paths, "flags": flags, "actors": actors, "actor_flags": names.actor_flags, "made_actors": made, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"pictures": pictures, "vars": {v: 0 for v in sorted(names.vars)},
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
