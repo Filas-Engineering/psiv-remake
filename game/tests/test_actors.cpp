@@ -156,6 +156,64 @@ TEST(theMidEventAutosaveKeepsScriptedActors) {
 	CHECK(at(find(loaded.actorsHere(), "dockhand"), {8, 3}, Facing::West, true, true));
 }
 
+// game.json actors_return_home: what a scene moved stands at its home again once the party enters the area anew; a hide stays.
+TEST(actorsReturnHomeWhenTheirAreaIsEnteredAgain) {
+	const char* scene = R"(event tidewater_arrival skippable
+	set tidewater.arrived
+end
+event tidewater_guide unskippable
+	move guide to stall_front
+	move dockhand to dock_front
+	face dockhand west
+	hide dockhand
+	move peddler to 2 0 6
+end
+)";
+	for (const bool on : {false, true}) {
+		GameData d = test::withScript("events/tidewater.ev", scene);
+		d.config.actorsReturnHome = on;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "tidewater", "guide_front", Facing::North);
+		CHECK(s.interact().empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK(at(find(s.actorsHere(), "guide"), {8, 3}, Facing::South, true, true));
+
+		// Entering the same area again keeps every place.
+		CHECK(s.devWarp("tidewater", "start").empty());
+		CHECK(at(find(s.actorsHere(), "guide"), {8, 3}, Facing::South, true, true));
+		CHECK(at(find(s.actorsHere(), "peddler"), {2, 6}, Facing::South, true, true));
+
+		CHECK(s.devWarp("reed_path", "west_gate").empty());
+		std::vector<ActorView> here = s.actorsHere();
+		// The peddler, placed in the other area, stands at its own talk point here only once places do not last.
+		CHECK(on ? at(find(here, "peddler"), {10, 7}, Facing::South, true, false) : !find(here, "peddler"));
+
+		CHECK(s.devWarp("tidewater", "start").empty());
+		here = s.actorsHere();
+		if (on) {
+			CHECK(at(find(here, "guide"), {5, 2}, Facing::South, true, false));
+			CHECK(at(find(here, "dockhand"), {10, 2}, Facing::South, false, true));
+			CHECK(!find(here, "peddler"));
+			CHECK(!s.world().actors.count("guide") && !s.world().actors.count("peddler"));
+		} else {
+			CHECK(at(find(here, "guide"), {8, 3}, Facing::South, true, true));
+			CHECK(at(find(here, "dockhand"), {10, 3}, Facing::West, false, true));
+			CHECK(at(find(here, "peddler"), {2, 6}, Facing::South, true, true));
+		}
+
+		// A save keeps the places as they are and a load restores them unchanged.
+		std::string text;
+		CHECK(s.saveText(text).empty());
+		Session loaded(d, SessionOptions());
+		CHECK(loaded.loadSaveText(text).empty());
+		std::string diff;
+		CHECK(sameWorld(loaded.world(), s.world(), &diff));
+		CHECK_EQ(diff, std::string(""));
+		CHECK(at(find(loaded.actorsHere(), "dockhand"), on ? Cell{10, 2} : Cell{10, 3}, on ? Facing::South : Facing::West, false, true));
+	}
+}
+
 TEST(theArrivalWalksTheDockhandOverAndBack) {
 	Session s(test::data(), SessionOptions());
 	CHECK(s.newGame().empty());

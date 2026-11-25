@@ -819,6 +819,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 		reader.fail(json, "data.bad_rest_heals", {restHeals});
 	}
 	reader.boolean(json, "restart_on_load", c.restartOnLoad, false);
+	reader.boolean(json, "actors_return_home", c.actorsReturnHome, false);
 	reader.boolean(json, "field_use_summary", c.fieldUseSummary, false);
 	reader.boolean(json, "bag_full_choice", c.bagFullChoice, false);
 	reader.boolean(json, "dungeon_exit_fallback", c.dungeonExitFallback, false);

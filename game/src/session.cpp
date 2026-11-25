@@ -3934,6 +3934,35 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 			place.removed = ActorRemoval::None;
 		}
 	}
+	if (data_.config.actorsReturnHome && world_.area != a->id) {
+		// Where scripts left actors lasts only while the party stays: each stands at its home in the area entered again.
+		for (auto it = world_.actors.begin(); it != world_.actors.end();) {
+			ActorPlace& place = it->second;
+			if (it->first == world_.follower) {
+				++it;
+				continue;
+			}
+			if (place.visible && place.removed == ActorRemoval::None && place.look.empty() && place.lookEnemy.empty()) {
+				it = world_.actors.erase(it);
+				continue;
+			}
+			if (const std::optional<ActorHome> home = actorHome(a, it->first)) {
+				place.area = a->id;
+				place.cell = home->cell;
+				place.facing = home->facing;
+			} else {
+				place.area.clear();
+				place.cell = {};
+				place.facing = Facing::South;
+			}
+			place.animation.clear();
+			place.animationMs = place.animationTotalMs = 0;
+			place.wanderProgress = place.wanderPauseMs = 0;
+			place.patrolStep = place.patrolWalked = 0;
+			place.pathTick = 0;
+			++it;
+		}
+	}
 	world_.area = a->id;
 	world_.position = cell;
 	if (!world_.aboard.empty()) {

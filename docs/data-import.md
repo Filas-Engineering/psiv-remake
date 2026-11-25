@@ -87,6 +87,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `bag_full_choice` | false | a chest of one thing, or a battle's drop, that the full bag has no room for waits (`Session::pendingFind`) for a swap with a bag thing, a use on a member, or leaving it (the chest stays shut, the drop is lost) |
 | `field_use_summary` | false | an item, technique or skill used in the field reports its outcome in one notice (`game.field_use.healed`, `healed_full`, `healed_all`, `revived`, else the first status taken off) instead of one per member |
 | `restart_on_load` | false | a load counts the area's grace steps and the field steps from 0 and stands the followers on the leader, as entering the area does |
+| `actors_return_home` | false | entering another area stands every actor a script moved, turned or placed at its home in the area entered, facing its home way (one with no home there stands nowhere until its own area is entered again); what a script showed, hid, removed for good or dressed it in stays; a load restores the saved places |
 | `dungeon_exit_fallback` | true | a dungeon area without `dungeon_exit` leads back to where the party went in; false: it has no way out |
 | `tick_ms` | 50 | the field's tick: every step lands on one |
 | `grace_ms` | 3000 | visible enemies' grace after a battle or an area entry |

@@ -438,6 +438,10 @@ struct GameConfig {
 	// game.json `bag_full_choice`: a chest of one thing or a battle's drop that the bag has no room for waits as a
 	// PendingFind for a swap, a use or leaving it, instead of the chest staying shut or the drop being lost.
 	bool bagFullChoice = false;
+	// game.json `actors_return_home`: entering another area puts every actor a script moved, turned or placed back at its
+	// home in the area entered, facing its home way (an actor with no home there stands nowhere until its own area is entered
+	// again); what a script showed, hid, removed for good or dressed it in stays.
+	bool actorsReturnHome = false;
 	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0 and stands the followers on
 	// the leader, as entering the area does.
 	bool restartOnLoad = false;
