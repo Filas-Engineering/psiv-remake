@@ -87,6 +87,10 @@ GAME_RULES = {
 	# Loading a save loads its map, which sets the step countdown ($ECE4) to 10 and the poison and paralysis counts to 0,
 	# and stands the members on the leader (loc_53546: Map_Start_Char_Align 0 under Map_Load_Flags bit 1).
 	"restart_on_load": True,
+	# A map change runs LoadMapObjects, which makes every object anew from the map's object data (position, facing,
+	# routine) unless Map_Load_Flags bit 0 (back from a battle), 2 (a cutscene ending on its map) or 3 (an event battle)
+	# keeps them: where an event moved an object lasts only until the party leaves the map.
+	"actors_return_home": True,
 	# ProcessDungeonTeleportData refuses Hinas and the Escapipe where Dungeon_Teleport_Index is 0: no dungeon_exit, no
 	# way out.
 	"dungeon_exit_fallback": False,
