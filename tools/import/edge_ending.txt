@@ -1124,8 +1124,8 @@ travel port mota_spaceport_ship
 walk 30 44
 menu
 item land_rover
-walk 55 111
-walk 55 112
+walk 54 111
+walk 54 113
 status
 # The Edge with attacks (an auto macro).
 menu

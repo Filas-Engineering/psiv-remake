@@ -17,7 +17,7 @@ walk 47 81
 walk 47 82
 menu
 item land_rover
-walk 34 58
+walk 37 59
 walk 48 53
 walk 42 24
 face north
