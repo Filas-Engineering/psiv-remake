@@ -480,6 +480,9 @@ struct GameConfig {
 	// game.json `vehicle_exit_floor`: true: the party steps off only from a vehicle that stands on plain floor, not on
 	// water, soft ground or a broken barrier's terrain it still crosses.
 	bool vehicleExitFloor = false;
+	// game.json `vehicle_call_off_exits`: true: a vehicle is not called from the item list onto an exit: the party's cell,
+	// or under `vehicle_body` the square the vehicle would take, holds none.
+	bool vehicleCallOffExits = false;
 	// game.json `vehicle_body`: aboard, the vehicle is a square of N by N cells (1 to 4) whose south-west corner is the
 	// party's cell; boarding, a call from the item list too, moves it onto the square of the N-cell grid that holds its cell. A step enters only where the whole square fits, and a step of `vehicle_step_cells` cells is checked
 	// once, as it starts, at the square it ends on.

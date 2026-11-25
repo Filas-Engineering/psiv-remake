@@ -490,6 +490,30 @@ TEST(aVehicleCanCollideAsASquareOfCells) {
 		CHECK(s.world().position == (Cell{2, 3}));
 		CHECK(s.world().vehicles["dune_crawler"].cell == (Cell{2, 3}));
 	}
+	// A call refuses where the square would not fit, and under vehicle_call_off_exits where a cell is an exit; the
+	// default calls the vehicle onto an exit cell.
+	for (auto [body, offExits, at, called] : {std::tuple{2, false, Cell{1, 4}, false}, std::tuple{1, false, Cell{0, 4}, true},
+			std::tuple{1, true, Cell{0, 4}, false}, std::tuple{1, true, Cell{1, 4}, true}}) {
+		GameData data = test::data();
+		data.config.vehicleBody = body;
+		data.config.vehicleCallOffExits = offExits;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {2, 2}).empty());
+		test::confirmLines(s);
+		s.world().position = at;
+		s.world().vehicles["dune_crawler"] = VehiclePlace{"fell_moor", {9, 2}, Facing::South, "fell_moor", {9, 2}};
+		s.world().items["dune_horn"] = 1;
+		CHECK(s.openMenu().empty());
+		const rules::Message used = s.useItem("dune_horn", "");
+		CHECK_EQ(used.empty(), called);
+		CHECK_EQ(s.world().aboard.empty(), !called);
+		if (!called) {
+			CHECK_EQ(used.key, std::string("game.refuse.call_outdoors"));
+			CHECK(s.world().position == at);
+		}
+	}
 	// Under the walls of the top row: soft ground ranked above walls lets the square in.
 	for (bool ranked : {false, true}) {
 		GameData data = test::data();

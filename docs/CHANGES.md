@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `vehicle_call_off_exits` (default false; data key, `GameConfig::vehicleCallOffExits`; game): true refuses a vehicle called from the item list (`game.refuse.call_outdoors`) where the party's cell, or the square `vehicle_body` takes, holds an open exit. fix (game): under `vehicle_body` above 1 a call is refused where that square does not fit, instead of boarding a vehicle stuck in it.
 * abilities.json `battle` (default true; data key, `AbilityDef::battle`; core): false keeps a party member's ability out of its battle abilities (lists, macros, automatic choices), its field use kept; default unchanged. `anAbilityCanStayOutOfBattle`.
 * rules.json `unarmed_attack` (`hit` default, `none`; data key, `BattleRules::unarmedAttackNone`; core): under `none` a party member with no weapon in either hand set to attack spends the turn with nothing done; default unchanged. `anUnarmedAttackCanDoNothing`.
 * battle layout params `ability_order` (`learned` default, `latest_first`), `attack_unarmed` (`attack` default, `none`) and `lone_target` (`ask` default, `auto`) (sample): the technique and skill lists last learned first; a member with no weapon has a blank attack row that does nothing, silently; a one-enemy command takes the only enemy standing (a one-ally command the only member of a party of one) without the target step; defaults unchanged. `battle_lone_target.txt`.

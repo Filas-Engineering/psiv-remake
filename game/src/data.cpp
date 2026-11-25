@@ -851,6 +851,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	reader.integer(json, "vehicle_step_cells", c.vehicleStepCells, false, 1, 4);
 	reader.boolean(json, "vehicle_menu", c.vehicleMenu, false);
 	reader.boolean(json, "vehicle_exit_floor", c.vehicleExitFloor, false);
+	reader.boolean(json, "vehicle_call_off_exits", c.vehicleCallOffExits, false);
 	reader.integer(json, "vehicle_body", c.vehicleBody, false, 1, 4);
 	{
 		std::vector<std::string> order;

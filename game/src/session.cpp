@@ -4897,14 +4897,30 @@ rules::Message Session::callVehicle(const FieldVehicle& vehicle) {
 	if (a.kind != AreaKind::Field || !a.inside(world_.position) || !vehicle.canCross(a.rows[world_.position.y][world_.position.x])) {
 		return refusal("call_outdoors", {vehicle.callItem});
 	}
+	Cell cell = world_.position;
+	const int n = std::max(1, data_.config.vehicleBody);
+	if (n > 1) {
+		// Boarding a called vehicle takes the grid square as board() does, so the square has to fit there.
+		cell = {cell.x / n * n, cell.y / n * n + n - 1};
+		if (!vehicleBodyFits(a, vehicle, cell)) {
+			return refusal("call_outdoors", {vehicle.callItem});
+		}
+	}
+	if (data_.config.vehicleCallOffExits) {
+		for (int dy = 0; dy < n; ++dy) {
+			for (int dx = 0; dx < n; ++dx) {
+				const Cell c = n > 1 ? Cell{cell.x + dx, cell.y - dy} : cell;
+				const Exit* exit = a.inside(c) ? exitOn(a, c) : nullptr;
+				if (exit && exitOpen(*exit, world_)) {
+					return refusal("call_outdoors", {vehicle.callItem});
+				}
+			}
+		}
+	}
 	VehiclePlace& place = world_.vehicles[vehicle.id];
 	place.area = world_.area;
-	place.cell = world_.position;
-	if (const int n = data_.config.vehicleBody; n > 1) {
-		// Boarding a called vehicle takes the grid square as board() does.
-		place.cell = {place.cell.x / n * n, place.cell.y / n * n + n - 1};
-		world_.position = place.cell;
-	}
+	place.cell = cell;
+	world_.position = cell;
 	place.facing = world_.facing;
 	place.homeArea = place.area;
 	place.home = place.cell;
