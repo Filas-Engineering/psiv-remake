@@ -458,11 +458,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -550,11 +550,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -642,11 +642,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -734,11 +734,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -826,11 +826,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -918,11 +918,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -1010,11 +1010,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56
@@ -1102,11 +1102,11 @@ walk 40 29
 walk 31 34
 face north
 talk
-buy monomate 5
-buy monomate 5
-buy monomate 5
-buy monomate 5
 buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
 leave
 walk 31 40
 walk 38 56

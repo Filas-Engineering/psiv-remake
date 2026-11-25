@@ -641,6 +641,8 @@ autobattle random kuran recover expected
 walk 25 14
 macro df
 round
+macro df
+round
 fight df2
 autobattle on kuran recover expected
 autobattle on expected

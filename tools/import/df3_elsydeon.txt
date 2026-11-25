@@ -62,7 +62,7 @@ autobattle on expected
 walk 41 40
 menu
 item ice_digger
-walk 46 31
+walk 48 31
 disembark
 walk 147 53
 autobattle on expected
@@ -88,10 +88,10 @@ walk 31 40
 walk 28 50
 autobattle on expected
 # On foot where the snow allows; the Ice Digger only across the ice walls.
-walk 46 31
+walk 49 31
 menu
 item ice_digger
-walk 41 40
+walk 40 41
 disembark
 walk 13 73
 autobattle on expected
@@ -1331,7 +1331,7 @@ autobattle on expected
 walk 41 40
 menu
 item ice_digger
-walk 46 31
+walk 48 31
 disembark
 walk 161 49
 menu

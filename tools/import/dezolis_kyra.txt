@@ -25,7 +25,7 @@ autobattle on expected
 walk 41 40
 menu
 item ice_digger
-walk 46 31
+walk 48 31
 disembark
 walk 126 44
 autobattle on expected
@@ -44,7 +44,7 @@ disembark
 walk 166 85
 menu
 item ice_digger
-walk 155 88
+walk 154 89
 disembark
 walk 121 74
 autobattle on expected
@@ -62,7 +62,7 @@ walk 28 57
 walk 34 32
 face north
 talk
-buy telepipe 3
+buy telepipe 5
 buy trimate 4
 leave
 walk 35 40
@@ -203,10 +203,10 @@ walk 47 49
 walk 46 74
 autobattle on expected
 # On foot where the snow allows; the Ice Digger only across the ice walls.
-walk 106 13
+walk 108 13
 menu
 item ice_digger
-walk 99 28
+walk 98 29
 disembark
 walk 146 52
 autobattle on expected

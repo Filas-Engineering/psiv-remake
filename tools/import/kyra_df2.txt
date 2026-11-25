@@ -2,7 +2,7 @@
 # and the inner sanctuary, where Rune is revealed as Lutz; the Gumbious Temple, where the Xe-A-Thouls steal the
 # Eclipse Torch; the Landale finds the Air Castle. Rounds of battles on the Air Castle's F1 Part9 recovery floor,
 # then the Xe-A-Thouls with macros (Barrier, Deban, single-target techniques only: a group hit makes all three cast
-# Thndrblast); out with an Escapipe to the Dezolis spaceport and back for the inner castle with attacks (Kyra's
+# Thndrblast); out with an Escapipe to the castle's entrance and back up for the inner castle with attacks (Kyra's
 # Gigra for the Dimensworms), the fake chest's Spector and Lashiec with macros; the Eclipse Torch back at Gumbious,
 # reflect mail, thunder claws and Dimates from Meese, rounds of battles in Garuberk Tower's first hall with nights at
 # Meese, the climb through its two eyeballs with attacks (an auto macro) and heals between walks, and the second Dark
@@ -91,7 +91,7 @@ disembark
 walk 166 85
 menu
 item ice_digger
-walk 155 88
+walk 154 89
 disembark
 walk 127 69
 autobattle on expected
@@ -1940,11 +1940,6 @@ macro option inner unnamed attack
 close
 menu
 travel dungeon_exit escapipe
-walk 26 38
-walk 30 20
-face north
-talk
-travel port air_castle_ship
 walk 63 37
 walk 31 28
 walk 48 39
@@ -2413,7 +2408,7 @@ equip rika thundrclaw
 equip rika thundrclaw
 close
 walk 23 40
-# Telepipes and Dimates (what the bag holds) from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
+# The old pieces sold, then ten Telepipes (a round each) and Dimates from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
 # The wandering townsperson: a second try at the door as before.
 walk 28 26
 walk 28 23
@@ -2422,12 +2417,27 @@ walk 28 23
 walk 35 32
 face north
 talk
+sell crmc_helm
+sell crmc_mail
+sell crmc_mail
+sell crmc_sword
+sell crmc_knife
+sell force_cane
+sell grpt_crown
+sell grpt_suit
+sell lasr_claw
+sell psy_robe
+sell silv_rod
+sell shadwblade
+sell silv_mail
+sell silv_mail
+sell silvshield
+sell silv_crown
+sell silv_helm
+sell laco_mail
+sell circlet
 buy telepipe 5
-buy dimate 5
-buy dimate 5
-buy dimate 5
-buy dimate 5
-buy dimate 5
+buy telepipe 5
 buy dimate 5
 buy dimate 5
 buy dimate 5
@@ -2881,6 +2891,8 @@ autobattle on expected
 dev rest  # SCAFFOLD: balance
 autobattle random expected
 walk 33 16
+macro df2a
+round
 macro df2a
 round
 fight df2b

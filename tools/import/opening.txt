@@ -433,6 +433,81 @@ talk
 rest
 close
 walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
 walk 42 44
 face north
 talk

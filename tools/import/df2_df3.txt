@@ -31,7 +31,7 @@ disembark
 walk 166 85
 menu
 item ice_digger
-walk 155 88
+walk 154 89
 disembark
 walk 127 69
 autobattle on expected
@@ -70,10 +70,11 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
-walk 119 156
+walk 118 157
 autobattle on expected
 status
-walk 119 156
+walk 118 157
+disembark
 walk 119 155
 # Sixteen rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
 # its inn, a Telepipe from its item shop for the next round and the Hydrofoil back.
@@ -123,6 +124,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -171,6 +174,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -219,6 +224,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -267,6 +274,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -315,6 +324,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -363,6 +374,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -411,6 +424,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -459,6 +474,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -507,6 +524,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -555,6 +574,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -603,6 +624,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -651,6 +674,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -699,6 +724,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -747,6 +774,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -795,6 +824,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 walk 83 79
@@ -843,6 +874,8 @@ walk 30 50
 menu
 autobattle on expected
 item hydrofoil
+walk 118 157
+disembark
 walk 119 155
 autobattle on expected
 # Through the island cave with attacks and Rune's Gigra (an auto macro) to the Soldiers' Temple.
@@ -894,7 +927,7 @@ macro step df3c 3 rune ability nawat e0
 macro create df3d
 macro option df3d policy expected
 macro step df3d 0 wren ability flare e0
-macro step df3d 1 rika ability gisar
+macro step df3d 1 rika attack e0
 macro step df3d 2 chaz ability nathu e0
 macro step df3d 3 rune ability nawat e0
 close
