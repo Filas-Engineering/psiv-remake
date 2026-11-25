@@ -1,10 +1,10 @@
-# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, a hundred rounds of battles on Rykros
+# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, a hundred and fifty rounds of battles on Rykros
 # outside the Silence Temple, each ended on Le Roof's recovery floor, the Landale to the Mota spaceport and the
 # Land Rover to the hole north of Piata (open once story.reunion is set), The Edge with attacks only (an auto macro)
 # so Chaz keeps his technique points and heals between its parts, Trimates before the last room, The Profound
-# Darkness (three forms that change at half health: attacks and Nawat until the third, then Megid every round,
-# Barrier and Deban again every fourth round for the Canceling a macro cannot see, Gisar and Gires between them,
-# and Moon Dews and Rever where a member is down), the ending and the staff roll.
+# Darkness (three forms that change at half health: attacks and Nawat until the third, then Megid in two rounds of
+# three, Barrier again in the third for the Canceling a macro cannot see, Nasar and Nares, and Sol Dews and Rever
+# where a member is down), the ending and the staff roll.
 #
 #   cat tools/import/opening.txt ... tools/import/reunion_anger.txt tools/import/edge_ending.txt > RUN.txt
 #   game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
@@ -16,6 +16,556 @@ walk 64 65
 walk 47 69
 walk 31 31
 # Rounds of battles on Rykros, each ended on Le Roof's recovery floor.
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 88 67
+walk 64 67
+walk 64 65
+walk 47 69
+walk 31 31
 walk 31 47
 walk 47 82
 walk 88 67
@@ -1141,7 +1691,7 @@ macro option edge recover_who all
 macro option edge unnamed attack
 autobattle on edge recover expected
 close
-# The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Monomates and Wren's Recover between them.
+# The Edge: parts 2, 3, 4, 5, 7, 8 and 9, with Rever, a Moon Dew for Rune, Rika's Nasar and Wren's Recover between them.
 walk 30 13
 walk 50 24
 menu
@@ -1149,14 +1699,7 @@ tech rune rever chaz
 tech rune rever rika
 tech rune rever hahn
 item moon_dew rune
-item monomate chaz
-item monomate chaz
-item monomate rika
-item monomate rika
-item monomate rune
-item monomate rune
-item monomate hahn
-item monomate hahn
+tech rika nasar
 tech wren recover_2 wren
 close
 walk 28 50
@@ -1165,14 +1708,7 @@ tech rune rever chaz
 tech rune rever rika
 tech rune rever hahn
 item moon_dew rune
-item monomate chaz
-item monomate chaz
-item monomate rika
-item monomate rika
-item monomate rune
-item monomate rune
-item monomate hahn
-item monomate hahn
+tech rika nasar
 tech wren recover_2 wren
 close
 walk 13 36
@@ -1181,14 +1717,7 @@ tech rune rever chaz
 tech rune rever rika
 tech rune rever hahn
 item moon_dew rune
-item monomate chaz
-item monomate chaz
-item monomate rika
-item monomate rika
-item monomate rune
-item monomate rune
-item monomate hahn
-item monomate hahn
+tech rika nasar
 tech wren recover_2 wren
 close
 walk 14 13
@@ -1197,14 +1726,7 @@ tech rune rever chaz
 tech rune rever rika
 tech rune rever hahn
 item moon_dew rune
-item monomate chaz
-item monomate chaz
-item monomate rika
-item monomate rika
-item monomate rune
-item monomate rune
-item monomate hahn
-item monomate hahn
+tech rika nasar
 tech wren recover_2 wren
 close
 walk 14 33
@@ -1213,14 +1735,7 @@ tech rune rever chaz
 tech rune rever rika
 tech rune rever hahn
 item moon_dew rune
-item monomate chaz
-item monomate chaz
-item monomate rika
-item monomate rika
-item monomate rune
-item monomate rune
-item monomate hahn
-item monomate hahn
+tech rika nasar
 tech wren recover_2 wren
 close
 walk 30 17
@@ -1235,11 +1750,12 @@ close
 status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
 dev rest  # SCAFFOLD: balance
-# Barrier, Deban, Chaz's Crosscut, Rune's Efess and Hahn's Nawat first; while the first two forms last, Flare,
-# Double Slash, Chaz's attacks, Efess and Nawat, with a Star Dew and Rever, or Wren's Recover and Gisar, every other
-# round; then Megid, Flare, Double Slash, Efess and Nawat, with Nasar, Rever, Nares and Barrier and Deban again (the
-# third form's Canceling takes them away). A step with nobody to work on takes core's automatic choice.
+# Barrier, Deban, Chaz's Crosscut, Rune's Efess and Hahn's Nawat first; then two rounds of Flare, Double Slash, Chaz's
+# attacks, Efess and Nawat to one of a Star Dew and Rever, or Wren's Recover and Gisar; from the third form on, two
+# rounds of Megid, Flare, Double Slash, Efess and Astral to one of Barrier, Nasar, Rever and Nares or a Sol Dew (the
+# third form's Canceling takes the Barrier away). A step with nobody to work on takes core's automatic choice.
 menu
+macro delete edge
 macro create pdopen
 macro option pdopen policy expected
 macro step pdopen 0 wren ability barrier_2
@@ -1274,10 +1790,10 @@ macro step pdmeg 0 wren ability flare e0
 macro step pdmeg 1 rika ability dblslash e0
 macro step pdmeg 2 chaz ability megid
 macro step pdmeg 3 rune ability efess
-macro step pdmeg 4 hahn ability nawat e0
+macro step pdmeg 4 hahn ability astral e0
 macro create pdrev
 macro option pdrev policy expected
-macro step pdrev 0 wren ability recover_2
+macro step pdrev 0 wren ability barrier_2
 macro step pdrev 1 rika ability nasar
 macro step pdrev 2 chaz ability megid
 macro step pdrev 3 rune ability rever
@@ -1285,12 +1801,12 @@ macro step pdrev 4 hahn ability nares
 macro create pdbuff
 macro option pdbuff policy expected
 macro step pdbuff 0 wren ability barrier_2
-macro step pdbuff 1 rika ability deban
-macro step pdbuff 2 chaz attack e0
+macro step pdbuff 1 rika ability nasar
+macro step pdbuff 2 chaz ability megid
 macro step pdbuff 3 rune ability rever
-macro step pdbuff 4 hahn ability nares
+macro step pdbuff 4 hahn item sol_dew
 close
-autobattle random edge recover expected
+autobattle random expected
 walk 30 23
 # The opening round is his (opening enemy_first), so the buffs go again in the next.
 macro pdopen automatic
@@ -1299,27 +1815,17 @@ macro pdopen automatic
 round
 macro pddmg automatic
 round
+macro pddmg automatic
+round
 macro pdheal automatic
+round
+macro pddmg automatic
 round
 macro pddmg automatic
 round
 macro pdheal2 automatic
 round
-macro pddmg automatic
-round
-macro pdheal automatic
-round
-macro pddmg automatic
-round
-macro pdheal2 automatic
-round
-macro pddmg automatic
-round
-macro pdheal automatic
-round
 macro pdmeg automatic
-round
-macro pdrev automatic
 round
 macro pdmeg automatic
 round
@@ -1327,7 +1833,11 @@ macro pdbuff automatic
 round
 macro pdmeg automatic
 round
+macro pdmeg automatic
+round
 macro pdrev automatic
+round
+macro pdmeg automatic
 round
 macro pdmeg automatic
 round
@@ -1335,7 +1845,11 @@ macro pdbuff automatic
 round
 macro pdmeg automatic
 round
+macro pdmeg automatic
+round
 macro pdrev automatic
+round
+macro pdmeg automatic
 round
 macro pdmeg automatic
 round
@@ -1343,7 +1857,11 @@ macro pdbuff automatic
 round
 macro pdmeg automatic
 round
+macro pdmeg automatic
+round
 macro pdrev automatic
+round
+macro pdmeg automatic
 round
 macro pdmeg automatic
 round
@@ -1351,13 +1869,23 @@ macro pdbuff automatic
 round
 macro pdmeg automatic
 round
+macro pdmeg automatic
+round
 macro pdrev automatic
 round
 macro pdmeg automatic
 round
+macro pdmeg automatic
+round
 macro pdbuff automatic
+round
+macro pdmeg automatic
+round
+macro pdmeg automatic
+round
+macro pdrev automatic
 round
 fight pdrev automatic
-autobattle on edge recover expected
+autobattle on expected
 status
 quests

@@ -42,8 +42,18 @@ sell telepipe 1
 sell telepipe 1
 sell telepipe 1
 sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell telepipe 1
 sell saber_claw
 sell thundrclaw
+sell shadwblade
+sell shadwblade
+sell shadwblade
+sell shadwblade
+buy telepipe 2
 buy escapipe 2
 buy monomate 5
 leave

@@ -19,6 +19,45 @@ close
 # Up the stairs out of the sanctuary's lower room, which refuses the Telepipe; then the Telepipe to the Dezolis
 # spaceport, where RunEvent_Reunion plays Cutscene_Reunion.
 walk 30 38
+# Meese for the last Moon Dews and Sol Dews (its second item shop), a Telepipe (the first) and reflect shields for Chaz
+# and Rika (magic defense against the Megid to come), with the rings worn.
+menu
+travel town meese telepipe
+walk 147 52
+walk 31 40
+walk 44 28
+face north
+talk
+walk 44 27
+walk 31 32
+face north
+talk
+buy moon_dew 5
+buy moon_dew 3
+buy sol_dew 3
+leave
+walk 31 40
+walk 28 26
+walk 28 23
+wait 2000
+walk 28 23
+walk 35 32
+face north
+talk
+buy telepipe 2
+leave
+walk 35 40
+walk 22 31
+walk 31 34
+face east
+talk
+buy rflcshield 2
+leave
+menu
+equip chaz rflcshield left_hand
+equip rika rflcshield left_hand
+close
+walk 23 40
 menu
 travel town dezo_spaceport telepipe
 status
