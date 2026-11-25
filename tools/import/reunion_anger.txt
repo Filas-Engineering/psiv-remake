@@ -16,7 +16,9 @@ equip rika mota_ring
 equip rune dezo_ring
 equip wren palma_ring
 close
-# The Telepipe to the Dezolis spaceport, where RunEvent_Reunion plays Cutscene_Reunion.
+# Up the stairs out of the sanctuary's lower room, which refuses the Telepipe; then the Telepipe to the Dezolis
+# spaceport, where RunEvent_Reunion plays Cutscene_Reunion.
+walk 30 38
 menu
 travel town dezo_spaceport telepipe
 status

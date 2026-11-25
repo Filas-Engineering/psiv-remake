@@ -37,8 +37,14 @@ face north
 talk
 sell telepipe 1
 sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell telepipe 1
+sell saber_claw
+sell thundrclaw
 buy escapipe 2
-buy monomate 5
 buy monomate 5
 leave
 walk 27 40
