@@ -41,6 +41,12 @@ walk 28 26
 walk 28 23
 wait 2000
 walk 28 23
+wait 3000
+walk 28 26
+walk 28 23
+wait 5000
+walk 28 26
+walk 28 23
 walk 35 32
 face north
 talk

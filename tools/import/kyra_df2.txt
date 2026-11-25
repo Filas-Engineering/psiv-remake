@@ -63,10 +63,16 @@ talk
 rest
 close
 walk 31 40
-# A townsperson wanders in front of the item shop's door: a second try after a wait (inside, a walk across the shop).
+# A townsperson wanders in front of the item shop's door: more tries after waits (inside, walks across the shop).
 walk 28 26
 walk 28 23
 wait 2000
+walk 28 23
+wait 3000
+walk 28 26
+walk 28 23
+wait 5000
+walk 28 26
 walk 28 23
 walk 35 32
 face north
@@ -2409,10 +2415,16 @@ equip rika thundrclaw
 close
 walk 23 40
 # The old pieces sold, then ten Telepipes (a round each) and Dimates from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
-# The wandering townsperson: a second try at the door as before.
+# The wandering townsperson: more tries at the door as before.
 walk 28 26
 walk 28 23
 wait 2000
+walk 28 23
+wait 3000
+walk 28 26
+walk 28 23
+wait 5000
+walk 28 26
 walk 28 23
 walk 35 32
 face north
