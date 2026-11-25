@@ -60,6 +60,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `cured_loses_turn` | false | a member woken or cured during a round still loses that turn |
 | `defend_rolls` | false | Defend also guards status, stat-down and instant-defeat rolls |
 | `dual_wield`, `unarmed_affinity` | `first`, none | both hands' elements and weapon effects count; the affinity of a hit with no weapon |
+| `unarmed_attack` | `hit` | `none`: a member with no weapon in either hand set to attack does nothing that turn |
 | `target_weights` | none | weights of enemies' random target picks by slot |
 | `instant_defeat_kinds` | none | creature kinds instant defeat reaches |
 | `ambush_opening` | `party_first` | who acts first when the party ambushes |

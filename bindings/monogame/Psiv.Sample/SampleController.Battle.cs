@@ -289,9 +289,41 @@ public sealed partial class SampleController
 	private IEnumerable<string> CommandMenu => LayoutSwitch("command_top") ? Layout.Screen(BattleScreen).MemberCommands ?? [.. UiFields.MemberCommands] : UiFields.MemberCommands;
 
 	// A row of the command menu: a command, or in a vehicle battle one of the vehicle's skills.
-	private sealed record CommandRow(string Command, string Text, BattleOption? Option = null)
+	private sealed record CommandRow(string Command, string Text, BattleOption? Option = null, bool Blank = false)
 	{
-		public bool Usable => Option?.Usable ?? true;
+		public bool Usable => !Blank && (Option?.Usable ?? true);
+	}
+
+	// The battle layout's `attack_unarmed` "none": a member with no weapon in either hand has its attack row blank (no
+	// icon, unusable) and choosing it does nothing, with no sound; default "attack".
+	private bool AttackBlank(int actor) => Ui.ParamText(BattleScreen, "attack_unarmed", UiData(), "attack") == "none" && Unarmed(actor);
+
+	// No piece of the weapon slot in the member's weapon or left hand.
+	private bool Unarmed(int actor)
+	{
+		IReadOnlyList<Combatant> all = StageCombatants();
+		string id = actor >= 0 && actor < all.Count && all[actor].Side == Side.Party ? all[actor].Id : "";
+		Member? m = _s.Party().FirstOrDefault(x => x.Id == id);
+		return m is not null && !new[] { 0, 6 }.Any(i => i < m.Equipment.Count && _data.EquipmentCategories.ContainsKey(m.Equipment[i]));
+	}
+
+	// The battle layout's `ability_order` "latest_first": the technique and skill lists put the abilities known last first;
+	// default "learned" keeps the order they were learned in.
+	private bool LatestFirst => Ui.ParamText(BattleScreen, "ability_order", UiData(), "learned") == "latest_first";
+
+	// The battle layout's `lone_target` "auto": a command for one enemy takes the only enemy standing, and one for one ally
+	// the only member, without the target step; default "ask".
+	private bool LoneTargetAuto => Ui.ParamText(BattleScreen, "lone_target", UiData(), "ask") == "auto";
+
+	// Under `lone_target` "auto", the target a one-target command takes at once, else -1.
+	private int LoneTarget(Targeting targeting)
+	{
+		if (!LoneTargetAuto || _battle.Targets.Count != 1 || _battle.Refused.Count > 0)
+		{
+			return -1;
+		}
+		int party = StageCombatants().Count(c => c.Side == Side.Party);
+		return targeting == Targeting.OneEnemy || targeting is Targeting.OneAlly or Targeting.OneFallenAlly && party == 1 ? _battle.Targets[0] : -1;
 	}
 
 	// A vehicle has its attack, its skills and escape, or the battle layout's `command_rows.vehicle`; the members have the
@@ -306,7 +338,8 @@ public sealed partial class SampleController
 				? _s.BattleOptions(_battle.Actor).Where(o => o.AbilityKind == AbilityKind.Skill).Select(o => new CommandRow("skill", OptionText(o), o))
 				: [new CommandRow(c, T("ui.battle.command." + c))])];
 		}
-		return [.. CommandMenu.Select(c => new CommandRow(c, T("ui.battle.command." + c)))];
+		bool blank = AttackBlank(_battle.Actor);
+		return [.. CommandMenu.Select(c => new CommandRow(c, T("ui.battle.command." + c), null, blank && c == "attack"))];
 	}
 
 	private string OptionText(BattleOption o) => _battle.Worn.Contains(o.Id) ? T("ui.battle.worn_row", o.Name)
@@ -691,11 +724,22 @@ public sealed partial class SampleController
 				ChooseOption(skill);
 				break;
 			}
+			if (row.Blank)
+			{
+				_silentPress = true;
+				_cursor = b.MenuIndex;
+				break;
+			}
 			switch (b.MenuChoice)
 			{
 			case "attack":
 				ChooseTargets(Targeting.OneEnemy);
 				b.Option = null;
+				if (LoneTarget(Targeting.OneEnemy) is >= 0 and int lone)
+				{
+					SetAndAdvance(CommandKind.Attack, null, lone);
+					break;
+				}
 				b.Phase = BattlePhase.Target;
 				break;
 			case "technique":
@@ -707,6 +751,10 @@ public sealed partial class SampleController
 					"skill" => o.AbilityKind == AbilityKind.Skill,
 					_ => o.Command == CommandKind.Item,
 				}).ToList();
+				if (b.MenuChoice != "item" && LatestFirst)
+				{
+					b.Options.Reverse();
+				}
 				b.Worn.Clear();
 				if (b.MenuChoice == "item")
 				{
@@ -991,6 +1039,10 @@ public sealed partial class SampleController
 		if (_battle.Targets.Count == 0 && option.Targeting is not (Targeting.OneEnemy or Targeting.OneAlly or Targeting.OneFallenAlly))
 		{
 			SetAndAdvance(option.Command, option.Id, -1);
+		}
+		else if (LoneTarget(option.Targeting) is >= 0 and int lone)
+		{
+			SetAndAdvance(option.Command, option.Id, lone);
 		}
 		else
 		{

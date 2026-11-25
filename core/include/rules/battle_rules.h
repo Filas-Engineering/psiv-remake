@@ -97,6 +97,9 @@ struct BattleRules {
 	bool defendRolls = false;
 	// A party member's basic attack with no weapon in either hand takes this affinity (`unarmed_affinity`).
 	std::optional<int> unarmedAffinity;
+	// `unarmed_attack: none`: a party member with no weapon in either hand who is set to attack spends the turn with no
+	// action (no hit, no target); default `hit` attacks bare-handed.
+	bool unarmedAttackNone = false;
 	// By the number of party members in an enemy's foe draw: each one's weight in 256ths, in party order; a size left
 	// out draws count, count - 1, ... 1.
 	std::map<int, std::vector<int>> targetWeights = {};

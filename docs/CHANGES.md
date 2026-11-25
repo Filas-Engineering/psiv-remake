@@ -2,6 +2,9 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* abilities.json `battle` (default true; data key, `AbilityDef::battle`; core): false keeps a party member's ability out of its battle abilities (lists, macros, automatic choices), its field use kept; default unchanged. `anAbilityCanStayOutOfBattle`.
+* rules.json `unarmed_attack` (`hit` default, `none`; data key, `BattleRules::unarmedAttackNone`; core): under `none` a party member with no weapon in either hand set to attack spends the turn with nothing done; default unchanged. `anUnarmedAttackCanDoNothing`.
+* battle layout params `ability_order` (`learned` default, `latest_first`), `attack_unarmed` (`attack` default, `none`) and `lone_target` (`ask` default, `auto`) (sample): the technique and skill lists last learned first; a member with no weapon has a blank attack row that does nothing, silently; a one-enemy command takes the only enemy standing (a one-ally command the only member of a party of one) without the target step; defaults unchanged. `battle_lone_target.txt`.
 * rules.json `field_living_target` (`any` default, `full`; data key, `BattleRules::fieldLivingTargetFullOnly`; core): under `full` a field revive with `living_target` reaches a living ally only when its effects set hit points to the full maximum, so a quarter's revive no longer lowers a standing member out of battle; battles and the default unchanged.
 * fix (game): `Session::beginWalk`/`walkStep` aboard under game.json `vehicle_body` and `vehicle_step_cells` above 1 plan whole steps of the square (each fitting where it ends, ending early on the goal) and go on with a step under way, instead of a cell-by-cell plan the vehicle refuses until the walk runs out of steps.
 * fix (game): under game.json `vehicle_body` above 1, a vehicle called from the item list takes the square of the grid that holds the party's cell, as boarding it does.

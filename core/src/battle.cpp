@@ -110,6 +110,10 @@ Combatant memberCombatant(const Database& db, const PartyMember& member) {
 	c.tp = std::clamp(member.tp, 0, c.stats.maxTp);
 	c.basicAttack = def.basicAttack;
 	c.abilities = knownAbilities(db, member);
+	c.abilities.erase(std::remove_if(c.abilities.begin(), c.abilities.end(), [&db](const std::string& id) {
+		const AbilityDef* ability = db.ability(id);
+		return ability && !ability->battle;
+	}), c.abilities.end());
 	c.skillUses = member.skillUses;
 	c.affinities = def.affinities;
 	for (const auto& [element, affinity] : member.affinities) {

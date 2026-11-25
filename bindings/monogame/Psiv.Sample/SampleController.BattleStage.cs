@@ -652,7 +652,7 @@ public sealed partial class SampleController
 			&& !b.Worn.Contains(o.Id) ? o : null;
 		List<UiContext> menuRows = menu is { } m ? [.. m.Items.Select((item, i) => new UiContext(ui).Set("text", item).Set("usable", m.Usable is null || m.Usable[i])
 			.Set("command", i < rowCommands.Count ? rowCommands[i] : "")
-			.Set("icon", i < rowCommands.Count && b.Phase == BattlePhase.Command && _art is { } icons ? icons.CommandIcon(rowCommands[i]) : -1)
+			.Set("icon", i < rowCommands.Count && b.Phase == BattlePhase.Command && _art is { } icons && !(rowCommands[i] == "attack" && AttackBlank(b.Actor)) ? icons.CommandIcon(rowCommands[i]) : -1)
 			.Set("name", b.Phase == BattlePhase.Option && i < b.Options.Count ? b.Options[i].Name : item)
 			.Set("cost", b.Phase == BattlePhase.Option && i < b.Options.Count ? b.Options[i].Cost : 0)
 			.Set("uses", b.Phase == BattlePhase.Option && i < b.Options.Count ? b.Options[i].Uses : -1)

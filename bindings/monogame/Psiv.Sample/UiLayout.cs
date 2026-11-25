@@ -709,6 +709,8 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 	private static readonly Dictionary<string, (string A, string B, string What)> WordParams = new()
 	{
 		["bag_order"] = ("sort", "acquired", "whether the Items page lists the bag in the sort turned with a key or in the order things came into it"),
+		["ability_order"] = ("learned", "latest_first", "whether the technique and skill lists put the abilities in the order learned or the last learned first"),
+		["attack_unarmed"] = ("attack", "none", "whether a member with no weapon in either hand attacks bare-handed or has a blank attack row that does nothing"),
 		["click_actor"] = ("walk", "interact", "whether a click on an actor walks up to it and faces it, or also interacts"),
 		["command_cursor"] = ("first", "kept", "whether each round's main options and each member's command row open on their first entry or where that cursor was last in the battle"),
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
@@ -718,6 +720,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["level_advance_sound"] = ("every", "level", "whether every press that turns a level-up page plays result_advance_sound, or only one that turns to a page opening a level"),
 		["level_lines"] = ("members", "steps", "whether the level-ups are one line a member, or a level line for each level gained with its stat gains and abilities after it"),
 		["item_order"] = ("items_then_equipment", "equipment_then_items", "whether the Item list puts the bag's items or the worn pieces first"),
+		["lone_target"] = ("ask", "auto", "whether a command for one enemy or ally asks for its target when only one can be chosen, or takes it at once"),
 		["map_hold_events"] = ("show", "wait", "whether an event's lines and actions go on under the dark screen after an area change or wait for the hold and its fade-in"),
 		["macro_flow"] = ("reset", "remember", "whether the menus open at their first row after a macro's round or on Macro and the macro played last"),
 		["narration_press"] = ("advance", "ignore", "whether a press hurries and ends a narration line that goes on by itself, or the line plays out its reveal and hold"),

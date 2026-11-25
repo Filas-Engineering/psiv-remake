@@ -590,7 +590,8 @@ void parseRules(Reader& reader, const JsonValue& root, Database& db) {
 			 std::make_tuple("escape_forbidden_rating", &rules.escapeRatingFails, "refuse", "fail"),
 			 std::make_tuple("combo_roll", &rules.comboRollSum, "average", "sum"),
 			 std::make_tuple("combo_fallen_enemy", &rules.comboStopsAtFallenEnemy, "passes", "stops"),
-			 std::make_tuple("dual_wield", &rules.dualWieldBoth, "first", "both")}) {
+			 std::make_tuple("dual_wield", &rules.dualWieldBoth, "first", "both"),
+			 std::make_tuple("unarmed_attack", &rules.unarmedAttackNone, "hit", "none")}) {
 		if (reader.string(root, key, choice, false)) {
 			*flag = choice == other;
 			if (choice != usual && choice != other) {
@@ -890,6 +891,7 @@ void parseAbilities(Reader& reader, const JsonValue& root, Database& db) {
 		parseEffects(reader, db, *entry, false, ability.kind == AbilityKind::Combo, ability.effects);
 		checkReviveTargeting(reader, *entry, ability.targeting, ability.effects);
 		readFieldFlag(reader, *entry, ability.targeting, ability.effects, ability.field);
+		reader.boolean(*entry, "battle", ability.battle);
 		checkTravel(reader, *entry, ability.targeting, ability.effects, ability.field);
 		checkSelfEffects(reader, *entry, ability.targeting, ability.effects);
 		if (ability.field && ability.kind != AbilityKind::Technique && ability.kind != AbilityKind::Skill) {

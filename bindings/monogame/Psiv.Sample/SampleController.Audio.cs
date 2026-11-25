@@ -23,6 +23,8 @@ public sealed partial class SampleController
 	private string? _scriptMusic;
 	private string? _scriptAmbient;
 	private bool _refused;
+	// A press the screen took with no sound at all (the battle's blank attack row under `attack_unarmed` "none").
+	private bool _silentPress;
 	private int _lastTextTickMs = int.MinValue / 2;
 	private int _lastStepMs = int.MinValue / 2;
 	private (string Area, int X, int Y) _leaderCell;
@@ -252,6 +254,9 @@ public sealed partial class SampleController
 		}
 		// The dialogue plays its own cues as it takes each press (UpdateDialogue). The battle's choosing is as it stood
 		// before the update, so the press that ends it plays its cue too.
+		else if (_silentPress)
+		{
+		}
 		else if (menuBefore || before == Screen.Title || (before == Screen.Battle && Choosing(phaseBefore)))
 		{
 			// Under `screen_cues` press a refused confirm plays `confirm` before `refuse`.
@@ -281,6 +286,7 @@ public sealed partial class SampleController
 			_audio.PlayCue("refuse");
 		}
 		_refused = false;
+		_silentPress = false;
 
 		// The move sounds waiting, off the field (a battle, an event's warp, the title) dropped. The wait keeps what a frame
 		// overshot, so a steady walk plays them at its own pace.

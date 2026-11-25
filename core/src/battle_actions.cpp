@@ -130,6 +130,9 @@ int Battle::takeTurn(const std::vector<int>& order, std::size_t index, std::vect
 		}
 		break;
 	case CommandKind::Attack:
+		if (db_->battleRules.unarmedAttackNone && actor < partyCount_ && combatants_[actor].unarmed) {
+			break;
+		}
 		if (const AbilityDef* ability = db_->ability(combatants_[actor].basicAttack)) {
 			useAbility(actor, *ability, command.target, CommandKind::Attack, out);
 		}

@@ -1,0 +1,42 @@
+# The front battle layout with `ability_order` "latest_first", `attack_unarmed` "none" and `lone_target` "auto"
+# (make_scene_assets.py's alt/battle_front_lone.json): the technique list puts the one learned last first, Attack on the
+# only enemy standing needs no target step, and with no weapon worn the attack row is blank and Confirm on it does
+# nothing.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/battle_front.json alt/battle_front_lone.json
+dev level fighter 3
+dev battle pupa
+waitstate 600 battlephase Command
+press Down
+wait 4
+press Enter
+waitstate 60 battlephase Option
+expect state battlemenu [Cleave (4 TP)] | Rally Cry (4 TP)
+press Escape
+waitstate 60 battlephase Command
+expect state battlemenu [Attack] | Technique | Skill | Item | Defend | Escape | Macro | Auto
+# Attack takes the Moss Pupa at once: the round plays.
+press Enter
+waitstate 60 battlephase Playback
+waitstatehas 600 battlelog on Moss Pupa
+dev win
+waitstate 1200 battlephase Ended
+pressuntil Enter Field 1200
+cmd menu
+cmd unequip fighter weapon
+cmd close
+dev battle training
+waitstate 600 battlephase Command
+expect state battleunusable Attack
+press Enter
+wait 4
+expect state battlephase Command
+expect state battlemenu [Attack] | Technique | Skill | Item | Defend | Escape | Macro | Auto
+press Down 4
+wait 4
+press Enter
+waitstate 60 battlephase Playback

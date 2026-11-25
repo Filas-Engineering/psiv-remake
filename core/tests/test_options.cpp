@@ -2635,3 +2635,52 @@ TEST(defendCanGuardEffectRollsOfItsElements) {
 	CHECK(!resisted(false));
 	CHECK(resisted(true));
 }
+
+// abilities.json battle false: a party member's battle abilities leave it out; its field use stays.
+TEST(anAbilityCanStayOutOfBattle) {
+	Database db = data();
+	auto knows = [&db] {
+		Battle battle = makeBattle(db, {"brass_warden"}, 6);
+		for (int i = 0; i < battle.partyCount(); ++i) {
+			const std::vector<std::string>& known = battle.combatant(i).abilities;
+			if (std::find(known.begin(), known.end(), "mend") != known.end()) {
+				return true;
+			}
+		}
+		return false;
+	};
+	CHECK(knows());
+	db.abilities["mend"].battle = false;
+	CHECK(!knows());
+	CHECK(db.abilities["mend"].field);
+
+	std::map<std::string, std::string> texts = dataTexts();
+	replaceOnce(texts["abilities.json"], "\"id\": \"mend\", \"name\": \"Mend\",", "\"id\": \"mend\", \"name\": \"Mend\", \"battle\": false,");
+	const Result<Database> loaded = loadDatabaseFromTexts(texts);
+	CHECK(loaded.ok() && !loaded.value->abilities.at("mend").battle && loaded.value->abilities.at("wide_mend").battle);
+}
+
+// rules.json unarmed_attack none: a member with no weapon in either hand set to attack spends the turn doing nothing.
+TEST(anUnarmedAttackCanDoNothing) {
+	Database db = data();
+	auto acts = [&db] {
+		BattleSetup setup = makeSetup(db, {"brass_warden"}, 4);
+		setup.party[kFighter].equipment.erase(EquipSlot::Weapon);
+		Battle battle = makeBattle(db, setup);
+		sturdy(battle, kFirstEnemy);
+		battle.setCommand(kFighter, Command::attack(kFirstEnemy));
+		othersDefend(battle);
+		const std::vector<Event> events = battle.resolveRound();
+		return std::count_if(events.begin(), events.end(), [](const Event& e) { return e.actor == kFighter; });
+	};
+	CHECK(acts() > 0);
+	db.battleRules.unarmedAttackNone = true;
+	CHECK_EQ(acts(), 0);
+
+	std::map<std::string, std::string> texts = dataTexts();
+	replaceOnce(texts["rules.json"], "{", "{\"unarmed_attack\": \"none\", ");
+	const Result<Database> loaded = loadDatabaseFromTexts(texts);
+	CHECK(loaded.ok() && loaded.value->battleRules.unarmedAttackNone);
+	replaceOnce(texts["rules.json"], "\"none\"", "\"bare\"");
+	CHECK(!loadDatabaseFromTexts(texts).ok());
+}
