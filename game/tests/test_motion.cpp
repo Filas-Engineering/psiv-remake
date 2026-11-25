@@ -450,6 +450,23 @@ TEST(aVehicleCanCollideAsASquareOfCells) {
 		CHECK_EQ(s.world().position.x, stop);
 		CHECK(!s.world().aboard.empty());
 	}
+	// A vehicle called from the item list takes the grid square too.
+	{
+		GameData data = test::data();
+		data.config.vehicleBody = 2;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {2, 2}).empty());
+		test::confirmLines(s);
+		s.world().vehicles["dune_crawler"] = VehiclePlace{"fell_moor", {9, 2}, Facing::South, "fell_moor", {9, 2}};
+		s.world().items["dune_horn"] = 1;
+		CHECK(s.openMenu().empty());
+		CHECK(s.useItem("dune_horn", "").empty());
+		CHECK_EQ(s.world().aboard, std::string("dune_crawler"));
+		CHECK(s.world().position == (Cell{2, 3}));
+		CHECK(s.world().vehicles["dune_crawler"].cell == (Cell{2, 3}));
+	}
 	// Under the walls of the top row: soft ground ranked above walls lets the square in.
 	for (bool ranked : {false, true}) {
 		GameData data = test::data();

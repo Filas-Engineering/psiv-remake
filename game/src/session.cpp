@@ -4846,6 +4846,11 @@ rules::Message Session::callVehicle(const FieldVehicle& vehicle) {
 	VehiclePlace& place = world_.vehicles[vehicle.id];
 	place.area = world_.area;
 	place.cell = world_.position;
+	if (const int n = data_.config.vehicleBody; n > 1) {
+		// Boarding a called vehicle takes the grid square as board() does.
+		place.cell = {place.cell.x / n * n, place.cell.y / n * n + n - 1};
+		world_.position = place.cell;
+	}
 	place.facing = world_.facing;
 	place.homeArea = place.area;
 	place.home = place.cell;
