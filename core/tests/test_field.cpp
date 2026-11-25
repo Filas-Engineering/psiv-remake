@@ -1,7 +1,9 @@
 #include "fixtures.h"
 #include "rules/field.h"
+#include "rules/loader.h"
 #include "rules/formulas.h"
 #include "rules/progression.h"
+#include <algorithm>
 #include "test.h"
 
 using namespace rules;
@@ -226,4 +228,42 @@ TEST(aFieldAbilityOnAnAllyItCannotReachIsRefusedOrSpent) {
 		const std::vector<int> out = fieldTargetsOutOfReach(db, members, "mend", false, kMedic);
 		CHECK_EQ(std::find(out.begin(), out.end(), kFighter) != out.end(), !spend);
 	}
+}
+
+// rules.json `field_living_target`: `any` (default) aims a field revive with `living_target` at a living ally, whose
+// hit points its set_hp_percent then sets, lowering them too; `full` keeps such a revive from a living ally unless the
+// effects restore the full maximum, so a quarter's revive is out of reach (refused, or spent under
+// `field_ability_no_reach: spend`) and a full one still fills a living ally.
+TEST(aFieldReviveOnALivingAllyFollowsFieldLivingTarget) {
+	for (int percent : {25, 100}) {
+		for (bool full : {false, true}) {
+			Database db = data();
+			db.battleRules.fieldLivingTargetFullOnly = full;
+			AbilityDef& rekindle = db.abilities["rekindle"];
+			rekindle.effects.back().livingTarget = true;
+			Effect set;
+			set.kind = EffectKind::SetHpPercent;
+			set.power = percent;
+			rekindle.effects.push_back(set);
+			std::vector<PartyMember> members = party();
+			members[kMedic] = makePartyMember(db, db.characters.at("medic"), 9);
+			const int maxHp = memberStats(db, members[kFighter]).maxHp;
+			members[kFighter].hp = maxHp - 1;
+			const int tp = members[kMedic].tp;
+			const FieldUse use = useAbilityOutsideBattle(db, members, kMedic, "rekindle", kFighter);
+			const bool reaches = !full || percent == 100;
+			CHECK_EQ(use.rejection.key, std::string(reaches ? "" : "field.no_target"));
+			CHECK_EQ(members[kFighter].hp, reaches ? maxHp * percent / 100 : maxHp - 1);
+			CHECK_EQ(members[kMedic].tp, reaches ? tp - 10 : tp);
+			const std::vector<int> out = fieldTargetsOutOfReach(db, members, "rekindle", false, kMedic);
+			CHECK_EQ(std::find(out.begin(), out.end(), kFighter) != out.end(), !reaches);
+		}
+	}
+	std::map<std::string, std::string> texts = dataTexts();
+	std::string& rules = texts["rules.json"];
+	rules.replace(rules.find('{'), 1, "{\"field_living_target\": \"full\",");
+	const auto loaded = loadDatabaseFromTexts(texts);
+	CHECK(loaded.ok() && loaded.value->battleRules.fieldLivingTargetFullOnly);
+	rules.replace(rules.find("\"full\""), 6, "\"some\"");
+	CHECK(!loadDatabaseFromTexts(texts).ok());
 }

@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* rules.json `field_living_target` (`any` default, `full`; data key, `BattleRules::fieldLivingTargetFullOnly`; core): under `full` a field revive with `living_target` reaches a living ally only when its effects set hit points to the full maximum, so a quarter's revive no longer lowers a standing member out of battle; battles and the default unchanged.
 * fix (game): `Session::beginWalk`/`walkStep` aboard under game.json `vehicle_body` and `vehicle_step_cells` above 1 plan whole steps of the square (each fitting where it ends, ending early on the goal) and go on with a step under way, instead of a cell-by-cell plan the vehicle refuses until the walk runs out of steps.
 * fix (game): under game.json `vehicle_body` above 1, a vehicle called from the item list takes the square of the grid that holds the party's cell, as boarding it does.
 * game.json `actors_return_home` (default false; game): entering another area puts the actors scripts moved, turned or placed back at their homes in the area entered, facing their home way; shows, hides, removals for good and looks stay; a load restores the saved places.

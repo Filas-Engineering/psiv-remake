@@ -40,6 +40,10 @@ struct BattleRules {
 	// `field_ability_no_reach: spend`: a technique or skill used in the field on a single ally its effects cannot reach
 	// is paid for and changes nothing (a `field.no_effect` Message event), which `refuse` (the default) refuses with nothing spent.
 	bool fieldAbilityNoReachSpends = false;
+	// `field_living_target: full`: out of battle a revive's `living_target` holds only when the effects set hit points to the
+	// full maximum, so a living ally is out of reach of a revive that would set fewer (see `field_ability_no_reach`); `any`
+	// (the default) aims every such revive at a living ally out of battle as in battle.
+	bool fieldLivingTargetFullOnly = false;
 	// What an affinity is divided by when it scales damage: 100 makes affinities percents.
 	int affinityDivisor = 100;
 	// The affinity a hit without an element takes, and a defending target's for it; unset, the divisor and

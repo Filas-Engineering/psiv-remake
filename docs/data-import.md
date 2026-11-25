@@ -73,6 +73,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `battle_any_item` | false | whether the battle's Item command takes every worn or bag piece and every item, one with nothing to do in battle used to no effect (a consumable item used up) |
 | `item_no_reach` | `refuse` | whether such an item, used on an ally its effects cannot reach, is spent with no effect (`consume`) instead of refused |
 | `field_ability_no_reach` | `refuse` | whether a field technique or skill used on an ally its effects cannot reach is paid for with no effect (`spend`, message `field.no_effect`) instead of refused |
+| `field_living_target` | `any` | whether out of battle a revive with `living_target` takes a living ally only when its effects restore the full maximum (`full`), so one that would set fewer hit points cannot lower a standing member's |
 
 `game.json` (game; [game/README.md](../game/README.md#gamejson)):
 

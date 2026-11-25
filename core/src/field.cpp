@@ -29,6 +29,18 @@ std::string checkParty(const Database& db, const std::vector<PartyMember>& party
 	return "";
 }
 
+// Whether a revive among the effects may be aimed at a living ally out of battle: its `living_target`, and under
+// rules.json `field_living_target: full` only when the effects also set hit points to the full maximum.
+bool fieldTakesLiving(const Database& db, const std::vector<Effect>& effects) {
+	if (!effectsTakeLiving(effects)) {
+		return false;
+	}
+	if (!db.battleRules.fieldLivingTargetFullOnly) {
+		return true;
+	}
+	return std::any_of(effects.begin(), effects.end(), [](const Effect& e) { return e.kind == EffectKind::SetHpPercent && e.power >= 100; });
+}
+
 bool needsTarget(Targeting targeting) {
 	return targeting == Targeting::OneAlly || targeting == Targeting::OneFallenAlly;
 }
@@ -133,7 +145,7 @@ FieldUse useItemOutsideBattle(const Database& db, std::vector<PartyMember>& part
 	Battle battle = Battle::partyOnly(db, party);
 	const int user = chosen ? target : 0;
 	const std::vector<Effect> effects = fieldEffects(item->effects);
-	const std::vector<int> targets = battle.resolveTargets(user, item->targeting, target, effectsRevive(effects), effectsTakeLiving(effects), &effects);
+	const std::vector<int> targets = battle.resolveTargets(user, item->targeting, target, effectsRevive(effects), fieldTakesLiving(db, effects), &effects);
 	if (targets.empty() || (chosen && needsTarget(item->targeting) && !battle.canAffect(target, effects))) {
 		if (!chosen || !needsTarget(item->targeting) || !db.spentOnNoReach(*item)) {
 			return refuse("field.no_target", {itemId});
@@ -192,7 +204,7 @@ std::vector<int> fieldTargetsOutOfReach(const Database& db, const std::vector<Pa
 	const std::vector<Effect> effects = fieldEffects(all);
 	for (int target = 0; target < static_cast<int>(party.size()); ++target) {
 		const int from = itemDef || user < 0 || user >= static_cast<int>(party.size()) ? target : user;
-		const std::vector<int> targets = battle.resolveTargets(from, targeting, target, effectsRevive(effects), effectsTakeLiving(effects), &effects);
+		const std::vector<int> targets = battle.resolveTargets(from, targeting, target, effectsRevive(effects), fieldTakesLiving(db, effects), &effects);
 		if (targets.empty() || !battle.canAffect(target, effects)) {
 			out.push_back(target);
 		}
@@ -246,7 +258,7 @@ FieldUse useAbilityOutsideBattle(const Database& db, std::vector<PartyMember>& p
 		return refuse("field.no_target", {abilityId});
 	}
 	const std::vector<Effect> effects = fieldEffects(ability->effects);
-	const std::vector<int> targets = battle.resolveTargets(user, ability->targeting, target, effectsRevive(effects), effectsTakeLiving(effects), &effects);
+	const std::vector<int> targets = battle.resolveTargets(user, ability->targeting, target, effectsRevive(effects), fieldTakesLiving(db, effects), &effects);
 	FieldUse use;
 	if (targets.empty() || (chosen && needsTarget(ability->targeting) && !battle.canAffect(target, effects))) {
 		if (!chosen || !needsTarget(ability->targeting) || !db.battleRules.fieldAbilityNoReachSpends) {
