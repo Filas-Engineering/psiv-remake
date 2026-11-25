@@ -137,11 +137,15 @@ close
 autobattle on expected
 status
 # The hall's door to F1 Part9 stays walled until the Xe-A-Thouls (their illusions and blocks share story.xe_a_thoul),
-# so F1 Part9 is reached as in the original, through the castle's rooms to Part6's door at (63,93), with heals on the way.
+# so F1 Part9 is reached as in the original, through the castle's rooms to Part6's door at (63,93), with Rever and heals on the way.
 walk 64 37
 walk 31 28
 walk 61 43
 menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -153,6 +157,10 @@ walk 32 11
 walk 100 73
 walk 44 23
 menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -164,6 +172,10 @@ walk 33 44
 walk 112 97
 walk 34 52
 menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -175,6 +187,10 @@ walk 81 23
 walk 31 67
 walk 22 17
 menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -186,6 +202,10 @@ walk 21 18
 walk 25 47
 walk 19 43
 menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
