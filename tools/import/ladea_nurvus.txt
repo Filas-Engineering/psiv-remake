@@ -1114,13 +1114,13 @@ menu
 item land_rover
 walk 56 94
 walk 47 49
-# Nurvus, down to B4 and Zio, with everyone attacking, so the techniques are left for Zio.
+# Nurvus, down to B4 and Zio, with attacks and Rune's Gigra (his bare hands do next to nothing); a night at Kadary comes before Zio.
 menu
 macro create nurvus
 macro option nurvus policy expected
 macro step nurvus 0 chaz attack
 macro step nurvus 1 rika attack
-macro step nurvus 2 rune attack
+macro step nurvus 2 rune ability gigra
 macro step nurvus 3 gryz attack
 macro step nurvus 4 demi attack
 macro option nurvus on_trouble recover

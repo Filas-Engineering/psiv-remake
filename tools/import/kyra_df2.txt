@@ -5,7 +5,7 @@
 # Thndrblast); out with an Escapipe to the castle's entrance and back up for the inner castle with attacks (Kyra's
 # Gigra for the Dimensworms), the fake chest's Spector and Lashiec with macros; the Eclipse Torch back at Gumbious,
 # reflect mail, thunder claws and Dimates from Meese, rounds of battles in Garuberk Tower's first hall with nights at
-# Meese, the climb through its two eyeballs with attacks (an auto macro) and heals between walks, and the second Dark
+# Meese, the climb through its two eyeballs with attacks and Rune's Gigra (an auto macro) and heals between walks, and the second Dark
 # Force with macros (Barrier, Deban, Telele, Nathu, Nawat, Flare, Gisar, Medice). Kyra leaves.
 #
 #   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
@@ -2386,7 +2386,7 @@ macro create tower
 macro option tower policy expected
 macro step tower 0 chaz attack
 macro step tower 1 rika attack
-macro step tower 2 rune attack
+macro step tower 2 rune ability gigra
 macro step tower 3 wren attack
 macro step tower 4 kyra attack
 macro option tower on_trouble recover
