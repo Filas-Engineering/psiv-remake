@@ -550,9 +550,9 @@ macro create kuran
 macro option kuran policy expected
 macro step kuran 0 chaz attack
 macro step kuran 1 rika attack
-macro step kuran 2 rune ability rever
+macro step kuran 2 rune item moon_dew
 macro step kuran 3 wren attack
-macro step kuran 4 raja ability rever
+macro step kuran 4 raja item moon_dew
 macro option kuran on_trouble recover
 macro option kuran recover_who all
 macro option kuran unnamed attack

@@ -1038,6 +1038,466 @@ close
 walk 64 65
 walk 47 69
 walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
+walk 31 47
+walk 47 82
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 88 67
+walk 64 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 64 65
+walk 47 69
+walk 31 31
 status
 # The Courage Tower: Sa-Lews answers attacks with Legeon: a Star Dew before his room so Rika keeps her technique points;
 # Barrier, then Chaz's Rayblade (Nathu once its uses run out) and Nawat every round and in turns Flare and Gisar, Flare and Rika's Defend, Wren's Recover

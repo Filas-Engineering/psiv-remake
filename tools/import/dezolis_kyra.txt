@@ -73,7 +73,7 @@ talk
 rest
 close
 # Gy-Laguiah at the door (weak to water and anti-evil): Barrier and Deban first, then Flare, Nawat, Githu, Sar and
-# Raja's Rever on whoever falls.
+# a Moon Dew from Raja for whoever falls (a Rever step lowers a standing member to a quarter of its hit points).
 menu
 macro create gyc
 macro option gyc policy expected
@@ -86,7 +86,7 @@ macro step gyc 4 chaz ability githu e0
 macro create gyc2
 macro option gyc2 policy expected
 macro step gyc2 0 wren ability flare e0
-macro step gyc2 1 raja ability rever
+macro step gyc2 1 raja item moon_dew
 macro step gyc2 2 rika ability sar
 macro step gyc2 2 rika ability gisar
 macro step gyc2 3 rune ability gifoi e0
