@@ -684,6 +684,9 @@ ITEM_USE = {"consume_when_no_effect": True, "item_no_reach": "consume",
 	# Win_TechTargetChar calls SubtractTP before loc_60B32 works out the result, with no reach test (skills: loc_620D2):
 	# a field technique or skill on a member it cannot affect is spent with "But there is no effect."
 	"field_ability_no_reach": "spend",
+	# loc_60C7E: the field menu's Rever gives a member whose dead bit is clear no effect (still spent), while Regen falls
+	# through to the heal and fills the member; in battle BattleObj_Rever sets any target's HP to a quarter.
+	"field_living_target": "full",
 	# Battle_FillItemList lists the member's four worn pieces, then the 40 inventory slots, and Battle_ItemWindow takes any
 	# row; Character_DoItem clears a disposable item's slot whatever it does, and one without a battle effect ($24 of the
 	# fighter 0) only waits 60 frames (loc_A7F4).
