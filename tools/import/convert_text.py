@@ -930,7 +930,7 @@ def keeper_strings(rom, address, count, charset):
 		cur = []
 		while rom[pos] != 0xFF:
 			b = rom[pos]
-			cur.append("\n" if b in (0xFC, 0xFD) else charset.get(b, ""))
+			cur.append("\n" if b == 0xFC else "\f" if b == 0xFD else charset.get(b, ""))
 			pos += 1
 		pos += 1 + (pos + 1) % 2
 		out.append("".join(cur))
@@ -946,6 +946,16 @@ def keeper_words(rom, charset):
 			words[key] = words.get(key, "") + template.format(text)
 	for key, address in KEEPER_WORDS:
 		words[key] = keeper_strings(rom, address, 1, charset)[0]
+	for key in list(words):
+		if "\f" not in words[key]:
+			continue
+		if key.startswith("ui.shop") and key.endswith(".welcome"):
+			# A welcome of two boxes (the alt shop's `...shop.` $FD `What do you need?`): the first alone, the second over
+			# BUY / SELL, the sample's `mode` line.
+			first, rest = words[key].split("\f", 1)
+			words[key], words[key[:-len("welcome")] + "mode"] = first, rest.replace("\f", "\n")
+		else:
+			words[key] = words[key].replace("\f", "\n")
 	return words
 
 
@@ -990,7 +1000,7 @@ def guild_pending(rom):
 
 def ui_words(rom, charset):
 	strings = {label: rom_label_strings(rom, label) for label in {v[0] for v in UI_WORDS.values()} | {v[0] for v in UPPER_WORDS.values()}
-		| {"loc_2AA132", "loc_2AA14C", "loc_2AA162", "loc_2AA8BC", "loc_2AA896"}}
+		| {"loc_2AA132", "loc_2AA14C", "loc_2AA162", "loc_2AA8BC", "loc_2AA896", "loc_2AA2C8"}}
 	words = dict(TILE_WORDS)
 	words.update(STYLE_WORDS)
 	words.update(keeper_words(rom, charset))
@@ -1085,6 +1095,10 @@ def ui_words(rom, charset):
 		lines = [p.strip() for p in rom_label_strings(rom, label)]
 		if lines:
 			words[key] = "\n".join(lines)
+	# A vehicle's item used where the chunk refuses it (loc_5C1E0's table, loc_2AA2C8 for all three vehicles).
+	called = [p.strip() for p in strings.get("loc_2AA2C8", [])]
+	if called:
+		words["game.refuse.call_outdoors"] = called[0]
 	# Win_ItemTeleportMsg's refusal (loc_5CB66's second message): a travel item or technique used where it cannot take
 	# the party anywhere.
 	refused = [p.strip() for p in strings.get("loc_2AA8BC", [])]

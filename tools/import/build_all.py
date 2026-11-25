@@ -54,6 +54,10 @@ GAME_RULES = {
 	# FieldRoutine_PlaceName names a map on arrival from the maps its table pairs it with, however the party came
 	# (a script's warp too): each area's `arrive_notice` list decides (convert_maps.py, R162).
 	"arrive_notice": "always",
+	# FieldRoutine_PlaceName holds the field for $78 frames (Window_Update, AnimateTiles and RunMapUpdates alone) before
+	# Game_Mode_Routine 0 runs FieldRoutine_Controls, where RunEvents, the steps and the random battles are: counted
+	# from the exit, the map's first visible frame (68 frames, PRESENTATION_RULES) and the window's 120.
+	"arrive_hold_ms": round((68 + 0x78) * 1000 / 59.92),
 	"step_timing": "exact",
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,
@@ -102,6 +106,9 @@ GAME_RULES = {
 	# leader; FieldRoutine_VehicleControls never runs the status update (no poison, paralysis wear-off or machine heal
 	# aboard); a conveyor belt ride is an event and rolls no battle.
 	"restart_after_battle": True,
+	# An event's battle sets Map_Load_Flags bit 3 (Event_ClmCenterForcedBattle and the rest), and loc_53546 returns on
+	# it before placing the members: they stand where they were (bit 0, a random battle's, stacks them on the leader).
+	"event_battle_keeps_trail": True,
 	"field_steps_aboard": False,
 	"belt_steps": False,
 	# FieldControls_GetInput holds a talk press until the leader's step ends; the townspeople check all five party slots
@@ -125,6 +132,10 @@ GAME_RULES = {
 	# block $B, the only codes on the three world maps.
 	"vehicle_body": 2,
 	"vehicle_body_order": ["floor", "wall", "water", "soft", "barrier"],
+	# The menu (FieldRoutine_Menu, loc_45806) takes the highest collision code of the leader's 2x2 chunk and looks it up
+	# in VehicleBoardingFlags: only floor (0), sand ($A) and ice blocks ($B) let ItemAction_LandRover/IceDigger call a
+	# vehicle (water 9 the Hydrofoil alone); a map change (1, a town's or spaceport's door) refuses with loc_2AA2C8.
+	"vehicle_call_off_exits": True,
 	# The battle setup clears Battle_Priority and skips loc_B62A (the preemptive and ambush roll) while
 	# Vehicle_Index is set: a battle aboard always opens normally.
 	"vehicle_opening": "normal",

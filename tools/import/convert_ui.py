@@ -1168,7 +1168,12 @@ class Builder:
 		# The session's shop notices (the shop opening, a trade) go to `result_text` once the layout reads it: the original
 		# shows only the keeper's lines.
 		message["elements"].append({"type": "text", "value": "result_text", "visible": "false", "size": self.size})
-		return {"version": 1, "flow": ["welcome", "mode", "list", "question", "confirm", "result", "farewell"], "params": {"count_format_one": ""}, "windows": [
+		# Win_ShopBuyConfirm types the keeper's question (RunText, Message_Speed + 1 = 3 frames a character at the default
+		# setting, the line break one more) before the YES / NO comes up by itself: the sample shows the line whole, so its
+		# YES / NO waits that long.
+		question_ms = f"(len(voice_line) + 1) * {round(3 * 1000 / 59.92)}"
+		return {"version": 1, "flow": ["welcome", "mode", "list", "question", "confirm", "result", "farewell"],
+			"params": {"count_format_one": "", "question_ms": question_ms}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.keeper(), "visible": "open && keeper >= 0"},
