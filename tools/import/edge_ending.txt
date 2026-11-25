@@ -1,10 +1,11 @@
-# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, a hundred and fifty rounds of battles on Rykros
-# outside the Silence Temple, each ended on Le Roof's recovery floor, the Landale to the Mota spaceport and the
-# Land Rover to the hole north of Piata (open once story.reunion is set), The Edge with attacks only (an auto macro)
-# so Chaz keeps his technique points and heals between its parts, Trimates before the last room, The Profound
-# Darkness (three forms that change at half health: attacks and Nawat until the third, then Megid in two rounds of
-# three, Barrier again in the third for the Canceling a macro cannot see, Nasar and Nares, and Sol Dews and Rever
-# where a member is down), the ending and the staff roll.
+# Continues tools/import/reunion_anger.txt: out of the Anger Tower on foot, a hundred and fifty rounds of battles on
+# Rykros outside the Silence Temple, each ended on Le Roof's recovery floor, the Landale to the Mota spaceport and
+# the Land Rover to the hole north of Piata (open once story.reunion is set), The Edge with attacks and Rune's Gigra
+# (an auto macro; Rune's bare-handed attack does next to nothing) so Chaz keeps his technique points and heals
+# between its parts, Trimates before the last room, The Profound Darkness (three forms that change at half health:
+# attacks and Nawat until the third, then Megid in two rounds of three, Barrier again in the third for the Canceling
+# a macro cannot see, Nasar and Nares, and Sol Dews and Moon Dews where a member is down), the ending and the staff
+# roll.
 #
 #   cat tools/import/opening.txt ... tools/import/reunion_anger.txt tools/import/edge_ending.txt > RUN.txt
 #   game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
@@ -1677,13 +1678,13 @@ item land_rover
 walk 54 111
 walk 54 113
 status
-# The Edge with attacks (an auto macro).
+# The Edge with attacks and Rune's Gigra (an auto macro).
 menu
 macro create edge
 macro option edge policy expected
 macro step edge 0 chaz attack
 macro step edge 1 rika attack
-macro step edge 2 rune attack
+macro step edge 2 rune ability gigra
 macro step edge 3 wren attack
 macro step edge 4 hahn attack
 macro option edge on_trouble recover
