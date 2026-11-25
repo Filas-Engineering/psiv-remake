@@ -450,6 +450,29 @@ TEST(aVehicleCanCollideAsASquareOfCells) {
 		CHECK_EQ(s.world().position.x, stop);
 		CHECK(!s.world().aboard.empty());
 	}
+	// A walk aboard plans whole steps of the square: it ends on a cell inside a step and finds no way to a row the square
+	// cannot stand on, where a cell-by-cell plan would wait at the wall.
+	{
+		GameData data = test::data();
+		data.config.vehicleBody = 2;
+		data.config.vehicleStepCells = 2;
+		Session s(data, SessionOptions());
+		board(s);
+		const auto walkTo = [&s](Cell goal) {
+			PathWalk walk = s.beginWalk(goal);
+			WalkStatus status = WalkStatus::Walking;
+			while ((status = s.walkStep(walk)) == WalkStatus::Walking) {
+			}
+			return status;
+		};
+		CHECK(walkTo({9, 3}) == WalkStatus::Arrived);
+		CHECK(s.world().position == (Cell{9, 3}));
+		// The step under way ends on 10; the square has no room for the step past it.
+		CHECK(walkTo({11, 3}) == WalkStatus::NoPath);
+		CHECK(s.world().position == (Cell{10, 3}));
+		CHECK(walkTo({8, 2}) == WalkStatus::NoPath);
+		CHECK(walkTo({4, 3}) == WalkStatus::Arrived);
+	}
 	// A vehicle called from the item list takes the grid square too.
 	{
 		GameData data = test::data();

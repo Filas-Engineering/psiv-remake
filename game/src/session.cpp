@@ -4280,30 +4280,84 @@ WalkStatus Session::walkStep(PathWalk& walk) {
 			const Exit* exit = exitOn(a, n);
 			return exit && exitTakes(a, *exit, c);
 		};
-		std::deque<Cell> queue{world_.position};
-		from[at(world_.position)] = at(world_.position);
-		while (!queue.empty() && !(goalInside && reached(walk.goal))) {
-			const Cell c = queue.front();
-			queue.pop_front();
-			for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
-				const Cell n = stepFrom(c, f);
-				if (!a.inside(n) || reached(n) || !canEnter(a, n, standing) || ((belts[at(n)] || leaves(c, n)) && n != walk.goal)) {
-					continue;
+		const FieldVehicle* vehicle = riding();
+		const int stride = data_.config.vehicleStepCells;
+		if (vehicle && stride > 1 && data_.config.vehicleBody > 1 && vehicleCells_ != 0) {
+			// A vehicle step of several cells under way goes on.
+			next = stepFrom(world_.position, vehicleStepFacing_);
+		} else if (vehicle && stride > 1 && data_.config.vehicleBody > 1) {
+			// Aboard a vehicle that moves as a square by whole steps of several cells: the plan is made of whole steps,
+			// each fitting where it ends, and one stops early on the goal; no step crosses an exit that is not the goal.
+			const auto open = [&](Cell c) {
+				if (!a.inside(c) || a.closed.count(c) || !vehicleAt(c).empty() || standing.count(c) || belts[at(c)]) {
+					return false;
 				}
-				from[at(n)] = at(c);
-				queue.push_back(n);
-				++stats_.walkCells;
+				return !objectsMayStand(a, c) ||
+					(!a.hookAt(c, HookTrigger::Interact) && !a.shopAt(c) && !a.restAt(c) && !a.chestAt(c) && !a.portAt(c));
+			};
+			std::vector<std::size_t> first(cells, kNone);
+			std::deque<Cell> queue{world_.position};
+			from[at(world_.position)] = at(world_.position);
+			while (!queue.empty() && !reached(walk.goal)) {
+				const Cell c = queue.front();
+				queue.pop_front();
+				for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
+					Cell end = c;
+					for (int i = 0; i < stride; ++i) {
+						end = stepFrom(end, f);
+					}
+					if (!a.inside(end) || !vehicleBodyFits(a, *vehicle, end)) {
+						continue;
+					}
+					Cell prev = c;
+					for (int i = 0; i < stride; ++i) {
+						const Cell n = stepFrom(prev, f);
+						const bool last = i + 1 == stride;
+						if (!open(n) || (n != walk.goal && leaves(prev, n)) || ((n == walk.goal || last) && reached(n))) {
+							break;
+						}
+						if (n == walk.goal || last) {
+							from[at(n)] = at(c);
+							first[at(n)] = c == world_.position ? at(stepFrom(c, f)) : first[at(c)];
+							queue.push_back(n);
+							++stats_.walkCells;
+							break;
+						}
+						prev = n;
+					}
+				}
 			}
+			if (!goalInside || !reached(walk.goal)) {
+				return WalkStatus::NoPath;
+			}
+			const std::size_t step = first[at(walk.goal)];
+			next = {static_cast<int>(step % static_cast<std::size_t>(width)), static_cast<int>(step / static_cast<std::size_t>(width))};
+		} else {
+			std::deque<Cell> queue{world_.position};
+			from[at(world_.position)] = at(world_.position);
+			while (!queue.empty() && !(goalInside && reached(walk.goal))) {
+				const Cell c = queue.front();
+				queue.pop_front();
+				for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
+					const Cell n = stepFrom(c, f);
+					if (!a.inside(n) || reached(n) || !canEnter(a, n, standing) || ((belts[at(n)] || leaves(c, n)) && n != walk.goal)) {
+						continue;
+					}
+					from[at(n)] = at(c);
+					queue.push_back(n);
+					++stats_.walkCells;
+				}
+			}
+			if (!goalInside || !reached(walk.goal)) {
+				return WalkStatus::NoPath;
+			}
+			const std::size_t start = at(world_.position);
+			std::size_t step = at(walk.goal);
+			while (from[step] != start) {
+				step = from[step];
+			}
+			next = {static_cast<int>(step % static_cast<std::size_t>(width)), static_cast<int>(step / static_cast<std::size_t>(width))};
 		}
-		if (!goalInside || !reached(walk.goal)) {
-			return WalkStatus::NoPath;
-		}
-		const std::size_t start = at(world_.position);
-		std::size_t step = at(walk.goal);
-		while (from[step] != start) {
-			step = from[step];
-		}
-		next = {static_cast<int>(step % static_cast<std::size_t>(width)), static_cast<int>(step / static_cast<std::size_t>(width))};
 	}
 	Facing direction = Facing::North;
 	for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
