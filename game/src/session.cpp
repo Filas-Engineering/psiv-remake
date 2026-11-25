@@ -5947,7 +5947,9 @@ void Session::finishBattle() {
 	}
 	if (data_.config.restartAfterBattle) {
 		world_.fieldSteps = 0;
-		world_.trail.clear();
+		if (!(data_.config.eventBattleKeepsTrail && battleSource_ == BattleSource::Event)) {
+			world_.trail.clear();
+		}
 	}
 
 	if (battleSource_ == BattleSource::Visible) {

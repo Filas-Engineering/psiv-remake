@@ -3,6 +3,7 @@
 #include "game/check.h"
 #include "game/save.h"
 #include "game/session.h"
+#include "rules/progression.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -343,6 +344,42 @@ TEST(aBattleEndCanRestartTheFieldSteps) {
 		CHECK(s.mode() == Mode::Field);
 		CHECK_EQ(s.world().fieldSteps, restart ? 0 : 2);
 		CHECK_EQ(s.world().trail.empty(), restart);
+	}
+}
+
+// game.json event_battle_keeps_trail: under restart_after_battle the end of a script's battle keeps the followers' trail
+// (the field steps still restart); a developer's battle, as any other, empties it.
+TEST(aScriptBattleCanKeepTheFollowersTrail) {
+	for (bool keep : {false, true}) {
+		GameData data = test::withScript("events/bell_cove.ev",
+			"event trail_fight unskippable\n"
+			"\tbattle training\n"
+			"\twin\n"
+			"\tend\n"
+			"end\n");
+		data.config.restartAfterBattle = true;
+		data.config.eventBattleKeepsTrail = keep;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		s.world().lineup = {"fighter", "mystic"};
+		s.world().roster.push_back(rules::makePartyMember(data.db, *data.db.character("mystic"), 3));
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(!s.world().trail.empty());
+		CHECK_EQ(s.devRunEvent("trail_fight").key, std::string());
+		CHECK(s.mode() == Mode::Battle);
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK_EQ(s.world().fieldSteps, 0);
+		CHECK_EQ(s.world().trail.empty(), !keep);
+		CHECK(s.devBattle("training").empty());
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.world().trail.empty());
 	}
 }
 

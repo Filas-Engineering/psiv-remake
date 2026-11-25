@@ -101,6 +101,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `random_encounters_everywhere` | false | every area in random encounter mode |
 | `grace_after_battle` | false | zones' grace steps start again after each battle |
 | `restart_after_battle` | false | a battle's end counts the field steps (field poison and paralysis) from 0 and stands the followers on the leader |
+| `event_battle_keeps_trail` | false | under `restart_after_battle`, a battle a script starts leaves the followers where they stood; the original reloads the map after an event battle without placing the members again |
 | `field_steps_aboard` | true | whether steps aboard a vehicle count toward field poison and paralysis and heal machine members |
 | `belt_steps` | true | whether a cell a conveyor carries the party counts as a step (grace, battle roll, field status, machine heal) |
 | `vehicle_step_cells` | 1 | aboard, only every Nth cell (1 to 4) counts as a step toward the grace and as a battle roll; the original's vehicles cross a two-cell chunk a step |
