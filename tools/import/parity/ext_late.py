@@ -1,0 +1,155 @@
+"""Late-game steps for parity scenarios: the original brought to a story point by logged RAM writes (loaded by
+scenario.extensions()). All but `untilbattle` are `o:` steps; the remake reaches the same point in the scenario's setup,
+by its own join events and developer commands (each scenario says how).
+
+    latestory POINT         the event flags of a story point set (Event_Flags $F100, numbered from the high bit as
+                            orig.py names them event:N). The flags are the `story.` flags of a save the remake wrote in
+                            a real playthrough (source-material/import/qa/seed/c/auto_1.sav: Zelan, after Kuran's Dark
+                            Force, with the Ice Digger), each the EventFlag_ constant of the same name; the remake's
+                            setup sets the same names with `dev flag`
+    lateworld N             World_Index ($F400): 0 Motavia, 1 Dezolis (what the spaceport's trip leaves)
+    lateslots NAME...       the party slots ($F40A), in battle order
+    latemember NAME LEVEL RIGHT LEFT HEAD BODY
+                            the member at LEVEL the way BattleResults_LevelUpStats leaves one (finalboss.py's
+                            level_setup: level, total experience, maximum HP and TP, the four base stats and the skill
+                            uses of the ROM's level row, every technique and skill the rows up to it teach), HP and TP
+                            full, then the four equipment bytes ($4C-$4F; a piece by its converted id, `-` for none).
+                            `menustats` after the last member computes the equipped stats as the menu would
+    latebag ITEM[*N]...     the bag ($F410, 40 slots, one item each) in this order, the rest emptied
+    latemoney N             Current_Money ($F438)
+    unobserved on|off       the steps between played without recording what they show and play (text, windows,
+                            sounds, input: orig.py's UNOBSERVED); the party, stats, items, money, flags and positions
+                            are still recorded. The remake's setup is not traced, so the original's setup (the field
+                            menu `menustats` opens) is not compared against nothing
+    untilbattle             the battle an event or a map load starts, until its first COMD MACR RUN and 20 frames more,
+                            with no press on either side (ext_battle.py's `samebattle` starts a battle on the remake)
+    noencounters            Random_Battles_Flag ($ECE7) cleared for the map the party is on (each map load sets it
+                            again from the map's data): the original's side of the remake's `dev encounters off`
+"""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from ext_battle import MODE_BATTLE, SETTLE, SETTLE_REMAKE, WAIT_MAIN, opening, rom, until_menu  # noqa: E402
+
+EVENT_FLAGS, WORLD, PARTY_SLOTS, INVENTORY, MONEY = 0xF100, 0xF400, 0xF40A, 0xF410, 0xF438
+CHAR_STATS, RANDOM_BATTLES = 0xF500, 0xECE7
+
+# (flag number, the remake's name): the `story.` flags of the remake's save at Zelan after Dark Force 1
+STORY = {"dezolis_df1": [
+	(0x07, "story.piata_first_time"), (0x08, "story.alys_found"), (0x09, "story.principal_meeting"), (0x0A, "story.hahn_joined"),
+	(0x0B, "story.igglanova"), (0x0C, "story.principal_confession"), (0x0D, "story.basement_containers"),
+	(0x0E, "story.principal_suspicious"), (0x0F, "story.after_igglanova"), (0x10, "story.holt_petrified"), (0x11, "story.rune_joined"),
+	(0x12, "story.saya"), (0x13, "story.tonoe_path_open"), (0x15, "story.piata_chaz_control"), (0x30, "story.gryz_joined"),
+	(0x31, "story.tonoe_door_open"), (0x32, "story.alshline_found"), (0x33, "story.igglanova_zema"), (0x34, "story.bio_plant_escape"),
+	(0x35, "story.rika_joined"), (0x36, "story.dorin"), (0x37, "story.after_igglanova_zema"), (0x41, "story.juza"), (0x42, "story.zio"),
+	(0x43, "story.machine_center"), (0x44, "story.land_rover"), (0x47, "story.demi_joined"), (0x48, "story.juza_defeated"),
+	(0x61, "story.plate_engine"), (0x62, "story.rune_joined_again"), (0x63, "story.after_alys_death"), (0x64, "story.zio_fort_barrier"),
+	(0x65, "story.zio_nurvus"), (0x66, "story.mota_spaceport"), (0x67, "story.after_alys_death2"), (0x68, "story.gryz_gone"),
+	(0x69, "story.gy_laguiah"), (0x70, "story.wren_joined"), (0x71, "story.chaos_sorcr"), (0x72, "story.canceller"),
+	(0x80, "story.snowstorm"), (0x81, "story.landale_whereabouts"), (0x82, "story.dezo_spaceport"), (0x83, "story.dark_force1"),
+	(0x84, "story.tyler_grave"), (0x85, "story.raja_temple"), (0x86, "story.kuran"), (0x87, "story.near_dark_force1"),
+	(0x88, "story.raja_joined"), (0x89, "story.ice_digger"),
+]}
+
+
+def o_story(run, a):
+	e, flags = run.emu, STORY[a[0]]
+	for addr in sorted({EVENT_FLAGS + n // 8 for n, _ in flags}):
+		mine = [(n, name) for n, name in flags if EVENT_FLAGS + n // 8 == addr]
+		value = e.r8(addr)
+		for n, _ in mine:
+			value |= 0x80 >> n % 8
+		if value != e.r8(addr):
+			run.setup(addr, [value], f"{a[0]}: " + ", ".join(f"{n:02X} {name}" for n, name in mine))
+
+
+def o_world(run, a):
+	run.setup(WORLD, [0, int(a[0])], "World_Index")
+
+
+def o_slots(run, a):
+	rom()
+	import romdata
+	ids = [romdata.CHARACTERS.index(n) for n in a]
+	run.setup(PARTY_SLOTS, ids + [0xFF] * (5 - len(ids)), "party slots: " + " ".join(a))
+
+
+def piece(name: str) -> int:
+	if name == "-":
+		return 0
+	return {v: k for k, v in rom().item_ids.items()}[name]
+
+
+def o_member(run, a):
+	rom()
+	import romdata
+	e, name, level = run.emu, a[0], int(a[1])
+	c = romdata.CHARACTERS.index(name)
+	base = CHAR_STATS + 0x80 * c
+	techs = [b for b in (e.r8(base + 0x52 + i) for i in range(16)) if b]
+	skills = [b for b in (e.r8(base + 0x62 + i) for i in range(8)) if b]
+	for lv in range(e.r16(base + 0x08) + 1, level + 1):
+		_, row = rom().level_row(c, lv)
+		if row["tech"] and row["tech"] not in techs:
+			techs.append(row["tech"])
+		if row["skill"] and row["skill"] not in skills:
+			skills.append(row["skill"])
+	_, row = rom().level_row(c, level)
+	run.setup(base + 0x08, list(level.to_bytes(2, "big")) + list(row["exp"].to_bytes(4, "big")), f"{name}: level {level}, its total experience")
+	run.setup(base + 0x0E, list(row["hp"].to_bytes(2, "big")) * 2 + list(row["tp"].to_bytes(2, "big")) * 2,
+		f"{name}: HP and TP full, the level {level} row's maximums")
+	run.setup(base + 0x16, [0], f"{name}: no status")
+	for off, key in ((0x18, "str"), (0x1B, "men"), (0x1E, "agi"), (0x21, "dex")):
+		run.setup(base + off, [row[key]], f"{name}: {key} of the level {level} row")
+	run.setup(base + 0x52, (techs[:16] + [0] * 16)[:16], f"{name}: techniques learned by level {level}")
+	skills = (skills[:8] + [0] * 8)[:8]
+	run.setup(base + 0x62, skills, f"{name}: skills learned by level {level}")
+	uses = []
+	for i in range(8):
+		uses += [row["skill_uses"][i]] * 2
+	run.setup(base + 0x6A, uses, f"{name}: skill uses full, the level {level} row's")
+	run.setup(base + 0x4C, [piece(p) for p in a[2:6]], f"{name}: wears {' '.join(a[2:6])}")
+
+
+def o_bag(run, a):
+	inv = {v: k for k, v in rom().item_ids.items()}
+	items = []
+	for word in a:
+		name, _, n = word.partition("*")
+		items += [inv[name]] * int(n or 1)
+	run.setup(INVENTORY, (items + [0] * 40)[:40], "bag: " + " ".join(a))
+
+
+def o_money(run, a):
+	run.setup(MONEY, list(int(a[0]).to_bytes(4, "big")), "Current_Money")
+
+
+def o_noencounters(run, a):
+	run.setup(RANDOM_BATTLES, [0], "Random_Battles_Flag cleared for this map (the remake's `dev encounters off`)")
+
+
+def o_unobserved(run, a):
+	run.emu.unobserved = a[0] == "on"
+	run.emu.emit("note", f"unobserved {a[0]}")
+
+
+def o_untilbattle(run, a):
+	e = run.emu
+	for _ in range(4000):
+		if e.r16(0xEF00) == MODE_BATTLE:
+			break
+		e.run(1, "")
+	if until_menu(e, {WAIT_MAIN}, 3000):
+		e.run(SETTLE, "")
+
+
+def r_untilbattle(build, step):
+	build.lines += [f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
+	build.bar_last = {}       # a new battle: every command row opens on ATTACK (ext_battle.py's r_bar)
+
+
+ORIG = {"untilbattle": o_untilbattle, "unobserved": o_unobserved, "latestory": o_story, "lateworld": o_world, "lateslots": o_slots, "latemember": o_member, "latebag": o_bag,
+	"latemoney": o_money, "noencounters": o_noencounters}
+REMAKE = {"untilbattle": r_untilbattle}

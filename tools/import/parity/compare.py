@@ -369,8 +369,10 @@ class Compare:
 		# (a member standing on the leader's own cell is not drawn by the sample, and hidden behind the leader in the original)
 		fa = [(f["name"], f["px"][0] - lead[0], f["px"][1] - lead[1]) for f in a.get("followers", []) if f["px"] != lead]
 		lb = b["leader"]["cell"]
-		fb = [(n, round((p[0] - lb[0]) * 16), round((p[1] - lb[1]) * 16)) for n, p in b.get("actors", {}).items()
-			if n in b["party"][1:] and (round(p[0]), round(p[1])) != tuple(lb)]
+		# in party order, as the original's follower objects are: the sample lists its actors in an order of its own
+		actors = b.get("actors", {})
+		fb = [(n, round((actors[n][0] - lb[0]) * 16), round((actors[n][1] - lb[1]) * 16)) for n in b["party"][1:]
+			if n in actors and (round(actors[n][0]), round(actors[n][1])) != tuple(lb)]
 		if len(fa) != len(fb):
 			self.add("mark.followers", where, "Different number of party members drawn behind the leader",
 				[f"{n} at {dx:+d},{dy:+d} px" for n, dx, dy in fa] or "none", [f"{n} at {dx:+d},{dy:+d} px" for n, dx, dy in fb] or "none")

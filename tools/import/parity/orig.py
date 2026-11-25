@@ -39,6 +39,7 @@ GAME_ROUTINE, ROUTINE_MENU = 0xEC20, 4      # Game_Mode_Routine, FieldRoutine_Me
 WINDOWS_OPEN = 0xEC9A       # Windows_Opened_Num
 CHARS = [n.lower() for n in psivram.NAMES]
 OBJ, OBJ_SIZE, OBJ_COUNT = 0xC000, 0x40, 64
+UNOBSERVED = {"text", "win", "snd", "input"}      # what an unobserved setup step does not record
 FLAGS = (0xF100, 0x80)      # Event_Flags, Chest_Flags, Temp_Event_Flags, Town_Flags
 
 
@@ -77,6 +78,10 @@ class Observed(Emu):
 
 	# --- reading ---------------------------------------------------------
 	def emit(self, kind, value):
+		# a setup step played unobserved (ext_late.py's `unobserved`): what it shows and plays stands for the remake's
+		# setup, which is not traced either; state changes are still recorded
+		if getattr(self, "unobserved", False) and kind in UNOBSERVED:
+			return
 		self.events.append({"f": self.frames - self.frame0, "k": kind, "v": value})
 
 	def changed(self, key, value):
@@ -207,7 +212,7 @@ class Observed(Emu):
 					self.emit("win", wins)
 		# a page: text that has stood for 8 frames; each new one gets a screenshot
 		lines = self.last.get("text")
-		if lines and self.frames - self.text_at == 8 and lines != self.paged and mode == 0x0C:
+		if lines and self.frames - self.text_at == 8 and lines != self.paged and mode == 0x0C and not getattr(self, "unobserved", False):
 			self.paged = lines
 			shot = f"shots/pages/orig_{len(self.pages):03d}.png"
 			self.screenshot(self.out / shot, 1)

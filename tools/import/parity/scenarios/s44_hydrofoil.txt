@@ -1,0 +1,215 @@
+title: Motavia by Krup's shore with the late party: the Hydrofoil called from the field menu's ITEM list, a sail east, a battle aboard
+resume: principal
+dev: on
+# Late-game start, the same in s40 to s45: the story flags, party, levels, equipment, bag and money of a save the remake
+# wrote in a real playthrough (Zelan after Kuran's Dark Force, with the Ice Digger; ext_late.py). The original is set by
+# logged RAM writes from the principal's office (`latestory`, `latemember` with the ROM's level rows, `latebag`,
+# `latemoney`, then the field menu's EQUIP and STATE windows so the equipped stats are the game's own); the remake walks
+# from the title to the same office (s32's route), runs its own join events (Rika, Alys's wound, Zio's defeat, Rune,
+# Wren, the crash landing: lineup chaz rika rune wren raja), sets the same flags with `dev flag`, the levels with
+# `dev level`, gives and wears the same pieces and takes back what they replace, and is given the Land Rover
+# and the Ice Digger (`dev vehicle`: the original's are its items, which call them; a marked game). Both are then warped
+# from the principal's office, where the remake's setup ends with `dev warp` (the original by the map load a door
+# makes, the remake by `dev warp`). The original's setup steps are played unobserved (`unobserved`), as the remake's
+# setup is not traced.
+# Experience is not compared (the remake's `dev level` leaves none into the level, the original has the row's total).
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	dev encounters off
+	dev event cut.meeting_rika
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.alys_wounded
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.zio_defeated
+	pressuntil Enter Field 20000
+	wait 20
+	dev event evt.rune_ladae_tower
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.meeting_wren
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.crash_landing
+	pressuntil Enter Field 20000
+	wait 20
+	dev flag story.piata_first_time on
+	dev flag story.alys_found on
+	dev flag story.principal_meeting on
+	dev flag story.hahn_joined on
+	dev flag story.igglanova on
+	dev flag story.principal_confession on
+	dev flag story.basement_containers on
+	dev flag story.principal_suspicious on
+	dev flag story.after_igglanova on
+	dev flag story.holt_petrified on
+	dev flag story.rune_joined on
+	dev flag story.saya on
+	dev flag story.tonoe_path_open on
+	dev flag story.piata_chaz_control on
+	dev flag story.gryz_joined on
+	dev flag story.tonoe_door_open on
+	dev flag story.alshline_found on
+	dev flag story.igglanova_zema on
+	dev flag story.bio_plant_escape on
+	dev flag story.rika_joined on
+	dev flag story.dorin on
+	dev flag story.after_igglanova_zema on
+	dev flag story.juza on
+	dev flag story.zio on
+	dev flag story.machine_center on
+	dev flag story.land_rover on
+	dev flag story.demi_joined on
+	dev flag story.juza_defeated on
+	dev flag story.plate_engine on
+	dev flag story.rune_joined_again on
+	dev flag story.after_alys_death on
+	dev flag story.zio_fort_barrier on
+	dev flag story.zio_nurvus on
+	dev flag story.mota_spaceport on
+	dev flag story.after_alys_death2 on
+	dev flag story.gryz_gone on
+	dev flag story.gy_laguiah on
+	dev flag story.wren_joined on
+	dev flag story.chaos_sorcr on
+	dev flag story.canceller on
+	dev flag story.snowstorm on
+	dev flag story.landale_whereabouts on
+	dev flag story.dezo_spaceport on
+	dev flag story.dark_force1 on
+	dev flag story.tyler_grave on
+	dev flag story.raja_temple on
+	dev flag story.kuran on
+	dev flag story.near_dark_force1 on
+	dev flag story.raja_joined on
+	dev flag story.ice_digger on
+	dev level chaz 28
+	dev level rika 29
+	dev level rune 27
+	dev level wren 25
+	dev level raja 28
+	dev give hydrofoil
+	dev give ice_digger
+	dev give land_rover
+	dev give monomate 4
+	dev give dimate 3
+	dev give antidote 2
+	dev give telepipe
+	dev give titn_sword
+	equip chaz titn_sword weapon
+	dev give silv_helm
+	equip chaz silv_helm head
+	dev give silv_mail
+	equip chaz silv_mail body
+	dev give saber_claw
+	equip rika saber_claw weapon
+	dev give saber_claw
+	equip rika saber_claw left_hand
+	dev give silv_crown
+	equip rika silv_crown head
+	dev give silv_mail
+	equip rika silv_mail body
+	dev give force_cane
+	equip rune force_cane weapon
+	dev give psy_circlt
+	equip rune psy_circlt head
+	dev give silv_mantl
+	equip rune silv_mantl body
+	dev give plsm_rifle
+	equip wren plsm_rifle weapon
+	dev give crmc_gear
+	equip wren crmc_gear head
+	dev give spacedarmr
+	equip wren spacedarmr body
+	dev give silv_rod
+	equip raja silv_rod weapon
+	dev give silvcirclt
+	equip raja silvcirclt head
+	dev give silv_mantl
+	equip raja silv_mantl body
+	dev give claw -2
+	dev give crmc_gear -1
+	dev give force_cane -1
+	dev give grpt_crown -1
+	dev give grpt_suit -1
+	dev give hunt_knife -2
+	dev give lthr_cloth -1
+	dev give lthr_helm -1
+	dev give plsm_rifle -1
+	dev give psy_circlt -1
+	dev give psy_robe -1
+	dev give silv_mantl -1
+	dev give silv_rod -1
+	dev give silvcirclt -1
+	dev give spacedarmr -1
+	dev vehicle ice_digger dezolis 24 70
+	dev vehicle land_rover motavia 59 112
+	dev money 38035
+	waitstate 900 toasts none
+	dev warp academy_principal_office 15 13
+	wait 4
+	cmd face south
+	wait 20
+	dev vehicle hydrofoil motavia 122 152
+end
+o: unobserved on
+o: latestory dezolis_df1
+o: lateworld 0
+o: lateslots chaz rika rune wren raja
+o: latemember chaz 28 titn_sword - silv_helm silv_mail
+o: latemember rika 29 saber_claw saber_claw silv_crown silv_mail
+o: latemember rune 27 force_cane - psy_circlt silv_mantl
+o: latemember wren 25 plsm_rifle - crmc_gear spacedarmr
+o: latemember raja 28 silv_rod - silvcirclt silv_mantl
+o: latebag hydrofoil ice_digger land_rover monomate*4 dimate*3 antidote*2 telepipe
+o: latemoney 38535
+o: menustats
+o: unobserved off
+warp_to motavia 118 152 R
+settle
+mark arrived
+tap A
+tap C                      # into ITEM
+mark item_list
+tap C                      # the Hydrofoil
+mark item_chosen
+tap C                      # USE
+clear 900 60
+mark aboard
+watch sail 96 R
+wait 30
+mark sailed
+samebattle
+mark vehicle_battle
+# (no checkpoint after it: the original sails back and forth into its random battle, the remake's starts where it stands)
+fight
+settle

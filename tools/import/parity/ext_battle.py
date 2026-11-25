@@ -7,7 +7,8 @@
                             more
     top comd|macr|run       the top battle menu's entry
     bar attack|tech|skill|item|defend
-                            the acting member's command bar entry
+                            the acting member's command bar entry (moved to from the entry the member chose last in
+                            this battle, where both games open the bar)
     pick N [M]              entry N of the original's open list (techniques, skills, items), M of the remake's
                             (default N)
     target [N]              confirm the target cursor, N steps to the right first
@@ -314,10 +315,12 @@ def r_samebattle(build, step):
 	named = next((ev["v"] for ev in (build.orig or {}).get("events", []) if ev["k"] == "formation" and ev["v"].get("step") == step.index), None)
 	encounter = (named or {}).get("encounter") or "formation_000"
 	build.lines += [f"dev battle {encounter}", f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
+	build.bar_last = {}
 
 
 def r_top(build, step):
 	top, move = layout(build)
+	build.bar_slot = 0
 	if top:
 		build.lines.append("waitstatehas 3000 battlemenu [COMD]")
 		for _ in range(TOP[step.words[1]]):
@@ -333,11 +336,17 @@ def r_top(build, step):
 
 def r_bar(build, step):
 	kind, (_, move) = step.words[1], layout(build)
-	# each member's command row opens on ATTACK
-	build.lines.append("waitstatehas 600 battlemenu [ATTACK]")
-	for _ in range(BAR[kind]):
-		build.lines += [f"press {move}", "wait 12"]
+	back = {"Right": "Left", "Down": "Up"}[move]
+	# a member's command row opens on the entry it chose last in this battle (ATTACK the first time), as the original's
+	# does (o_bar reads Bar_Index): the script's earlier `bar` steps of the battle say which
+	last, slot = getattr(build, "bar_last", {}), getattr(build, "bar_slot", 0)
+	was = last.get(slot, "attack")
+	build.lines.append(f"waitstatehas 600 battlemenu [{REMAKE_BAR[was]}]")
+	for _ in range(abs(BAR[kind] - BAR[was])):
+		build.lines += [f"press {move if BAR[kind] > BAR[was] else back}", "wait 12"]
 	build.lines += [f"waitstatehas 60 battlemenu [{REMAKE_BAR[kind]}]", "press Enter", "wait 15"]
+	last[slot] = kind
+	build.bar_last, build.bar_slot = last, slot + 1
 
 
 def r_pick(build, step):
