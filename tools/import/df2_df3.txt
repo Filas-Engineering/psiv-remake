@@ -927,7 +927,7 @@ macro step df3c 3 rune ability nawat e0
 macro create df3d
 macro option df3d policy expected
 macro step df3d 0 wren ability flare e0
-macro step df3d 1 rika attack e0
+macro step df3d 1 rika ability gisar
 macro step df3d 2 chaz ability nathu e0
 macro step df3d 3 rune ability nawat e0
 close

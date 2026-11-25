@@ -2324,7 +2324,7 @@ tech kyra gires rune
 tech kyra gires kyra
 close
 # The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
-# Gisar and Kyra's Medice.
+# Gisar and Kyra's Nafoi (Lashiec is weak to fire).
 autobattle on expected
 menu
 macro delete inner
@@ -2343,7 +2343,7 @@ macro step lash2 1 rika ability gisar
 macro step lash2 2 rune ability nafoi e0
 macro step lash2 3 chaz ability githu e0
 macro step lash2 3 chaz ability nathu e0
-macro step lash2 4 kyra ability medice
+macro step lash2 4 kyra ability nafoi e0
 close
 status
 dev rest  # SCAFFOLD: balance
