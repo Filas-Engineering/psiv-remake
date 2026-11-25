@@ -163,6 +163,8 @@ press Enter
 wait 3
 expect state uifield.shop.flow_step mode
 expect state uifield.shop.step choose
+# no `mode` line in the tables: the welcome stays
+expect state voice ui.shop.welcome
 press Enter
 wait 3
 expect state uifield.shop.flow_step list

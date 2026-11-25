@@ -95,7 +95,7 @@ public sealed partial class SampleController
 	private void ShopGo(string step)
 	{
 		_shopStep = step;
-		_keeperMoment = step switch { "quantity" or "question" or "confirm" => "confirm", "farewell" => "farewell", _ => "welcome" };
+		_keeperMoment = step switch { "quantity" or "question" or "confirm" => "confirm", "farewell" => "farewell", "mode" => "mode", _ => "welcome" };
 		_shopQuestionMs = 0;
 		if (step == "farewell")
 		{
@@ -249,7 +249,8 @@ public sealed partial class SampleController
 		// The keeper's question alone: the YES/NO opens on the next Confirm, or by itself after the layout's `question_ms`.
 		case "question":
 			_shopQuestionMs += dtMs;
-			int hold = Ui.Param("shop", "question_ms", UiData(), 0);
+			// The param may read the question as `voice_line`, so the hold can follow its length.
+			int hold = Ui.Param("shop", "question_ms", UiData().Set("voice_line", ShopVoiceLine(shop, entry, _shopCount)), 0);
 			if (input.Back)
 			{
 				ShopBack("question");
@@ -361,8 +362,8 @@ public sealed partial class SampleController
 	// The keeper the last shop or inn frame showed, `-` for none.
 	private string _probeKeeper = "-";
 
-	// The shop or rest point open and what its keeper says now: `welcome` (a shop opening), `confirm` (a rest point
-	// opening), `thanks` after a trade, `cannot_afford` after a refusal for money.
+	// The shop or rest point open and what its keeper says now: `welcome` (a shop opening), `mode` (the shop's choice of
+	// buying or selling), `confirm` (a rest point opening), `thanks` after a trade, `cannot_afford` after a refusal for money.
 	private string? _keeperPoint;
 	private string _keeperMoment = "welcome";
 
@@ -380,14 +381,15 @@ public sealed partial class SampleController
 
 	// The keeper's line, the first key the tables have of: VOICE.MOMENT_SIDE and VOICE.MOMENT when the point has a voice,
 	// then ui.KIND.MOMENT_SIDE and ui.KIND.MOMENT. SIDE (`buy` or `sell`) is given for a shop's `confirm` and `thanks`. An
-	// inn's `decline` falls back to `farewell` under each prefix.
+	// inn's `decline` falls back to `farewell` under each prefix, a shop's `mode` to `welcome`.
 	private string VoiceLine(string voice, string kind, string moment, string side, params object[] parameters)
 	{
 		string[] values = [.. parameters.Select(p => Convert.ToString(p, System.Globalization.CultureInfo.InvariantCulture) ?? "")];
 		IEnumerable<string> prefixes = voice.Length > 0 ? [voice, $"ui.{kind}"] : [$"ui.{kind}"];
 		foreach (string prefix in prefixes)
 		{
-			string[] keys = side.Length > 0 ? [$"{prefix}.{moment}_{side}", $"{prefix}.{moment}"] : moment == "decline" ? [$"{prefix}.decline", $"{prefix}.farewell"] : [$"{prefix}.{moment}"];
+			string[] keys = side.Length > 0 ? [$"{prefix}.{moment}_{side}", $"{prefix}.{moment}"] : moment == "decline" ? [$"{prefix}.decline", $"{prefix}.farewell"]
+				: moment == "mode" ? [$"{prefix}.mode", $"{prefix}.welcome"] : [$"{prefix}.{moment}"];
 			foreach (string key in keys)
 			{
 				if (_s.FormatText(key, values) is var text && text != key)
@@ -397,7 +399,7 @@ public sealed partial class SampleController
 				}
 			}
 		}
-		moment = moment == "decline" ? "farewell" : moment;
+		moment = moment == "decline" ? "farewell" : moment == "mode" ? "welcome" : moment;
 		_probeVoice = $"ui.{kind}.{moment}";
 		return T($"ui.{kind}.{moment}", parameters);
 	}

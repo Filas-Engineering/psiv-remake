@@ -170,7 +170,7 @@ expect state uifield.shop.flow_step result
 expect state uifield.shop.money_value 25
 press Enter
 wait 3
-# With `question_ms` 500 the YES/NO opens by itself.
+# With `question_ms` 500 (while the question, `voice_line`, has text) the YES/NO opens by itself.
 assets swap ui/shop.json alt/shop_held.json
 wait 3
 press Enter
