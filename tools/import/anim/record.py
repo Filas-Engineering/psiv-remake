@@ -229,7 +229,8 @@ class Catalog:
 		out = []
 		for v, name in ((1, "land_rover"), (2, "ice_digger"), (3, "hydrofoil")):
 			out.append({"name": f"vehicle/{name}_attack", "kind": "vehicle", "vehicle": v, "party": PARTIES[0],
-				"actions": [{"actor": 1, "cmd": CMD_VEHICLE_ATTACK, "id": 1, "target": 7}]})
+				# loc_684A writes Vehicle_Index's low byte as the attack's id: loc_B15C loads each vehicle's own object.
+				"actions": [{"actor": 1, "cmd": CMD_VEHICLE_ATTACK, "id": v, "target": 7}]})
 			for i, sk in sorted(psiv.ids("VehicleSkillID").items()):
 				if sk.startswith("Nothing"):
 					continue

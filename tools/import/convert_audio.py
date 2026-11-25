@@ -56,7 +56,7 @@ SAMPLE_CUES = {
 	"battle_start": None,
 	"hit": "SFXID_Sword",                        # CloseRangeWpns_SoundIndexes: most weapons
 	"miss": "SFXID_AttackMiss",
-	"critical": "SFXID_Slasher",
+	"critical": None,                            # BattleObj_ClsRngAttackTrail repeats the weapon's own sound (anim)
 	"heal": "SFXID_Recovery",
 	"status": "SFXID_BuffCast",
 	"enemy_down": "SFXID_EnemyKilled",

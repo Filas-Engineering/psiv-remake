@@ -1522,6 +1522,12 @@ class Builder:
 			# round's COMD / MACR / RUN and each member's icons open where they were, and Back from a list
 			# (Battle_BackFromTechs and the like) leaves the icon on it.
 			"command_cursor": "kept",
+			# Battle_FillTechList and Battle_FillSkillList read a member's slots from the last learned down
+			# (techs+$F, skills+7). Battle_DrawCommandIcons draws no attack icon without a weapon in either hand, and
+			# Battle_AttackCommand then returns with no sound. ATTACK and a one-enemy technique, skill or item count the
+			# enemies standing and take a lone one at once (loc_1684, Battle_ComdTechTarget_SingleEnemy and kin); a one-ally
+			# one in a party of one takes that member (loc_1AE0).
+			"ability_order": "latest_first", "attack_unarmed": "none", "lone_target": "auto",
 			# The press that turns the victory message (Battle_VictoryMessage) and each that opens a level's page
 			# (BattleResults_LevelUp) plays SFXID_Selection; BattleResults_LevelUpStats' pages play nothing.
 			"result_advance_sound": "confirm", "level_advance_sound": "level",

@@ -49,6 +49,8 @@ DAMP = 0.25             # the reduced flash damping the built-in policy gives fi
 EVENT_SOUNDS = {"sfx_attack_miss", "sfx_enemy_killed"}
 # Sound_Index values $FB to $FE are the driver's stop commands (music, sound effects, all), not sounds to play.
 DRIVER_COMMANDS = range(0xFB, 0xFF)
+# CloseRangeWpns_SoundIndexes: the sounds of the weapons BattleObj_ClsRngAttackTrail swings.
+CLOSE_RANGE_SOUNDS = {"sfx_sword", "sfx_rod", "sfx_claw"}
 SCRIPT_EVENT_CUES = {"sfx_slasher": "critical", "sfx_sword": "hit", "sfx_recovery": "heal", "sfx_buff_cast": "status"}
 NUMBER_KINDS = ["damage", "critical", "weak", "resisted", "immune", "heal", "tp", "revive", "felled"]
 
@@ -298,6 +300,10 @@ class Converter:
 			if start <= t < end and not name.startswith("music_") and (t, name) not in seen:
 				seen.add((t, name))
 				tracks.append({"type": "sound", "at": at(t), "cue": snake(name)})
+				# BattleObj_ClsRngAttackTrail: a critical hit loads the close-range weapon's sound three more times, 4, 8
+				# and 12 frames after the first (the recordings hit without one).
+				if sid.startswith("attack.") and snake(name) in CLOSE_RANGE_SOUNDS and not any(n == "sfx_Slasher" for _, _, n in a["sounds"]):
+					tracks += [{"type": "sound", "at": at(t + d), "cue": snake(name), "if": "critical"} for d in (4, 8, 12)]
 		tracks += self.palette_tracks(sid, a, start, end, at)
 		tracks += self.shake_tracks(sid, a, start, end, at)
 		# A hit's white goes over any colour the line has then.

@@ -641,6 +641,10 @@ def build_ability(ability_id, name, kind, row, source, cost=None, uses=None):
 	ability["target"] = target
 	if source in ("technique", "skill") and field_use(row, effects, target, source):
 		ability["field"] = True
+	# Battle_FillTechList and Battle_FillSkillList skip a row without the in-battle bit ($10 of the target byte): the
+	# battle menu never offers Hinas or Ryuka.
+	if source in ("technique", "skill") and not row["target"] & 0x10:
+		ability["battle"] = False
 	# Effect_SetupSkillParams: a skill (the party's, an enemy's, a vehicle's) attacks, heals, rolls and raises with
 	# the stat its row names; a technique always with mental. The strength byte (1) is no core stat.
 	if source in ("skill", "enemy", "vehicle") and row.get("stat") in ATTACK_STATS and any(
@@ -671,7 +675,9 @@ ROM_ARITHMETIC = {
 	"run_phase": "party", "escape_forbidden_rating": "fail",
 	"combo_roll": "sum", "combo_fallen_enemy": "stops",
 	"cured_loses_turn": True, "defend_rolls": True,
-	"dual_wield": "both", "unarmed_affinity": 0,
+	# Character_Attack: a member with no weapon in either hand ($32 = -1) only waits 30 frames (loc_90C0) and ends the turn,
+	# so loc_266C never sees a bare hand; Battle_AttackCommand never even takes the command (see convert_ui.py).
+	"dual_wield": "both", "unarmed_attack": "none",
 }
 # DoCharStatsUpdate, per step since the map loaded ($ECE2, $ECE3): on a map whose header sets Field_Poison_Flag a
 # poisoned member loses 1 HP every fourth step; a paralyzed one shakes it off on RNG & 7 == 0 from the sixth step and
