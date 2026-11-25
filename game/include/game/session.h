@@ -1249,6 +1249,8 @@ private:
 	bool arrivalWalked_ = false;
 	void moveSceneCamera(const events::Action& action, int ms);
 	bool arrivalAnnounced_ = true;
+	// Field time left of game.json `arrive_hold_ms` after the last announced arrival; not saved.
+	int arriveHoldMs_ = 0;
 	std::string exitSound_;
 	std::string pendingExitSound_;
 	// The followers' placement the area entry under way asked for (an exit's, or game.json's for an exit or a gangway; a

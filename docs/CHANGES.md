@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* game.json `arrive_hold_ms` (default 0; data key, `GameConfig::arriveHoldMs`; game): for that long of field time after an announced arrival the leader stands (`canStep` false) and the area's load and flag hooks and ambient talk wait, running as the hold ends; not saved, nothing held after a load.
 * game.json `vehicle_call_off_exits` (default false; data key, `GameConfig::vehicleCallOffExits`; game): true refuses a vehicle called from the item list (`game.refuse.call_outdoors`) where the party's cell, or the square `vehicle_body` takes, holds an open exit. fix (game): under `vehicle_body` above 1 a call is refused where that square does not fit, instead of boarding a vehicle stuck in it.
 * abilities.json `battle` (default true; data key, `AbilityDef::battle`; core): false keeps a party member's ability out of its battle abilities (lists, macros, automatic choices), its field use kept; default unchanged. `anAbilityCanStayOutOfBattle`.
 * rules.json `unarmed_attack` (`hit` default, `none`; data key, `BattleRules::unarmedAttackNone`; core): under `none` a party member with no weapon in either hand set to attack spends the turn with nothing done; default unchanged. `anUnarmedAttackCanDoNothing`.

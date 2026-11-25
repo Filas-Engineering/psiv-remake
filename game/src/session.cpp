@@ -3434,6 +3434,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	clearPending_ = false;
 	loadHooksPending_ = false;
 	loadHooksFired_.clear();
+	arriveHoldMs_ = 0;
 	stepProgressUs_ = 0;
 	conveyorUs_ = 0;
 	tickRemainderMs_ = 0;
@@ -3557,6 +3558,15 @@ void Session::tickField(const FieldInput& input) {
 	}
 	advanceActors(tick);
 	world_.graceMs = std::max(0, world_.graceMs - tick);
+	if (arriveHoldMs_ > 0) {
+		// The leader stands through an announced arrival's hold, and the area's hooks run once it is over.
+		stepProgressUs_ = 0;
+		arriveHoldMs_ = std::max(0, arriveHoldMs_ - tick);
+		if (arriveHoldMs_ == 0) {
+			settleField();
+		}
+		return;
+	}
 	const Area& a = *area();
 	// Built where the leader's step first needs them; an arrival may change anything.
 	TickViews views;
@@ -4003,6 +4013,7 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
+	arriveHoldMs_ = arrivalAnnounced_ ? data_.config.arriveHoldMs : 0;
 	if (arrivalAnnounced_) {
 		emit(OutputKind::Notice, "game.arrive", {a->id});
 	}
@@ -4068,6 +4079,10 @@ events::Interpreter::NextOutput Session::nextEventOutput() const {
 
 void Session::settleField() {
 	if (mode() != Mode::Field || gameOver_) {
+		return;
+	}
+	if (arriveHoldMs_ > 0) {
+		// An announced arrival's hold: its hooks wait for tickField to run out the hold.
 		return;
 	}
 	Timer timer(stats_.settleUs);
@@ -4151,7 +4166,7 @@ int Session::leaderStepMs(bool running) const {
 }
 
 bool Session::canStep(Facing direction) const {
-	if (mode() != Mode::Field || !world_.playerControl) {
+	if (mode() != Mode::Field || !world_.playerControl || arriveHoldMs_ > 0) {
 		return false;
 	}
 	const Area& a = *area();

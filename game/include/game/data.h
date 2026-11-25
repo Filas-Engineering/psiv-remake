@@ -512,6 +512,9 @@ struct GameConfig {
 	VehicleOpening vehicleOpening = VehicleOpening::Roll;
 	// game.json `arrive_notice` (R107).
 	ArriveNotice arriveNotice = ArriveNotice::Always;
+	// game.json `arrive_hold_ms`: for this long of field time after an area entry that announces itself (`game.arrive`)
+	// the leader takes no step and no load or flag hook starts; 0: no hold.
+	int arriveHoldMs = 0;
 	// game.json `exit_fires`: what an exit without its own `fires` does.
 	ExitFires exitFires = ExitFires::FromFloor;
 	// game.json `followers_arrive`: arrivals through an exit without its own `followers`, and off a gangway.

@@ -160,6 +160,54 @@ TEST(arriveNoticeFollowsHowThePartyArrives) {
 	CHECK(q.arrivalAnnounced());
 }
 
+// game.json arrive_hold_ms: after an announced arrival the leader stands and the area's load hook waits that long of
+// field time; an entry that announces nothing holds nothing, and the default holds nothing either.
+TEST(anAnnouncedArrivalHoldsTheFieldAndItsLoadHooks) {
+	for (auto [hold, announce] : {std::pair{0, true}, std::pair{500, true}, std::pair{500, false}}) {
+		GameData d = test::withScript("events/bell_cove.ev",
+			"event path_land unskippable\n"
+			"\tsay guide \"Here.\"\n"
+			"end\n");
+		d.config.arriveHoldMs = hold;
+		d.areas.at("reed_path").arriveNotice = announce;
+		Hook land;
+		land.id = "land";
+		land.trigger = HookTrigger::Load;
+		land.event = "path_land";
+		d.areas.at("reed_path").hooks.push_back(land);
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		const Area& town = *s.area();
+		const Exit& exit = *std::find_if(town.exits.begin(), town.exits.end(), [](const Exit& e) { return e.toArea == "reed_path"; });
+		const Facing way = exit.at.x == 0 ? Facing::West : Facing::East;
+		CHECK(s.devWarpCell("tidewater", {exit.at.x + (way == Facing::West ? 1 : -1), exit.at.y}).empty());
+		test::confirmLines(s);
+		// The warp into the town announces it too: its own hold runs out first, then the town's own load hooks run.
+		s.update(hold + d.config.tickMs);
+		test::confirmLines(s);
+		s.update(town.stepMs, {true, way});
+		CHECK_EQ(s.world().area, std::string("reed_path"));
+		const bool held = hold > 0 && announce;
+		CHECK_EQ(s.mode() == Mode::Field, held);
+		if (held) {
+			const Cell landed = s.world().position;
+			CHECK(!s.canStep(Facing::East));
+			int ms = 0;
+			while (s.mode() == Mode::Field && ms < 2 * hold) {
+				CHECK(s.world().position == landed);
+				s.update(d.config.tickMs, {true, Facing::East});
+				ms += d.config.tickMs;
+			}
+			CHECK(s.mode() == Mode::Event);
+			CHECK(s.world().position == landed);
+			CHECK(ms > hold - 3 * d.config.tickMs && ms <= hold);
+		}
+	}
+}
+
 // R109: a marked counter (a '=' cell, or one the area's `counters` lists) passes interaction to what stands behind it,
 // used as if faced, and the target query reports it; a keeper standing behind one opens its shop.
 TEST(markedCountersPassInteractionAcross) {
