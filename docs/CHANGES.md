@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* `camera to ... speed N` and `camera reset speed N` (script syntax; events, game; additive): a scene camera move at N cells a second, which the game times by the cells between where the camera stands (its held cell, else the leader) and its goal, columns and rows added; the events tool times it as no time. A negative speed is `script.speed_cannot_negative`. `camera_to_and_reset_take_a_speed`, `aCameraMoveAtASpeedTakesTheCellsBetween`.
 * shop and inn layout params `open_sound` (a cue) and `silent_steps` (flow steps) (sample; additive): the cue as the keeper's screen opens, and no `confirm` cue on a Confirm at those steps; `flows.txt`.
 * battle layout params `escape_message` (a text key) and `escape_member` (`runner` default, `leader`), `result_sequence` phase `escape`, field `escape_text` (sample; additive): after an escape, with an `escape` phase, that step shows the message naming the runner (or the first member standing) in place of the outcome banner and the victory and result steps; engine key `ui.battle.result.escaped`; `items_battle.txt`.
 * game.json `presentation.sounds.vehicles` entry `move_restart` (default false; data key, `VehicleSounds::moveRestart`; game, sample): a host hint that each move sound cuts the one before and stops once the vehicle stands; the sample's audio gains `RestartCue` and `StopCue` and plays the move sound so; `theDataSaysAVehiclesMoveSoundRestarts`, `vehicle_sounds_restart.txt`.

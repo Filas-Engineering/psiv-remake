@@ -1139,7 +1139,11 @@ private:
 			} else {
 				a.expected("'cut', 'move', 'to' or 'reset'");
 			}
-			action_options(ctx, a, s, false, false, false);
+			const bool moves = s.ins.action.type == ActionType::camera_to || s.ins.action.type == ActionType::camera_reset;
+			action_options(ctx, a, s, moves, false, false);
+			if (moves && s.ins.action.speed < 0) {
+				a.error("script.speed_cannot_negative", {});
+			}
 		} else if (cmd == "fade") {
 			s = action(ActionType::fade_out);
 			if (a.keyword("in")) {

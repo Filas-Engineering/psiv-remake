@@ -195,10 +195,16 @@ std::string describe(const Action& action) {
 		if (action.seconds > 0) {
 			out += " " + num(action.seconds);
 		}
+		if (action.speed > 0) {
+			out += " speed " + num(action.speed);
+		}
 		break;
 	case ActionType::camera_reset:
 		if (action.seconds > 0) {
 			out += " " + num(action.seconds);
+		}
+		if (action.speed > 0) {
+			out += " speed " + num(action.speed);
 		}
 		break;
 	case ActionType::place_leader:

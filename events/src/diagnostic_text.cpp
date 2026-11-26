@@ -50,6 +50,7 @@ const std::map<std::string, std::string>& diagnostic_text() {
 		{"script.duplicate_label_already_defined_at", "duplicate label '{0}'; it is already defined at line {1}"},
 		{"script.duplicate_section_first_one_at", "duplicate '{0}' section; the first one is at line {1}"},
 		{"script.duration_cannot_negative", "the duration cannot be negative"},
+		{"script.speed_cannot_negative", "the speed cannot be negative"},
 		{"script.else_without_matching_if", "'else' without a matching 'if'"},
 		{"script.end_without_open_block", "'end' without an open block"},
 		{"script.event_marked_skippable_unskippable", "event '{0}' must be marked 'skippable', 'unskippable' or 'background'"},

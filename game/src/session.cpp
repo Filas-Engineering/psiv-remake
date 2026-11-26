@@ -818,6 +818,7 @@ public:
 			}
 			shown = *placed;
 		} else {
+			s_.timeSceneCamera(shown);
 			const double seconds = events::action_seconds(shown, names.durations, names.subjectDurations);
 			const int ms = action.instant ? 0 : static_cast<int>(std::lround(seconds * 1000));
 			s_.applyActorAction(shown, ms);
@@ -1968,6 +1969,26 @@ void Session::removeActor(const std::string& actor, bool untilReload) {
 	place.animation.clear();
 	place.animationMs = 0;
 	place.animationTotalMs = 0;
+}
+
+void Session::timeSceneCamera(events::Action& action) const {
+	if ((action.type != events::ActionType::camera_to && action.type != events::ActionType::camera_reset) || action.speed <= 0) {
+		return;
+	}
+	const World::SceneCamera& camera = world_.sceneCamera;
+	const Cell from = camera.held ? camera.cell : world_.position;
+	Cell to = world_.position;
+	if (action.type == events::ActionType::camera_to) {
+		const Area* here = area();
+		if (action.has_position) {
+			to = Cell{static_cast<int>(action.position.x), static_cast<int>(action.position.y)};
+		} else if (here && here->markers.count(action.target)) {
+			to = here->markers.at(action.target);
+		} else {
+			return;
+		}
+	}
+	action.seconds = (std::abs(to.x - from.x) + std::abs(to.y - from.y)) / action.speed;
 }
 
 void Session::moveSceneCamera(const events::Action& action, int ms) {

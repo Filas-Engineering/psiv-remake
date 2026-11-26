@@ -241,12 +241,14 @@ Live panels are comic-style frames, each showing what a named camera sees in the
 | `camera move <camera> <seconds> [nowait]` | `camera move pier_follow 2.0` |
 | `camera to <marker> [seconds] [nowait]` | `camera to pier_end 1.5` |
 | `camera to <x> <y> [seconds] [nowait]` | `camera to 4 7` |
+| `camera to <x> <y> speed <cells a second> [nowait]` | `camera to 4 7 speed 3.75` |
 | `camera reset [seconds] [nowait]` | `camera reset 0.5` |
+| `camera reset speed <cells a second> [nowait]` | `camera reset speed 7.5` |
 | `fade out [seconds] [white] [nowait]` | `fade out 1.0` (default 0.5; `white`: to white instead of black) |
 | `fade in [seconds] [white] [nowait]` | `fade in 1.5`, `fade in 0.1 white` (`white`: from white) |
 | `shake <seconds> [strength <n>] [nowait]` | `shake 0.8 strength 0.4` (default strength 1) |
 
-- `camera to` moves the scene camera, the view of the live scene outside panels, to a marker of the map the party is on or to a cell (two whole numbers of 0 or more, column then row) over `seconds`, or at once without them; it stays there after the event until a `camera reset`, which takes it back to the party leader over `seconds`, or until the party enters an area. A `camera cut` or `camera move` to a named camera and a `camera to` or `camera reset` replace one another: the last one is what a skip or a restore rebuilds.
+- `camera to` moves the scene camera, the view of the live scene outside panels, to a marker of the map the party is on or to a cell (two whole numbers of 0 or more, column then row) over `seconds`, or at once without them; it stays there after the event until a `camera reset`, which takes it back to the party leader over `seconds`, or until the party enters an area. A `camera cut` or `camera move` to a named camera and a `camera to` or `camera reset` replace one another: the last one is what a skip or a restore rebuilds. With `speed` in place of `seconds` (a marker works too), the move takes as long as the game measures: the cells between where the camera stands (the cell it holds, else the party leader) and its goal, columns and rows added, at that many cells a second; this tool times such a move as no time.
 
 ## Story pictures
 

@@ -1248,6 +1248,8 @@ private:
 	// The area entry under way came from walking through an exit or a gangway, and whether the last one announced itself.
 	bool arrivalWalked_ = false;
 	void moveSceneCamera(const events::Action& action, int ms);
+	// A `camera to` or `camera reset` given a speed: its seconds by the cells between the camera and its goal.
+	void timeSceneCamera(events::Action& action) const;
 	bool arrivalAnnounced_ = true;
 	// Field time left of game.json `arrive_hold_ms` after the last announced arrival; not saved.
 	int arriveHoldMs_ = 0;

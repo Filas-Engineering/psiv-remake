@@ -107,7 +107,9 @@ struct Action {
 	// whose actor is `subject`, or `same` for that actor's facing.
 	std::string facing;
 	// camera_to: the scene camera's goal, a marker in `target` or a cell (x column, y row) in `position` with has_position,
-	// reached over `seconds` (0 cuts). camera_reset: back on the party leader over `seconds`.
+	// reached over `seconds` (0 cuts). camera_reset: back on the party leader over `seconds`. Either may give `speed`
+	// instead (cells a second, above 0): the game times the move by the cells between where the camera stands and its
+	// goal, columns and rows added.
 	// music_play: `fade <ms>` (above 0) or `cut` (0); -1 when the script gives neither and the game's own rule holds.
 	int fade_ms = -1;
 	// warp: `followers <placement>` (stacked, behind, up, down, left or right), where the game stands the followers on

@@ -131,6 +131,23 @@ TEST(cameraResetReturnsToTheLeaderOverItsTime) {
 	CHECK(s.sceneCamera().ms == 0);
 }
 
+TEST(aCameraMoveAtASpeedTakesTheCellsBetween) {
+	const GameData d = test::withScript("events/camera.ev", "event camera unskippable\n\tcamera to 3 2 speed 4 nowait\nend\nevent back unskippable\n\tcamera reset speed 2 nowait\nend\n");
+	Session s(d, SessionOptions());
+	CHECK(s.newGame().empty());
+	test::confirmLines(s);
+	const Cell leader = s.world().position;
+	const int cells = std::abs(leader.x - 3) + std::abs(leader.y - 2);
+	CHECK(cells > 0);
+	CHECK(s.devRunEvent("camera").empty());
+	test::confirmLines(s);
+	CHECK(s.sceneCamera().held && s.sceneCamera().totalMs == cells * 250);
+	s.update(cells * 250);
+	CHECK(s.devRunEvent("back").empty());
+	test::confirmLines(s);
+	CHECK(!s.sceneCamera().held && s.sceneCamera().totalMs == cells * 500);
+}
+
 TEST(musicFadesComeFromTheCommandOrTheData) {
 	Session s(test::sceneData(), SessionOptions());
 	inGallery(s);

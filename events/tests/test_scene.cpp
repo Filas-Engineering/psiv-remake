@@ -156,6 +156,16 @@ end
 	CHECK(test::has_diagnostic(compile_with(r, "event e unskippable\n\tcamera to lamp\nend\n"), 2, "marker 'lamp' is not on map 'harbor'"));
 }
 
+TEST(camera_to_and_reset_take_a_speed) {
+	Program p = test::compile_ok("event a unskippable\n\tcamera to 4 7 speed 3.75\n\tcamera reset speed 7.5 nowait\nend\n");
+	CHECK(p.code[0].action.speed == 3.75 && p.code[0].action.seconds == 0);
+	CHECK(p.code[1].action.type == ActionType::camera_reset && p.code[1].action.speed == 7.5 && !p.code[1].wait);
+	CHECK_EQ(events::describe(p.code[0].action), std::string("camera to 4 7 speed 3.75"));
+	CHECK_EQ(events::describe(p.code[1].action), std::string("camera reset speed 7.5"));
+	CHECK(test::has_diagnostic(test::compile_errors("event a unskippable\n\tcamera reset speed -1\nend\n"), 2, "the speed cannot be negative"));
+	CHECK(test::has_diagnostic(test::compile_errors("event a unskippable\n\tcamera cut harbor speed 2\nend\n"), 2, "unexpected"));
+}
+
 TEST(a_skip_and_a_restore_rebuild_the_last_scene_camera) {
 	Program p = test::compile_ok(R"(event a skippable
 	camera cut wide
