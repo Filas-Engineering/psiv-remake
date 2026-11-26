@@ -547,6 +547,8 @@ class Compare:
 		if off:
 			self.add("sfx", ", ".join(off), "Sound effects are heard another number of times", {c: sa.get(c, 0) for c in off}, {c: sb.get(c, 0) for c in off}, key="counts")
 		pa, pb = [e["v"] for e in self.o.of("party") if e["v"] and len(set(e["v"])) == len(e["v"])], [e["v"] for e in self.r.of("party") if e["v"]]
+		# a lineup read again as it was (the console reset's power-on slots skipped between) is no change
+		pa, pb = ([p for i, p in enumerate(x) if i == 0 or p != x[i - 1]] for x in (pa, pb))
 		if pa != pb:
 			self.add("order.party", "", "The party changes differently", " > ".join("+".join(p) for p in pa), " > ".join("+".join(p) for p in pb))
 

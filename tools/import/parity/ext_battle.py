@@ -349,8 +349,10 @@ def r_bar(build, step):
 	last, slot = getattr(build, "bar_last", {}), getattr(build, "bar_slot", 0)
 	was = last.get(slot, "attack")
 	build.lines.append(f"waitstatehas 600 battlemenu [{REMAKE_BAR[was]}]")
-	for _ in range(abs(BAR[kind] - BAR[was])):
-		build.lines += [f"press {move if BAR[kind] > BAR[was] else back}", "wait 12"]
+	# the shorter way round the row of five, which wraps on both sides, as o_bar presses
+	ahead = (BAR[kind] - BAR[was]) % len(BAR)
+	for _ in range(ahead if ahead <= 2 else len(BAR) - ahead):
+		build.lines += [f"press {move if ahead <= 2 else back}", "wait 12"]
 	build.lines += [f"waitstatehas 60 battlemenu [{REMAKE_BAR[kind]}]", "press Enter", "wait 15"]
 	last[slot] = kind
 	build.bar_last, build.bar_slot = last, slot + 1
@@ -368,8 +370,10 @@ def r_pick(build, step):
 
 
 def r_target(build, step):
-	# the original took its lone enemy without a cursor (o_target's event): no press, as the remake under `lone_target`
-	if any(ev["k"] == "target" and ev["v"].get("step") == step.index and ev["v"].get("lone") for ev in (build.orig or {}).get("events", [])):
+	# the original asked for no target (o_target's event): its lone enemy taken without a cursor, as the remake's
+	# `lone_target`, or a command that reaches every enemy, which asks for none on either side: no press
+	if any(ev["k"] == "target" and ev["v"].get("step") == step.index and (ev["v"].get("lone") or not ev["v"].get("asked"))
+			for ev in (build.orig or {}).get("events", [])):
 		return
 	build.lines.append("waitstatehas 120 battlephase Target")
 	for _ in range(int(step.words[1]) if len(step.words) > 1 else 0):

@@ -180,6 +180,7 @@ setup:
 	cmd face south
 	wait 20
 	dev vehicle hydrofoil motavia 122 152
+	waitstate 900 toasts none
 end
 o: unobserved on
 o: latestory dezolis_df1

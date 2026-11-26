@@ -201,7 +201,9 @@ mark item_list
 tap C                      # the Ice Digger
 mark item_chosen
 tap C                      # USE, on the spaceport's doorstep (where the playthrough called it)
-clear 900 60
+# the refusal waits for a press over the menu (loc_5C1E0), which the original's `clear` does not take for a line: no
+# press on either side
+wait 60
 mark doorstep_use
 # both refuse on this tile (`Can't get on it here!`, the menu still up): the menu closed
 tap B 4
