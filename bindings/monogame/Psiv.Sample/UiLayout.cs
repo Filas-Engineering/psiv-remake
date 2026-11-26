@@ -737,6 +737,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["screen_cues"] = ("screens", "press", "whether a menu screen opening or closing plays menu_open or menu_close, or the cue of the press that changed the screen"),
 		["settings"] = ("step", "picker", "whether Confirm on a settings row steps its value or opens a list of its levels"),
 		["stack_rows"] = ("stacked", "single", "whether the Items page and the find's bag list one row per item with its count or one row per copy"),
+		["use_refusal"] = ("keep", "close_menu", "whether an item use the field refuses leaves the menu as it was or shows its refusal over the item's actions until a press closes the menu"),
 		["unusable"] = ("dim", "hide", "whether abilities not usable in the field show dimmed or not at all"),
 	};
 

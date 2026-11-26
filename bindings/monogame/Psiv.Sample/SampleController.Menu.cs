@@ -122,9 +122,9 @@ public sealed partial class SampleController
 
 	private bool ItemActionsOn => Ui.Param("menu_items", "actions", UiData(), 0) != 0;
 
-	// The layout's `refusal` "close_menu": a use the field refuses shows its refusal over the item's actions, and the next
+	// The layout's `use_refusal` "close_menu": a use the field refuses shows its refusal over the item's actions, and the next
 	// Confirm, Back or Menu closes the whole menu; while it is up, nothing else answers.
-	private bool RefusalClosesMenu => Ui.ParamText("menu_items", "refusal", UiData(), "") == "close_menu";
+	private bool RefusalClosesMenu => Ui.ParamText("menu_items", "use_refusal", UiData(), "") == "close_menu";
 	private bool _itemRefusalUp;
 
 	// A layout that shows `result_text` takes the uses' outcomes there instead of the notices.
@@ -539,7 +539,7 @@ public sealed partial class SampleController
 		else if (input.Confirm)
 		{
 			// Under the travel layout's `over_page` the action window stays open beneath a travel list and after it, and
-			// under `refusal` "close_menu" beneath a refusal.
+			// under `use_refusal` "close_menu" beneath a refusal.
 			bool keep = item.Travel is not null && TravelKeepsPage;
 			_itemActing = keep || RefusalClosesMenu ? _itemActing : null;
 			UseItem(item);
