@@ -306,8 +306,10 @@ class Compare:
 				wa, wb = [tuple(w) for w in a["windows"]], [tuple(w) for w in b["windows"]]
 			else:
 				wa = [tuple(w) for w in a["windows"]]
-				# headless: the rectangles the sample names, less a portrait's frame (no box of fill in the original's pixels)
-				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16 and not w[0].endswith(("/keeper", "/portrait"))]
+				# headless: the rectangles the sample names, less a portrait's frame (no box of fill in the original's pixels;
+				# a cutscene's portrait window, beside its lines, is no box either)
+				wb = [tuple(w[1:]) for w in b.get("windows_named", []) if w[3] * w[4] < 320 * 224 and w[3] > 16
+					and not w[0].endswith(("/keeper", "/portrait", "/portrait_cutscene"))]
 				# and windows that touch are one box of fill in the original's pixels
 				for w in [w for w in wa if w not in wb]:
 					parts = one_box(w, wb)
