@@ -122,6 +122,11 @@ public sealed partial class SampleController
 
 	private bool ItemActionsOn => Ui.Param("menu_items", "actions", UiData(), 0) != 0;
 
+	// The layout's `refusal` "close_menu": a use the field refuses shows its refusal over the item's actions, and the next
+	// Confirm, Back or Menu closes the whole menu; while it is up, nothing else answers.
+	private bool RefusalClosesMenu => Ui.ParamText("menu_items", "refusal", UiData(), "") == "close_menu";
+	private bool _itemRefusalUp;
+
 	// A layout that shows `result_text` takes the uses' outcomes there instead of the notices.
 	private bool ItemResultShown => Layout.Screen("menu_items").Reads("result_text");
 
@@ -149,6 +154,7 @@ public sealed partial class SampleController
 		_itemActing = null;
 		_itemLooking = false;
 		_itemResult = "";
+		_itemRefusalUp = false;
 		_abilityResult = "";
 		_discardStep = null;
 	}
@@ -359,6 +365,15 @@ public sealed partial class SampleController
 
 	private void UpdateItems(ActionInput input)
 	{
+		if (_itemRefusalUp)
+		{
+			if (input.Confirm || input.Back || input.Pressed(GameAction.Menu))
+			{
+				_itemRefusalUp = false;
+				Report(_s.CloseMenu());
+			}
+			return;
+		}
 		if (_pickAction is null && _itemActing is null && !ItemsAcquired && input.Pressed(GameAction.PartyTalk))
 		{
 			_itemSort = (ItemSort)(((int)_itemSort + 1) % (int)ItemSort.Acquired);
@@ -523,9 +538,15 @@ public sealed partial class SampleController
 		}
 		else if (input.Confirm)
 		{
-			// Under the travel layout's `over_page` the action window stays open beneath a travel list and after it.
-			_itemActing = item.Travel is not null && TravelKeepsPage ? _itemActing : null;
+			// Under the travel layout's `over_page` the action window stays open beneath a travel list and after it, and
+			// under `refusal` "close_menu" beneath a refusal.
+			bool keep = item.Travel is not null && TravelKeepsPage;
+			_itemActing = keep || RefusalClosesMenu ? _itemActing : null;
 			UseItem(item);
+			if (!keep && !_itemRefusalUp)
+			{
+				_itemActing = null;
+			}
 		}
 	}
 
@@ -555,6 +576,7 @@ public sealed partial class SampleController
 			_itemResult = Shown(error.Text);
 			_log("notice: " + error.Text);
 			_refused = true;
+			_itemRefusalUp = RefusalClosesMenu && _itemActing is not null;
 			return;
 		}
 		Report(used);

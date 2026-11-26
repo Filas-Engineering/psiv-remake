@@ -133,6 +133,8 @@ public sealed partial class SampleController
 		else
 		{
 			ShopGo(back);
+			// Back to the choice of buying or selling from the list, the keeper asks again.
+			_keeperMoment = back == "mode" ? "again" : _keeperMoment;
 		}
 	}
 
@@ -369,7 +371,7 @@ public sealed partial class SampleController
 	private string _probeKeeper = "-";
 
 	// The shop or rest point open and what its keeper says now: `welcome` (a shop opening), `mode` (the shop's choice of
-	// buying or selling), `confirm` (a rest point opening), `thanks` after a trade, `cannot_afford` after a refusal for money.
+	// buying or selling), `again` (that choice once more, back from the list), `confirm` (a rest point opening), `thanks` after a trade, `cannot_afford` after a refusal for money.
 	private string? _keeperPoint;
 	private string _keeperMoment = "welcome";
 
@@ -387,7 +389,8 @@ public sealed partial class SampleController
 
 	// The keeper's line, the first key the tables have of: VOICE.MOMENT_SIDE and VOICE.MOMENT when the point has a voice,
 	// then ui.KIND.MOMENT_SIDE and ui.KIND.MOMENT. SIDE (`buy` or `sell`) is given for a shop's `confirm` and `thanks`. An
-	// inn's `decline` falls back to `farewell` under each prefix, a shop's `mode` to `welcome`.
+	// inn's `decline` falls back to `farewell` under each prefix, a shop's `mode` to `welcome`, its `again` to `mode` and then
+	// `welcome`.
 	private string VoiceLine(string voice, string kind, string moment, string side, params object[] parameters)
 	{
 		string[] values = [.. parameters.Select(p => Convert.ToString(p, System.Globalization.CultureInfo.InvariantCulture) ?? "")];
@@ -395,7 +398,8 @@ public sealed partial class SampleController
 		foreach (string prefix in prefixes)
 		{
 			string[] keys = side.Length > 0 ? [$"{prefix}.{moment}_{side}", $"{prefix}.{moment}"] : moment == "decline" ? [$"{prefix}.decline", $"{prefix}.farewell"]
-				: moment == "mode" ? [$"{prefix}.mode", $"{prefix}.welcome"] : [$"{prefix}.{moment}"];
+				: moment == "mode" ? [$"{prefix}.mode", $"{prefix}.welcome"] : moment == "again" ? [$"{prefix}.again", $"{prefix}.mode", $"{prefix}.welcome"]
+				: [$"{prefix}.{moment}"];
 			foreach (string key in keys)
 			{
 				if (_s.FormatText(key, values) is var text && text != key)
@@ -405,7 +409,7 @@ public sealed partial class SampleController
 				}
 			}
 		}
-		moment = moment == "decline" ? "farewell" : moment == "mode" ? "welcome" : moment;
+		moment = moment == "decline" ? "farewell" : moment is "mode" or "again" ? "welcome" : moment;
 		_probeVoice = $"ui.{kind}.{moment}";
 		return T($"ui.{kind}.{moment}", parameters);
 	}

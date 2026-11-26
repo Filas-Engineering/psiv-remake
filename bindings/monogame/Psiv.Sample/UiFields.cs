@@ -321,7 +321,7 @@ public static class UiFields
 				"discard_count", "discard_max", "discard_text", "item_rows", "target_count", "target_count_text", "discard_name", "discard_count_text",
 				"discard_cursor", "confirm_options", "page", "pages", "look_piece", "look_members"],
 			itemFields: ["name", "reachable", "count_text", "can_wear"],
-			parameters: ["actions", "bag_order", "count_format", "count_format_one", "discard", "discard_flow", "page_rows", "pieces", "reset_cursor", "stack_rows"]),
+			parameters: ["actions", "bag_order", "count_format", "count_format_one", "discard", "discard_flow", "page_rows", "pieces", "refusal", "reset_cursor", "stack_rows"]),
 		["menu_equip"] = new("menu_equip",
 			[.. Area, "view", "members", "list", "member_name", "slot_rows", "slot_list", "slot_name", "choices", "choice_list", "right", "worn_text", "has_change",
 				"change_text", "removing", "has_preview", "piece_name", "description", "effects", "effect_lines", "wearers", "can_wear", "refusal", "with_it",
