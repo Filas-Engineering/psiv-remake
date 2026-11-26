@@ -82,6 +82,9 @@ class Observed(Emu):
 		# setup, which is not traced either; state changes are still recorded
 		if getattr(self, "unobserved", False) and kind in UNOBSERVED:
 			return
+		# an effect played while a step of the measurement's own runs (ext_battle.py's walk into a random battle)
+		if getattr(self, "unheard", False) and kind == "snd" and str(value).startswith("sfx:"):
+			return
 		self.events.append({"f": self.frames - self.frame0, "k": kind, "v": value})
 
 	def changed(self, key, value):

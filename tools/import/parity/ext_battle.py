@@ -115,6 +115,10 @@ def o_samebattle(run, a):
 	e = run.emu
 	group = int(a[0], 16) if a else None
 	if e.r16(GAME_MODE) == MODE_FIELD:
+		# The walk into the original's random battle is the measurement's, not the scenario's: the remake starts its battle
+		# where it stands, so the effects this walk plays (a vehicle's engine sound, which the driver starts over on each
+		# step's write) are not counted.
+		e.unheard = True
 		for t in range(8000):
 			mode = e.r16(GAME_MODE)
 			# RunRandomBattles sets Game_Mode_Routine to FieldRoutine_Battle frames before the battle loads
@@ -125,6 +129,7 @@ def o_samebattle(run, a):
 				continue
 			e.run(1, "LR"[(t // 24) % 2])
 		e.set_pad("")
+		e.unheard = False
 	saved, loading = None, e.r16(GAME_MODE) != MODE_BATTLE
 	if group is not None and loading:
 		saved = e.r16(FIELD_MAP)
