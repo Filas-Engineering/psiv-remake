@@ -3576,7 +3576,7 @@ void Session::tickField(const FieldInput& input) {
 		stepProgressUs_ = 0;
 		arrivalStepUs_ += tick * 1000LL;
 		const std::int64_t stepUs = data_.config.exactSteps ? leaderStepUs(false) : leaderStepMs(false) * 1000LL;
-		if (arrivalStepUs_ >= stepUs) {
+		if (arrivalStepUs_ >= (arrivalStepPhase_ == 0 ? 0 : stepUs)) {
 			arrivalStepUs_ = 0;
 			arrivalStepPhaseDone();
 		}
@@ -4032,7 +4032,8 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	arrivalStep_ = world_.aboard.empty() ? pendingArrivalStep_ : std::nullopt;
 	pendingArrivalStep_.reset();
 	arrivalStepPhase_ = 0;
-	arrivalStepUs_ = 0;
+	// The step waits out the black hold a host shows after the area change (presentation.map_load_hold_ms).
+	arrivalStepUs_ = -1000LL * data_.config.presentation.mapLoadHoldMs;
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
@@ -4181,8 +4182,13 @@ void Session::arrivalStepPhaseDone() {
 		arrivalStepPhase_ = 1;
 		return;
 	}
-	// The followers walk onto the leader's cell, and the area's arrival goes on.
-	world_.trail.clear();
+	if (arrivalStepPhase_ == 1) {
+		// A step later the followers walk onto the leader's cell.
+		world_.trail.clear();
+		arrivalStepPhase_ = 2;
+		return;
+	}
+	// Once they stand there, the area's arrival goes on.
 	arrivalStep_.reset();
 	arrivalStepPhase_ = 0;
 	settleField();

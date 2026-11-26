@@ -1258,7 +1258,8 @@ private:
 	std::string pendingArrivalEvent_;
 	std::string arrivalEvent_;
 	// The arrival step of the exit the party walked through (Exit::arrivalStep), pending while the area entry is under
-	// way; then the leader's step (phase 0) and the followers' (phase 1) take a step's time each; not saved.
+	// way; then, after presentation.map_load_hold_ms, the leader steps (phase 0), a step later the followers (phase 1), and a
+	// step after that the arrival goes on (phase 2); not saved.
 	std::optional<Facing> pendingArrivalStep_;
 	std::optional<Facing> arrivalStep_;
 	int arrivalStepPhase_ = 0;

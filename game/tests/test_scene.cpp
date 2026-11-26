@@ -193,14 +193,16 @@ TEST(anExitsArrivalStepWalksTheLeaderOutThenGathersTheFollowers) {
 	const Cell out{door.x, door.y + 1};
 	CHECK(s.world().area == "wren_loft" && s.world().position == door);
 	CHECK(s.mode() == Mode::Field && !s.canStep(Facing::West));
-	// A step's time: the leader stands a cell out with the followers on the door.
-	s.update(250, {});
+	// With no map load hold the leader steps out at once, the followers staying on the door for a step's time.
+	s.update(200, {});
 	CHECK(s.world().position == out && s.world().facing == Facing::South);
 	CHECK(s.followers().empty() || s.followers().front().cell == door);
 	CHECK(s.mode() == Mode::Field);
-	// Another: the followers stand on the leader, and the exit's arrival event starts.
-	s.update(250, {});
+	// Then the followers walk onto the leader, and a step later the exit's arrival event starts.
+	s.update(100, {});
 	CHECK(s.followers().empty() || s.followers().front().cell == out);
+	CHECK(s.mode() == Mode::Field && !s.canStep(Facing::West));
+	s.update(250, {});
 	CHECK(s.mode() == Mode::Event);
 	test::confirmLines(s);
 	CHECK(s.mode() == Mode::Field && s.canStep(Facing::West));
