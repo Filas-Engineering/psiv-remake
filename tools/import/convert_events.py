@@ -827,7 +827,7 @@ class Translator:
 		st = {"regs": {}, "cc": None, "cc_text": "", "tree": tree, "cursor": None, "battle": None, "a0": None,
 			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {}, "facing_regs": {}, "pos_regs": {},
 			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
-			"area": self.start_areas.get(name)}
+			"area": self.start_areas.get(name), "label": label}
 		if label == "Event_GameStart":
 			# Title_StartOption stops the title's music; the new game (loc_44414) has Chaz and Alys in the party before
 			# the first line, which game.json's start lineup gives (build_all.py).
@@ -898,10 +898,15 @@ class Translator:
 			sc.add("cmd", END_GAME)
 		if any(it[0] == "cmd" and it[1].startswith("camera to ") for it in sc.items):
 			# The original's field camera follows the leader again once the event hands control back.
+			def reset_before(k):
+				# The event's own last camera move before that point already took it back (Event_MoveCamera to the leader).
+				last = next((it[1] for it in reversed(sc.items[:k]) if it[0] == "cmd" and it[1].startswith("camera ")), "")
+				return last.startswith("camera reset")
 			for k in reversed(range(len(sc.items))):
-				if sc.items[k] == ("return",):
+				if sc.items[k] == ("return",) and not reset_before(k):
 					sc.items.insert(k, ("cmd", "camera reset"))
-			sc.add("cmd", "camera reset")
+			if not reset_before(len(sc.items)):
+				sc.add("cmd", "camera reset")
 		self.scripts[name] = sc
 		if name.startswith("run."):
 			later_index_wins(sc)
@@ -1328,16 +1333,30 @@ class Translator:
 				self.panels_used.add(d0)
 			if name and ENGINE_NEXT["picture_show"]:
 				sc.add("cmd", ENGINE_NEXT["picture_show"].format(name=name))
+				if st.get("label") in TIMED_PANEL_LOADS and self.panel_frames.get(d0):
+					# Panel_Create's NemDecomp holds the scene while it writes the art, and DMAPlanes_VInt a frame more.
+					sc.add("cmd", f"wait {round((self.panel_frames[d0] + 1) / 60, 2)}")
+					self.stats["picture loads timed"] += 1
 				return
 			self.note(sc, kind, f"{ref} panel {regs.get('d0')}" + (f": picture {name} (needs a picture command)" if name else ""))
 			return
 		if ref in ("Panel_Destroy", "Panel_DestroyAll") and ENGINE_NEXT["picture_hide"]:
 			sc.add("cmd", ENGINE_NEXT["picture_hide" if ref == "Panel_Destroy" else "picture_clear"])
 			return
+		if ref == "Event_MoveCamera":
+			# Event_MoveCamera scrolls the camera |d2| pixels a frame, along x and then y, until it is there.
+			d2 = num(regs["d2"]) if regs.get("d2") is not None else None
+			speed = f" speed {round(abs(signed32(d2)) * 60 / 16, 3):g}" if d2 else ""
+			on = [st["pos_regs"].get(r) for r in ("d0", "d1")]
+			if d0 is None and d1 is None and on[0] and on[1] and on[0][0] == on[1][0] == ("char", 1) and (on[0][1], on[1][1]) == ("x", "y") \
+					and abs(on[0][2]) < 16 and abs(on[1][2]) < 16:
+				# Back to the leader (Character_1's curr_x_pos and curr_y_pos, a few pixels off at most).
+				sc.add("cmd", "camera reset" + speed)
+				return
 		if ref == "Event_MoveCamera" and d0 is not None and d1 is not None:
 			cell = (d0 // 16, d1 // 16 + 1)
 			if ENGINE_NEXT["camera_to"]:
-				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=cell[0], y=cell[1]))
+				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=cell[0], y=cell[1]) + speed)
 				return
 			self.note(sc, kind, f"{ref} to cell {cell[0]} {cell[1]} (needs a camera move to a cell)")
 			return
@@ -1435,6 +1454,9 @@ class Translator:
 		dest = args[-1] if args else ""
 		self.stats["instructions"] += 1
 		self.current_index = i
+		if op == "move" and len(args) == 2 and re.fullmatch(r"\(\$FFFFED52\)(?:\.w)?", args[1]):
+			# The frames loc_5B168 and loc_5B1B8 wait after each step of their fades, less one.
+			st["fade_wait"] = self.names.const.num(self.names.const.resolve(args[0])) if args[0].startswith("#") else None
 
 		far = re.fullmatch(r"\$([0-9A-Fa-f]+)\(a4\)", args[1]) if op == "move" and len(args) == 2 and "(a4)" not in args[0] else None
 		if far and int(far.group(1), 16) >= OBJECT_SIZE and st["a4"] and st["a4"][0] in ("obj", "char"):
@@ -2284,6 +2306,9 @@ class Translator:
 				elif st.get("blank"):
 					if not st.get("dark"):
 						sc.add("cmd", "fade out 0")
+					if st.get("label") in TIMED_PANEL_LOADS:
+						# The fade's frames pass over the black screen all the same.
+						sc.add("cmd", f"wait {FADE_SECONDS}")
 					st["dark"] = st["blank_dark"] = True
 					self.stats["fade in over cleared planes"] += 1
 				else:
@@ -2326,6 +2351,14 @@ class Translator:
 				# The prologue's text fades out over 20 frames (the dbf loop around it), after the narration window's hold.
 				sc.add("cmd", f"wait {round(PROLOGUE_TEXT_FADE_FRAMES / 60, 2)}")
 				done = True
+			elif ref in PALETTE_FADES and st.get("fade_wait") is not None:
+				# loc_5B168 takes every colour channel one level toward black a step, loc_5B1B8 one toward
+				# Palette_Table_Buffer_2 (the screen's own colours, faded in from black), ($FFFFED52) + 1 frames a step.
+				way, steps = PALETTE_FADES[ref]
+				sc.add("cmd", f"fade {way} {round(steps * (st['fade_wait'] + 1) / 60, 2)}")
+				st["dark"] = way == "out"
+				self.stats["palette fades by step time"] += 1
+				done = True
 			elif ref in PRESENTATION:
 				self.present(sc, st, ref, regs)
 				done = True
@@ -2355,6 +2388,9 @@ class Translator:
 			elif ref in self.events_by_label:
 				sc.add("call", self.events_by_label[ref])
 				done = True
+			elif ref == PD_LIGHTNING:
+				self.lightning(sc)
+				done = True
 			elif ref.startswith("loc_") and ref in self.asm.labels and self.in_sections(ref):
 				sc.add("call", self.fragment(ref, st["tree"]))
 				done = True
@@ -2383,6 +2419,29 @@ class Translator:
 				sc.add("cmd", f"fade in {FADE_SECONDS}")
 			sc.add("return")
 
+	def lightning(self, sc):
+		"""loc_78ECE, before The Profound Darkness speaks: PD_LIGHTNING_FRAMES frames in which a counter from 16 counts
+		down a frame at a time; below 8 each frame brightens the palette toward white (a flash of 8 frames, which the
+		map update's palette copy ends), Tandle sounds at 7, and at 0 the counter starts again at 9 plus a random 0 to
+		127 (UpdateRNGSeed2 & $7F), here its mean."""
+		frames, d6, at, flashes = PD_LIGHTNING_FRAMES, 16, 0, []
+		for f in range(frames):
+			d6 -= 1
+			if d6 == 7:
+				flashes.append(f)
+			if d6 == 0:
+				d6 = 9 + PD_LIGHTNING_RANDOM
+		for f in flashes:
+			if f > at:
+				sc.add("cmd", f"wait {round((f - at) / 60, 2)}")
+			sc.add("cmd", "sound sfx_tandle nowait")
+			sc.add("cmd", f"fade out {round(min(8, frames - f) / 60, 2)} white")
+			sc.add("cmd", "fade in 0 white")
+			at = min(frames, f + 8)
+		if frames > at:
+			sc.add("cmd", f"wait {round((frames - at) / 60, 2)}")
+		self.stats["lightning loops"] += 1
+
 	def in_sections(self, label):
 		n = self.asm.labels[label]
 		return any(a <= n < b for a, b in self.sections)
@@ -2393,7 +2452,9 @@ class Translator:
 		if op == "bsr":
 			if kind == "local":
 				lab = self.current_lines[ref].label
-				if lab and lab[0] not in "+-/":
+				if lab == PD_LIGHTNING:
+					self.lightning(sc)
+				elif lab and lab[0] not in "+-/":
 					sc.add("call", self.fragment(lab, st["tree"]))
 				else:
 					self.note(sc, "call", f"bsr to an anonymous label at line {self.current_lines[ref].no}")
@@ -2573,6 +2634,18 @@ RYKROS_LANDING = "le_roof_room"
 # below), then runs left at 4 px a frame to x $1A0 (cell 25), sets TempEveFlag_Xanafalgue and deletes itself;
 # MapDataMan_PiataBasement leaves it out while the flag holds, and MapDataMan_NearPiataBasement clears the flag
 # until EventFlag_Igglanova. `speed` 2 matches the run against the walk.
+# Handlers whose pictures cost their load time: Panel_Create's NemDecomp writes about PANEL_TILES_PER_FRAME tiles of
+# art a frame (Cutscene_Ending's holds against the cartridge: 1778 tiles in 117 frames between the music and the second
+# line), and Pal_FadeIn over cleared planes still takes its frames.
+TIMED_PANEL_LOADS = {"Cutscene_Ending"}
+PANEL_TILES_PER_FRAME = 15.2
+# loc_5B168 and loc_5B1B8: a fade out over the 14 levels of a channel ($E) to black, and a fade in over them and the
+# step that finds nothing left to change.
+PALETTE_FADES = {"loc_5B168": ("out", 14), "loc_5B1B8": ("in", 15)}
+# loc_78ECE (Cutscene_ProfoundDarkness): $258 + 1 frames of lightning; the random part of its gap, 0 to 127, as its mean.
+PD_LIGHTNING = "loc_78ECE"
+PD_LIGHTNING_FRAMES = 0x258 + 1
+PD_LIGHTNING_RANDOM = 64
 # Event_PickingFifthCharacter's table of companions and the dialogue tree its messages are in.
 PICK_TABLE = "loc_72182"
 PICK_TREE = 39
@@ -2997,6 +3070,24 @@ def run_event_maps(dump_repo, rom, areas, flights=()):
 	return polls, updates
 
 
+def panel_load_frames(rom):
+	"""Frames Panel_Create spends on each panel's Nemesis art (its header word: the tile count), by panel number."""
+	if not rom:
+		return {}
+	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	from convert_assets import panel_table  # noqa: PLC0415
+	data = Path(rom).read_bytes()
+	entry, out = panel_table(data), {}
+	for word in range(0x1C0):
+		try:
+			p = entry(word)
+		except Exception:  # noqa: BLE001
+			continue
+		if p["dest"] != 0xFFFF and 0 <= p["art"] < len(data) - 1:
+			out[word] = round((int.from_bytes(data[p["art"]:p["art"] + 2], "big") & 0x7FFF) / PANEL_TILES_PER_FRAME)
+	return out
+
+
 def map_update_flags(asm, const, names):
 	"""Map update routines that set a story flag once chest flags are set (MapUpdate_ZelanCanceller,
 	MapUpdate_StrengthTwChests, MapUpdate_CourageTwChests): MapUpdateJmpTbl index to (routine, chest flags,
@@ -3372,6 +3463,7 @@ def main():
 							start_trees[events_by_label[lab]][areas.tree(area)] += 1
 
 	tr = Translator(asm, names, messages, events_by_index, notes, stats)
+	tr.panel_frames = panel_load_frames(args.rom)
 	tr.events_by_label = events_by_label
 	# The area a handler runs in, when only one area starts it; the map objects there that are actors (an
 	# object with a message and its talk point on its own cell, as convert_maps.py makes them).

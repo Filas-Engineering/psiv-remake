@@ -177,7 +177,9 @@ The disassembly is read as the English cartridge assembles: `if`/`elseif`/`else`
 | `jsr Event_GetCharacter` with `d0` = a character | the next move or turn acts on that member |
 | `Char_Move_Flags` bit 0 set | the members behind the leader do not trail its walk (`loc_47862` hands no destination on) |
 | `Panel_Create`, `Panel_Destroy`, `Panel_DestroyAll` | `picture show panel_<n>`, `picture hide`, `picture clear` |
-| `Event_MoveCamera` with `d0`, `d1` = x, y | `camera to <x / 16> <y / 16 + 1>`, and `camera reset` where the event ends or returns (the field camera follows the leader again) |
+| `Event_MoveCamera` with `d0`, `d1` = x, y | `camera to <x / 16> <y / 16 + 1> speed <\|d2\| * 60 / 16>` (it scrolls \|d2\| pixels a frame), `camera reset speed ...` for one to Character_1's position, and `camera reset` where the event ends or returns unless its last move went back already (the field camera follows the leader again) |
+| `loc_5B168`, `loc_5B1B8` after `move.b #N, ($FFFFED52).w` | `fade out <14 * (N + 1) frames>`, `fade in <15 * (N + 1) frames>` |
+| `loc_78ECE` (Cutscene_ProfoundDarkness) | its 601 frames of lightning: Tandle and an 8-frame white flash each time the counter passes 7, the random gap at its mean |
 | `move.w #n, (Event_Index)` in `Title_StartOption` | The new game's opening (`evt.game_start`): a load hook in the start area, blocked by the last flag the event sets |
 | `move.b #…, (Saved_Sound_Index)` | `NOTE(audio)`: the area's music changes |
 | A call to an event that has no script command left | `NOTE(empty)`; a conditional call to one becomes `if … return` |
