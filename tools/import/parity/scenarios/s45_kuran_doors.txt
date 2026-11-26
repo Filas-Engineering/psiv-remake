@@ -198,8 +198,11 @@ o: noencounters
 mark at_door
 talk 600 60
 mark door_open
-goto 46 35
+# Up held onto the open door and through the ride: the lift (Event_RidingElevator) loads F2 inside the field's own
+# routine, so the original's `settle` (the field running 40 frames) would end during its fade-in, before the walk off the
+# door, where the remake's waits out its black hold and more; the watch takes in the step onto the door, the ride, the walk
+# off the door and the members' gathering on both sides.
+watch f2 240 U
 settle
 o: noencounters
-watch f2 120
 mark kuran_f2

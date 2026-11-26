@@ -735,9 +735,15 @@ class Compare:
 		party = [e["v"] for e in self.r.events if e["k"] == "party" and e["f"] <= b1]
 		ids = party[-1][1:] if party else []
 		fb = {k: v for k, v in self.r.actor_tracks(b0, b1).items() if k in ids}
-		# (a member the sample lists on the leader's own place all the way rides with it, aboard a vehicle: none is drawn)
+		# (a member the sample lists on the leader's own place all the way rides with it, aboard a vehicle: none is drawn; the
+		# drawn leader may lead that place by up to a cell while it moves, but where it has stood still for a few frames a
+		# member more than a few pixels from it walks on its own, as members gathering onto the leader do)
 		def rides(v):
-			return bool(lb) and all(abs(x - lx) + abs(y - ly) <= 16 for f, x, y in v for _, lx, ly in [min(lb, key=lambda p: abs(p[0] - f))])
+			def apart(f, x, y):
+				_, lx, ly = min(lb, key=lambda p: abs(p[0] - f))
+				still = not any(f - 4 < p[0] <= f for p in lb)
+				return abs(x - lx) + abs(y - ly) > (4 if still else 16)
+			return bool(lb) and not any(apart(f, x, y) for f, x, y in v)
 		fb = {k: v for k, v in fb.items() if not rides(v)}
 		moving_a = sum(1 for v in fa.values() if len({(x, y) for _, x, y in v}) > 1)
 		moving_b = sum(1 for v in fb.values() if len({(x, y) for _, x, y in v}) > 1)
