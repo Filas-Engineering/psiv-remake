@@ -337,6 +337,7 @@
 		"ui.battle.pages": "{0}/{1}",
 		"ui.battle.playing": "…",
 		"ui.battle.result.defeat": "{0}が最後に倒れた。パーティは全滅した。",
+		"ui.battle.result.escaped": "{0}は逃げ切った。",
 		"ui.battle.result.experience": "経験値 {0}",
 		"ui.battle.result.fallen": "パーティは全滅した。",
 		"ui.battle.result.found": "{0}を見つけた",

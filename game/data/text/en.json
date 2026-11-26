@@ -341,6 +341,7 @@
 		"ui.battle.pages": "{0}/{1}",
 		"ui.battle.playing": "...",
 		"ui.battle.result.defeat": "{0} fell last. The party has fallen.",
+		"ui.battle.result.escaped": "{0} got away.",
 		"ui.battle.result.experience": "Experience {0}",
 		"ui.battle.result.fallen": "The party has fallen.",
 		"ui.battle.result.found": "Found {0}",

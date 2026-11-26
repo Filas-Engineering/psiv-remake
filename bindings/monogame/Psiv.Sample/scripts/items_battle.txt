@@ -1,7 +1,7 @@
 # The layout items' battle fields and models (make_items_assets.py), with --dev on the front data copy
 # (make_front_data.py): the title's start state and its chosen entries with the erase list; the top-level step (fight, macro, run) before
 # the members' commands; the command rows as a row of pictures that Left and Right walk (`command_axis` row); the list's kind and index
-# sizing the command window; the acting member's slot; a name window only for a command chosen from a list; the
+# sizing the command window; the acting member's slot; an escape's message in its own result step; a name window only for a command chosen from a list; the
 # members' status flags and the fallen flag on the strip; the enemies' status icons following the statuses table in the
 # front layout and kept off it in the side layout; the top-level Run; and the result window paged two lines at a time.
 # The `uifield` probe reads each field as the screen was last drawn with it. With --window the shot lines save
@@ -192,8 +192,14 @@ waitstatehas 600 step banner Escape
 waitstatehas 600 step result escaped
 expect statenot battlelog defends
 waitstate 1200 battlephase Ended
+# The escape's message names the first member standing (`escape_message`, `escape_member` leader) in its own step, with
+# no outcome banner before it and no result window after it: one press leaves.
+expect state uifield.battle_front.result_phase escape
+expect state uifield.battle_front.escape_text Test Fighter got away.
+expect statehas windows battle_front/escape
 press Enter
-pressuntil Enter Field 600
+wait 60
+expect screen Field
 
 # The side layout's enemies keep their icons off the table.
 battlelayout side

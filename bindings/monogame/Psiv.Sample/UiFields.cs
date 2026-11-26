@@ -92,7 +92,7 @@ public static class UiFields
 	// chosen: retry after a lost battle that allows one, the sound test after a finished story.
 	// The steps a shop's or an inn's `flow` takes, in the order a flow keeps.
 	// The steps a battle file's `result_sequence` takes.
-	public static readonly string[] ResultPhases = ["victory", "defeat", "result", "level_ups"];
+	public static readonly string[] ResultPhases = ["victory", "defeat", "escape", "result", "level_ups"];
 
 	public static readonly string[] ShopFlowSteps = ["welcome", "mode", "list", "quantity", "question", "confirm", "result", "farewell"];
 	public static readonly string[] InnFlowSteps = ["welcome", "price", "choice", "result", "decline", "farewell"];
@@ -196,7 +196,7 @@ public static class UiFields
 
 	// The battle's two layouts (the presentation table's `front` and `side`) read the same fields and params.
 	private static readonly string[] BattleData = ["action_chosen", "action_command", "actor_center", "actor_left", "actor_right", "actor_slot", "auto", "banner", "banner_alpha", "banner_big",
-		"banner_cancel", "banner_plate", "command_center", "command_items", "cursor", "defeat_name", "defeat_text", "description", "description_shown", "enemy_back", "enemy_count", "enemy_groups", "hint", "hit_fade",
+		"banner_cancel", "banner_plate", "command_center", "command_items", "cursor", "defeat_name", "defeat_text", "description", "description_shown", "enemy_back", "enemy_count", "enemy_groups", "escape_text", "hint", "hit_fade",
 		"hit_flash", "key_back", "key_confirm", "key_fast_forward", "key_text_log", "level_lines", "level_more", "level_page", "level_pages", "list_index", "list_kind", "log_lines", "log_shown", "macro_lines", "macro_steps", "macro_trouble",
 		"macro_trouble_text", "members", "menu_items", "menu_shown", "menu_title", "outcome", "page_arrow", "party", "phase", "result_confirm", "result_lines", "result_more", "result_page", "result_pages", "result_phase", "result_phase_ms", "result_step", "target_pulse",
 		"transition_playing", "vehicle"];
@@ -213,7 +213,7 @@ public static class UiFields
 		"enemy_bar_w", "enemy_bar_y", "enemy_bars", "enemy_figures", "enemy_front_foot", "enemy_icons_y", "enemy_labels", "enemy_rank_spacing_max", "enemy_rank_span", "enemy_ranks_interleaved",
 		"enemy_row_foot", "enemy_row_max", "enemy_row_spacing_max", "enemy_row_span", "enemy_row_stagger", "enemy_size",
 		.. Enumerable.Range(0, 8).SelectMany(n => new[] { $"enemy_slot_{n}_foot", $"enemy_slot_{n}_x" }),
-		"enemy_statuses", "enemy_x", "game_over_confirm", "ground_h", "icon_gap", "icon_size", "item_list", "item_order", "option_page", "worn_order", "label_h", "label_max_width", "label_pad", "label_text_y", "label_y", "level_advance_sound", "level_lines", "level_page_lines", "log_rows", "log_wrap_margin", "lone_target",
+		"enemy_statuses", "enemy_x", "escape_member", "escape_message", "game_over_confirm", "ground_h", "icon_gap", "icon_size", "item_list", "item_order", "option_page", "worn_order", "label_h", "label_max_width", "label_pad", "label_text_y", "label_y", "level_advance_sound", "level_lines", "level_page_lines", "log_rows", "log_wrap_margin", "lone_target",
 		"macro_auto_first", "macro_check", "macro_failed", "macro_flow", "miss_marks", "miss_marks_enemy", "miss_marks_party", "motion_percent", "number_critical_size", "number_gap", "number_member_y", "number_rise", "number_size", "number_tp_size", "number_word_size", "number_y", "party_dx",
 		"party_dy", "party_figures", "party_foot", "party_size",
 		.. Enumerable.Range(0, 5).SelectMany(n => new[] { $"party_slot_{n}_foot", $"party_slot_{n}_x" }),

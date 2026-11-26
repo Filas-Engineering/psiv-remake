@@ -715,6 +715,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["command_cursor"] = ("first", "kept", "whether each round's main options and each member's command row open on their first entry or where that cursor was last in the battle"),
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
 		["defeat_member"] = ("fell_last", "leader", "whether defeat_message names the party member who fell last or the one who led the party"),
+		["escape_member"] = ("runner", "leader", "whether escape_message names the party member whose escape succeeded or the first one still standing"),
 		["discard_flow"] = ("count", "yes_no", "whether Discard asks how many and then for a confirm, or throws one copy away after a YES / NO that starts on NO"),
 		["item_list"] = ("usable", "all", "whether the Item list shows only the worn pieces that have a use, or every worn piece and the bag's unworn pieces as well"),
 		["level_advance_sound"] = ("every", "level", "whether every press that turns a level-up page plays result_advance_sound, or only one that turns to a page opening a level"),
@@ -856,7 +857,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{p.Value.GetString()}'", out _)!;
 					}
 				}
-				else if (p.Name is "leave_key" or "arrive_key" or "defeat_message")
+				else if (p.Name is "leave_key" or "arrive_key" or "defeat_message" or "escape_message")
 				{
 					string? key = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					if (key is null || key.Length == 0 || !key.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.'))

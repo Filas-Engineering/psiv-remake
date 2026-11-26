@@ -120,6 +120,8 @@ public sealed partial class SampleController
 		public int LevelPage;
 		// The name of the member whose defeat came last in the battle's final round, "" without one.
 		public string LastFallen = "";
+		// The name `escape_message` gives after an escape (`escape_member`), "" without one.
+		public string Runner = "";
 		// Time the first command window has waited (`command_open_delay`), and whether it has opened.
 		public int CommandWaitMs;
 		public bool CommandsOpened;
@@ -140,7 +142,9 @@ public sealed partial class SampleController
 			bool shows = steps[i].Phase switch
 			{
 				"defeat" => Defeated,
-				"victory" => !Defeated || DefeatKey.Length == 0,
+				"victory" => (!Defeated || DefeatKey.Length == 0) && !EscapeShown,
+				"escape" => EscapeShown,
+				"result" => !EscapeShown,
 				"level_ups" => LevelLines(ResultLines(_s.BattleInfo())).Count > 0,
 				_ => true,
 			};
@@ -153,6 +157,30 @@ public sealed partial class SampleController
 	}
 
 	private bool Defeated => _s.BattleInfo() is { } info && (info.GameOver || info.Outcome == Outcome.Defeat);
+
+	// The battle layout's `escape_message`: a text key whose {0} is the runner (`escape_member`), shown by the
+	// `result_sequence` phase `escape` after an escape in place of the outcome banner, the victory and the result steps;
+	// without that phase the escape ends as it did.
+	private string EscapeKey => Ui.ParamText(BattleScreen, "escape_message", UiData(), "");
+
+	private bool EscapeStep => EscapeKey.Length > 0 && ResultSequence?.Any(s => s.Phase == "escape") == true;
+
+	private bool EscapeShown => EscapeStep && _s.BattleInfo() is { Outcome: Outcome.Escaped };
+
+	private string EscapeText => EscapeShown ? T(EscapeKey, _battle.Runner) : "";
+
+	// The member `escape_message` names: the one whose escape succeeded, or under the battle file's `escape_member`
+	// "leader" the first party member still standing.
+	private string RunnerMember()
+	{
+		IReadOnlyList<Combatant> all = _s.Combatants();
+		if (Ui.ParamText(BattleScreen, "escape_member", UiData(), "runner") == "leader")
+		{
+			return all.FirstOrDefault(c => c.Side == Side.Party && c.Alive)?.Name ?? "";
+		}
+		BattleEvent? ran = _s.LastEvents().LastOrDefault(e => e.Type == BattleEventType.EscapeAttempted && e.Succeeded);
+		return ran is not null && all.ElementAtOrDefault(ran.Actor) is { } runner ? runner.Name : all.FirstOrDefault(c => c.Side == Side.Party)?.Name ?? "";
+	}
 
 	// The battle layout's `defeat_message`: a text key whose {0} is the member who fell last, shown in the result window
 	// (and the `defeat` step) in place of the outcome banner after a defeat; "" leaves the defeat as it was.
@@ -615,6 +643,7 @@ public sealed partial class SampleController
 				if (_s.Mode != Mode.Battle)
 				{
 					b.LastFallen = LastFallenMember();
+					b.Runner = RunnerMember();
 					b.Phase = BattlePhase.Ended;
 					b.ResultPage = 0;
 					b.EndedMs = 0;
