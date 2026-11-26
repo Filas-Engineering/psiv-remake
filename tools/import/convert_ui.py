@@ -729,10 +729,10 @@ class Builder:
 		# DSCD (Win_ItemActionDiscard) is always listed, refuses a key item, throws one slot away and asks YES / NO with
 		# the cursor on NO; the YES / NO stands where the actions window was. After a USE, a discard or a message the list
 		# opens again at its top (bset #0,$FFFFEC4D). A USE the field refuses (loc_5B804: Win_MenuItemMessage over the list
-		# and USE / LOOK / DSCD, then loc_5C1E0's line) waits for A, B, C or Start and destroys every window: `refusal`
+		# and USE / LOOK / DSCD, then loc_5C1E0's line) waits for A, B, C or Start and destroys every window: `use_refusal`
 		# "close_menu".
 		return {"version": 1, "params": {"actions": 1, "bag_order": "acquired", "discard": 1, "discard_flow": "yes_no", "page_rows": 8, "pieces": 1, "reset_cursor": 1,
-			"stack_rows": "single", "count_format_one": "", "refusal": "close_menu"}, "windows": [
+			"stack_rows": "single", "count_format_one": "", "use_refusal": "close_menu"}, "windows": [
 			self.window("page", x, y, w, "{16} * clamp(len(items), 1, 8) + {16}", elements=[
 				{"type": "text", "visible": "item_count == 0", "key": "ui.items.none", "x": self.n(24), "y": self.n(8), "size": self.size},
 				self.list_rows("item_rows", "list", 8, 8, w - 16, 128, text="name", active="!picking && !acting"),
