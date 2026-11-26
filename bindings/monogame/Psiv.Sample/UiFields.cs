@@ -213,12 +213,12 @@ public static class UiFields
 		"enemy_bar_w", "enemy_bar_y", "enemy_bars", "enemy_figures", "enemy_front_foot", "enemy_icons_y", "enemy_labels", "enemy_rank_spacing_max", "enemy_rank_span", "enemy_ranks_interleaved",
 		"enemy_row_foot", "enemy_row_max", "enemy_row_spacing_max", "enemy_row_span", "enemy_row_stagger", "enemy_size",
 		.. Enumerable.Range(0, 8).SelectMany(n => new[] { $"enemy_slot_{n}_foot", $"enemy_slot_{n}_x" }),
-		"enemy_statuses", "enemy_x", "escape_member", "escape_message", "game_over_confirm", "ground_h", "icon_gap", "icon_size", "item_list", "item_order", "option_page", "worn_order", "label_h", "label_max_width", "label_pad", "label_text_y", "label_y", "level_advance_sound", "level_lines", "level_page_lines", "log_rows", "log_wrap_margin", "lone_target",
+		"enemy_statuses", "enemy_x", "escape_member", "escape_message", "event_battle_music", "game_over_confirm", "ground_h", "icon_gap", "icon_size", "item_list", "item_order", "option_page", "worn_order", "label_h", "label_max_width", "label_pad", "label_text_y", "label_y", "level_advance_sound", "level_lines", "level_page_lines", "log_rows", "log_wrap_margin", "lone_target",
 		"macro_auto_first", "macro_check", "macro_failed", "macro_flow", "miss_marks", "miss_marks_enemy", "miss_marks_party", "motion_percent", "number_critical_size", "number_gap", "number_member_y", "number_rise", "number_size", "number_tp_size", "number_word_size", "number_y", "party_dx",
 		"party_dy", "party_figures", "party_foot", "party_size",
 		.. Enumerable.Range(0, 5).SelectMany(n => new[] { $"party_slot_{n}_foot", $"party_slot_{n}_x" }),
 		"party_x", "playback_confirm", "pointer_bob", "pointer_member_y", "pointer_size", "pointer_y", "result_advance_sound", "result_back", "result_page_lines", "stage_bottom", "step_aside", "step_gap",
-		"step_margin", "vehicle_foot", "vehicle_size", "vehicle_x"];
+		"step_margin", "unnamed_enemies", "vehicle_foot", "vehicle_size", "vehicle_x"];
 
 	// A save slot's row fields (save_slots, and the Load screen's `slots`).
 	private static readonly string[] SlotItems = ["head", "enabled", "detail", "detail_color", "number", "slot", "empty", "damaged", "area", "play_time", "difficulty",

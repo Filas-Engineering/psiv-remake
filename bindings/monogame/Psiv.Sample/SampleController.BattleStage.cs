@@ -685,7 +685,10 @@ public sealed partial class SampleController
 		bool choosing = b.Phase is BattlePhase.Command or BattlePhase.Option or BattlePhase.Target or BattlePhase.Macro or BattlePhase.AutoChoice && !b.FromTop;
 		ui.Set("command_items", choosing ? CommandRows().Select(r => new UiContext(ui).Set("text", r.Text).Set("usable", r.Usable).Set("command", r.Command)).ToList() : []);
 		// The enemies standing, by name in the order they first stand, each with how many share it and the first one's level.
-		List<UiContext> groups = [.. _show.All.Select((c, i) => (Shown: c, Index: i)).Where(x => x.Index < all.Count && all[x.Index].Side == Side.Enemy && x.Shown.Alive)
+		// The enemies the layout's `unnamed_enemies` lists stay out (a front end that names no such enemy).
+		string[] unnamed = Ui.ParamText(screen, "unnamed_enemies", ui, "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		List<UiContext> groups = [.. _show.All.Select((c, i) => (Shown: c, Index: i)).Where(x => x.Index < all.Count && all[x.Index].Side == Side.Enemy && x.Shown.Alive
+				&& !unnamed.Contains(x.Shown.Id))
 			.GroupBy(x => _s.DisplayName(x.Shown.Id))
 			.Select(g => new UiContext().Set("name", g.Key).Set("number", g.Count()).Set("level", all[g.First().Index].Level)
 				.Set("text", g.Count() > 1 ? T("ui.common.item_count", g.Key, g.Count()) : g.Key))];

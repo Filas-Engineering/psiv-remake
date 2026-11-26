@@ -716,6 +716,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
 		["defeat_member"] = ("fell_last", "leader", "whether defeat_message names the party member who fell last or the one who led the party"),
 		["escape_member"] = ("runner", "leader", "whether escape_message names the party member whose escape succeeded or the first one still standing"),
+		["event_battle_music"] = ("scene", "encounter", "whether an event's battle goes on with the music its script plays, or plays its encounter's own track when the data names one"),
 		["discard_flow"] = ("count", "yes_no", "whether Discard asks how many and then for a confirm, or throws one copy away after a YES / NO that starts on NO"),
 		["item_list"] = ("usable", "all", "whether the Item list shows only the worn pieces that have a use, or every worn piece and the bag's unworn pieces as well"),
 		["level_advance_sound"] = ("every", "level", "whether every press that turns a level-up page plays result_advance_sound, or only one that turns to a page opening a level"),
@@ -880,6 +881,18 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					else
 					{
 						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
+					}
+				}
+				else if (p.Name == "unnamed_enemies")
+				{
+					string? ids = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (ids is null || !ids.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or ' '))
+					{
+						Problem($"params.{p.Name}", "must be enemy ids split by spaces (lowercase letters, digits and '_')");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{ids}'", out _)!;
 					}
 				}
 				else if (p.Name is "dialogue_open_sound" or "open_sound")

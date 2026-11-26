@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes the two asset directories the scene presentation runs play, from the sample's built-in layouts in UI. SCENE
 (scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt,
-dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt and battle_any_item.txt):
+dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt, battle_any_item.txt and
+battle_event_music.txt):
 
 * pictures/: the four story pictures the scene data's scripts show (harbor_dawn, storm, beacon, farewell) and one only
   the dialogue's `picture` tag shows (tag_card), each a plain generated pattern.
@@ -24,6 +25,8 @@ dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt a
   `item_order` "equipment_then_items", `worn_order` "body head weapon" and `option_page` 4.
 * alt/battle_front_lone.json (battle_lone_target.txt): the built-in front layout with `ability_order` "latest_first",
   `attack_unarmed` "none" and `lone_target` "auto".
+* alt/battle_front_event.json (battle_event_music.txt): the built-in front layout with `event_battle_music` "encounter"
+  and `unnamed_enemies` "brass_warden".
 * alt/battle_front_steps.json (battle_grow_steps.txt): the built-in front layout whose command window grows sideways by
   80 pixels every 16 ms from its first frame and shrinks the same way.
 
@@ -122,6 +125,9 @@ def main():
 	layout = json.loads((ui / "battle_front.json").read_text())
 	layout["params"] = dict(layout.get("params", {}), ability_order="latest_first", attack_unarmed="none", lone_target="auto")
 	save(out / "alt" / "battle_front_lone.json", layout)
+	layout = json.loads((ui / "battle_front.json").read_text())
+	layout["params"] = dict(layout.get("params", {}), event_battle_music="encounter", unnamed_enemies="brass_warden")
+	save(out / "alt" / "battle_front_event.json", layout)
 	layout = json.loads((ui / "battle_front.json").read_text())
 	command = next(w for w in layout["windows"] if w["name"] == "command")
 	command["open"] = command["close"] = {"kind": "grow_x", "ms": 1000, "step": 80, "step_ms": 16}

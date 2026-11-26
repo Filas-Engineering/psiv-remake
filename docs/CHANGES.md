@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* battle layout params `event_battle_music` (`scene` default, `encounter`) and `unnamed_enemies` (enemy ids) (sample; additive): under `encounter` an event's battle whose encounter has a track plays it over the script's music, which does not come back after the battle; the listed enemies are left out of `enemy_groups`; defaults unchanged. `battle_event_music.txt`.
 * `camera to ... speed N` and `camera reset speed N` (script syntax; events, game; additive): a scene camera move at N cells a second, which the game times by the cells between where the camera stands (its held cell, else the leader) and its goal, columns and rows added; the events tool times it as no time. A negative speed is `script.speed_cannot_negative`. `camera_to_and_reset_take_a_speed`, `aCameraMoveAtASpeedTakesTheCellsBetween`.
 * shop and inn layout params `open_sound` (a cue) and `silent_steps` (flow steps) (sample; additive): the cue as the keeper's screen opens, and no `confirm` cue on a Confirm at those steps; `flows.txt`.
 * battle layout params `escape_message` (a text key) and `escape_member` (`runner` default, `leader`), `result_sequence` phase `escape`, field `escape_text` (sample; additive): after an escape, with an `escape` phase, that step shows the message naming the runner (or the first member standing) in place of the outcome banner and the victory and result steps; engine key `ui.battle.result.escaped`; `items_battle.txt`.

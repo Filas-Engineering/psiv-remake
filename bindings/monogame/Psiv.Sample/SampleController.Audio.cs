@@ -218,6 +218,14 @@ public sealed partial class SampleController
 	{
 		Profile p = _s.Profile();
 		_audio.SetVolumes(p.MusicVolume, p.AmbientVolume, p.EffectsVolume);
+		// The battle layout's `event_battle_music` "encounter": an event's battle whose encounter names its own track plays
+		// it over the script's music, and the script's music does not come back after the battle (the area's track plays
+		// until the script plays another).
+		if (_scriptMusic is not null && _battle.Active && Ui.ParamText(BattleScreen, "event_battle_music", UiData(), "scene") == "encounter"
+			&& _s.BattleInfo() is { Source: BattleSource.Event, Music.Length: > 0 })
+		{
+			_scriptMusic = null;
+		}
 		string music = MusicFor();
 		if (music.Length == 0)
 		{
