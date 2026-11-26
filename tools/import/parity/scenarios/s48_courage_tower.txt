@@ -218,6 +218,9 @@ o: unobserved off
 warp_to courage_tower_f4 31 38 U
 settle
 # Sa-Lews's scene starts a moment after the map load: read until 400 frames pass with no line up
+# The scene opens no window, so the original's quiet frames would count from its start: it waits for the scene's end
+# first (EventFlag_CourageTowerTop, which Event_CourageTowerTop sets last), as the remake's reading does.
+o: until r8 F11C & 10 max 3000
 clear 3000 400
 o: noencounters
 mark after_scene
