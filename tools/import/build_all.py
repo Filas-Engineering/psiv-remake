@@ -178,12 +178,15 @@ OPTION_LEVELS = {
 CHEST_OPENED_NOTICE = True
 # Sounds outside events: the chest's (loc_66B34), the travel items' on their message (Win_ItemTeleportMsg) and the
 # techniques' (Win_TechTeleportMsg), and the engine sound each step aboard (loc_579FA: the Hydrofoil's own, the Land
-# Rover's for the other vehicles); boarding and leaving play none.
+# Rover's for the other vehicles); boarding and leaving play none. The engine sound is a special effect, which the
+# driver starts over on each write (PlaySpecialSFX clears its track) and whose track loops one note: one sound restarted
+# every step, stopped (Sound_StopSpcSFX) at the first step boundary the vehicle stands at (`move_restart`).
 FIELD_SOUNDS = {
 	"chest": "sfx_chest_opened",
 	"travel": {"town": "sfx_telepipe", "dungeon_exit": "sfx_telepipe"},
 	"travel_things": {"ryuka": "sfx_teleport", "hinas": "sfx_teleport"},
-	"vehicles": {"land_rover": {"move": "sfx_land_rover"}, "ice_digger": {"move": "sfx_land_rover"}, "hydrofoil": {"move": "sfx_hydrofoil"}},
+	"vehicles": {"land_rover": {"move": "sfx_land_rover", "move_restart": True}, "ice_digger": {"move": "sfx_land_rover", "move_restart": True},
+		"hydrofoil": {"move": "sfx_hydrofoil", "move_restart": True}},
 }
 
 
