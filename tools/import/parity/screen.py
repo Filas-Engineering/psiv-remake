@@ -134,11 +134,12 @@ def windows(rgb: np.ndarray, vehicle: bool = False) -> list[list[int]]:
 	"""Boxes of window fill (a normalized frame): connected 8x8 cells that are mostly fill, grown by the 8 px frame around them.
 	`vehicle`: a vehicle battle, whose windows have a fill of their own, read above the cockpit picture."""
 	if vehicle:
-		return [b for b in windows_of(rgb, FILLS + (VEHICLE_FILL,)) if b[1] + b[3] <= COCKPIT_TOP]
+		return [b for b in windows_of(rgb, FILLS + (VEHICLE_FILL,), frames=False) if b[1] + b[3] <= COCKPIT_TOP]
 	return windows_of(rgb, FILLS)
 
 
-def windows_of(rgb: np.ndarray, fills) -> list[list[int]]:
+def windows_of(rgb: np.ndarray, fills, frames: bool = True) -> list[list[int]]:
+	"""`frames`: only boxes with a window's frame (`framed`); a vehicle battle's windows have a frame of their own."""
 	h, w = rgb.shape[0] // 8, rgb.shape[1] // 8
 	fill = np.zeros(rgb.shape[:2], bool)
 	for colour in fills:
@@ -178,8 +179,23 @@ def windows_of(rgb: np.ndarray, fills) -> list[list[int]]:
 				x0 -= 8
 			if share[min(rs):max(rs) + 1, max(cs)].mean() > 0.9:
 				x1 += 8
-			out.append([max(x0, 0), max(y0, 0), min(x1, w * 8) - max(x0, 0), min(y1, h * 8) - max(y0, 0)])
+			box = [max(x0, 0), max(y0, 0), min(x1, w * 8) - max(x0, 0), min(y1, h * 8) - max(y0, 0)]
+			if not frames or framed(rgb, box):
+				out.append(box)
 	return sorted(out, key=lambda b: (b[1], b[0]))
+
+
+def framed(rgb: np.ndarray, box) -> bool:
+	"""Whether a box of fill has a window's frame: a light line along at least three of its edges (each edge's best row or
+	column of its 8 px band, 15% of its length at least; one too short to measure counts). A map's tiles in the fill's
+	colour (the Climate Center's walls) have one such line at most."""
+	x, y, w, h = box
+	light = rgb.min(axis=-1) >= LIGHT
+	def line(band, length):
+		return length <= 0 or max(band[i].mean() for i in range(band.shape[0])) >= 0.15
+	edges = [line(light[y:y + 8, x + 8:x + w - 8], w - 16), line(light[y + h - 8:y + h, x + 8:x + w - 8], w - 16),
+		line(light[y + 8:y + h - 8, x:x + 8].T, h - 16), line(light[y + 8:y + h - 8, x + w - 8:x + w].T, h - 16)]
+	return sum(edges) >= 3
 
 
 def diff(a: np.ndarray, b: np.ndarray, mask: np.ndarray | None = None, tolerance: int = 24):
