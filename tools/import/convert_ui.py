@@ -500,9 +500,12 @@ class Builder:
 	def inn(self) -> dict:
 		"""Win_ShopMessage's inn: the welcome alone, then on a button the price, YES / NO (Shop.$4) once it is shown (a
 		button later in the captures), then the rest's outcome (the keeper's thanks, and the inn closes) or on NO the
-		keeper's declined line (`decline`); the keeper's lines in the message window (`voice_line`)."""
+		keeper's declined line (`decline`); the keeper's lines in the message window (`voice_line`). The keeper's screen opens
+		with the selection sound (Interaction_ChkShop) and the presses that turn the keeper's lines play none, only YES / NO
+		does (the captures: the talk press and the YES sound, the welcome's and the price's presses do not)."""
 		mx, my, mw, mh = self.rect("shop.main", "Shop.$0")
-		return {"version": 1, "flow": ["welcome", "price", "choice", "result", "decline"], "windows": [
+		return {"version": 1, "flow": ["welcome", "price", "choice", "result", "decline"],
+			"params": {"open_sound": "confirm", "silent_steps": "welcome price result"}, "windows": [
 			self.window("money", mx, my, mw, mh, elements=[self.number("money", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			self.keeper(),
 			self.message_box("box", "voice_line"),
@@ -1175,8 +1178,11 @@ class Builder:
 		# YES / NO waits that long.
 		# The outcome (loc_659D4's thanks and the rest) is typed the same way, and a press while it types does nothing.
 		question_ms = f"(len(voice_line) + 1) * {round(3 * 1000 / 59.92)}"
+		# The keeper's screen opens with the selection sound (Interaction_ChkShop); the presses that turn the keeper's lines
+		# (the welcome, the question, loc_65A48 after the outcome) play none, the choices (BUY / SELL, the list, YES / NO) do.
 		return {"version": 1, "flow": ["welcome", "mode", "list", "question", "confirm", "result", "farewell"],
-			"params": {"count_format_one": "", "question_ms": question_ms, "result_ms": question_ms}, "windows": [
+			"params": {"count_format_one": "", "question_ms": question_ms, "result_ms": question_ms, "open_sound": "confirm",
+				"silent_steps": "welcome question result"}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.keeper(), "visible": "open && keeper >= 0"},
