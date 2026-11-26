@@ -1109,10 +1109,11 @@ def ui_words(rom, charset):
 	for kind in ("weapon", "armor", "tool"):
 		if f"ui.shop.store.{kind}" in words:
 			words[f"ui.shop_kind.{kind}"] = words[f"ui.shop.store.{kind}"]
-	# The sample's keeper moments: the confirm and thanks of a purchase and of a sale, and too little money.
+	# The sample's keeper moments: the confirm and thanks of a purchase and of a sale, too little money, and the choice of
+	# buying or selling once more after Back from a list (Win_ShopBuyList's Cancel: loc_68354's line).
 	for voice in ("ui.shop", "ui.shop.alt", "ui.shop.special"):
 		for moment, word in (("confirm_buy", "confirm"), ("confirm_sell", "sell_offer"), ("thanks_buy", "bought"), ("thanks_sell", "sold"),
-				("cannot_afford", "no_money"), ("farewell", "goodbye")):
+				("cannot_afford", "no_money"), ("farewell", "goodbye"), ("again", "anything_else")):
 			if f"{voice}.{word}" in words:
 				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
 	# The inn's moments: the price question, too little money.
