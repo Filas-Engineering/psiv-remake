@@ -797,6 +797,8 @@ ROM_WORDS = {
 	"ui.battle.vehicle.attack": (0x27E75E, 0, "{}"),
 	# A lost battle's message after the member who fell last (Battle_DefeatedMsg).
 	"ui.battle.result.defeat": (0x27E732, 0, "{{0}}{}"),
+	# A successful run's message after the first member standing (Battle_OpenRunMessage, loc_467A).
+	"ui.battle.result.escaped": (0x27E716, 0, "{{0}}{}"),
 }
 # The level-up pages' lines (BattleResults_LevelUp, loc_4156's table, loc_42C8): the name before " LV increased!", the
 # stat's gain in the string's run of blanks, the ability's name after "Technique " or "Skill ".

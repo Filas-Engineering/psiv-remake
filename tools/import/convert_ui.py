@@ -1437,6 +1437,10 @@ class Builder:
 		arrow = {"type": "image", "visible": "result_more", "image": "page_arrow", "x": f"cw - {self.n(24)}", "y": f"ch - {self.n(8)}", "w": self.n(16), "h": self.n(8)}
 		victory = self.window("victory", rx, ry, rw, rh, frame="battle", visible="phase == 'ended' && result_phase == 'victory'",
 			elements=[self.text("outcome", 8, 8, max_width=rw - 16, ellipsis=False)])
+		# A successful run: Battle_OpenRunMessage's "<name> retreated!" in the one-line message window (the first member
+		# standing, loc_467A), the enemy groups' names and the party panel still up, until a button (Battle_LastMessage).
+		escape = self.window("escape", mx, my, mw, mh, frame="battle", visible="phase == 'ended' && result_phase == 'escape'",
+			elements=[self.text("escape_text", 8, 8, max_width=mw - 16, ellipsis=False)])
 		rx, rw = rx - 16, rw + 32
 		result = self.window("result", rx, ry, rw, rh, frame="battle", visible="phase == 'ended' && result_phase == 'result'", elements=[
 			{"type": "repeater", "items": "result_lines", "x": self.n(8), "y": self.n(8), "dy": self.n(16), "template": [
@@ -1450,8 +1454,9 @@ class Builder:
 		# loc_7B94: the enemy groups' names, the first at cell (2, 1), the second at (26, 1), 12x3 cells each.
 		groups = [win[f"battle.enemy_group_name.{i}"]["rect"]["px"] for i in range(2)]
 		# The group names come after the battle-in slide too.
+		# They stay up under a run's message (Battle_OpenRunMessage).
 		enemies = [self.window("enemies" if i == 0 else f"enemies_{i + 1}", g["x"], g["y"], g["w"], g["h"], frame="battle",
-			visible=f"len(enemy_groups) > {i} && phase != 'ended' && !transition_playing", elements=[
+			visible=f"len(enemy_groups) > {i} && (phase != 'ended' || result_phase == 'escape') && !transition_playing", elements=[
 			{"type": "repeater", "items": "enemy_groups", "count": f"min({i + 1}, len(enemy_groups))", "template": [
 				self.text("name", 8, 8, visible=f"i == {i}", max_width=g["w"] - 16, ellipsis=False)]}]) for i, g in enumerate(groups)]
 		# loc_4A94: a member's technique, skill, item, combination or DEFENSE opens a 12x3-cell window on row 18 placed by its
@@ -1492,6 +1497,7 @@ class Builder:
 				self.text("description", 8, 8, max_width=mw + 48, ellipsis=False)]),
 			self.window("keys", 0, 224, 320, 0, frame="none", visible="false"),
 			victory,
+			escape,
 			result,
 			levels,
 		]
@@ -1523,6 +1529,9 @@ class Builder:
 			# back to the title after 120 frames; the name is the leader's ($FFFF4404: Current_Party_Slots' first member's
 			# stats, set as the battle opens).
 			"defeat_message": "ui.battle.result.defeat", "defeat_member": "leader",
+			# A successful run: "<name> retreated!" in its own step (the `escape` phase), no outcome banner, no result
+			# window; the name is the first member still standing (loc_467A skips the dead).
+			"escape_message": "ui.battle.result.escaped", "escape_member": "leader",
 			# The round plays at its own pace: only the menus (RunBattleRoutines2) read the pad, not the turns' motion.
 			"playback_confirm": "ignore",
 			# Battle_MainOptions and Battle_CharCommand keep their cursors in Battle_Main_Option_Index and
@@ -1546,7 +1555,7 @@ class Builder:
 		# A vehicle's COMD is its attack and its weapons; MACR and RUN stay the main options' (Battle_MainOptions has no
 		# vehicle case), and the original has no auto command.
 		command_rows = {"top": ["fight", "macro", "run"], "member": ["attack", "technique", "skill", "item", "defend"], "vehicle": ["attack", "skills"]}
-		result_sequence = [{"phase": "victory", "ms": 0}, {"phase": "result", "ms": 0}, {"phase": "level_ups", "ms": 0}]
+		result_sequence = [{"phase": "victory", "ms": 0}, {"phase": "escape", "ms": 0}, {"phase": "result", "ms": 0}, {"phase": "level_ups", "ms": 0}]
 		# The eight macro letters, an empty one in battle line 2's ink ($C000: colour 15, $62E), a set one in the text's.
 		return {"version": 1, "params": params, "command_rows": command_rows, "macro_slots": list("ABCDEFGH"),
 			"option_states": {"empty": "fallen", "set": "text"}, "statuses": statuses, "result_sequence": result_sequence, "windows": windows}
@@ -1576,6 +1585,8 @@ def vehicle_battle(front: dict, k: int) -> dict:
 			rows["template"][i:i + 1] = [{**part, "visible": "command != 'attack'"},
 				{**{key: v for key, v in part.items() if key != "value"}, "key": "ui.battle.vehicle.attack", "visible": "command == 'attack'"}]
 			break
+	# A run's message on row 12 aboard ($FFFF8616 in Battle_OpenRunMessage).
+	next(w for w in data["windows"] if w["name"] == "escape")["y"] = 96 * k
 	data["params"]["command_top"] = 0
 	data["command_rows"] = {"vehicle": ["attack", "options", "escape"]}
 	return data
