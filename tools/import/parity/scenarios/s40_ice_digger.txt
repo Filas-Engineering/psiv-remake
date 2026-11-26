@@ -203,12 +203,8 @@ mark item_chosen
 tap C                      # USE, on the spaceport's doorstep (where the playthrough called it)
 clear 900 60
 mark doorstep_use
-# the original refuses on this tile (`Can't get on it here!`, its menu still up), the remake boards: each brought back on
-# foot, the menu closed
-o: tap B 4
-r: pressuntil X Field 200
-r: cmd disembark
-r: wait 30
+# both refuse on this tile (`Can't get on it here!`, the menu still up): the menu closed
+tap B 4
 goto 20 70
 mark on_snow
 tap A
