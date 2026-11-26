@@ -1536,6 +1536,12 @@ def main() -> int:
 	# facing, then to the nearest free floor.
 	exit_cells = {m: {c for e in a.door_exits + a.edge_exits for c in e["cells"]} for m, a in areas.items()}
 	steps = {0: (0, 1), 4: (0, -1), 8: (1, 0), 0xC: (-1, 0)}
+	run_table = [m.group(1) for m in (re.match(r"\s*bra\.w\s+(\w+)", line) for line in asm[next(
+		(i for i, line in enumerate(asm) if line.startswith("RunEventsJmpTbl:")), len(asm)) + 1:][:64]) if m]
+	lift_maps = {m for m in areas if ELEVATOR_RUN_EVENT in run_table and run_table.index(ELEVATOR_RUN_EVENT) in
+		rom.parse_map(rom.data, m).run_event_poll_ids} if RIDING_ELEVATOR else set()
+	report["lift_arrivals"] = []
+	lift_landings: set[tuple[str, tuple[int, int]]] = set()
 	for a in areas.values():
 		for e in a.door_exits + a.edge_exits:
 			dest = e["to"]
@@ -1543,6 +1549,14 @@ def main() -> int:
 			taken_cells = exit_cells[dest.map_id]
 			free = lambda c: dest.floor(c) and c not in taken_cells and c not in dest.solids()  # noqa: E731
 			target = spawn if free(spawn) else None
+			lift_doors = {tuple(c) for d in dest.opened_doors for c in d["cells"]}
+			if (target is None and a.map_id in lift_maps and spawn in lift_doors and dest.floor(spawn) and spawn not in dest.solids()
+					and set(e["cells"]) <= {tuple(c) for d in a.opened_doors for c in d["cells"]}):
+				# A lift's door: the party lands on the door it rides to, and the arrival event walks it out.
+				target = spawn
+				e["lift"] = True
+				lift_landings.add((dest.id, spawn))
+				report["lift_arrivals"].append(f"{e['where']}: lands on the lift door {list(spawn)} in {dest.id}")
 			if (target is None and SPAWN_ON_DOOR and spawn in taken_cells and dest.floor(spawn) and spawn not in dest.solids()
 					and spawn not in {tuple(c) for d in dest.opened_doors for c in d["cells"]}):
 				# The original lands the party on the door it came through, which fires only once the leader steps off
@@ -1820,6 +1834,10 @@ def main() -> int:
 					# Map_Transition_Data_1 (MapTransTile_Normal) fires on any step; a door (MapTransTile_MapChange) only
 					# on a step from a cell that is no door, the game.json default (R161).
 					a.exits[-1][EXIT_FIRES] = "always"
+				if e.get("lift"):
+					a.exits[-1][EXIT_ARRIVAL_STEP] = "south"
+					a.exits[-1][EXIT_ARRIVAL_EVENT] = ELEVATOR_ARRIVAL
+					a.exits[-1][EXIT_SOUND] = ELEVATOR_SOUND
 				if FOLLOWERS_BY_ALIGN.get(e["align"]):
 					# The record's Map_Start_Char_Align: where the members stand from the leader on arrival (R185).
 					a.exits[-1][EXIT_FOLLOWERS] = FOLLOWERS_BY_ALIGN[e["align"]]
@@ -1904,7 +1922,7 @@ def main() -> int:
 			if i["interaction_type"] != 5
 		]
 
-	door_spots, door_events = shut_doors(areas, flags, report)
+	door_spots, door_events = shut_doors(areas, flags, report, lift_landings)
 	# A chest under an interaction area that runs an event with the chest's own flag (the four skills the party
 	# finds: Event_Phonon, Event_Hijammer, Event_Burstroc, Event_PosiBolt) is never opened as a chest: the area
 	# answers first, plays the chest's sound and sets its flag. Its talk point takes the cell.
@@ -2029,6 +2047,10 @@ def main() -> int:
 					a.hooks.append({"id": f"guard_{x}_{y}", "trigger": "interact", "event": f"npc.{a.id}.{n}", "at": [x, y],
 						"block_flag": flags[flag], "solid": "while_active"})
 	events = list(door_events)
+	if report["lift_arrivals"]:
+		events.append("# Event_RidingElevator once the leader has walked off the lift's door and the members onto the leader (the exit's\n"
+			"# arrival_step): the door slides shut (SFXID_ElevatorOpen).\n"
+			f"event {ELEVATOR_ARRIVAL} unskippable\n\tsound sfx_elevator_open nowait\nend\n")
 	for a in areas.values():
 		if a.name not in STREAM_STOPS:
 			continue
@@ -2179,6 +2201,7 @@ def main() -> int:
 		"approximated": len(report["approximated"]),
 		"spawn_moved_off_exit": len(report["spawn_moved_off_exit"]),
 		"spawn_on_door": len(report["spawn_on_door"]),
+		"lift_arrivals": len(report["lift_arrivals"]),
 	}
 	report["talk_reach"]["counts"] = dict(sorted(report["talk_reach"]["counts"].items()))
 	report = {"counts": counts, **report}
@@ -2222,12 +2245,25 @@ STREAM_STOPS = {
 	"GaruberkTower_Part5": ("TempEveFlag_GrbkTwEyeball2Door", lambda x, y: x >= 0x3E0 and y <= 0x180),  # MapDataMan_GaruberkTowerPart5
 }
 DOOR_FLAG = "import.door.{area}.{k}"
+# The lift doors (RunEvent_RidingElevator, polled from a map's run-event list): standing on an open door chunk ($53)
+# starts Event_RidingElevator, which plays SFXID_RidingElevator, loads the map the door leads to with the party on the
+# door there (drawn open), walks the leader a cell down (dest_y = curr_y_pos + $10), walks the members onto the leader
+# (Event_OverlapCharacters) and slides the door shut (SFXID_ElevatorOpen). Such an exit lands on that door's cell, with
+# the walks as its `arrival_step`, the door's sound as its `arrival_event` and the leaving sound as its `sound`; False
+# lands beside the door, as before.
+RIDING_ELEVATOR = True
+ELEVATOR_RUN_EVENT = "RunEvent_RidingElevator"
+ELEVATOR_ARRIVAL = "map.elevator_arrival"
+ELEVATOR_SOUND = "sfx_riding_elevator"
+EXIT_ARRIVAL_EVENT = "arrival_event"
+EXIT_ARRIVAL_STEP = "arrival_step"
+EXIT_SOUND = "sound"
 # MapUpdate_RandomBattlesFlag clears Random_Battles_Flag each frame the leader's curr_y_pos is at most this: battles
 # roll only on the rows below it (feet row = curr_y_pos / 16 + 1).
 BATTLES_BELOW = {"GaruberkTower_Part7": 0x160}
 
 
-def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]:
+def shut_doors(areas: dict, flags: dict, report: dict, lift_landings: set = frozenset()) -> tuple[dict, list[str]]:
 	"""Each door the exits opened to floor (Area.opened_doors) closes until what opens it in the original: a story
 	door until its flags hold, a sliding door until the party talks to it, and then until the party enters an area
 	again (a flag with `reset` `area`). The talk point that opens it (or shows its "locked" notice) stands on the
@@ -2269,6 +2305,9 @@ def shut_doors(areas: dict, flags: dict, report: dict) -> tuple[dict, list[str]]
 				if require in cleared:
 					event = f"map.door.{a.id}.{n}"
 					hook["event"] = event
+					if any((a.id, c) in lift_landings for c in door_cells):
+						# A lift lands the party on this door: the talk point stands in the way only while the door is shut.
+						hook |= {"block_flag": require, "solid": "while_active"}
 					events.append(f"# Talking to the shut door slides it open until the party enters an area again (Interaction_EventIndexes ${a.interactions[n]['index']:X}).\n"
 						f"event {event} unskippable\n\tcall spot.{a.id}.{n}\n\tset {require}\nend\n")
 				spots_out[(a.id, n)] = {"hook": hook, "cells": door_cells}
