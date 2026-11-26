@@ -279,7 +279,11 @@ class Compare:
 			if "text" not in b:
 				# headless, the sample's draw list has a number and its unit, a name and its price as items of their own
 				drawn = {w for y in tb for w in norm(y).split()}
-				only_a = [x for x in only_a if not set(norm(x).split()) <= drawn]
+				# and a label and its number in two items where the original's pixels run them together (a two-digit level
+				# right after LV is read as one word, `LV28`)
+				def covered(w):
+					return w in drawn or any(w[:i] in drawn and w[i:] in drawn for i in range(1, len(w)))
+				only_a = [x for x in only_a if not all(covered(w) for w in norm(x).split())]
 				# and the party window's HP and TP digits, which the reader of the original's pixels does not know
 				read = {w for x in ta for w in norm(x).split()}
 				only_b = [y for y in only_b if not (norm(y) and (set(norm(y).split()) <= read or norm(y).replace(" ", "").isdigit()))]
