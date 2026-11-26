@@ -23,7 +23,7 @@ REQUIRED_MAP_PROPERTIES = ["id"]
 # Per object class: property name to type. "json" is a string property holding JSON text of the given shape.
 OBJECT_PROPERTIES = {
 	"marker": {},
-	"exit": {"to": "string", "marker": "string", "fall": "bool", "require_flag": "string", "block_flag": "string", "closed_tile": "string", "sound": "string", "fires": "string", "followers": "string"},
+	"exit": {"to": "string", "marker": "string", "fall": "bool", "require_flag": "string", "block_flag": "string", "closed_tile": "string", "sound": "string", "fires": "string", "followers": "string", "arrival_event": "string"},
 	"hook": {"trigger": "string", "event": "string", "require_flag": "string", "block_flag": "string", "once": "bool", "tile": "string", "solid": "string",
 		"actor_at": "json list", "across": "bool", "cells": "json list", "actor": "string", "talk_at": "string", "turns": "bool",
 		"touch_from": "string"},
