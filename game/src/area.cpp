@@ -509,6 +509,13 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			exit.line = e.line;
 			reader.text(e, "sound", exit.sound, false);
 			reader.text(e, "arrival_event", exit.arrivalEvent, false);
+			std::string step;
+			reader.text(e, "arrival_step", step, false);
+			if (Facing f = Facing::South; !step.empty() && parseFacing(step, f)) {
+				exit.arrivalStep = f;
+			} else if (!step.empty()) {
+				reader.fail(e, "data.bad_arrival_step", {step});
+			}
 			reader.text(e, "require_flag", exit.requireFlag, false);
 			reader.text(e, "block_flag", exit.blockFlag, false);
 			std::string closedTile;

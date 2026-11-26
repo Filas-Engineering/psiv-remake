@@ -805,6 +805,7 @@ public sealed class FieldRenderer
 			_scriptedLeaderCell = null;
 			_scriptTrail.Clear();
 		}
+		bool leaderStill = _leader.X == oldX && _leader.Y == oldY;
 		for (int i = 0; i < _followers.Length; i++)
 		{
 			Glide g = _followers[i];
@@ -814,7 +815,10 @@ public sealed class FieldRenderer
 			{
 				continue;
 			}
-			if (i >= lineup.Count - 1 || (tx, ty) == head || !g.Go(tx, ty, glideMs, glideGone))
+			// A follower a cell from a leader standing still walks onto it (the party gathering on the leader); one the
+			// leader left behind otherwise lands on it at once.
+			bool gathers = (tx, ty) == head && leaderStill && Math.Abs(g.X - tx) + Math.Abs(g.Y - ty) == 1;
+			if (i >= lineup.Count - 1 || ((tx, ty) == head && !gathers) || !g.Go(tx, ty, glideMs, glideGone))
 			{
 				g.Snap(tx, ty);
 				g.Facing = _leader.Facing;

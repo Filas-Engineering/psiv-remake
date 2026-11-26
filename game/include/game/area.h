@@ -71,6 +71,9 @@ struct Exit {
 	// An event that starts once the party has arrived through this exit, after the new area's load hooks (a walk out of
 	// a lift's door, say); empty for none.
 	std::string arrivalEvent = {};
+	// Arriving through this exit, the leader walks a cell this way before the player has control, and then the followers
+	// walk onto the leader's cell, a step's time each (out of a lift's door); unset for none.
+	std::optional<Facing> arrivalStep = std::nullopt;
 };
 
 // A field hook (FLD-023): runs one event script when it fires and its flag conditions hold. A Flag hook fires

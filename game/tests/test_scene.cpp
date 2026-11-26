@@ -181,6 +181,37 @@ TEST(anExitsArrivalEventRunsAfterThatEntryOnly) {
 	CHECK(s.mode() == Mode::Field);
 }
 
+TEST(anExitsArrivalStepWalksTheLeaderOutThenGathersTheFollowers) {
+	GameData data = test::sceneData();
+	data.areas.at("wren_gallery").exits.at(0).arrivalStep = Facing::South;
+	data.areas.at("wren_gallery").exits.at(0).arrivalEvent = "gallery_easel";
+	Session s(data, SessionOptions());
+	inGallery(s);
+	s.world().position = s.area()->markers.at("gallery_door");
+	CHECK(s.walk(Facing::South).empty());
+	const Cell door = s.area()->markers.at("loft_door");
+	const Cell out{door.x, door.y + 1};
+	CHECK(s.world().area == "wren_loft" && s.world().position == door);
+	CHECK(s.mode() == Mode::Field && !s.canStep(Facing::West));
+	// A step's time: the leader stands a cell out with the followers on the door.
+	s.update(250, {});
+	CHECK(s.world().position == out && s.world().facing == Facing::South);
+	CHECK(s.followers().empty() || s.followers().front().cell == door);
+	CHECK(s.mode() == Mode::Field);
+	// Another: the followers stand on the leader, and the exit's arrival event starts.
+	s.update(250, {});
+	CHECK(s.followers().empty() || s.followers().front().cell == out);
+	CHECK(s.mode() == Mode::Event);
+	test::confirmLines(s);
+	CHECK(s.mode() == Mode::Field && s.canStep(Facing::West));
+	// A walk call finishes a pending arrival step at once.
+	CHECK(s.devWarp("wren_gallery", "gallery_door").empty());
+	CHECK(s.walk(Facing::South).empty());
+	CHECK(s.world().position == door);
+	CHECK(s.walk(Facing::West).key == "game.refuse.walk_field_only" || s.mode() == Mode::Event);
+	CHECK(s.world().position == out);
+}
+
 TEST(fieldMotionSaysWhenTheNextTickAndTheStepsLandingCome) {
 	Session s(test::sceneData(), SessionOptions());
 	inGallery(s);

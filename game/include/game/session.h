@@ -1257,6 +1257,13 @@ private:
 	// way, then waiting for the new area's load hooks; not saved.
 	std::string pendingArrivalEvent_;
 	std::string arrivalEvent_;
+	// The arrival step of the exit the party walked through (Exit::arrivalStep), pending while the area entry is under
+	// way; then the leader's step (phase 0) and the followers' (phase 1) take a step's time each; not saved.
+	std::optional<Facing> pendingArrivalStep_;
+	std::optional<Facing> arrivalStep_;
+	int arrivalStepPhase_ = 0;
+	std::int64_t arrivalStepUs_ = 0;
+	void arrivalStepPhaseDone();
 	// The followers' placement the area entry under way asked for (an exit's, or game.json's for an exit or a gangway; a
 	// town return's, port's, arrival marker's or script warp's own), and the placement of the last entry; unset at an
 	// entry is game.json's `followers_arrive_other`.

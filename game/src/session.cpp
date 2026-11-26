@@ -3453,6 +3453,8 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	exitSound_.clear();
 	pendingArrivalEvent_.clear();
 	arrivalEvent_.clear();
+	pendingArrivalStep_.reset();
+	arrivalStep_.reset();
 	if (pacingOn()) {
 		pacing_.enterArea(a->id, a->kind == AreaKind::Dungeon);
 	}
@@ -3566,6 +3568,17 @@ void Session::tickField(const FieldInput& input) {
 		arriveHoldMs_ = std::max(0, arriveHoldMs_ - tick);
 		if (arriveHoldMs_ == 0) {
 			settleField();
+		}
+		return;
+	}
+	if (arrivalStep_) {
+		// An exit's arrival step: input waits while the leader steps out and the followers gather on it.
+		stepProgressUs_ = 0;
+		arrivalStepUs_ += tick * 1000LL;
+		const std::int64_t stepUs = data_.config.exactSteps ? leaderStepUs(false) : leaderStepMs(false) * 1000LL;
+		if (arrivalStepUs_ >= stepUs) {
+			arrivalStepUs_ = 0;
+			arrivalStepPhaseDone();
 		}
 		return;
 	}
@@ -3868,6 +3881,7 @@ void Session::arrive(Cell cell, bool belt) {
 		}
 		pendingExitSound_ = e.sound;
 		pendingArrivalEvent_ = e.arrivalEvent;
+		pendingArrivalStep_ = e.arrivalStep;
 		enterArea(e.toArea, e.toMarker, from);
 		settleField();
 		return;
@@ -4015,6 +4029,10 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	pendingExitSound_.clear();
 	arrivalEvent_ = pendingArrivalEvent_;
 	pendingArrivalEvent_.clear();
+	arrivalStep_ = world_.aboard.empty() ? pendingArrivalStep_ : std::nullopt;
+	pendingArrivalStep_.reset();
+	arrivalStepPhase_ = 0;
+	arrivalStepUs_ = 0;
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
@@ -4104,7 +4122,7 @@ void Session::settleField() {
 		}
 		loadHooksPending_ = false;
 	}
-	if (!arrivalEvent_.empty()) {
+	if (!arrivalEvent_.empty() && !arrivalStep_) {
 		const std::string event = arrivalEvent_;
 		arrivalEvent_.clear();
 		startEvent(event);
@@ -4142,9 +4160,32 @@ void Session::settleField() {
 			writeClearRecord();
 		}
 	}
-	if (!autosaveReason_.empty()) {
+	if (!autosaveReason_.empty() && !arrivalStep_) {
 		autosave(autosaveReason_);
 	}
+}
+
+void Session::arrivalStepPhaseDone() {
+	if (arrivalStepPhase_ == 0) {
+		// The leader's step out, which nothing answers: no step counted, no hook or exit on the cell.
+		const Cell from = world_.position;
+		const Cell to = stepFrom(from, *arrivalStep_);
+		world_.facing = *arrivalStep_;
+		if (area() && area()->inside(to)) {
+			world_.position = to;
+			world_.trail.insert(world_.trail.begin(), from);
+			if (world_.trail.size() > kTrailCells) {
+				world_.trail.resize(kTrailCells);
+			}
+		}
+		arrivalStepPhase_ = 1;
+		return;
+	}
+	// The followers walk onto the leader's cell, and the area's arrival goes on.
+	world_.trail.clear();
+	arrivalStep_.reset();
+	arrivalStepPhase_ = 0;
+	settleField();
 }
 
 std::int64_t Session::leaderStepUs(bool running) const {
@@ -4179,7 +4220,7 @@ int Session::leaderStepMs(bool running) const {
 }
 
 bool Session::canStep(Facing direction) const {
-	if (mode() != Mode::Field || !world_.playerControl || arriveHoldMs_ > 0) {
+	if (mode() != Mode::Field || !world_.playerControl || arriveHoldMs_ > 0 || arrivalStep_) {
 		return false;
 	}
 	const Area& a = *area();
@@ -4208,6 +4249,13 @@ rules::Message Session::walk(Facing direction, bool running) {
 	}
 	if (!world_.playerControl) {
 		return refusal("no_control_move");
+	}
+	while (arrivalStep_ && mode() == Mode::Field) {
+		// A walk call finishes an exit's arrival step first.
+		arrivalStepPhaseDone();
+	}
+	if (mode() != Mode::Field) {
+		return refusal("walk_field_only");
 	}
 	const Area& a = *area();
 	const Cell start = world_.position;
