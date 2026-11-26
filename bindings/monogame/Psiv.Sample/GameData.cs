@@ -48,8 +48,8 @@ public sealed partial class GameData
 	public HashSet<string> Vehicles { get; } = [];
 	// The vehicles game.json gives field rules, which the field draws.
 	public HashSet<string> FieldVehicles { get; } = [];
-	// game.json `presentation.sounds.vehicles`: each vehicle's move sound and its `move_ms` (0: every step).
-	public Dictionary<string, (string Move, int MoveMs)> VehicleMoveSounds { get; } = [];
+	// game.json `presentation.sounds.vehicles`: each vehicle's move sound, its `move_ms` (0: every step) and `move_restart`.
+	public Dictionary<string, (string Move, int MoveMs, bool Restart)> VehicleMoveSounds { get; } = [];
 	// Each area's conveyor cells with their time per cell: where the real-time field input expects the leader's next step
 	// to go, and how fast.
 	public Dictionary<string, List<Belt>> Belts { get; } = [];
@@ -194,7 +194,8 @@ public sealed partial class GameData
 				{
 					if (v.Value.ValueKind == JsonValueKind.Object && v.Value.TryGetProperty("move", out JsonElement move) && Text(move) is { Length: > 0 } cue)
 					{
-						d.VehicleMoveSounds[v.Name] = (cue, v.Value.TryGetProperty("move_ms", out JsonElement ms) ? Whole(ms) ?? 0 : 0);
+						d.VehicleMoveSounds[v.Name] = (cue, v.Value.TryGetProperty("move_ms", out JsonElement ms) ? Whole(ms) ?? 0 : 0,
+							v.Value.TryGetProperty("move_restart", out JsonElement restart) && restart.ValueKind == JsonValueKind.True);
 					}
 				}
 			}

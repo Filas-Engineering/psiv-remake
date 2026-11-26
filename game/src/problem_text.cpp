@@ -113,7 +113,7 @@ const rules::TextTable& problemText() {
 			{"data.option_default_unknown", "presentation.options.{0}: default '{1}' is none of its levels"},
 			{"data.chest_opened_text_missing", "presentation.chest_opened_notice is on, but language '{0}' has neither '{1}' nor 'game.chest_opened'"},
 			{"data.sound_not_audio", "the sound '{0}' is not one of game.json's presentation.audio"},
-			{"data.sound_not_text", "the sound for '{0}' must be an audio id (for a vehicle, an object of move, move_ms, board and leave)"},
+			{"data.sound_not_text", "the sound for '{0}' must be an audio id (for a vehicle, an object of move, move_ms, move_restart, board and leave)"},
 			{"data.sound_not_travel", "'{0}' in presentation.sounds.travel_things is no item or ability that travels"},
 			{"data.sound_unknown_chest", "presentation.sounds.chests names '{0}', which no area's chest has as its id"},
 			{"data.sound_unknown_vehicle", "presentation.sounds.vehicles names '{0}', which is not one of game.json's vehicles"},

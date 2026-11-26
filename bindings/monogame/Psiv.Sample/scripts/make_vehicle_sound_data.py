@@ -2,9 +2,9 @@
 """Copies the placeholder data for vehicle_sounds.txt: the reed skimmer's move sound.
 
 * game.json `presentation.sounds.vehicles.reed_skimmer`: `move` "lookout_creak" with `move_ms` from --move-ms (default
-  0: one on every step aboard).
+  0: one on every step aboard), and `move_restart` true with --restart.
 
-Usage: make_vehicle_sound_data.py GAME_DATA CORE_DATA OUT [--move-ms N]
+Usage: make_vehicle_sound_data.py GAME_DATA CORE_DATA OUT [--move-ms N] [--restart]
 
 OUT gets game/data and core/data side by side, where game.json's core_data looks.
 """
@@ -25,7 +25,10 @@ def main():
 	path = out / "game/data/game.json"
 	data = json.loads(path.read_text())
 	data["core_data"] = "../../core/data"
-	data["presentation"].setdefault("sounds", {}).setdefault("vehicles", {})["reed_skimmer"] = {"move": "lookout_creak", "move_ms": move_ms}
+	sound = {"move": "lookout_creak", "move_ms": move_ms}
+	if "--restart" in sys.argv:
+		sound["move_restart"] = True
+	data["presentation"].setdefault("sounds", {}).setdefault("vehicles", {})["reed_skimmer"] = sound
 	path.write_text(json.dumps(data, indent="\t", ensure_ascii=False) + "\n")
 
 

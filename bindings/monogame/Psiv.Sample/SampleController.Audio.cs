@@ -32,8 +32,14 @@ public sealed partial class SampleController
 	private string _soundArea = "";
 	// The ridden vehicle's move sound, one per step the session took aboard: a path walk takes several steps in one update,
 	// so each waits until `move_ms` (or, at 0, the step's time aboard) has passed since the one before.
-	private readonly Queue<(string Cue, int SpacingMs)> _moveCues = new();
+	private readonly Queue<(string Cue, int SpacingMs, bool Restart)> _moveCues = new();
 	private int _moveCueWaitMs;
+	// Under the vehicle's `move_restart`: the move sound on its own voice, each one cutting the one before, and the time
+	// since it last started; it stops once a step's spacing and a half pass with no step (the vehicle stands), off the
+	// field or off the vehicle.
+	private string _moveVoice = "";
+	private int _moveVoiceSpacingMs;
+	private int _moveVoiceMs;
 
 	public IAudioOut Audio => _audio;
 
@@ -113,7 +119,7 @@ public sealed partial class SampleController
 		default:
 			if (!a.Instant && _s.FieldInfo() is { Aboard.Length: > 0 } aboard && _data.VehicleMoveSounds.TryGetValue(aboard.Aboard, out var move) && move.Move == a.Subject)
 			{
-				_moveCues.Enqueue((a.Subject, move.MoveMs > 0 ? move.MoveMs : Math.Max(1, aboard.LeaderStepMs)));
+				_moveCues.Enqueue((a.Subject, move.MoveMs > 0 ? move.MoveMs : Math.Max(1, aboard.LeaderStepMs), move.Restart));
 			}
 			else if (!a.Instant)
 			{
@@ -297,9 +303,30 @@ public sealed partial class SampleController
 		}
 		if (_moveCues.Count > 0 && _moveCueWaitMs <= 0)
 		{
-			(string cue, int spacing) = _moveCues.Dequeue();
-			_audio.PlayCue(cue);
+			(string cue, int spacing, bool restart) = _moveCues.Dequeue();
+			if (restart)
+			{
+				if (_moveVoice.Length > 0 && _moveVoice != cue)
+				{
+					_audio.StopCue(_moveVoice);
+				}
+				_audio.RestartCue(cue);
+				(_moveVoice, _moveVoiceSpacingMs, _moveVoiceMs) = (cue, spacing, 0);
+			}
+			else
+			{
+				_audio.PlayCue(cue);
+			}
 			_moveCueWaitMs += spacing;
+		}
+		else if (_moveVoice.Length > 0)
+		{
+			_moveVoiceMs += dtMs;
+			if (_s.Mode != Mode.Field || _s.FieldInfo() is not { Aboard.Length: > 0 } || _moveVoiceMs > _moveVoiceSpacingMs * 3 / 2)
+			{
+				_audio.StopCue(_moveVoice);
+				_moveVoice = "";
+			}
 		}
 
 		// The exit's `sound` as the party arrives through it.

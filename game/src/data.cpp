@@ -639,6 +639,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 				reader.only(v->values[i], gameKeys("game.json", "presentation.sounds.vehicles entry"));
 				reader.text(v->values[i], "move", vs.move, false);
 				reader.integer(v->values[i], "move_ms", vs.moveMs, false, 0, 60000);
+				reader.boolean(v->values[i], "move_restart", vs.moveRestart, false);
 				reader.text(v->values[i], "board", vs.board, false);
 				reader.text(v->values[i], "leave", vs.leave, false);
 			}

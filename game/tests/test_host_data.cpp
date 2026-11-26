@@ -184,6 +184,23 @@ TEST(theDataNamesTheDefaultFlashingLevel) {
 	CHECK(hasProblem(loadGameData(root + "/game/data"), "data.bad_flash_default"));
 }
 
+// presentation.sounds.vehicles' move_restart loads (off by default), and a value that is no boolean is a problem.
+TEST(theDataSaysAVehiclesMoveSoundRestarts) {
+	CHECK(std::all_of(test::data().config.presentation.sounds.vehicles.begin(), test::data().config.presentation.sounds.vehicles.end(),
+		[](const auto& v) { return !v.second.moveRestart; }));
+	const std::string root = copyGameAndCore("move_restart");
+	replaceIn(root + "/game/data/game.json", "\"presentation\": {",
+		"\"presentation\": {\"sounds\": {\"vehicles\": {\"reed_skimmer\": {\"move\": \"brass_alarm\", \"move_restart\": true}}}, ");
+	const rules::Result<GameData> loaded = loadGameData(root + "/game/data");
+	CHECK(loaded.ok());
+	if (loaded.ok()) {
+		CHECK(loaded.value->config.presentation.sounds.vehicles.at("reed_skimmer").moveRestart);
+		CHECK_EQ(loaded.value->contentHash, test::data().contentHash);
+	}
+	replaceIn(root + "/game/data/game.json", "\"move_restart\": true", "\"move_restart\": 1");
+	CHECK(!loadGameData(root + "/game/data").ok());
+}
+
 // presentation.map_load_hold_ms and map_load_hold_on_load load, outside the content hash; a hold past a minute is a problem.
 TEST(theDataNamesTheHoldAfterAnAreaChange) {
 	CHECK(test::data().config.presentation.mapLoadHoldMs == 0);

@@ -57,7 +57,7 @@ const std::vector<rules::DataKeySet>& gameDataKeys() {
 		rules::DataKeySet("game.json", "presentation.options.<setting>.levels[]", {"id", "label", "value"}),
 		rules::DataKeySet("game.json", "presentation.sounds", {"chest", "chests", "travel", "travel_things", "vehicles"}),
 		rules::DataKeySet("game.json", "presentation.sounds.travel", {"town", "dungeon_exit"}),
-		rules::DataKeySet("game.json", "presentation.sounds.vehicles entry", {"move", "move_ms", "board", "leave"}),
+		rules::DataKeySet("game.json", "presentation.sounds.vehicles entry", {"move", "move_ms", "move_restart", "board", "leave"}),
 		rules::DataKeySet("game.json", "presentation.animations[]", {"id", "seconds"}),
 		rules::DataKeySet("game.json", "presentation.cameras[]", {"id", "area", "marker", "follow", "zoom"}),
 		rules::DataKeySet("game.json", "presentation.durations[]", {"action", "subject", "seconds"}),

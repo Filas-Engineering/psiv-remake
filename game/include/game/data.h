@@ -126,12 +126,14 @@ struct MusicNames {
 };
 
 // A vehicle's field sounds (game.json `presentation.sounds.vehicles`): `move` every step while it moves, or every
-// `move_ms` of moving when above 0, and `board` and `leave`.
+// `move_ms` of moving when above 0, and `board` and `leave`. `move_restart` tells the host that each `move` sound cuts
+// the one before it and that the sound stops once the vehicle stands (a host hint; the session plays them alike).
 struct VehicleSounds {
 	std::string move;
 	int moveMs = 0;
 	std::string board;
 	std::string leave;
+	bool moveRestart = false;
 };
 
 // game.json `presentation.sounds`: audio ids the session plays as instant `sound` actions in the field.

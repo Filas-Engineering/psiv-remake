@@ -1157,10 +1157,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	tail -n 1 $(BUILD)/sample_title_boot_headless.txt
 	# A vehicle's move sound (make_vehicle_sound_data.py): one per step aboard, a step's time apart, for a scripted path
 	# walk that takes seven steps in one update, a click-walk path and the real-time input (vehicle_sounds); every
-	# `move_ms` 300 of moving, 300 ms apart (vehicle_sounds_ms).
+	# `move_ms` 300 of moving, 300 ms apart (vehicle_sounds_ms); under `move_restart` each on its own voice, cutting the one
+	# before, and stopped once the vehicle stands (vehicle_sounds_restart).
 	python3 -I $(SAMPLE_SCRIPTS)/make_vehicle_sound_data.py $(GAME)/data $(CORE)/data $(BUILD)/vehicle_sound_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_vehicle_sound_data.py $(GAME)/data $(CORE)/data $(BUILD)/vehicle_sound_ms_data --move-ms 300
-	@for run in vehicle_sounds:vehicle_sound_data:900 vehicle_sounds_ms:vehicle_sound_ms_data:500; do \
+	python3 -I $(SAMPLE_SCRIPTS)/make_vehicle_sound_data.py $(GAME)/data $(CORE)/data $(BUILD)/vehicle_sound_restart_data --restart
+	@for run in vehicle_sounds:vehicle_sound_data:900 vehicle_sounds_ms:vehicle_sound_ms_data:500 vehicle_sounds_restart:vehicle_sound_restart_data:600; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves; \
 		$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/$$data/game/data --dev --saves $(BUILD)/sample_$${name}_saves \
