@@ -47,6 +47,7 @@ EVENT_INDEX, VEHICLE_INDEX = 0xECA8, 0xF43C
 BOARDING = {"land_rover": (9, 1), "ice_digger": (0xA, 2), "hydrofoil": (0xB, 3)}     # EventPtrs entry, Vehicle_Index
 BATTLE_ROUTINE, BATTLE_ROUTINE_2, TOTAL_COMD = 0x4100, 0x4108, 0x4106
 MAIN_INDEX, BAR_INDEX = 0x41A0, 0x41A2
+FIGHTER_ENEMY = 0x4540                                  # Fighter_Enemy_1, four objects $40 apart
 FORMATION, ENEMY_STATS, EVENT_BATTLE = 0x41F0, 0x4200, 0xECFC
 MODE_FIELD, MODE_LOAD_BATTLE, MODE_BATTLE = 0x0C, 0x10, 0x14
 WAIT_MAIN, WAIT_BAR, WAIT_ENEMY, WAIT_ALLY = 2, 5, 0xC, 0xD
@@ -194,7 +195,13 @@ def o_pick(run, a):
 
 def o_target(run, a):
 	e = run.emu
-	if not until_menu(e, {WAIT_ENEMY, WAIT_ALLY}, 60):
+	step = next((ev["v"] for ev in reversed(e.events) if ev["k"] == "step"), None)
+	asked = until_menu(e, {WAIT_ENEMY, WAIT_ALLY}, 60)
+	# no cursor with one enemy fighter standing: the command took it (loc_1684 and kin count Fighter_Enemy_1-4), and
+	# r_target presses nothing (the remake's `lone_target`); a weapon that reaches every enemy asks for no cursor either
+	lone = not asked and sum(1 for i in range(4) if e.r16(FIGHTER_ENEMY + 0x40 * i)) == 1
+	e.emit("target", {"step": step, "asked": bool(asked), "lone": lone})
+	if not asked:
 		return
 	for _ in range(int(a[0]) if a else 0):
 		press(e, "R")
@@ -361,6 +368,9 @@ def r_pick(build, step):
 
 
 def r_target(build, step):
+	# the original took its lone enemy without a cursor (o_target's event): no press, as the remake under `lone_target`
+	if any(ev["k"] == "target" and ev["v"].get("step") == step.index and ev["v"].get("lone") for ev in (build.orig or {}).get("events", [])):
+		return
 	build.lines.append("waitstatehas 120 battlephase Target")
 	for _ in range(int(step.words[1]) if len(step.words) > 1 else 0):
 		build.lines += ["press Right", "wait 12"]

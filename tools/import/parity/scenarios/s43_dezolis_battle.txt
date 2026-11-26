@@ -208,12 +208,12 @@ mark battle_top
 top comd
 bar tech
 mark chaz_techs
-pick 1 10                  # GIZAN, on every enemy (see s42 on the lists' order)
+pick 1                     # GIZAN, on every enemy
 bar skill
 mark rika_skills
-pick 0 3                   # DISRUPT (no target to choose on either side)
-# the original's ATTACK needs a weapon in either hand (the command bar's handler does nothing without one), the
-# remake's attacks bare-handed: the presses of the rest of the round, Wren and Raja defending, then where each is
+pick 0                     # DISRUPT (no target to choose on either side)
+# ATTACK needs a weapon in either hand on both sides (the command bar's handler does nothing without one): the presses
+# of the rest of the round, Rune and Wren defending, then where each is
 bar attack
 mark rune_unarmed_attack
 target

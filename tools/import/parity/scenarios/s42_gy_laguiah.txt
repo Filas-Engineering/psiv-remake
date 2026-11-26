@@ -202,20 +202,19 @@ mark boss_battle_start
 top comd
 bar attack
 target
-# the original lists a member's techniques and skills last learned first, the remake in the order learned (and with
-# the field's own techniques among them): each pick names the same entry on both sides
+# both list a member's techniques and skills last learned first, without the field's own techniques
 bar skill
 mark rika_skills
-pick 0 3                   # DISRUPT (no target to choose on either side)
+pick 0                     # DISRUPT (no target to choose on either side)
 bar tech
 mark rune_techs
-pick 0 12                  # NAWAT
-target                     # (with one enemy up the original picks it at once, the remake asks: as after the attack)
+pick 0                     # NAWAT
+target                     # (with one enemy up both take it at once: no press, as after the attack)
 bar skill
-pick 0 3                   # BARRIER, on the party
+pick 0                     # BARRIER, on the party
 bar tech
 mark raja_techs
-pick 0 10                  # GISAR, on the party
+pick 0                     # GISAR, on the party
 round
 mark after_round
 # the original's command bars keep the last entry chosen, the remake's open on ATTACK: a round of attacks puts them

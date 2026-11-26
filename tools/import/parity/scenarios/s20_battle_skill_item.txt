@@ -121,7 +121,7 @@ pick 4
 target
 bar tech
 mark tech_list
-pick 0 1
+pick 0
 target
 round
 mark after_round
