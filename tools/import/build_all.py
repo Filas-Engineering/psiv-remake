@@ -576,7 +576,7 @@ def main():
 		run(py + [TOOLS / "convert_assets.py", "--dump", args.dump, "--disasm", args.disasm, "--rom", args.rom,
 			"--data", FULL, "-o", ART], logs / "assets.log")
 		if args.builtin:
-			run(py + [TOOLS / "convert_ui.py", "--builtin", args.builtin, "-o", ART], logs / "ui.log")
+			run(py + [TOOLS / "convert_ui.py", "--builtin", args.builtin, "-o", ART, "--disasm", args.disasm, "--core", core], logs / "ui.log")
 		else:
 			print("convert_ui.py skipped: pass --builtin (the sample's --export-placeholders directory)")
 	sources = merge_assets()

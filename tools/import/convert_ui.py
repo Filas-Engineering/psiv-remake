@@ -1610,6 +1610,51 @@ def sound_values(audio: Path) -> dict[str, dict[str, str]]:
 		"music": {str(v["rom_id"]): v["id"] for v in sounds if v["id"] in ids["music"]}}
 
 
+def unnamed_enemies(disasm: Path, core: Path) -> list[str]:
+	"""The converted ids of the enemies whose EnemyInitRoutinesOffs routine sets $FFFF4660 (the first enemy group
+	object's $20): EnemyGroup_ShowNames then opens no name window (loc_B40C). The routine is followed through its
+	branches and calls to its rts; the table's index is the enemy id, as core/enemies.json's order."""
+	lines = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
+	labels = {}
+	for i, line in enumerate(lines):
+		if m := re.match(r"^([A-Za-z_]\w*):", line):
+			labels.setdefault(m.group(1), i)
+
+	def sets(label: str, seen: set) -> bool:
+		if label in seen or label not in labels:
+			return False
+		seen.add(label)
+		for line in lines[labels[label] + 1:]:
+			code = line.split(";", 1)[0].strip()
+			if re.fullmatch(r"st\s+\(\$FFFF4660\)\.l", code):
+				return True
+			if m := re.fullmatch(r"(jsr|bsr(?:\.[sw])?|b[a-z]{2}(?:\.[sw])?|bra(?:\.[sw])?)\s+\(?(\w+)\)?(?:\(pc\)|\.l)?", code):
+				if sets(m.group(2), seen):
+					return True
+				if m.group(1).startswith("bra"):
+					return False
+			if code == "rts" or code.startswith("jmp"):
+				return False
+		return False
+
+	start = labels["EnemyInitRoutinesOffs"]
+	routines = []
+	for line in lines[start + 1:]:
+		m = re.match(r"\s*dc\.w\s+(\w+)-EnemyInitRoutinesOffs", line)
+		if not m:
+			break
+		routines.append(m.group(1))
+	enemies = json.loads((core / "enemies.json").read_text())["enemies"]
+	out = [enemies[i]["id"] for i, r in enumerate(routines) if i < len(enemies) and sets(r, set())]
+	# The flag stays set for the battle, so the forms such an enemy changes into (The Profound Darkness's, whose
+	# routines are EnemyInit_ProfoundDarkness2's bare rts and EnemyInit_Nothing) show no name either.
+	forms = {e["id"]: e.get("transforms_into") or e.get("next_form") for e in enemies}
+	for eid in list(out):
+		while (eid := forms.get(eid)) and eid not in out:
+			out.append(eid)
+	return out
+
+
 def main() -> int:
 	ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
 	ap.add_argument("--ui", type=Path, default=REPO / "source-material/import/ui", help="extract_ui.py's output (original-ui.json)")
@@ -1617,6 +1662,8 @@ def main() -> int:
 	ap.add_argument("-o", "--out", type=Path, default=REPO / "source-material/import/assets", help="the asset directory to write ui/ into")
 	ap.add_argument("--audio", type=Path, default=REPO / "source-material/import/audio", help="convert_audio.py's output (catalog.json, assets.json)")
 	ap.add_argument("--scale", type=int, default=1, help="screen pixels per original pixel (1: 320x224 on a 16-pixel field cell)")
+	ap.add_argument("--disasm", type=Path, help="the community disassembly (ps4disasm), for the enemies with no name window")
+	ap.add_argument("--core", type=Path, default=REPO / "source-material/import/core", help="convert_battle.py's output (enemies.json)")
 	args = ap.parse_args()
 
 	spec = json.loads((args.ui / "original-ui.json").read_text())
@@ -1666,6 +1713,11 @@ def main() -> int:
 	panels = json.loads((builtin / "panels.json").read_text())
 	files["panels"] = {**panels, "params": {"margin": 8 * args.scale, "gutter": 8 * args.scale, "slide": 16 * args.scale}}
 	front = b.battle()
+	# RunEventBattle plays EventBattleMusicData's track for the event battle (Sound_StopAll first), whatever the
+	# cutscene played; the field's track comes back after it.
+	front["params"]["event_battle_music"] = "encounter"
+	if args.disasm:
+		front["params"]["unnamed_enemies"] = " ".join(unnamed_enemies(args.disasm, args.core))
 	files["battle_front"] = front
 	files["battle_side"] = json.loads(json.dumps(front))
 	files["battle_front_vehicle"] = vehicle_battle(front, args.scale)
