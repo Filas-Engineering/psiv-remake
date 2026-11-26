@@ -4,7 +4,7 @@ of BASE with layout files that use the items docs/ui-layout.md describes under "
 
 * inn: `flow` welcome, choice, decline, farewell: Leave shows the keeper's decline line, a stay the farewell;
 * shop: `flow` list, question, confirm, result: the keeper's question alone, then the YES/NO on the next Confirm;
-  alt/shop_held.json the same with `question_ms` 500 while the question has text;
+  alt/shop_held.json the same with `question_ms` and `result_ms` 500 while the keeper's line has text;
 * title: an `intro` of three steps (`studio`, `story`, `logo`) and `after_defeat` "intro:logo"; the story step scrolls a
   picture of the manifest's `pictures` through an image element's `src` with `repeat`, the logo step crops a title art
   layer's frame, and the menu shows the right half of a PNG of the asset directory (`ui/more_sign.png`);
@@ -259,6 +259,7 @@ def main():
 	held = shop(m)
 	# read through the question's own text, so the hold shows the param sees `voice_line`
 	held["params"]["question_ms"] = "len(voice_line) > 0 ? 500 : 0"
+	held["params"]["result_ms"] = "len(voice_line) > 0 ? 500 : 0"
 	save(out / "alt/shop_held.json", held)
 	save(out / "alt/shop_plain.json", dict(shop(m), flow=["list", "confirm", "result"]))
 	save(ui / "title.json", title(m, base_title))

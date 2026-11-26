@@ -12,6 +12,8 @@ public sealed partial class SampleController
 	private bool _shopYes = true;
 	// Time the `question` step has shown, for the layout's `question_ms`.
 	private int _shopQuestionMs;
+	// Time the `result` step has shown, for the layout's `result_ms`.
+	private int _shopResultMs;
 	// The last trade's outcome in the steps (the session's notice or refusal) and whether it went through.
 	private string _shopResult = "";
 	private bool _shopResultOk;
@@ -141,6 +143,7 @@ public sealed partial class SampleController
 		if (ShopFlow.Contains("result"))
 		{
 			_shopStep = "result";
+			_shopResultMs = 0;
 		}
 		else
 		{
@@ -276,8 +279,11 @@ public sealed partial class SampleController
 				ShopTrade(shop, entry!, _shopCount);
 			}
 			break;
+		// The outcome takes no Confirm or Back until the layout's `result_ms` (it may read the keeper's line as `voice_line`).
 		case "result":
-			if (input.Confirm || input.Back)
+			_shopResultMs += dtMs;
+			int typing = Ui.Param("shop", "result_ms", UiData().Set("voice_line", ShopVoiceLine(shop, entry, _shopCount)), 0);
+			if ((input.Confirm || input.Back) && _shopResultMs >= typing)
 			{
 				ShopGo("list");
 				_list.Move(input, ShopRows(shop).Count);

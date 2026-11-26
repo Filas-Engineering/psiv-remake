@@ -289,7 +289,7 @@ public static class UiFields
 				"flow_step", "confirm_options", "confirm_cursor"],
 			itemFields: ["text", "price", "have", "name", "count_text"],
 			slots: ["backdrop", "toasts"],
-			parameters: [BackdropDim, "count_format", "count_format_one", "question_ms", "steps"]),
+			parameters: [BackdropDim, "count_format", "count_format_one", "question_ms", "result_ms", "steps"]),
 		["name_entry"] = new("name_entry",
 			["portrait", "member_name", "entry_h", "hint"],
 			slots: ["backdrop", "entry"],

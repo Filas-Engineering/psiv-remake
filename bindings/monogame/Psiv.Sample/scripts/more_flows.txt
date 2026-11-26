@@ -183,13 +183,28 @@ expect state uifield.shop.flow_step confirm
 press Escape
 wait 3
 expect state uifield.shop.flow_step list
+# With `result_ms` 500 the outcome takes no press before that long.
+press Enter
+wait 40
+expect state uifield.shop.flow_step confirm
+press Enter
+wait 3
+expect state uifield.shop.flow_step result
+expect state uifield.shop.money_value 17
+press Enter
+wait 3
+expect state uifield.shop.flow_step result
+wait 40
+press Enter
+wait 3
+expect state uifield.shop.flow_step list
 # The confirm step alone: the press that opens it does not buy.
 assets swap ui/shop.json alt/shop_plain.json
 wait 3
 press Enter
 wait 3
 expect state uifield.shop.flow_step confirm
-expect state uifield.shop.money_value 25
+expect state uifield.shop.money_value 17
 press Escape
 wait 3
 press Escape
