@@ -382,14 +382,20 @@ def parse(log_text: str, tracks: dict[str, str]):
 				# a page is whole on the last frame its reveal count grew (the frame it appeared on if it never did),
 				# as the original's page is the frame its last character is drawn on
 				last["typed"] = [f, f] if text else None
-			# the reveal's pace: characters shown between the first and the last frame the count grew by itself
+			# the reveal's pace: characters added by a growth of the count over the frames since the one before, where one or
+			# two came at a time and at most 6 frames apart, as compare.py measures the original's: a page that is whole and
+			# waits for Confirm counts nothing (the count is the whole line's, so it stays below it there)
 			if s["reveal"] != "-":
 				shown, whole = (int(v) for v in s["reveal"].split("/"))
 				prev = last.get("reveal")
-				if prev is not None and prev[2] == s["pagetext"] and 0 <= shown - prev[0] <= 2 and prev[0] < whole:
-					rate = last.setdefault("rate", [0, 0])
-					rate[0] += shown - prev[0]
-					rate[1] += f - prev[1]
+				grew = last.get("grew")
+				if prev is not None and prev[2] == s["pagetext"] and 0 < shown - prev[0] <= 2 and prev[0] < whole:
+					if grew is not None and grew[1] == s["pagetext"] and f - grew[0] <= 6:
+						rate = last.setdefault("rate", [0, 0])
+						rate[0] += shown - prev[0]
+						rate[1] += f - grew[0]
+				if prev is None or shown != prev[0] or prev[2] != s["pagetext"]:
+					last["grew"] = (f, s["pagetext"])
 				if prev is not None and prev[2] == s["pagetext"] and shown > prev[0] and last.get("typed"):
 					last["typed"][1] = f
 				last["reveal"] = (shown, f, s["pagetext"])
