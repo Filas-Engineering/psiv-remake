@@ -287,6 +287,9 @@ class Compare:
 				# and the party window's HP and TP digits, which the reader of the original's pixels does not know
 				read = {w for x in ta for w in norm(x).split()}
 				only_b = [y for y in only_b if not (norm(y) and (set(norm(y).split()) <= read or norm(y).replace(" ", "").isdigit()))]
+				# and a lone letter: the reader of the original's pixels takes runs of two glyphs or more (the macro
+				# list's slot letters A to H, each alone on its row)
+				only_b = [y for y in only_b if len(norm(y).replace(" ", "")) > 1]
 			# the sample's arrival banner is the area's name
 			place = norm((b.get("area") or "").replace("_", " "))
 			only_b = [y + " [area banner]" if place and len(norm(y)) > 3 and place.startswith(norm(y)) else y for y in only_b]
