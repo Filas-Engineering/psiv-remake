@@ -1,0 +1,253 @@
+title: Garuberk Tower's top with Kyra's party: the walk up to the second Dark Force, its lines and battle, a round of attacks
+resume: principal
+dev: on
+# Late-game start from a later story point, the method of s40 to s45 (ext_late.py): the story flags, party, levels,
+# equipment, bag and money of a save the remake wrote in a chain run of tools/import/*.txt (the Air Castle's inner
+# B1 with Kyra; the flags kyra_df2.txt's route sets up to Garuberk Tower's top added: Lashiec, the Spector, the
+# Eclipse Torch, the Hydrofoil). The original is set by logged RAM writes from the principal's office (`latestory
+# kyra_df2`, `lateworld`, `latemember` with the ROM's level rows, `latebag`, `latemoney`, then the field menu's
+# EQUIP and STATE windows so the equipped stats are the game's own); the remake walks from the title to the same
+# office (s32's route), runs its own join events (meeting rika, alys wounded, zio defeated, rune ladae tower,
+# meeting wren, crash landing, raja sick, meeting kyra: lineup chaz rika rune wren kyra), sets the same flags with
+# `dev flag`, the levels with `dev level`, gives and wears the same pieces and takes back what its members joined
+# wearing. The bag is the save's items and a part of its spare pieces (the original's bag holds 40). Both are then
+# warped. The original's setup steps are played unobserved (`unobserved`), as the remake's setup is not traced.
+# Experience is not compared (the remake's `dev level` leaves none into the level, the original has the row's
+# total).
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	dev encounters off
+	dev event cut.meeting_rika
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.alys_wounded
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.zio_defeated
+	pressuntil Enter Field 20000
+	wait 20
+	dev event evt.rune_ladae_tower
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.meeting_wren
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.crash_landing
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.raja_sick
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.meeting_kyra
+	pressuntil Enter Field 20000
+	wait 20
+	dev flag story.piata_first_time on
+	dev flag story.alys_found on
+	dev flag story.principal_meeting on
+	dev flag story.hahn_joined on
+	dev flag story.igglanova on
+	dev flag story.principal_confession on
+	dev flag story.basement_containers on
+	dev flag story.principal_suspicious on
+	dev flag story.after_igglanova on
+	dev flag story.holt_petrified on
+	dev flag story.rune_joined on
+	dev flag story.saya on
+	dev flag story.tonoe_path_open on
+	dev flag story.piata_chaz_control on
+	dev flag story.gryz_joined on
+	dev flag story.tonoe_door_open on
+	dev flag story.alshline_found on
+	dev flag story.igglanova_zema on
+	dev flag story.bio_plant_escape on
+	dev flag story.rika_joined on
+	dev flag story.dorin on
+	dev flag story.after_igglanova_zema on
+	dev flag story.juza on
+	dev flag story.zio on
+	dev flag story.machine_center on
+	dev flag story.land_rover on
+	dev flag story.demi_joined on
+	dev flag story.juza_defeated on
+	dev flag story.plate_engine on
+	dev flag story.rune_joined_again on
+	dev flag story.after_alys_death on
+	dev flag story.zio_fort_barrier on
+	dev flag story.zio_nurvus on
+	dev flag story.mota_spaceport on
+	dev flag story.after_alys_death2 on
+	dev flag story.gryz_gone on
+	dev flag story.gy_laguiah on
+	dev flag story.wren_joined on
+	dev flag story.chaos_sorcr on
+	dev flag story.canceller on
+	dev flag story.snowstorm on
+	dev flag story.landale_whereabouts on
+	dev flag story.dezo_spaceport on
+	dev flag story.dark_force1 on
+	dev flag story.tyler_grave on
+	dev flag story.raja_temple on
+	dev flag story.kuran on
+	dev flag story.near_dark_force1 on
+	dev flag story.raja_joined on
+	dev flag story.ice_digger on
+	dev flag story.reshel on
+	dev flag story.dezo_gy_laguiah on
+	dev flag story.d_elm_lars on
+	dev flag story.raja_sick on
+	dev flag story.carnivorous_trees on
+	dev flag story.inner_sanctuary on
+	dev flag story.lutz_revelation on
+	dev flag story.eclipse_torch_stolen on
+	dev flag story.air_castle_found on
+	dev flag story.xe_a_thoul on
+	dev flag story.air_castle on
+	dev flag story.kyra_joined on
+	dev flag story.climate_center on
+	dev flag story.d_elm_lars_defeated on
+	dev flag story.lashiec on
+	dev flag story.eclipse_torch on
+	dev flag story.hydrofoil on
+	dev flag story.spector on
+	dev flag story.hydrofoil2 on
+	dev level chaz 38
+	dev level rika 40
+	dev level rune 35
+	dev level wren 35
+	dev level kyra 35
+	dev give telepipe 6
+	dev give escapipe
+	dev give trimate 2
+	dev give antidote
+	dev give dynamite 2
+	dev give repair_kit
+	dev give ice_digger
+	dev give land_rover
+	dev give laco_sword
+	equip chaz laco_sword weapon
+	dev give silv_helm
+	equip chaz silv_helm head
+	dev give silv_mail
+	equip chaz silv_mail body
+	dev give saber_claw
+	equip rika saber_claw weapon
+	dev give saber_claw
+	equip rika saber_claw left_hand
+	dev give silv_crown
+	equip rika silv_crown head
+	dev give silv_mail
+	equip rika silv_mail body
+	dev give silvshield
+	equip rune silvshield left_hand
+	dev give psy_circlt
+	equip rune psy_circlt head
+	dev give silv_mantl
+	equip rune silv_mantl body
+	dev give plsm_rifle
+	equip wren plsm_rifle weapon
+	dev give crmc_gear
+	equip wren crmc_gear head
+	dev give spacedarmr
+	equip wren spacedarmr body
+	dev give lacoslashr
+	equip kyra lacoslashr weapon
+	dev give rflcshield
+	equip kyra rflcshield left_hand
+	dev give silv_crown
+	equip kyra silv_crown head
+	dev give rflc_robe
+	equip kyra rflc_robe body
+	dev give crmc_helm
+	dev give crmc_mail 2
+	dev give force_cane
+	dev give psy_robe
+	dev give silv_rod
+	dev give shadwblade 2
+	dev give wood_cane 3
+	dev give claw -2
+	dev give crmc_gear -1
+	dev give force_cane -1
+	dev give grpt_crown -1
+	dev give grpt_suit -1
+	dev give hunt_knife -2
+	dev give lacoslashr -1
+	dev give lthr_cloth -1
+	dev give lthr_helm -1
+	dev give plsm_rifle -1
+	dev give psy_circlt -1
+	dev give psy_robe -1
+	dev give rflc_robe -1
+	dev give rflcshield -1
+	dev give silv_crown -1
+	dev give spacedarmr -1
+	dev money 157806
+	waitstate 900 toasts none
+	dev warp academy_principal_office 15 13
+	wait 4
+	cmd face south
+	wait 20
+end
+o: unobserved on
+o: latestory kyra_df2
+o: lateworld 1
+o: lateslots chaz rika rune wren kyra
+o: latemember chaz 38 laco_sword - silv_helm silv_mail
+o: latemember rika 40 saber_claw saber_claw silv_crown silv_mail
+o: latemember rune 35 - silvshield psy_circlt silv_mantl
+o: latemember wren 35 plsm_rifle - crmc_gear spacedarmr
+o: latemember kyra 35 lacoslashr rflcshield silv_crown rflc_robe
+o: latebag telepipe*6 escapipe trimate*2 antidote dynamite*2 repair_kit ice_digger land_rover crmc_helm crmc_mail*2 force_cane psy_robe silv_rod shadwblade*2 wood_cane*3
+o: latemoney 158306
+o: menustats
+o: unobserved off
+warp_to garuberk_tower_part7 33 30 U
+settle
+o: noencounters
+mark tower_top
+# row 17 starts it (RunEvent_FindDarkForce2: Character_1's y $100): the last step held, as a walk into the battle would
+# fight it on the original
+goto 33 18
+hold U 10
+untilbattle read
+mark df2_start
+# one round: what Dark Force does in the next is its own pick (a second Lightshower on the remake's run ends the game)
+top comd
+bar attack
+target
+bar attack
+target
+bar defend
+bar attack
+target
+bar attack
+target
+round
+mark after_round
