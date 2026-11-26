@@ -127,6 +127,7 @@ const rules::TextTable& problemText() {
 			{"data.holds_text_only", "'{0}' holds text only"},
 			{"data.hook_cell_twice", "hook '{0}' lists one of its cells twice, its own cell or its actor cell"},
 			{"data.hook_runs_unknown_event", "hook '{0}' runs unknown event '{1}'"},
+			{"data.exit_runs_unknown_event", "exit arrival event '{0}' is not an event"},
 			{"data.keeper_not_actor", "'{0}' is kept by '{1}', which is not an actor of game.json"},
 			{"data.key_already_in_core", "key '{0}' is already in core's text table"},
 			{"data.key_missing_from_table", "key '{0}' of the '{1}' table is missing"},

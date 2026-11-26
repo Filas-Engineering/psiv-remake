@@ -68,6 +68,9 @@ struct Exit {
 	std::optional<ExitFires> fires = std::nullopt;
 	// Where the followers stand when the party arrives through this exit; unset: game.json's `followers_arrive`.
 	std::optional<FollowersArrive> followers = std::nullopt;
+	// An event that starts once the party has arrived through this exit, after the new area's load hooks (a walk out of
+	// a lift's door, say); empty for none.
+	std::string arrivalEvent = {};
 };
 
 // A field hook (FLD-023): runs one event script when it fires and its flag conditions hold. A Flag hook fires

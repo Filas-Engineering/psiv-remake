@@ -1623,6 +1623,9 @@ void checkReferences(const GameData& data, Problems& problems) {
 			if (!e.sound.empty() && std::find(shown.audio.begin(), shown.audio.end(), e.sound) == shown.audio.end()) {
 				at(e.line, "data.exit_sound_not_audio", {e.sound});
 			}
+			if (!e.arrivalEvent.empty() && data.program.find_event(e.arrivalEvent) < 0) {
+				at(e.line, "data.exit_runs_unknown_event", {e.arrivalEvent});
+			}
 		}
 		for (const RestPoint& r : area.rests) {
 			keeperKnown(r.line, r.id, r.keeper);

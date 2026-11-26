@@ -27,7 +27,7 @@ const std::vector<rules::DataKeySet>& gameDataKeys() {
 		rules::DataKeySet("area", "conveyors[]", {"cells", "direction", "step_ms", "require_flag", "block_flag"}),
 		rules::DataKeySet("area", "dungeon_exit", {"area", "at", "marker", "facing"}),
 		rules::DataKeySet("area", "return", {"area", "at", "marker", "facing", "followers"}),
-		rules::DataKeySet("area", "exits[]", {"at", "to", "marker", "fall", "require_flag", "block_flag", "closed_tile", "sound", "fires", "followers"}),
+		rules::DataKeySet("area", "exits[]", {"at", "to", "marker", "fall", "require_flag", "block_flag", "closed_tile", "sound", "fires", "followers", "arrival_event"}),
 		rules::DataKeySet("area", "helms[]", {"id", "at"}),
 		rules::DataKeySet("area", "hooks[]", {"id", "at", "trigger", "event", "require_flag", "block_flag", "once", "tile", "solid", "actor_at", "across", "cells", "actor", "talk_at", "turns", "touch_from"}),
 		rules::DataKeySet("area", "platforms[]", {"id", "from", "to", "step_ms", "pause_ms", "mode", "require_flag", "block_flag"}),

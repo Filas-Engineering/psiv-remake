@@ -1253,6 +1253,10 @@ private:
 	int arriveHoldMs_ = 0;
 	std::string exitSound_;
 	std::string pendingExitSound_;
+	// The arrival event of the exit the party walked through (Exit::arrivalEvent): pending while the area entry is under
+	// way, then waiting for the new area's load hooks; not saved.
+	std::string pendingArrivalEvent_;
+	std::string arrivalEvent_;
 	// The followers' placement the area entry under way asked for (an exit's, or game.json's for an exit or a gangway; a
 	// town return's, port's, arrival marker's or script warp's own), and the placement of the last entry; unset at an
 	// entry is game.json's `followers_arrive_other`.

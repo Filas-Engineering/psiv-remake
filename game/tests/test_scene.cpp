@@ -162,6 +162,25 @@ TEST(anExitsSoundIsReportedForThatEntryOnly) {
 	CHECK(s.exitSound().empty());
 }
 
+TEST(anExitsArrivalEventRunsAfterThatEntryOnly) {
+	GameData data = test::sceneData();
+	data.areas.at("wren_gallery").exits.at(0).arrivalEvent = "gallery_easel";
+	Session s(data, SessionOptions());
+	inGallery(s);
+	CHECK(s.mode() == Mode::Field);
+	s.world().position = s.area()->markers.at("gallery_door");
+	CHECK(s.walk(Facing::South).empty());
+	CHECK(s.world().area == "wren_loft");
+	CHECK(s.mode() == Mode::Event);
+	test::confirmLines(s);
+	CHECK(s.mode() == Mode::Field);
+	// Any other way in runs nothing.
+	CHECK(s.devWarp("wren_gallery", "gallery_door").empty());
+	CHECK(s.mode() == Mode::Field);
+	CHECK(s.devWarp("wren_loft", "loft_door").empty());
+	CHECK(s.mode() == Mode::Field);
+}
+
 TEST(fieldMotionSaysWhenTheNextTickAndTheStepsLandingCome) {
 	Session s(test::sceneData(), SessionOptions());
 	inGallery(s);

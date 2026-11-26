@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* area exits' `arrival_event` (optional; data key, `Exit::arrivalEvent`; game): an event that starts once the party has arrived through that exit, after the new area's load hooks; no other way in runs it; an unknown event is `data.exit_runs_unknown_event`. `anExitsArrivalEventRunsAfterThatEntryOnly`.
 * game.json `event_battle_keeps_trail` (default false; data key, `GameConfig::eventBattleKeepsTrail`; game): under `restart_after_battle` the end of a script's battle keeps the followers' trail.
 * shop keeper moment `mode` (sample; additive): at the shop flow's `mode` step `voice_line` is VOICE.mode, falling back to VOICE.welcome under each prefix, so the default is unchanged; the shop param `question_ms` may read the question as `voice_line`; shop param `result_ms` (default 0) holds the result step's Confirm and Back that long.
 * game.json `arrive_hold_ms` (default 0; data key, `GameConfig::arriveHoldMs`; game): for that long of field time after an announced arrival the leader stands (`canStep` false) and the area's load and flag hooks and ambient talk wait, running as the hold ends; not saved, nothing held after a load.

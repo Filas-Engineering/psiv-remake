@@ -3451,6 +3451,8 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	const Area* a = area();
 	arrivalAnnounced_ = a->announcesFrom("") && data_.config.arriveNotice == ArriveNotice::Always;
 	exitSound_.clear();
+	pendingArrivalEvent_.clear();
+	arrivalEvent_.clear();
 	if (pacingOn()) {
 		pacing_.enterArea(a->id, a->kind == AreaKind::Dungeon);
 	}
@@ -3865,6 +3867,7 @@ void Session::arrive(Cell cell, bool belt) {
 			output_.push_back({OutputKind::Action, {}, "exit sound " + e.sound});
 		}
 		pendingExitSound_ = e.sound;
+		pendingArrivalEvent_ = e.arrivalEvent;
 		enterArea(e.toArea, e.toMarker, from);
 		settleField();
 		return;
@@ -4010,6 +4013,8 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	arrivalWalked_ = false;
 	exitSound_ = pendingExitSound_;
 	pendingExitSound_.clear();
+	arrivalEvent_ = pendingArrivalEvent_;
+	pendingArrivalEvent_.clear();
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
@@ -4098,6 +4103,14 @@ void Session::settleField() {
 			}
 		}
 		loadHooksPending_ = false;
+	}
+	if (!arrivalEvent_.empty()) {
+		const std::string event = arrivalEvent_;
+		arrivalEvent_.clear();
+		startEvent(event);
+		if (mode() != Mode::Field || !backgroundEvent(event)) {
+			return;
+		}
 	}
 	for (const Hook& hook : area()->hooks) {
 		if (hook.trigger != HookTrigger::Flag) {

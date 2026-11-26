@@ -508,6 +508,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			Exit exit;
 			exit.line = e.line;
 			reader.text(e, "sound", exit.sound, false);
+			reader.text(e, "arrival_event", exit.arrivalEvent, false);
 			reader.text(e, "require_flag", exit.requireFlag, false);
 			reader.text(e, "block_flag", exit.blockFlag, false);
 			std::string closedTile;
