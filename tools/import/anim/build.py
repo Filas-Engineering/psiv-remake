@@ -438,7 +438,8 @@ def ability_map(anims, core_dir=CORE):
 	for eid, e in enumerate(enemy_list):
 		base = f"enemy/{eid:02X}_{enemies.get(eid, 'unknown').lower()}"
 		actions = {}
-		for slot in dict.fromkeys(e.get("slots", [])):
+		# The abilities in its slots, then those only its AI's overrides use (recorded as record.py's override_skills).
+		for slot in dict.fromkeys(e.get("slots", []) + [o["ability"] for o in e.get("overrides", []) if o.get("ability")]):
 			body = psiv.norm(slot[6:] if slot.startswith("enemy_") else slot)
 			if body.startswith("attack"):
 				seq = f"{base}/attack"

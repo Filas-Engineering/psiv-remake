@@ -11,7 +11,7 @@ Categories:
     tech, skill, item   every technique, skill and item id as a battle command, cast by a member who learns it
     attack              each member with each weapon kind it can hold (one hand, both hands)
     combo               each combination, by the members who know its parts
-    enemy               each enemy: its attack and every skill in its ability slots, and the enemy felled
+    enemy               each enemy: its attack, every skill in its ability slots or its AI's overrides, and the enemy felled
     reaction            each member hit, felled and defending
     system              encounter (normal, surprise, ambush, event battle), flee, victory, level up, defeat
     vehicle             each vehicle's attack and skills
@@ -263,6 +263,21 @@ def run(b: Battle, seq, force=False):
 	return f"{len(frames)} frames"
 
 
+def override_skills(cat: Catalog, enemy):
+	"""The enemy skill ids of the converted enemy's `overrides` (its AI's conditional abilities), from core/enemies.json."""
+	enemies = core("enemies")["enemies"]
+	if enemy >= len(enemies):
+		return []
+	names = sorted(((psiv.norm(n), i) for i, n in cat.enemy_skills.items()), key=lambda x: -len(x[0]))
+	out = []
+	for o in enemies[enemy].get("overrides", []):
+		body = psiv.norm(o.get("ability", "").removeprefix("enemy_"))
+		hit = next((i for nn, i in names if body and body.startswith(nn)), None)
+		if hit is not None and hit not in out:
+			out.append(hit)
+	return out
+
+
 def enemy_sequences(b: Battle, cat: Catalog, only):
 	"""Each enemy's attack, each skill in its ability slots, and the enemy felled by a member's attack."""
 	party = PARTIES[2]
@@ -287,6 +302,10 @@ def enemy_sequences(b: Battle, cat: Catalog, only):
 			common["event"] = event
 		else:
 			common["formation"] = formation
+		# An ability only the enemy's AI turns to (a counter: Sa-Lews's LEGEON when hit) is recorded as one in a slot.
+		for a in override_skills(cat, e):
+			if a not in slots:
+				slots.append(a)
 		seqs = []
 		for a in slots:
 			label = "attack" if a == 0 else f"skill_{a:02X}_{cat.enemy_skills.get(a, 'unknown').lower()}"
