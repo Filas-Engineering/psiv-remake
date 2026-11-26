@@ -423,6 +423,7 @@ public sealed partial class SampleController
 		}
 		ShowTravelRefusal();
 		BattlePhase phaseBefore = _battle.Phase;
+		_flowStepBefore = screen switch { Screen.Shop => _shopStep, Screen.Inn => _innStep, _ => "" };
 		if (Capturing is { } capturing)
 		{
 			Capture(capturing, raw);

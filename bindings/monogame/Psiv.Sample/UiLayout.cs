@@ -869,7 +869,20 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{key}'", out _)!;
 					}
 				}
-				else if (p.Name == "dialogue_open_sound")
+				else if (p.Name == "silent_steps" && fields!.Screen is "shop" or "inn")
+				{
+					string[] steps = fields.Screen == "shop" ? UiFields.ShopFlowSteps : UiFields.InnFlowSteps;
+					string? names = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (names is null || names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(n => !steps.Contains(n)))
+					{
+						Problem($"params.{p.Name}", $"must be flow steps split by spaces: {string.Join(", ", steps)}");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
+					}
+				}
+				else if (p.Name is "dialogue_open_sound" or "open_sound")
 				{
 					string? cue = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					if (cue is null || !cue.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_'))

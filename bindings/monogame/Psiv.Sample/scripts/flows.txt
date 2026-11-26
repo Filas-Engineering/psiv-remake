@@ -149,18 +149,23 @@ wait 3
 expect screen Field
 
 # The shop's flow: the keeper's welcome alone, Buy or Sell, the list, a YES/NO confirm of one (No back to the list), the
-# result, Back to the choice and the farewell on leaving.
+# result, Back to the choice and the farewell on leaving. `confirm` plays as the screen opens (`open_sound`), not on the
+# presses at the welcome and the result (`silent_steps`).
 cmd walk stall_front
 press Up
 wait 3
+audio mark
 press Enter
 expect screen Shop
 wait 3
+expect audiocount 1 cue confirm
 expect state uifield.shop.flow_step welcome
 expect state voice ui.shop.welcome
 shot build/shots/flows/shop_welcome.png
+audio mark
 press Enter
 wait 3
+expect audiocount 0 cue confirm
 expect state uifield.shop.flow_step mode
 expect state uifield.shop.step choose
 # no `mode` line in the tables: the welcome stays
@@ -188,8 +193,10 @@ expect state uifield.shop.flow_step result
 expect state voice ui.shop.thanks
 expect state uifield.shop.result_text Bought 1 Tonic for 8.
 shot build/shots/flows/shop_result.png
+audio mark
 press Enter
 wait 3
+expect audiocount 0 cue confirm
 expect state uifield.shop.rows.0.count_text x4
 press Escape
 wait 3
@@ -208,9 +215,11 @@ expect screen Field
 cmd walk inn_front
 press Left
 wait 3
+audio mark
 press Enter
 expect screen Inn
 wait 3
+expect audiocount 1 cue confirm
 expect state uifield.inn.step welcome
 expect state voice ui.inn.welcome
 shot build/shots/flows/inn_welcome.png
@@ -221,8 +230,11 @@ expect state voice ui.inn.confirm
 shot build/shots/flows/inn_price.png
 press Enter
 wait 3
+expect audiocount 1 cue confirm
 expect state uifield.inn.step choice
 press Enter
+wait 1
+expect audiocount 2 cue confirm
 wait 3
 expect screen Inn
 expect mode Field

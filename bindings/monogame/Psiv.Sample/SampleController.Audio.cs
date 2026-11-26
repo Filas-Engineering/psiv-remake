@@ -34,6 +34,8 @@ public sealed partial class SampleController
 	// so each waits until `move_ms` (or, at 0, the step's time aboard) has passed since the one before.
 	private readonly Queue<(string Cue, int SpacingMs, bool Restart)> _moveCues = new();
 	private int _moveCueWaitMs;
+	// The shop's or the inn's flow step before the update, for their `silent_steps`.
+	private string _flowStepBefore = "";
 	// Under the vehicle's `move_restart`: the move sound on its own voice, each one cutting the one before, and the time
 	// since it last started; it stops once a step's spacing and a half pass with no step (the vehicle stands), off the
 	// field or off the vehicle.
@@ -206,6 +208,8 @@ public sealed partial class SampleController
 	// "screens" (the default) plays `menu_open` and `menu_close` whenever a menu screen opens or closes.
 	private bool PressCues => Ui.ParamText("menu", "screen_cues", UiData(), "screens") == "press";
 
+	private string KeeperParam(Screen screen, string param) => Ui.ParamText(screen == Screen.Shop ? "shop" : "inn", param, UiData(), "");
+
 	private static string AreaTrack(FieldInfo? f) => f is null ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
 
 	// After each update: the music and ambient loop for where play stands, the profile's volumes, the cues for what
@@ -233,6 +237,14 @@ public sealed partial class SampleController
 		}
 
 		bool menuBefore = Array.IndexOf(MenuScreens, before) >= 0, menuAfter = Array.IndexOf(MenuScreens, after) >= 0;
+		// The shop's and the inn's `open_sound` as the keeper's screen opens, and their `silent_steps`: a Confirm at one of
+		// those flow steps plays no cue.
+		if (after is Screen.Shop or Screen.Inn && before is not (Screen.Shop or Screen.Inn) && KeeperParam(after, "open_sound") is { Length: > 0 } open)
+		{
+			_audio.PlayCue(open);
+		}
+		bool silentStep = before is Screen.Shop or Screen.Inn && input.Confirm && !_refused
+			&& KeeperParam(before, "silent_steps").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(_flowStepBefore);
 		if (menuBefore != menuAfter && PressCues)
 		{
 			// The press decides: a confirm that leaves the menu, the pause page, the load list, the title or a travel list
@@ -260,7 +272,7 @@ public sealed partial class SampleController
 		}
 		// The dialogue plays its own cues as it takes each press (UpdateDialogue). The battle's choosing is as it stood
 		// before the update, so the press that ends it plays its cue too.
-		else if (_silentPress)
+		else if (_silentPress || silentStep)
 		{
 		}
 		else if (menuBefore || before == Screen.Title || (before == Screen.Battle && Choosing(phaseBefore)))

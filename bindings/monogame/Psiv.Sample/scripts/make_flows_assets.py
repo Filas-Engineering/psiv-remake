@@ -7,8 +7,10 @@ with layout files that use the flow items docs/ui-layout.md describes ("Layout f
   (an entry) and the Codex (not one);
 * menu_items: `stack_rows` "single" (one row per copy), each row's `name` with its `count_text` at the right
   (`count_format` "x{0}", `count_format_one` ""), the target choice headed by the item and its count;
-* shop: `flow` welcome, mode, list, confirm, result, farewell, the keeper's line over each step, the rows' counts held;
-* inn: `flow` welcome, price, choice, result, farewell, the step and the keeper's line in the box;
+* shop: `flow` welcome, mode, list, confirm, result, farewell, the keeper's line over each step, the rows' counts held,
+  `confirm` as the screen opens (`open_sound`) and no cue on a Confirm at the welcome or the result (`silent_steps`);
+* inn: `flow` welcome, price, choice, result, farewell, the step and the keeper's line in the box, `confirm` as the screen
+  opens and no cue on a Confirm at the welcome or the price;
 * title: an `intro` of two steps before the start state, and `after_defeat` "intro";
 * travel (not with --small): `one_destination` "go", no Cancel row (`cancel_row` 0), the destinations as plain names and
   regions, a message before leaving and after arriving (`leave_key`, `arrive_key`); alt/travel_timed.json the same with
@@ -100,7 +102,7 @@ def menu_items(m, stack):
 def shop(m):
 	rh, pad = m["rh"], m["pad"]
 	return {"version": 1, "flow": ["welcome", "mode", "list", "confirm", "result", "farewell"],
-		"params": {"count_format": "x{0}", "count_format_one": "one", "backdrop_dim": 0.4}, "windows": [
+		"params": {"count_format": "x{0}", "count_format_one": "one", "backdrop_dim": 0.4, "open_sound": "confirm", "silent_steps": "welcome result"}, "windows": [
 		{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 		{"name": "keeper", "visible": "open", "x": pad // 2, "y": pad // 2, "w": f"W - {pad}", "h": m["keeper_h"], "frame": "panel", "padding": [pad, pad // 2, pad, pad // 2],
 			"elements": [
@@ -127,7 +129,7 @@ def shop(m):
 
 def inn(m):
 	rh, pad = m["rh"], m["pad"]
-	return {"version": 1, "flow": ["welcome", "price", "choice", "result", "farewell"], "windows": [
+	return {"version": 1, "flow": ["welcome", "price", "choice", "result", "farewell"], "params": {"open_sound": "confirm", "silent_steps": "welcome price"}, "windows": [
 		{"name": "box", "x": pad // 2, "y": "top", "w": f"W - {pad}", "h": f"4 * {rh} + {2 * pad}", "frame": "panel", **titled(m),
 			"padding": [pad, pad, pad, pad], "elements": [
 			{"type": "text", "value": "voice_line", "w": "cw", "wrap": True, "lines": 2, "style": m["body"]},

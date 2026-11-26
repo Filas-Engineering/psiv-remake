@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* shop and inn layout params `open_sound` (a cue) and `silent_steps` (flow steps) (sample; additive): the cue as the keeper's screen opens, and no `confirm` cue on a Confirm at those steps; `flows.txt`.
 * battle layout params `escape_message` (a text key) and `escape_member` (`runner` default, `leader`), `result_sequence` phase `escape`, field `escape_text` (sample; additive): after an escape, with an `escape` phase, that step shows the message naming the runner (or the first member standing) in place of the outcome banner and the victory and result steps; engine key `ui.battle.result.escaped`; `items_battle.txt`.
 * game.json `presentation.sounds.vehicles` entry `move_restart` (default false; data key, `VehicleSounds::moveRestart`; game, sample): a host hint that each move sound cuts the one before and stops once the vehicle stands; the sample's audio gains `RestartCue` and `StopCue` and plays the move sound so; `theDataSaysAVehiclesMoveSoundRestarts`, `vehicle_sounds_restart.txt`.
 * shop keeper moment `again` (sample; additive): back at the shop flow's `mode` step after Back from the list, `voice_line` is VOICE.again, falling back to VOICE.mode and VOICE.welcome under each prefix, so the default is unchanged. menu_items param `use_refusal` (sample; default unchanged): `close_menu` keeps an item's actions open under a use's refusal and closes the whole menu on the next Confirm, Back or Menu.
