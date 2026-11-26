@@ -83,6 +83,8 @@ PARTY_SCANS = {"Event_GettingLandRover": (["chaz", "gryz", "rika", "demi"], "l_l
 WORLD_TREES = {"motavia": 28, "dezolis": 30}
 WORLD_TREE_OTHER = 30
 MOTAVIA_HIGH_TREE = 29  # World 0, message index $7F and up
+# The world maps' areas (Map_Motavia, Map_Dezolis, Map_Rykros).
+WORLD_MAP_AREAS = {"motavia", "dezolis", "rykros"}
 
 # Routines that only draw, wait for the next frame or move data around: no script command.
 ENGINE = {
@@ -3359,7 +3361,12 @@ def main():
 					run_targets[events_by_label[lab]].add(ev)
 					start_areas[ev] |= set(polls.get(rid, []))
 					start_areas[events_by_label[lab]] |= set(polls.get(rid, []))
-					for area in polls.get(rid, []):
+					# A run event a world map polls beside a smaller map fires on the smaller one, whose condition
+					# turns true there first (RunEvent_AeroPrism: the chest is in the Soldiers' Temple, and leaving it
+					# lands outside, Map_SoldiersTempleOutside with DialogueTree42): its messages read from that tree.
+					polled = polls.get(rid, [])
+					inner = [a for a in polled if a not in WORLD_MAP_AREAS]
+					for area in inner or polled:
 						if areas.tree(area):
 							start_trees[ev][areas.tree(area)] += 1
 							start_trees[events_by_label[lab]][areas.tree(area)] += 1
