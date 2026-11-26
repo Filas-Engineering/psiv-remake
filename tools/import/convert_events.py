@@ -3644,7 +3644,8 @@ def main():
 	scripts = messages.scripts + handler_scripts + area_scripts + [talk]
 	by_name = {s.name: s for s in scripts}
 
-	# The lines of the messages AUTO_DIALOGUE shows, and of the messages they lead to, go on by themselves.
+	# The lines of the messages AUTO_DIALOGUE shows, and of the messages they lead to, go on by themselves; RunText3
+	# reads no button, so no press skips them either.
 	auto, todo = set(), list(messages.auto)
 	message_names = {s.name for s in messages.scripts}
 	while todo:
@@ -3655,6 +3656,7 @@ def main():
 		todo += by_name[name].calls()
 	for name in auto:
 		sc = by_name[name]
+		sc.skippable = False
 		sc.items = [(it[0], it[1] + " auto") if it[0] == "cmd" and it[1].startswith(("say ", "narrate ")) else it for it in sc.items]
 		stats["auto lines"] += sum(1 for it in sc.items if it[0] == "cmd" and it[1].endswith(" auto"))
 
