@@ -371,8 +371,10 @@ def r_pick(build, step):
 
 def r_target(build, step):
 	# the original asked for no target (o_target's event): its lone enemy taken without a cursor, as the remake's
-	# `lone_target`, or a command that reaches every enemy, which asks for none on either side: no press
-	if any(ev["k"] == "target" and ev["v"].get("step") == step.index and (ev["v"].get("lone") or not ev["v"].get("asked"))
+	# `lone_target`, or a technique or skill picked from a list that reaches every enemy, which asks for none on either
+	# side: no press (after a command row's ATTACK the original's cursor may come later than o_target looks for it)
+	picked = step.index > 0 and build.sc.steps[step.index - 1].words[0] == "pick"
+	if any(ev["k"] == "target" and ev["v"].get("step") == step.index and (ev["v"].get("lone") or picked and not ev["v"].get("asked"))
 			for ev in (build.orig or {}).get("events", [])):
 		return
 	build.lines.append("waitstatehas 120 battlephase Target")
