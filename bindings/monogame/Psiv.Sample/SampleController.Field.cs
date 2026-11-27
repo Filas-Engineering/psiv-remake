@@ -10,6 +10,9 @@ public sealed partial class SampleController
 	// session's path walk moves the leader a cell per area step, and no held direction reaches the session.
 	private (int X, int Y)? _clickWalk;
 	private int _clickWalkMs;
+	// The step onto an open exit the walk ends on is drawn before the session takes it, over the area's step time, as a
+	// held direction's step is: the area changes once the leader has been seen walking onto the exit, not as it sets off.
+	private bool _exitStepDrawn;
 	// The actor a click landed on: the walk goes up to it where it stands now, choosing again each step, then faces it, and
 	// interacts under the field layout's `click_actor` "interact".
 	private string? _clickActor;
@@ -36,19 +39,31 @@ public sealed partial class SampleController
 			// The first step goes at once.
 			_clickWalkMs = field.LeaderStepMs;
 		}
-		if (_clickWalk is null)
-		{
-			return false;
-		}
-		if (input.Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
+		if (_clickWalk is null || input.Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
 		{
 			_clickWalk = null;
+			if (_exitStepDrawn)
+			{
+				_exitStepDrawn = false;
+				_field.LeaderStep = null;
+			}
 			return false;
 		}
 		int stepMs = _s.FieldInfo()?.LeaderStepMs ?? 250;
-		while (_clickWalk is not null && _clickWalkMs >= stepMs)
+		while (_clickWalk is { } goal && _clickWalkMs >= stepMs)
 		{
 			_clickWalkMs -= stepMs;
+			if (!_exitStepDrawn && _clickActor is null && ExitStepNext(goal.X, goal.Y) is { } toward)
+			{
+				_exitStepDrawn = true;
+				if (_s.FieldInfo()?.Facing != toward)
+				{
+					_s.Face(toward);
+				}
+				continue;
+			}
+			_exitStepDrawn = false;
+			_field.LeaderStep = null;
 			WalkStatus status = _clickActor is { } actor ? ApproachStep(actor) : _s.WalkStep();
 			if (status != WalkStatus.Walking)
 			{
@@ -68,7 +83,23 @@ public sealed partial class SampleController
 			}
 		}
 		_clickWalkMs += dtMs;
+		if (_exitStepDrawn && _clickWalk is { } to)
+		{
+			_field.LeaderStep = (to.X, to.Y, stepMs, Math.Min(_clickWalkMs, stepMs));
+		}
 		return true;
+	}
+
+	// The way of the walk's next step when it is onto the goal and the goal is an open exit (a path crosses no other exit
+	// cell), else null.
+	private Direction? ExitStepNext(int x, int y)
+	{
+		if (_s.Field() is not { } view || !view.Exits.Any(e => e.X == x && e.Y == y && e.Open))
+		{
+			return null;
+		}
+		(int lx, int ly) = (view.Info.LeaderX, view.Info.LeaderY);
+		return DirectionActions.Select(d => d.Direction).Cast<Direction?>().FirstOrDefault(d => StepFrom(lx, ly, d!.Value) == (x, y));
 	}
 
 	// One step of the walk up to a clicked actor, as game_cli's `walk to ACTOR` takes it: done (Arrived) once the session's

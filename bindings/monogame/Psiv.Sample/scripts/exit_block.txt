@@ -2,7 +2,7 @@
 # other's, where the party arrives standing on an exit), with --dev: the arrival on the block leaves nobody in a loop;
 # walking across the block's other cells takes no exit; stepping off onto floor and back on takes it. The same with keys
 # and with a click (the session's WalkTo, which crosses exit cells that would not fire and takes one only as its goal),
-# in the real-time and the classic field input. With --window the shot lines save screenshots under build/shots/library/
+# in the real-time and the classic field input; a click's step onto the exit is drawn before the area changes. With --window the shot lines save screenshots under build/shots/library/
 # (run from bindings/).
 
 cmd set text instant
@@ -41,7 +41,11 @@ wait 5
 clickcell 8 4
 wait 200
 expect state leader exit_yard_a 8 4
+# The step onto the exit is drawn first, over the step time, and the area changes once it is walked.
 clickcell 7 4
+wait 4
+expect state leader exit_yard_a 8 4
+expect state walk 7 4
 wait 40
 expect state leader exit_yard_b 6 3
 shot build/shots/library/exit_click.png

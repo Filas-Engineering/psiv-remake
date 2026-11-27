@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* fix (sample): a click walk's step onto an open exit at its goal is drawn over the area's step time before the session takes it, as a held direction's is, so the area changes once the leader has walked onto the exit instead of as it sets off; `exit_block.txt`.
 * fix (sample): an `auto` line holds each box `auto_hold_ms_per_char` for each character it shows, its line breaks no longer counted; `dialogue_fx.txt`.
 * field layout param `music_loops` (`track=loop` pairs of music ids) (sample; additive): after a battle or a load the area's track comes back as its loop, and the loop playing counts as the track playing, so an area that plays the track keeps the loop going; arriving from another track plays the track itself; default none. `battle_music_loops.txt`.
 * fix (sample): Attack by a member whose weapon's own attack (equipment.json `attack`) reaches all enemies, with no one-enemy attack in the other hand, has no target step: Confirm sets the command, as an all-enemies ability does. `battle_attack_all.txt`.
