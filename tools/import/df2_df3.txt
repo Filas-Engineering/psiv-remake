@@ -2084,9 +2084,9 @@ walk 34 17
 status
 quests
 # The Aero Prism in the temple; Moon Dews, Rever, status cures and Dimates; outside, Seth turns out to be the third
-# Dark Force: Barrier, Deban, Chaz's Rayblade and Rune's Legeon first, then Chaz's Nathu every round and in turns Flare,
-# Nasar and Efess; Flare, Gisar and Nawat; Wren's Recover (Nasar never reaches the android), a Moon Dew for whoever
-# is down and Nawat.
+# Dark Force: Barrier, Deban, Chaz's Rayblade and Rune's Legeon first, then Chaz's Nathu and Rune's Efess every round and
+# in turns Wren's Moon Dew and Rika's Nasar; Wren's Recover (Nasar never reaches the android) and Rika's Moon Dew;
+# Wren's Moon Dew and Rika's Gisar. A Moon Dew with nobody down takes core's automatic choice, and two members carry them.
 walk 25 13
 walk 32 27
 face north

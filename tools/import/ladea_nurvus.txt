@@ -316,7 +316,7 @@ item dimate gryz
 item dimate rika
 item dimate rune
 close
-# Before the Psyco-Wand's room: Gires and Dimates on whoever the floors hurt (a member at full health refuses).
+# Before the Psyco-Wand's room: Gires and Dimates on whoever the floors hurt.
 walk 30 31
 menu
 tech demi medic_pw
@@ -1305,7 +1305,8 @@ close
 status
 # Zio: the Psyco-Wand from the bag strips his barrier and turns him into Zio 2 (BattleObj_PsycoWand) while Demi's
 # Barrier raises the magic defense his Hewn and Corrsion meet and Gryz cries; then Githu (anti-evil), Gifoi, Gires
-# and Demi's Dimates on whoever is hurt most, and attacks. Rika swings the wand from the bag in the first macro.
+# and Demi's Dimates on whoever is hurt most, and attacks. Rune wears the wand from Kadary down (it hits harder than his
+# cane, so he attacks on the way and keeps his technique points for Zio) and uses it in the first macro.
 menu
 macro create zio
 macro option zio policy expected

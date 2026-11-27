@@ -7,7 +7,7 @@
 # and outside Tonoe (with Rune, then with Gryz before and after Tonoe's basement), each ended at an inn,
 # titanium and carbon gear from Tonoe's stalls, graphite and carbon gear from Zema, and an Escapipe out of
 # Tonoe's basement. Monomates between walks in Tonoe's basement and the Bio-plant on whoever the last battles hurt
-# (a member at full health keeps the Monomate).
+# (on a member at full health the original spends the Monomate too).
 #
 #   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
 #       --script tools/import/opening.txt --saves EMPTY_DIR
@@ -825,7 +825,7 @@ rest
 close
 walk 33 40
 # Birth Valley again and the Bio-plant, where Rika joins, with two rounds of Monomates between walks on whoever the last
-# battles hurt (a member at full health keeps the Monomate).
+# battles hurt (on a member at full health the original spends the Monomate too).
 status
 walk 30 11
 walk 33 15

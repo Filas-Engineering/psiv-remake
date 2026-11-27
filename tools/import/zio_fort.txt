@@ -4,7 +4,7 @@
 # and the Land Rover over the sand to Ladea Tower. Battles are auto-battle. No developer commands: the party
 # levels on the plains outside Aiedo and Kadary with a night at an inn after each round, buys titanium and
 # graphite gear at Aiedo, goes back through the Passageway for ceramic weapons once Kadary's battles have paid
-# for them. Dimates between walks on whoever the last battles hurt (a member at full health keeps the Dimate),
+# for them. Dimates between walks on whoever the last battles hurt (on a member at full health the original spends the Dimate too),
 # in the Passageway, on Kadary's plain (Monomates after them once the Dimates run out) and in the fort; Juza with a macro (Gires from Rika and Hahn, Gifoi,
 # attacks; INTEGRATION.md, changes 44 to 46).
 #
@@ -2684,7 +2684,7 @@ item dimate rika
 close
 status
 walk 32 20
-# Dimates on whoever the fort has hurt (a member at full health refuses one).
+# Dimates on whoever the fort has hurt.
 menu
 item dimate chaz
 item dimate alys

@@ -1568,6 +1568,7 @@ macro step sl4 3 rika defend
 close
 walk 31 47
 walk 47 82
+# The towers' climbs with attacks; Rune defends, since Le-Faw-Gan answers every ability with Tandil.
 menu
 macro create climb
 macro option climb policy expected

@@ -2686,8 +2686,8 @@ macro option tower recover_who all
 macro option tower unnamed attack
 close
 walk 31 40
-# Reflect mail for Chaz and Rika from Meese's armor counter (no shield for Chaz: his Laconian sword takes both hands)
-# and thunder claws for Rika from its weapon counter.
+# Reflect mail for Chaz and Rika from Meese's armor counter (no shield for Chaz: his Laconian sword takes both hands);
+# Rika's thunder claws came before the Air Castle.
 walk 22 31
 walk 31 34
 face east

@@ -1746,10 +1746,11 @@ status
 # The Profound Darkness, then Cutscene_Ending and the staff roll.
 dev rest  # SCAFFOLD: balance
 # Barrier, Deban, Chaz's Crosscut, Rune's Efess and Hahn's Nawat first; then two rounds of Flare, Double Slash, Chaz's
-# attacks, Efess and Nawat to one of a Star Dew and a Moon Dew, or Wren's Recover and Gisar; Rever is never a step, since
-# on a member still standing it sets hit points to a quarter; from the third form on, two
-# rounds of Megid, Flare, Double Slash, Efess and Astral to one of Barrier, Nasar, a Moon Dew and Nares or a Sol Dew (the
-# third form's Canceling takes the Barrier away). A step with nobody to work on takes core's automatic choice.
+# Crosscut, Efess and Nawat to one of Wren's Recover and a Moon Dew; Rever is never a step, since on a member still
+# standing it sets hit points to a quarter; from the third form on, rounds in threes: Wren's Barrier, Rika's Nasar, Megid,
+# Efess and Astral; Wren's Recover (Nasar never reaches the android), Double Slash, Megid, Efess and Astral; Barrier,
+# Double Slash, Crosscut, a Moon Dew and Nares or a Sol Dew (the third form's Canceling takes the Barrier away, and Chaz's
+# technique points last longer). A step with nobody to work on takes core's automatic choice.
 menu
 macro delete edge
 macro create pdopen
