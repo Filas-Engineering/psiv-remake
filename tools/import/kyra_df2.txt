@@ -2735,12 +2735,101 @@ sell laco_mail
 sell circlet
 buy telepipe 5
 buy telepipe 5
+buy telepipe 4
 buy dimate 5
 buy dimate 5
 buy dimate 5
 leave
 walk 35 40
 # Rounds of battles in the tower's first hall, each ended with the Telepipe to Meese and a night at its inn.
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
 walk 28 50
 walk 184 14
 walk 186 7
