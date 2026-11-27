@@ -856,6 +856,8 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	reader.boolean(json, "vehicle_call_off_exits", c.vehicleCallOffExits, false);
 	reader.boolean(json, "sub_cell_moves", c.subCellMoves, false);
 	reader.boolean(json, "event_battle_keeps_trail", c.eventBattleKeepsTrail, false);
+	reader.texts(json, "event_battles_stack_trail", c.eventBattlesStackTrail, false);
+	reader.boolean(json, "scene_leader_moves", c.sceneLeaderMoves, false);
 	reader.integer(json, "vehicle_body", c.vehicleBody, false, 1, 4);
 	{
 		std::vector<std::string> order;
@@ -1297,6 +1299,11 @@ void checkReferences(const GameData& data, Problems& problems) {
 	for (const auto& [id, price] : c.prices) {
 		if (!knownThing(db, id)) {
 			problems.add("game.json", "data.unknown_item_prices", {id});
+		}
+	}
+	for (const std::string& e : c.eventBattlesStackTrail) {
+		if (!db.encounter(e)) {
+			problems.add("game.json", "data.unknown_trail_battle", {e});
 		}
 	}
 	for (const Boss& b : c.bosses) {

@@ -383,6 +383,87 @@ TEST(aScriptBattleCanKeepTheFollowersTrail) {
 	}
 }
 
+// game.json event_battles_stack_trail: a script's battle of a listed encounter stacks the followers on the leader even
+// under event_battle_keeps_trail; the others keep the trail.
+TEST(aListedScriptBattleStacksTheFollowers) {
+	for (bool listed : {false, true}) {
+		GameData data = test::withScript("events/bell_cove.ev",
+			"event trail_fight unskippable\n"
+			"\tbattle training\n"
+			"\twin\n"
+			"\tend\n"
+			"end\n");
+		data.config.restartAfterBattle = true;
+		data.config.eventBattleKeepsTrail = true;
+		if (listed) {
+			data.config.eventBattlesStackTrail = {"training"};
+		}
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		s.world().lineup = {"fighter", "mystic"};
+		s.world().roster.push_back(rules::makePartyMember(data.db, *data.db.character("mystic"), 3));
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(!s.world().trail.empty());
+		CHECK_EQ(s.devRunEvent("trail_fight").key, std::string());
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK_EQ(s.world().trail.empty(), listed);
+	}
+}
+
+// game.json scene_leader_moves: a script's moves of the leader's member (by id or party.1) leave the leader on the last
+// goal once the event ends, facing its last step, with the cells walked on the trail; a place stacks the followers, and
+// other members' moves change nothing. Off, the leader stays where it stood.
+TEST(aScenesMovesOfTheLeadersMemberCanMoveTheLeader) {
+	for (bool on : {false, true}) {
+		GameData data = test::withScript("events/bell_cove.ev",
+			"event leader_walk unskippable\n"
+			"\tmove party.2 to 8 0 6\n"
+			"\tmove party.1 to 6 0 4\n"
+			"\tmove fighter to 6 0 6\n"
+			"end\n"
+			"event leader_place unskippable\n"
+			"\tplace fighter 10 0 2 facing west\n"
+			"end\n");
+		data.config.sceneLeaderMoves = on;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		s.world().lineup = {"fighter", "mystic"};
+		s.world().roster.push_back(rules::makePartyMember(data.db, *data.db.character("mystic"), 3));
+		s.world().trail.clear();
+		CHECK_EQ(s.devRunEvent("leader_walk").key, std::string());
+		for (int i = 0; i < 200 && s.mode() == Mode::Event; ++i) {
+			s.update(50);
+		}
+		CHECK(s.mode() == Mode::Field);
+		if (!on) {
+			CHECK(s.world().position == (Cell{3, 4}));
+			CHECK(s.world().trail.empty());
+			continue;
+		}
+		CHECK(s.world().position == (Cell{6, 6}));
+		CHECK(s.world().facing == Facing::South);
+		CHECK(s.world().trail.size() >= 2);
+		CHECK(s.world().trail[0] == (Cell{6, 5}));
+		CHECK(s.world().trail[1] == (Cell{6, 4}));
+		CHECK_EQ(s.devRunEvent("leader_place").key, std::string());
+		for (int i = 0; i < 200 && s.mode() == Mode::Event; ++i) {
+			s.update(50);
+		}
+		CHECK(s.world().position == (Cell{10, 2}));
+		CHECK(s.world().facing == Facing::West);
+		CHECK(s.world().trail.empty());
+	}
+}
+
 // game.json field_steps_aboard false: steps aboard a vehicle take no field poison; by default they do.
 TEST(stepsAboardCanCountTowardNoFieldStatus) {
 	for (bool aboardCounts : {true, false}) {

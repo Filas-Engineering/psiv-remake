@@ -187,6 +187,7 @@ const rules::TextTable& problemText() {
 			{"data.unknown_action", "unknown action '{0}'; durations name actions as timing configurations do (move, panel_show, camera_move, ...)"},
 			{"data.unknown_area", "unknown area '{0}'"},
 			{"data.unknown_boss_encounter", "unknown boss encounter '{0}'"},
+			{"data.unknown_trail_battle", "event_battles_stack_trail names unknown encounter '{0}'"},
 			{"data.unknown_character_join_levels", "unknown character '{0}' in join_levels"},
 			{"data.unknown_character_starting_lineup", "unknown character '{0}' in the starting lineup"},
 			{"data.unknown_field", "unknown field '{0}'"},

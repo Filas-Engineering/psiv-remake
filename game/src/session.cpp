@@ -820,6 +820,9 @@ public:
 			}
 			shown = *placed;
 		} else {
+			if (s_.data_.config.sceneLeaderMoves) {
+				s_.noteLeaderMove(shown);
+			}
 			s_.timeSceneCamera(shown);
 			const double seconds = events::action_seconds(shown, names.durations, names.subjectDurations);
 			const int ms = action.instant ? 0 : static_cast<int>(std::lround(seconds * 1000));
@@ -1972,6 +1975,89 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 	}
 }
 
+// game.json `scene_leader_moves`: a move or place of the leader's member in the field, where the party walks on foot, is
+// where the leader stands once the event ends. Its goal is worked out as an actor's (a position, a shift from the cell
+// the leader's member stands on by now, a marker, an actor's cell; a party member's is that cell); a move walks along x,
+// then along y, through its `via` markers (the shortest way with `pathfind`).
+void Session::noteLeaderMove(const events::Action& action) {
+	using events::ActionType;
+	if ((action.type != ActionType::move && action.type != ActionType::place_actor) || world_.lineup.empty() ||
+		action.subject != world_.lineup.front() || mode() != Mode::Event || !world_.aboard.empty() || !world_.ridingPlatform.empty()) {
+		return;
+	}
+	const Area* here = area();
+	if (!here) {
+		return;
+	}
+	if (leaderMove_ && leaderMove_->area != here->id) {
+		leaderMove_.reset();
+	}
+	const Cell from = leaderMove_ ? leaderMove_->cell : world_.position;
+	std::optional<Cell> goal;
+	if (action.has_position) {
+		goal = Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
+	} else if (action.has_offset && action.target.empty()) {
+		goal = from;
+	} else if (here->markers.count(action.target)) {
+		goal = here->markers.at(action.target);
+	} else if (data_.db.character(action.target)) {
+		goal = from;
+	} else if (action.target != action.subject) {
+		goal = actorCell(action.target);
+	}
+	if (!goal) {
+		return;
+	}
+	if (action.has_offset && !action.has_position) {
+		goal->x += static_cast<int>(std::lround(action.offset.x));
+		goal->y += static_cast<int>(std::lround(action.offset.z));
+	}
+	LeaderMove move = leaderMove_.value_or(LeaderMove{here->id, from, world_.facing, {}, false});
+	if (action.type == ActionType::place_actor) {
+		move.walked.clear();
+		move.stacked = true;
+		if (!action.facing.empty()) {
+			parseFacing(action.facing, move.facing);
+		}
+	} else {
+		std::vector<Cell> stops;
+		for (const std::string& waypoint : action.waypoints) {
+			if (const auto marker = here->markers.find(waypoint); marker != here->markers.end()) {
+				stops.push_back(marker->second);
+			}
+		}
+		stops.push_back(*goal);
+		const std::vector<Cell> route = actorRoute(*here, action.subject, from, stops, action.pathfind);
+		for (std::size_t i = 1; i < route.size(); ++i) {
+			move.walked.push_back(route[i - 1]);
+			const Cell last = route[i];
+			const Cell before = route[i - 1];
+			move.facing = last.y != before.y ? (last.y > before.y ? Facing::South : Facing::North) : (last.x > before.x ? Facing::East : Facing::West);
+		}
+	}
+	move.cell = *goal;
+	leaderMove_ = move;
+}
+
+void Session::applyLeaderMove() {
+	if (!leaderMove_ || leaderMove_->area != world_.area || !world_.aboard.empty() || !world_.ridingPlatform.empty()) {
+		leaderMove_.reset();
+		return;
+	}
+	if (leaderMove_->stacked) {
+		world_.trail.clear();
+	}
+	for (const Cell c : leaderMove_->walked) {
+		world_.trail.insert(world_.trail.begin(), c);
+	}
+	if (world_.trail.size() > kTrailCells) {
+		world_.trail.resize(kTrailCells);
+	}
+	world_.position = leaderMove_->cell;
+	world_.facing = leaderMove_->facing;
+	leaderMove_.reset();
+}
+
 // `place leader at <actor>`: the leader stands on the actor's current cell, facing as the script says, the followers
 // stacked on it. Refused aboard, on a platform, with no lineup or with the actor not in the area.
 std::optional<events::Action> Session::placeLeaderAt(const events::Action& action) {
@@ -1996,6 +2082,7 @@ std::optional<events::Action> Session::placeLeaderAt(const events::Action& actio
 	}
 	const Cell from = world_.position;
 	world_.position = found->cell;
+	leaderMove_.reset();
 	if (action.facing == "same") {
 		world_.facing = found->facing;
 	} else if (!action.facing.empty()) {
@@ -4043,6 +4130,7 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 		return;
 	}
 	stopBackground();
+	leaderMove_.reset();
 	const Area* before = area();
 	const std::string cameIn = !arrivingFrom_.empty() ? arrivingFrom_ : before ? before->id : "";
 	if (a->kind != AreaKind::Dungeon) {
@@ -5557,6 +5645,7 @@ void Session::pumpEvent(double seconds) {
 }
 
 void Session::endEvent() {
+	applyLeaderMove();
 	dropEvent();
 	if (endGamePending_) {
 		endGamePending_ = false;
@@ -5579,6 +5668,7 @@ void Session::endEvent() {
 }
 
 void Session::dropEvent() {
+	leaderMove_.reset();
 	interpreter_.reset();
 	handles_.clear();
 	lineHandle_ = 0;
@@ -6127,7 +6217,9 @@ void Session::finishBattle() {
 	}
 	if (data_.config.restartAfterBattle) {
 		world_.fieldSteps = 0;
-		if (!(data_.config.eventBattleKeepsTrail && battleSource_ == BattleSource::Event)) {
+		const std::vector<std::string>& stacking = data_.config.eventBattlesStackTrail;
+		if (!(data_.config.eventBattleKeepsTrail && battleSource_ == BattleSource::Event) ||
+			std::find(stacking.begin(), stacking.end(), battleEncounter_) != stacking.end()) {
 			world_.trail.clear();
 		}
 	}

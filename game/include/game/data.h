@@ -495,6 +495,14 @@ struct GameConfig {
 	// game.json `event_battle_keeps_trail`: true: under `restart_after_battle` a battle a script started leaves the
 	// followers where they stood (field steps still count from 0).
 	bool eventBattleKeepsTrail = false;
+	// game.json `event_battles_stack_trail`: encounters whose battle, when a script starts it, stacks the followers on the
+	// leader under `restart_after_battle` even with `event_battle_keeps_trail` (as a battle the player meets does).
+	std::vector<std::string> eventBattlesStackTrail;
+	// game.json `scene_leader_moves`: true: a script's `move` or `place` of the leader's member (its id or `party.1`) in
+	// the field also moves the party leader there, for good once the event ends: the leader stands on the last goal
+	// facing its last step (a place's facing), and the cells each move walks go on the trail, so the followers stand
+	// behind it along the way (a place stacks them). False leaves those moves to the front end.
+	bool sceneLeaderMoves = false;
 	// game.json `vehicle_body`: aboard, the vehicle is a square of N by N cells (1 to 4) whose south-west corner is the
 	// party's cell; boarding, a call from the item list too, moves it onto the square of the N-cell grid that holds its cell. A step enters only where the whole square fits, and a step of `vehicle_step_cells` cells is checked
 	// once, as it starts, at the square it ends on.

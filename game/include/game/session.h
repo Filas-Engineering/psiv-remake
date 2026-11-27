@@ -1188,6 +1188,9 @@ private:
 	std::set<Cell> actorCells(const std::vector<ActorView>& views, const std::string& except) const;
 	void removeActor(const std::string& actor, bool untilReload);
 	std::optional<events::Action> placeLeaderAt(const events::Action& action);
+	// game.json `scene_leader_moves`: a script's move or place of the leader's member, kept until the event ends.
+	void noteLeaderMove(const events::Action& action);
+	void applyLeaderMove();
 	void advanceActors(int ms);
 	void giveThing(const std::string& id, int count);
 	// Brings World::bagOrder in line with the bag: emptied slots leave it and new ones join its end.
@@ -1324,6 +1327,16 @@ private:
 	std::optional<HostView> hostView_;
 	// The route of the actor action being started, for its presented record.
 	std::vector<Cell> actionRoute_;
+	// Where the running event's moves and places of the leader's member leave the leader (`scene_leader_moves`): the area,
+	// the cell and facing, the cells walked from the leader's cell on (newest last) and whether a place stacked them.
+	struct LeaderMove {
+		std::string area;
+		Cell cell;
+		Facing facing = Facing::South;
+		std::vector<Cell> walked;
+		bool stacked = false;
+	};
+	std::optional<LeaderMove> leaderMove_;
 
 	std::unique_ptr<events::Interpreter> interpreter_;
 	std::vector<BackgroundRun> background_;
