@@ -469,6 +469,15 @@ menu
 tech rika gisar
 tech wren recover_2 wren
 close
+# Halfway round the hall.
+walk 43 34
+menu
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech wren recover_2 wren
+close
 walk 31 67
 menu
 tech rika gisar
