@@ -1555,7 +1555,7 @@ macro create climb
 macro option climb policy expected
 macro step climb 0 chaz attack
 macro step climb 1 rika attack
-macro step climb 2 rune ability gigra
+macro step climb 2 rune defend
 macro step climb 3 wren attack
 macro option climb on_trouble recover
 macro option climb recover_who all
