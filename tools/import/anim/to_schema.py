@@ -315,10 +315,13 @@ class Converter:
 					if t == crossings[0]:
 						tracks.append({"type": "sound", "at": at(t), "cue": snake(name), "per": "each", "stagger": crossings[1] - crossings[0]})
 					continue
-				tracks.append({"type": "sound", "at": at(t), "cue": snake(name)})
+				close = sid.startswith("attack.") and snake(name) in CLOSE_RANGE_SOUNDS and not any(n == "sfx_Slasher" for _, _, n in a["sounds"])
+				# BattleObj_ClsRngAttackTrail's loc_370C0: on a miss the weapon's sound object plays SFXID_AttackMiss instead
+				# (the `miss` event cue), so the weapon's own sound is for a hit only.
+				tracks.append({"type": "sound", "at": at(t), "cue": snake(name), **({"if": "!miss"} if close else {})})
 				# BattleObj_ClsRngAttackTrail: a critical hit loads the close-range weapon's sound three more times, 4, 8
 				# and 12 frames after the first (the recordings hit without one).
-				if sid.startswith("attack.") and snake(name) in CLOSE_RANGE_SOUNDS and not any(n == "sfx_Slasher" for _, _, n in a["sounds"]):
+				if close:
 					tracks += [{"type": "sound", "at": at(t + d), "cue": snake(name), "if": "critical"} for d in (4, 8, 12)]
 		tracks += self.palette_tracks(sid, a, start, end, at)
 		tracks += self.shake_tracks(sid, a, start, end, at)
@@ -1043,6 +1046,18 @@ class Converter:
 				self.select[f"enemy:{enemy}/{act}"] = sid
 				if "attack" in act.split("_")[:2]:
 					self.select.setdefault(f"enemy:{enemy}/attack", sid)
+		# Zio's MAG.BARRIR has no recording: BattleObj_MagBarrir ($908) waits 10 frames ($A), plays SFXID_Moonshad 4 frames
+		# into its next phase ($1C = 4) and SFXID_Recovery 34 frames later ($1C = $26) as its second picture comes; the
+		# captures show its banner up for 110 frames, the first sound 10 frames in. The sounds and the banner only.
+		barrir = [f"enemy:{enemy}/{act}" for enemy, acts in self.amap["enemies"].items() for act, k in acts.items() if not k and act == "enemy_mag_barrir"]
+		if barrir:
+			# Its cure of sleep on Zio himself has no result to show, so the banner step holds the time.
+			self.scripts["psiv.enemy_mag_barrir"] = {"phases": {"forward": 0, "banner": 110, "animate": 0, "effect": 0, "result": 0, "back": 0},
+				"tracks": [{"type": "name_window", "at": "banner", "length": 110, "fade": 4},
+					{"type": "sound", "at": "banner+10", "cue": "sfx_moonshad"}, {"type": "sound", "at": "banner+44", "cue": "sfx_recovery"}],
+				"event_cues_off": ["heal", "hit", "status"]}
+			for key in barrir:
+				self.select[key] = "psiv.enemy_mag_barrir"
 		for aid, found in self.amap["vehicles"].items():
 			for veh, k in found.items():
 				if k:

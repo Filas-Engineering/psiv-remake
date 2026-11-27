@@ -1180,6 +1180,11 @@ class Builder:
 		# YES / NO waits that long.
 		# The outcome (loc_659D4's thanks and the rest) is typed the same way, and a press while it types does nothing.
 		question_ms = f"(len(voice_line) + 1) * {round(3 * 1000 / 59.92)}"
+		# Win_ShopBuyList's loc_65BF2: a piece browsed in the stock (InventoryData byte $A 1 to 7) opens Shop.$35 over BUY /
+		# SELL and the portrait: the party's names three cells in, the $CEE6 mark one cell in before each who can equip it
+		# (the piece's word $8), "equip" (loc_2AE1BC) on the bottom frame row; a cancel closes it.
+		# It stays up while the question types (loc_65A60 runs before the Window_Destroy).
+		wearing = "open && (flow_step == 'list' || flow_step == 'question') && tab == 0 && equipment"
 		# The keeper's screen opens with the selection sound (Interaction_ChkShop); the presses that turn the keeper's lines
 		# (the welcome, the question, loc_65A48 after the outcome) play none, the choices (BUY / SELL, the list, YES / NO) do.
 		return {"version": 1, "flow": ["welcome", "mode", "list", "question", "confirm", "result", "farewell"],
@@ -1187,9 +1192,14 @@ class Builder:
 				"silent_steps": "welcome question result"}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
-			{**self.keeper(), "visible": "open && keeper >= 0"},
-			self.window("tabs", tx, ty, tw, th, visible="open && flow_step != 'welcome' && flow_step != 'farewell'",
+			{**self.keeper(), "visible": f"open && keeper >= 0 && !({wearing})"},
+			self.window("tabs", tx, ty, tw, th, visible=f"open && flow_step != 'welcome' && flow_step != 'farewell' && !({wearing})",
 				elements=[self.options("choices", "choice_cursor", 8, 8)]),
+			self.window("equip", *self.rect("shop.buy", "Shop.$35"), visible=wearing, elements=[
+				{"type": "repeater", "items": "wear_members", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
+					{"type": "pointer", "cursor": "mark", "x": 0, "y": 0, "size": self.n(8), "visible": "can_wear"},
+					self.text("name", 16, 0, max_width=48, ellipsis=False)]},
+				*self.caption("ui.items.can_equip", 8, "5")]),
 			self.window("box", f"tab == 0 ? {{{bx}}} : {{{sx}}}", f"tab == 0 ? {{{by}}} : {{{sy}}}", f"tab == 0 ? {{{bw}}} : {{{sw}}}",
 				"{16} * clamp(len(rows), 1, 8) + {8}", visible=listed, elements=[
 				{"type": "text", "visible": "len(rows) == 0 && tab == 0", "key": "ui.shop.nothing_for_sale", "x": self.n(8), "y": self.n(8), "size": self.size},
@@ -1525,9 +1535,12 @@ class Builder:
 			# The number windows show the damage computed, not what the target had left (loc_29B4 prints the damage
 			# list); the Item list puts the four worn pieces first (loc_204E).
 			"damage_numbers": "rolled", "item_order": "equipment_then_items",
-			# Every worn piece in its equipment byte (both hands, head, body), then the bag's things, unworn pieces included
-			# (Battle_FillItemList), each pickable.
-			"item_list": "all", "worn_order": "weapon left_hand head body",
+			# Every worn piece in its equipment byte (both hands, head, body), then the bag's things, unworn pieces included,
+			# in their Inventory slots' order (Battle_FillItemList), each pickable.
+			"item_list": "all", "worn_order": "weapon left_hand head body", "bag_order": "acquired",
+			# Zio's first battle, which Cutscene_DemiRescue's script ends after its rounds, goes from the battle's track to the
+			# scene's next one with no fanfare (the captures: laughter, then red_alert).
+			"scripted_end_music": "battle",
 			# The lists show four rows a window; Right and Left open the next or the previous four on its first row
 			# (loc_2310, loc_235C).
 			"option_page": 4,
