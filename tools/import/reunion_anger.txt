@@ -19,8 +19,9 @@ close
 # Up the stairs out of the sanctuary's lower room, which refuses the Telepipe; then the Telepipe to the Dezolis
 # spaceport, where RunEvent_Reunion plays Cutscene_Reunion.
 walk 30 38
-# Meese for the last Moon Dews and Sol Dews (its second item shop), a Telepipe (the first) and reflect shields for Chaz
-# and Rika (magic defense against the Megid to come), with the rings worn.
+# Meese for the last Moon Dews and Sol Dews (its second item shop), a Telepipe (the first) and a reflect shield for Rika
+# (magic defense against the Megid to come), with the rings worn. Chaz takes none: the Elsydeon is two-handed, and a
+# shield on his left hand takes it off.
 menu
 travel town meese telepipe
 walk 147 52
@@ -57,10 +58,9 @@ walk 22 31
 walk 31 34
 face east
 talk
-buy rflcshield 2
+buy rflcshield
 leave
 menu
-equip chaz rflcshield left_hand
 equip rika rflcshield left_hand
 close
 walk 23 40

@@ -11,7 +11,9 @@
 #
 # Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice with the `expected` policy, which every
 # `autobattle` call and macro of the scripts names, so N-Spher and X-Burst go where they pay.
-# A night at Meese; the Gumbious crater leads to B2, where the bishop waits.
+# A night at Meese and eight Moon Dews from the shop that opened with the second Dark Force (for the third), for six of
+# the Telepipes (each round in the island cave buys its own), so the bag keeps room for the Aero Prism; the Gumbious
+# crater leads to B2, where the bishop waits.
 walk 146 52
 walk 28 41
 walk 31 32
@@ -19,6 +21,23 @@ face north
 talk
 rest
 close
+walk 31 40
+walk 44 28
+face north
+talk
+walk 44 27
+walk 31 32
+face north
+talk
+sell telepipe
+sell telepipe
+sell telepipe
+sell telepipe
+sell telepipe
+sell telepipe
+buy moon_dew 5
+buy moon_dew 3
+leave
 walk 31 40
 walk 28 50
 autobattle on expected
@@ -39,8 +58,8 @@ wait 3500
 autobattle on expected
 walk 30 23
 walk 30 24
-# The Mota spaceport's recovery floor, then the last Telepipe to Zema for five more (the bag holds forty) and a night at
-# the inn.
+# The Mota spaceport's recovery floor, then the last Telepipe to Zema for one more (each round buys its own; the bag holds
+# forty) and a night at the inn.
 walk 26 38
 walk 30 44
 menu
@@ -54,7 +73,7 @@ walk 42 43
 walk 26 30
 face north
 talk
-buy telepipe 5
+buy telepipe
 leave
 walk 27 40
 walk 36 32
