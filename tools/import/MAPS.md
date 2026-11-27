@@ -165,11 +165,12 @@ Checked: `game_cli --check` on `game_full` with these hooks (2,166 in all) repor
 
 ## Unlisted maps
 
-Five maps are converted to `unlisted/` and left out of `game_areas.json` and `extras.json`; exits into them are dropped:
+Four maps are converted to `unlisted/` and left out of `game_areas.json` and `extras.json`; exits into them are dropped:
 
 * `valley_maze_unused`: nothing in the original names it.
-* `monsen_cave`: its only way in is two edge triggers inside Monsen's fenced yard, whose sign reads "Danger: Cracks in the Ground No Trespassing"; no map update or event opens the fence, and no warp names the cave.
 * `zelan_space`, `kuran_space`, `air_castle_space`: the spaceship's flight backdrops (`loc_64B34`). Only the flight cutscene (`loc_64568`) shows them; the ports replace the flight.
+
+`monsen_cave` was unlisted too, as if nothing opened Monsen's fenced yard, whose two edge triggers lead in. `MapDataMan_MonsenSign` does: once Tallas' mother has asked for help (`EventFlag_TallasMother`) and until the Fract Ooze is beaten, it writes chunk 1 over the danger sign in the fence (`GetMapLayoutOffset` at chunk $15, $12). `layout_writes` reads such chunk writes and their flag tests; for the routines in `LAYOUT_WRITES` they become changes by flag (the chunk's tiles from the flag the write needs, the map's own again from each flag that stops it), the exit pass counts the opened cells as floor, and an interaction area whose box is all opened cells (the sign's) stands aside from the write's flag. The cave is listed, and its run triggers (`RunEvent_InsideMonsenCave`, `RunEvent_SavingTallas`, which starts `Event_TallasRescued` after the battle) are polled there (EVENTS.md).
 
 ## Lost or approximated
 

@@ -84,11 +84,20 @@ VARIANTS = [("Reshel1", "Reshel3", "EventFlag_DarkForce3Defeated", "AdjustReshel
 # cutscene (loc_64568) shows: written to `unlisted/`, left out of the game's area list and of extras.json.
 UNLISTED = {
 	"ValleyMazeUnused": "unused: no transition, warp or table names it",
-	"MonsenCave": "unused: its only way in is behind Monsen's fence ('Danger: Cracks in the Ground No Trespassing'), which nothing opens",
 	"ZelanSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
 	"KuranSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
 	"AirCastleSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
 }
+# Map data managers whose chunk writes become changes by flag (layout_writes). MapDataMan_MonsenSign takes the danger
+# sign out of Monsen's fence once Tallas' mother has asked for help, until the Fract Ooze is beaten, and the yard's edge
+# triggers lead into Monsen's cave, so the cave is listed. The other routines that write chunks are doors and platforms
+# handled on their own (STORY_DOORS, the moving platforms) or write at offsets from a table. Empty leaves the layouts as
+# the maps have them and the cave unlisted, as before.
+LAYOUT_WRITES = {"MapDataMan_MonsenSign"}
+if "MapDataMan_MonsenSign" not in LAYOUT_WRITES:
+	UNLISTED["MonsenCave"] = "unused: its only way in is behind Monsen's fence ('Danger: Cracks in the Ground No Trespassing'), which nothing opens"
+# extras.json's key, on an object a map data manager clears by a flag, for that flag as require_flag or block_flag.
+NPC_FLAGS = "flags"
 EVENTS_FILE = "events/import_maps/maps.ev"
 
 # Chest table entries that are no chest the party can open.
@@ -623,6 +632,7 @@ class Area:
 		self.width = len(codes[0]) if codes else 0
 		self.rows = [[self.tile(c) for c in row] for row in codes]
 		self.changes: list[dict] = []
+		self.written_floor: dict[tuple[int, int], str] = {}  # cells a map data manager's chunk write turns to floor, and its flag
 		self.markers: dict[str, tuple[int, int]] = {}
 		self.door_exits: list[dict] = []  # Map_Transition_Data_2: code-1 cells
 		self.edge_exits: list[dict] = []  # Map_Transition_Data_1: candidate cells, kept where reached
@@ -1008,6 +1018,40 @@ def layout_swaps(asm: list[str], flags: dict) -> dict[str, list[tuple[str, str, 
 		elif (m := re.match(r"\s+lea\s+\(Map_Layout_(FG|BG)\)\.w,\s*a1$", text)) and source is not None and held:
 			out.setdefault(name, []).append((held, m.group(1).lower(), source))
 			source = None
+	return out
+
+
+def layout_writes(asm: list[str], flags: dict) -> dict[str, list[tuple[list[str], list[str], str, int, int, int]]]:
+	"""Per MapDataMan_* routine, the chunks it writes into the loaded layout under its flag tests: (flags that must be
+	set, flags that must be clear, "fg" or "bg", chunk x, chunk y, chunk). A test followed by `beq` past the write
+	needs its flag, one followed by `bne` needs it clear; then `move.w #X, d1 / move.w #Y, d2 / moveq #L, d3 /
+	jsr (GetMapLayoutOffset) / move.b #C, (a1)` (MapDataMan_MonsenSign takes the danger sign out of Monsen's fence)."""
+	out: dict = {}
+	name = None
+	for line in asm:
+		text = line.split(";", 1)[0].rstrip()
+		if m := re.match(r"^(MapDataMan_\w+):", text):
+			name, need, block, flag, tested, regs = m.group(1), [], [], None, None, {}
+			continue
+		if name is None:
+			continue
+		if re.match(r"^\w+:", text) and not text.startswith("loc_") or re.match(r"^\s+(rts|jmp)\b", text):
+			name = None
+			continue
+		if m := re.match(r"\s+move\.w\s+#((?:EventFlag|TempEveFlag)_\w+),\s*d0", text):
+			flag = flags.get(m.group(1))
+		elif re.search(r"\b(?:EventFlags_Test|TempEveFlags_Test)\b", text):
+			tested = flag
+		elif (m := re.match(r"\s+(beq|bne)(?:\.[sw])?\s+\S+", text)) and tested:
+			(need if m.group(1) == "beq" else block).append(tested)
+			tested = None
+		elif m := re.match(r"\s+(?:move\.w|moveq)\s+#\$?([0-9A-Fa-f]+),\s*(d[123])$", text):
+			regs[m.group(2)] = int(m.group(1), 16)
+		elif re.search(r"\bGetMapLayoutOffset\b", text):
+			regs["a1"] = (regs.get("d1"), regs.get("d2"), "bg" if regs.get("d3") else "fg")
+		elif (m := re.match(r"\s+move\.b\s+#\$?([0-9A-Fa-f]+),\s*\(a1\)$", text)) and regs.get("a1") and None not in regs["a1"]:
+			x, y, plane = regs.pop("a1")
+			out.setdefault(name, []).append((list(need), list(block), plane, x, y, int(m.group(1), 16)))
 	return out
 
 
@@ -1415,6 +1459,7 @@ def main() -> int:
 	# Layouts a map data manager swaps in while a flag holds (Garuberk Tower's eyeballs), as changes by flag on the
 	# layer the party walks on.
 	swaps = layout_swaps(asm, flags)
+	writes = layout_writes(asm, flags)
 	routine_names = []
 	for line in asm[next(i for i, l in enumerate(asm) if l.startswith("MapDataManagerJmpTbl:")) + 1:]:
 		m = re.match(r"\s+bra\.w\s+(\w+)", line)
@@ -1439,6 +1484,32 @@ def main() -> int:
 				for tile, cells in changed.items():
 					a.changes.append({"flag": flag, "tile": tile, "cells": cells})
 				report["layout_swaps"].append(f"{a.id}: {name} {flag} {sum(len(c) for c in changed.values())} cells")
+			# Chunks it writes while its flags hold, as changes by flag: the chunk's tiles from the first flag it needs,
+			# the map's own again from each flag that stops the write (changes written later win on a cell).
+			for need, block, plane, cx, cy, chunk in writes.get(name, []) if name in LAYOUT_WRITES else ():
+				if plane != layer or len(need) != 1:
+					continue
+				table = rom.load_chunk_table(rom.data, a.map_id)
+				turned: dict[str, list[list[int]]] = {}
+				back: dict[str, list[list[int]]] = {}
+				for dy in (0, 1):
+					for dx in (0, 1):
+						x, y = cx * 2 + dx, cy * 2 + dy
+						if not a.inside((x, y)):
+							continue
+						old, new = a.codes[y][x], chunk_code(table, chunk, dx, dy)
+						if a.tile(new) != a.tile(old):
+							turned.setdefault(a.tile(new), []).append([x, y])
+							back.setdefault(a.tile(old), []).append([x, y])
+				for tile, cells in turned.items():
+					a.changes.append({"flag": need[0], "tile": tile, "cells": cells})
+					if tile == ".":
+						a.written_floor.update((tuple(c), need[0]) for c in cells)
+				for flag in block:
+					for tile, cells in back.items():
+						a.changes.append({"flag": flag, "tile": tile, "cells": cells})
+				report["layout_swaps"].append(f"{a.id}: {name} chunk {chunk:#x} at ({cx}, {cy}) from {need[0]} until {', '.join(block) or 'never'}: "
+					f"{sum(len(c) for c in turned.values())} cells")
 
 	# Exits. Doors fire on code-1 cells inside their range, edge exits on the other floor cells. A door
 	# the static layout has not drawn yet (a building that appears later, a sliding door a map update
@@ -1811,7 +1882,8 @@ def main() -> int:
 					if c in terminal and c not in seeds:
 						continue
 					for n in ((c[0], c[1] - 1), (c[0] + 1, c[1]), (c[0], c[1] + 1), (c[0] - 1, c[1])):
-						if n not in reached and a.floor(n) and n not in blocked:
+						# Floor a map data manager's chunk write opens while its flag holds leads on (Monsen's fence).
+						if n not in reached and (a.floor(n) or n in a.written_floor) and n not in blocked:
 							reached.add(n)
 							queue.append(n)
 				for e in a.door_exits:
@@ -1978,6 +2050,9 @@ def main() -> int:
 				gates.setdefault(obj, {}).setdefault(gate, flag)
 		world_tree = WORLD_TREES.get(a.region or "", 30)
 		for n, npc in enumerate(a.npcs):
+			if n in gates:
+				# extras.json keeps them for any object, talked to or not (an actor convert_events.py makes of it).
+				npc[NPC_FLAGS] = dict(gates[n])
 			if not says(tree, npc["dialogue"]):
 				report["hooks_without_talk"] += 1
 				continue
@@ -2019,6 +2094,10 @@ def main() -> int:
 				continue
 			w, h = RANGE_BOXES.get(it["range"], (1, 1))
 			box = [(it["at"][0] + dx, it["at"][1] + dy) for dy in range(h) for dx in range(w)]
+			opened = {a.written_floor.get(c) for c in box}
+			if len(opened) == 1 and None not in opened and "block_flag" not in hook:
+				# Its box is what a chunk write opens to floor (Monsen's danger sign): it stands aside from the write's flag.
+				hook.update(block_flag=opened.pop(), solid="while_active")
 			# Interaction_ChkMapAreas: the point 16 px ahead of the leader inside the box.
 			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
