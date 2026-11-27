@@ -97,6 +97,8 @@ public sealed partial class GameData
 	// Every equipment piece of any slot, by id: its category.
 	public Dictionary<string, string> AllEquipment { get; } = [];
 	public HashSet<string> TwoHanded { get; } = [];
+	// Weapons by id that attack with an ability of their own (equipment.json `attack`): that ability.
+	public Dictionary<string, string> WeaponAttacks { get; } = [];
 	// Combination recipes by id: the ability they make and the abilities that make it.
 	public Dictionary<string, (string Result, List<string> Abilities)> Recipes { get; } = [];
 	public Dictionary<string, List<string>> EnemyStatuses { get; } = [];
@@ -279,6 +281,10 @@ public sealed partial class GameData
 					if (piece.TryGetProperty("hands", out JsonElement hands) && Whole(hands) == 2)
 					{
 						d.TwoHanded.Add(id);
+					}
+					if (piece.TryGetProperty("attack", out JsonElement attack) && Text(attack) is { } own)
+					{
+						d.WeaponAttacks[id] = own;
 					}
 				}
 			});

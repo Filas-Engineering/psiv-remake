@@ -762,8 +762,14 @@ public sealed partial class SampleController
 			switch (b.MenuChoice)
 			{
 			case "attack":
-				ChooseTargets(Targeting.OneEnemy);
 				b.Option = null;
+				// An attack that reaches every enemy (a weapon's own attack) is not aimed: no target step.
+				if (AttackReachesAll(b.Actor))
+				{
+					SetAndAdvance(CommandKind.Attack, null, -1);
+					break;
+				}
+				ChooseTargets(Targeting.OneEnemy);
 				if (LoneTarget(Targeting.OneEnemy) is >= 0 and int lone)
 				{
 					SetAndAdvance(CommandKind.Attack, null, lone);
@@ -1058,6 +1064,29 @@ public sealed partial class SampleController
 			}
 		}
 		Resolve();
+	}
+
+	// Whether a member's Attack reaches every enemy, as the session arms it: the weapons' own attacks in the right hand,
+	// then the left, one that reaches all enemies taking over one that does not; a hand that keeps a one-enemy attack of
+	// its own still needs a target.
+	private bool AttackReachesAll(int actor)
+	{
+		IReadOnlyList<Combatant> all = _s.Combatants();
+		if (actor < 0 || actor >= all.Count || all[actor].Side != Side.Party || _s.Party().FirstOrDefault(m => m.Id == all[actor].Id) is not { } member)
+		{
+			return false;
+		}
+		bool reaches = false, aimed = false;
+		foreach (EquipSlot hand in new[] { EquipSlot.Weapon, EquipSlot.LeftHand })
+		{
+			if (member.Equipment.ElementAtOrDefault((int)hand) is { Length: > 0 } piece && _data.WeaponAttacks.TryGetValue(piece, out string? attack))
+			{
+				bool many = _data.AbilityTargeting.GetValueOrDefault(attack, Targeting.OneEnemy) == Targeting.AllEnemies;
+				reaches |= many;
+				aimed |= !many;
+			}
+		}
+		return reaches && !aimed;
 	}
 
 	private void ChooseOption(BattleOption option)
