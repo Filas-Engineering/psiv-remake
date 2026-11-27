@@ -1763,14 +1763,14 @@ macro create pddmg
 macro option pddmg policy expected
 macro step pddmg 0 wren ability flare e0
 macro step pddmg 1 rika ability dblslash e0
-macro step pddmg 2 chaz attack e0
+macro step pddmg 2 chaz ability crosscut e0
 macro step pddmg 3 rune ability efess
 macro step pddmg 4 hahn ability nawat e0
 macro create pdheal
 macro option pdheal policy expected
 macro step pdheal 0 wren ability recover_2
 macro step pdheal 1 rika ability dblslash e0
-macro step pdheal 2 chaz attack e0
+macro step pdheal 2 chaz ability crosscut e0
 macro step pdheal 3 rune item moon_dew
 macro step pdheal 4 hahn ability nares
 macro create pdmeg
