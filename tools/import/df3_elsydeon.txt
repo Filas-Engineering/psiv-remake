@@ -66,8 +66,9 @@ item hydrofoil
 walk 52 90
 autobattle on expected
 walk 26 38
-# The Landale to Dezolis for Moon Dews from Meese and a night at its inn, then back to the Dezolis spaceport and
-# the Landale to Rykros, where Le Roof waits.
+# The Landale to Dezolis for Moon Dews from Meese (the third Dark Force's leftover ones sold first, so the bag keeps
+# room for the towers' rings) and a night at its inn, then back to the Dezolis spaceport and the Landale to Rykros,
+# where Le Roof waits.
 walk 30 20
 face north
 talk
@@ -97,6 +98,14 @@ walk 44 27
 walk 31 32
 face north
 talk
+sell moon_dew
+sell moon_dew
+sell moon_dew
+sell moon_dew
+sell moon_dew
+sell moon_dew
+sell moon_dew
+sell moon_dew
 buy moon_dew 5
 buy moon_dew 2
 buy star_dew 4
