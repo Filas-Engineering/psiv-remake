@@ -1052,12 +1052,16 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 	taken = exits | markers | solid
 
 	always = {tuple(e["at"]) for e in a.exits if e.get(EXIT_FIRES) == "always"}
+	# A way in under a talk point that comes and goes with a flag (a lift's shut door, which Event_RidingElevator lands
+	# the party on and walks it off) is still a way in.
+	landed = {tuple(h["at"]) for h in a.hooks if "at" in h and h.get("solid") == "while_active"
+		and ("require_flag" in h or "block_flag" in h)} & set(starts)
 
 	def reach(blocked: set, seeds=None) -> set:
 		# A step onto an exit cell leaves the area unless it comes from another exit cell of a door (R161), so a party
 		# that arrives on a door walks across it and off it.
 		seen, done = set(), set()
-		todo = [(c, True) for c in (starts if seeds is None else seeds) if a.floor(c) and c not in blocked]
+		todo = [(c, True) for c in (starts if seeds is None else seeds) if a.floor(c) and (c not in blocked or c in landed)]
 		while todo:
 			c, stays = todo.pop()
 			if (c, stays) in done:
@@ -1074,7 +1078,7 @@ def place_hooks(a: Area, wanted: list[tuple[dict, list[tuple[int, int]], list]],
 		return {c for c in exits | markers if c in seen} | {c for c in blocked if any(n in seen for n in neighbours(c))}
 
 	def served_from(blocked: set) -> dict:
-		return {st: served(reach(blocked, [st]), blocked) for st in starts if a.floor(st) and st not in blocked}
+		return {st: served(reach(blocked, [st]), blocked) for st in starts if a.floor(st) and (st not in blocked or st in landed)}
 
 	def stand(n) -> bool:
 		# The party talks from reached floor; it never stands on an exit cell, which leaves the area.

@@ -2875,8 +2875,10 @@ def first_set(name, by_name, seen=None):
 	return None
 
 
-def reachable_floor(data, solid):
-	"""Floor cells the party walks to from the area's markers, never through an exit (as place_hooks)."""
+def reachable_floor(data, solid, landed=frozenset()):
+	"""Floor cells the party walks to from the area's markers, never through an exit (as place_hooks). A marker in
+	`landed` is a way in though something stands there at times (a lift's shut door, which Event_RidingElevator lands
+	the party on and walks it off)."""
 	grid = data["map"]
 	h, w = len(grid), len(grid[0]) if grid else 0
 	exits = {tuple(e["at"]) for e in data.get("exits", [])}
@@ -2885,7 +2887,7 @@ def reachable_floor(data, solid):
 	def floor(c):
 		return 0 <= c[0] < w and 0 <= c[1] < h and grid[c[1]][c[0]] == "." and c not in solid
 
-	seen, todo = set(), [c for c in markers if floor(c)]
+	seen, todo = set(), [c for c in markers if floor(c) or (c in landed and grid[c[1]][c[0]] == ".")]
 	while todo:
 		c = todo.pop()
 		if c in seen:
@@ -2917,7 +2919,9 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 					continue
 				solid = {tuple(e["at"]) for kind in ("chests", "shops", "rests", "ports") for e in data.get(kind, []) if "at" in e}
 				solid |= {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h}
-				floor = reachable_floor(data, solid)
+				landed = {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h and h.get("solid") == "while_active"
+					and ("require_flag" in h or "block_flag" in h)}
+				floor = reachable_floor(data, solid, landed)
 				cells = {tuple(c) for c in areas.extras.get(area, {}).get("collision_cells", {}).get(f"{code:X}", [])} & floor
 				# The trigger fires when the leader steps onto the code from another (Saved_Tile_Collision_Standing).
 				edge = sorted(c for c in cells if any(n not in cells for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1))))
@@ -2979,7 +2983,9 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 			for kind in ("chests", "shops", "rests", "ports"):
 				solid |= {tuple(e["at"]) for e in data.get(kind, []) if "at" in e}
 			solid |= {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h}
-			floor = reachable_floor(data, solid)
+			landed = {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h and h.get("solid") == "while_active"
+				and ("require_flag" in h or "block_flag" in h)}
+			floor = reachable_floor(data, solid, landed)
 			region = {c for c in floor if holds(pos, *c)}
 			if not region:
 				# The cells that pass are an exit (the Landale's launch row at the bottom of the hangar): the
