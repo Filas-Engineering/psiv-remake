@@ -119,3 +119,20 @@ press Enter
 wait 2
 expect screen Field
 expect toast Loaded auto_1.
+
+# The bag's rows in the order things came into it: a Clear Gel given after the Tonics comes after them, where the
+# built-in order puts it first.
+dev give clear_gel
+dev battle training
+waitstate 120 battlephase Command
+press Down 4
+press Enter
+press Down 3
+press Enter
+expect state battlemenu [Clear Gel x1] | Tonic x3
+press Escape
+assets swap ui/battle_front.json alt/battle_front_acquired.json
+wait 2
+press Down 3
+press Enter
+expect state battlemenu [Tonic x3] | Clear Gel x1

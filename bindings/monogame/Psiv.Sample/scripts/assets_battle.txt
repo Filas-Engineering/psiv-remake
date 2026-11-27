@@ -132,3 +132,16 @@ dev win
 waitstate 900 battlephase Ended
 press Enter
 pressuntil Enter Field 600
+
+# The steps' sentinel, whose battle its script ends after three rounds: under the swapped-in layout's
+# `scripted_end_music` "battle" no victory music plays as it ends.
+audio mark
+dev event steps_sentinel
+pressuntil Enter Battle 900
+waitstate 300 battlephase Command
+press Down 7
+press Enter
+waitstate 6000 battlephase Ended
+expect presenthas outcome scripted_end
+wait 10
+expect noaudio music victory_bright_sail

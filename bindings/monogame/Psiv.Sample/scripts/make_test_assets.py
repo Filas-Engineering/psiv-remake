@@ -20,7 +20,7 @@ its natural size on its foot row), and the medic's back figure kept at its slot'
 battle's own window frame (recolored rust brown), the fighter bowing by its pose's name alone, the medic's sheet without the
 shrug the chart scene asks of it, a flourish pose on the fighter's back figure for its Focus Shot and a wobble on the gel
 mites' for their attack; alt/battle_front_status.json and alt/battle_side_status.json are the built-in battle layouts
-with a statuses table, for a run that swaps them in.
+with a statuses table and `scripted_end_music` "battle", for a run that swaps them in.
 alt/assets_more.json is the same manifest with entries no other run should see: backdrops by cell (a picture for the
 reed path, named regions for Tidewater Landing) and by a flag, the guide's sheet with two facings (west mirrored from
 east, north from its fallback, facing east until a script turns it), the guide's portraits by expression, and title art
@@ -463,11 +463,13 @@ def looks(export, override, manifest):
 	table["enemies"]["gel_mite"] = {"attack": {"animation": "wobble"}}
 	(override / "battle.json").write_text(json.dumps(table, indent="\t") + "\n")
 	# The battle layouts with a statuses table, for a run that swaps them in: jumble tints the name pink over the others and
-	# its icon comes first, sleep tints it blue and shows no icon, poison tints it green over sleep.
+	# its icon comes first, sleep tints it blue and shows no icon, poison tints it green over sleep. A battle the script
+	# ends goes on with its own music (`scripted_end_music`).
 	statuses = {"jumble": {"color": "#f0a0f0", "priority": 3}, "poison": {"color": "good", "priority": 2}, "sleep": {"color": "tp", "icon": "none", "priority": 1}}
 	for screen in ("battle_front", "battle_side"):
 		layout = json.loads((export / f"ui/{screen}.json").read_text())
 		layout["statuses"] = statuses
+		layout.setdefault("params", {})["scripted_end_music"] = "battle"
 		(override / f"alt/{screen}_status.json").write_text(json.dumps(layout, indent="\t") + "\n")
 
 

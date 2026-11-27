@@ -2,8 +2,9 @@
 # on the copy scripts/make_tag_data.py writes: the guide's lines show the test assets' still pictures through the
 # `picture` tags in the dialogue layout's picture window (a chart, then a bell tower in its place, then one the assets
 # lack, which leaves the tower up), a hide naming the picture that is not up, a hide and a clear; and a `bell` tag whose
-# values the swapped-in dialogue layout maps to cues (1 and 2), leaving a third value to its default. With --window the
-# shot lines save screenshots under build/shots/dialogue_pictures/ (run from bindings/).
+# values the swapped-in dialogue layout maps to cues (1 and 2), leaving a third value to its default; then a line leaves
+# the chart up over a faded screen as a battle starts, which shows neither. With --window the shot lines save
+# screenshots under build/shots/dialogue_pictures/ (run from bindings/).
 
 expect screen Title
 assets swap ui/dialogue.json alt/dialogue_pictures.json
@@ -47,3 +48,11 @@ press Enter
 wait 10
 expect screen Field
 expect state picture -
+dev event dialogue_pictures_battle
+wait 2
+expect state picture chart
+waitstate 200 reveal 56/56
+pressuntil Enter Battle 200
+expect state pictures -
+wait 2
+expect state darkness none

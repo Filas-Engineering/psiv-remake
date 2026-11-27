@@ -60,6 +60,17 @@ wait 3
 press Enter
 expect screen Shop
 expect statehas selected Gill Knife
+# The browsed piece's wearers: every member, each with whether it can wear the knife.
+expect state uifield.shop.equipment true
+expect state uifield.shop.wear_members.0.name Test Fighter
+expect state uifield.shop.wear_members.0.can_wear true
+expect state uifield.shop.wear_members.1.name Test Mystic
+expect state uifield.shop.wear_members.1.can_wear false
+expect state uifield.shop.wear_members.2.name Test Medic
+expect state uifield.shop.wear_members.2.can_wear false
+press Down
+expect statehas selected Kelp Cleaver
+expect state uifield.shop.equipment true
 shot build/shots/fells_weapon_shop.png
 wait 2
 press Escape

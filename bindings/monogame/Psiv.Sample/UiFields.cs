@@ -209,11 +209,11 @@ public static class UiFields
 
 	private static readonly string[] BattleSlots = ["anchor", "effects", "icons", "stage", "target_pointer"];
 
-	private static readonly string[] BattleParams = ["ability_order", "attack_unarmed", "auto_choose", "backdrop_h", "command_axis", "command_cursor", "command_open_delay", "command_top", "count_format", "count_format_one", "critical_marks", "critical_marks_enemy", "critical_marks_party", "damage_numbers", "defeat_member", "defeat_message", "dev_badge_y", "effect_scale", "effect_scale_large", "effectiveness_marks", "effectiveness_marks_enemy", "effectiveness_marks_party", "enemy_back_foot", "enemy_bar_h",
+	private static readonly string[] BattleParams = ["ability_order", "attack_unarmed", "bag_order", "auto_choose", "backdrop_h", "command_axis", "command_cursor", "command_open_delay", "command_top", "count_format", "count_format_one", "critical_marks", "critical_marks_enemy", "critical_marks_party", "damage_numbers", "defeat_member", "defeat_message", "dev_badge_y", "effect_scale", "effect_scale_large", "effectiveness_marks", "effectiveness_marks_enemy", "effectiveness_marks_party", "enemy_back_foot", "enemy_bar_h",
 		"enemy_bar_w", "enemy_bar_y", "enemy_bars", "enemy_figures", "enemy_front_foot", "enemy_icons_y", "enemy_labels", "enemy_rank_spacing_max", "enemy_rank_span", "enemy_ranks_interleaved",
 		"enemy_row_foot", "enemy_row_max", "enemy_row_spacing_max", "enemy_row_span", "enemy_row_stagger", "enemy_size",
 		.. Enumerable.Range(0, 8).SelectMany(n => new[] { $"enemy_slot_{n}_foot", $"enemy_slot_{n}_x" }),
-		"enemy_statuses", "enemy_x", "escape_member", "escape_message", "event_battle_music", "game_over_confirm", "ground_h", "icon_gap", "icon_size", "item_list", "item_order", "option_page", "worn_order", "label_h", "label_max_width", "label_pad", "label_text_y", "label_y", "level_advance_sound", "level_lines", "level_page_lines", "log_rows", "log_wrap_margin", "lone_target",
+		"enemy_statuses", "enemy_x", "escape_member", "escape_message", "event_battle_music", "game_over_confirm", "ground_h", "icon_gap", "icon_size", "item_list", "item_order", "option_page", "scripted_end_music", "worn_order", "label_h", "label_max_width", "label_pad", "label_text_y", "label_y", "level_advance_sound", "level_lines", "level_page_lines", "log_rows", "log_wrap_margin", "lone_target",
 		"macro_auto_first", "macro_check", "macro_failed", "macro_flow", "miss_marks", "miss_marks_enemy", "miss_marks_party", "motion_percent", "number_critical_size", "number_gap", "number_member_y", "number_rise", "number_size", "number_tp_size", "number_word_size", "number_y", "party_dx",
 		"party_dy", "party_figures", "party_foot", "party_size",
 		.. Enumerable.Range(0, 5).SelectMany(n => new[] { $"party_slot_{n}_foot", $"party_slot_{n}_x" }),
@@ -287,8 +287,8 @@ public static class UiFields
 		["shop"] = new("shop",
 			["title", "open", "tab", "tabs", "money", "stall", "rows", "list", "description", "description_missing", "compare", "hint", "money_value", "keeper", "voice_line",
 				"step", "choices", "choice_cursor", "quantity", "quantity_max", "unit_price", "total", "result_text", "result_ok", "name", "bag", "bag_used", "bag_slots",
-				"flow_step", "confirm_options", "confirm_cursor"],
-			itemFields: ["text", "price", "have", "name", "count_text"],
+				"flow_step", "confirm_options", "confirm_cursor", "equipment", "wear_members"],
+			itemFields: ["text", "price", "have", "name", "count_text", "can_wear"],
 			slots: ["backdrop", "toasts"],
 			parameters: [BackdropDim, "count_format", "count_format_one", "open_sound", "question_ms", "result_ms", "silent_steps", "steps"]),
 		["name_entry"] = new("name_entry",

@@ -416,6 +416,10 @@ public sealed partial class SampleController
 	private void StartBattle()
 	{
 		_battle.Active = true;
+		// The battle takes the screen: the dialogue tags' pictures a scene left up before it go (the script's own pictures
+		// are not drawn in battle and stay with the session).
+		_picture = "";
+		_pictureStack.Clear();
 		_battle.CommandWaitMs = 0;
 		_battle.CommandsOpened = false;
 		_battle.Labels = _s.Combatants().Select(c => c.Label).ToList();
@@ -798,6 +802,18 @@ public sealed partial class SampleController
 					bool wornFirst = Ui.ParamText(BattleScreen, "item_order", UiData(), "items_then_equipment") == "equipment_then_items";
 					b.Options.InsertRange(wornFirst ? 0 : b.Options.Count, worn);
 					b.Options.AddRange(BagPieceOptions().Where(o => b.Options.All(x => x.Id != o.Id)));
+					// The battle layout's `bag_order` "acquired": the bag's rows (items and unworn pieces together) in the order
+					// things came into the bag, the worn pieces where `item_order` puts them.
+					if (Ui.ParamText(BattleScreen, "bag_order", UiData(), "sort") == "acquired")
+					{
+						Dictionary<string, int> came = [];
+						foreach (InventoryEntry e in _s.Inventory(ItemSort.Acquired))
+						{
+							came.TryAdd(e.Id, came.Count);
+						}
+						List<BattleOption> bag = [.. b.Options.Where(o => !worn.Contains(o)).OrderBy(o => came.GetValueOrDefault(o.Id, int.MaxValue))];
+						b.Options = wornFirst ? [.. worn, .. bag] : [.. bag, .. worn];
+					}
 				}
 				b.Phase = b.Options.Count > 0 ? BattlePhase.Option : BattlePhase.Command;
 				if (b.Options.Count == 0)

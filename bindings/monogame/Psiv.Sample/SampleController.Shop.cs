@@ -326,7 +326,9 @@ public sealed partial class SampleController
 		}
 		ctx.Set("rows", entries.Select(i => CountFields(new UiContext(ctx).Set("text", i.Name).Set("price", ShopPrice(shop!, i)).Set("have", i.Count), "shop", i.Name, i.Count)).ToList())
 			.Set("list", _list)
-			.Set("compare", "");
+			.Set("compare", "")
+			.Set("equipment", false)
+			.Set("wear_members", new List<UiContext>());
 		InventoryEntry? at = entries.Count > 0 ? entries[Math.Clamp(_list.Cursor, 0, entries.Count - 1)] : null;
 		bool steps = ShopSteps;
 		ctx.Set("voice_line", shop is null ? "" : ShopVoiceLine(shop, at, steps ? _shopCount : 1));
@@ -347,6 +349,10 @@ public sealed partial class SampleController
 		{
 			InventoryEntry selected = entries[Math.Clamp(_list.Cursor, 0, entries.Count - 1)];
 			SetDescription(ctx, DescriptionOf(selected));
+			if (selected.IsEquipment)
+			{
+				ctx.Set("equipment", true).Set("wear_members", LookMembers(ctx, selected.Id));
+			}
 			if (selected.IsEquipment && LineupMembers().FirstOrDefault() is { } leader && _s.EquipPreview(leader.Id, selected.Id) is { } preview)
 			{
 				ctx.Set("compare", $"{BonusText(preview.Bonus)}   " + WearersText(preview.WearerNames));

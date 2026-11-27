@@ -9,7 +9,8 @@ scripts/assets_portraits.txt, naming one expression the test assets lack in both
 `dialogue_pictures`, for scripts/dialogue_pictures.txt, shows the test assets' still pictures with the `picture` tags (a
 chart, then a bell tower in its place, one the assets lack, a hide naming the picture that is not up, then a clear) and
 rings a `bell` tag whose values a swapped-in dialogue layout maps to cues (two values it maps, one it leaves to its
-default). A fourth, `dialogue_fx`, for scripts/dialogue_fx.txt, plays the example animation set's screen effects with
+default); `dialogue_pictures_battle`, for the same script, leaves the chart up over a faded screen as a battle
+starts, which shows neither. A fourth, `dialogue_fx`, for scripts/dialogue_fx.txt, plays the example animation set's screen effects with
 `flash` tags (a red flash, a dusk tint, one name no script has) and holds and resumes the music with `hush` and `resume`
 tags, which a swapped-in dialogue layout maps to the `fx`, `music_pause` and `music_resume` actions, and stops it at once with `cut` (`music_cut`); then a line the script marks `auto` goes on by itself.
 
@@ -44,6 +45,16 @@ event dialogue_pictures skippable
 	say guide @pictures.show
 	say guide @pictures.swap
 	narrate @pictures.hide
+end
+
+# Test-only (scripts/make_tag_data.py): a picture a line leaves up, and a fade, when a battle starts.
+event dialogue_pictures_battle skippable
+	fade out 0
+	say guide @pictures.show
+	battle marsh
+	win
+	lose
+	end
 end
 
 # Test-only (scripts/make_tag_data.py): screen effects from the animation set, and the music held and resumed.

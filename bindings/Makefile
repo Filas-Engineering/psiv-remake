@@ -708,7 +708,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# override directory, since the run swaps files there, with --dev for the battles.
 	rm -rf $(BUILD)/sample_assets_battle_saves $(BUILD)/battle_assets
 	cp -R $(BUILD)/test_assets $(BUILD)/battle_assets
-	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_assets_battle_saves --assets $(BUILD)/battle_assets --script $(SAMPLE_SCRIPTS)/assets_battle.txt --frames 5000 \
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_assets_battle_saves --assets $(BUILD)/battle_assets --script $(SAMPLE_SCRIPTS)/assets_battle.txt --frames 7000 \
 		> $(BUILD)/sample_assets_battle_headless.txt || (cat $(BUILD)/sample_assets_battle_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_assets_battle_headless.txt
 	# The bitmap fonts in English and Japanese, on a copy of the font directory, since the run swaps a metrics file.
@@ -737,7 +737,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	cp -R $(BUILD)/test_assets $(BUILD)/pictures_assets
 	cp $(BUILD)/pictures_assets/alt/assets_more.json $(BUILD)/pictures_assets/assets.json
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_dialogue_pictures_saves \
-		--assets $(BUILD)/pictures_assets --script $(SAMPLE_SCRIPTS)/dialogue_pictures.txt --frames 1200 > $(BUILD)/sample_dialogue_pictures_headless.txt \
+		--assets $(BUILD)/pictures_assets --script $(SAMPLE_SCRIPTS)/dialogue_pictures.txt --frames 1600 > $(BUILD)/sample_dialogue_pictures_headless.txt \
 		|| (cat $(BUILD)/sample_dialogue_pictures_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_dialogue_pictures_headless.txt
 	# The layout items (make_items_assets.py): battle fields, command axis and top-level step, result pages, the title's
@@ -806,7 +806,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	rm -rf $(BUILD)/sample_layout_choices_saves $(BUILD)/choices_run
 	cp -R $(BUILD)/choices_assets $(BUILD)/choices_run
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/front_data/game/data --dev --saves $(BUILD)/sample_layout_choices_saves --assets $(BUILD)/choices_run \
-		--script $(SAMPLE_SCRIPTS)/layout_choices.txt --frames 1800 > $(BUILD)/sample_layout_choices_headless.txt || (cat $(BUILD)/sample_layout_choices_headless.txt; exit 1)
+		--script $(SAMPLE_SCRIPTS)/layout_choices.txt --frames 2400 > $(BUILD)/sample_layout_choices_headless.txt || (cat $(BUILD)/sample_layout_choices_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_layout_choices_headless.txt
 	# The library state of the last rules passes (make_library_data.py, make_library_assets.py): followers drawn from the
 	# session's trail under game.json's followers_arrive, the exits' rule on a 2x2 block of exits with keys and clicks in

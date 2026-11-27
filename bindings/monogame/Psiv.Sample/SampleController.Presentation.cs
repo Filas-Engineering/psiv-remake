@@ -413,7 +413,15 @@ public sealed partial class SampleController
 				break;
 			}
 		}
-		DrawDarkness(s);
+		// A battle takes the screen: a script's fade left on as it starts does not cover it.
+		if (Screen != Screen.Battle)
+		{
+			DrawDarkness(s);
+		}
+		else if (!_darknessDrawn)
+		{
+			_probeDarkness = "none";
+		}
 		_darknessDrawn = false;
 	}
 }

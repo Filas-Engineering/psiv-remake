@@ -184,11 +184,13 @@ public sealed partial class SampleController
 				Outcome.Escaped => Timing("escape_field_music_ms"),
 				_ => 0,
 			};
-			if (_battle.Phase == BattlePhase.Ended && !(back > 0 && battle?.GameOver != true && _battle.EndedMs >= back))
+			// The battle layout's `scripted_end_music` "battle": a battle the script ends goes on with its own music to the end.
+			bool goesOn = battle is { Outcome: Outcome.ScriptedEnd, GameOver: false } && Ui.ParamText(BattleScreen, "scripted_end_music", UiData(), "victory") == "battle";
+			if (_battle.Phase == BattlePhase.Ended && !goesOn && !(back > 0 && battle?.GameOver != true && _battle.EndedMs >= back))
 			{
 				return battle?.GameOver == true ? game.DefeatMusic : battle?.Outcome is Outcome.Victory or Outcome.ScriptedEnd ? game.VictoryMusic : "";
 			}
-			if (_battle.Phase == BattlePhase.Ended)
+			if (_battle.Phase == BattlePhase.Ended && !goesOn)
 			{
 				return FieldTrack(f);
 			}
