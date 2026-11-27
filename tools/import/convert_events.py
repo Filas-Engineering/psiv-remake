@@ -165,6 +165,13 @@ PER_AREA_LIMIT = 4
 RUN_TIME_AREA = "an object of an area known only at run time"
 # The time of a walked cell, build_all.py's step_ms (game.json): a move's speed scales it.
 STEP_MS = 133.5
+# Walks whose goal the original works out at run time, in the engine's syntax for them (events/FORMAT.md): a goal from
+# an object's cell on one axis and a constant on the other (`move ... to <actor> with x|z <n>`: the penguin to the
+# leader's column in Event_PenguinFeedStolen, a member a row above the leader on a fixed column in
+# Event_PsycoWandChest), and loc_5A99E's step along the mover's own facing from loc_71572 (`move ... ahead <n>`:
+# Alys and the leader in Event_AngerTowerAlys). False leaves them NOTEs, as before.
+RUN_TIME_GOALS = True
+FACING_STEPS = "loc_71572"
 # An object's fields the events write by offset as often as by name (ps4.constants.asm, "Common field object properties").
 OBJECT_FIELDS = {"$6": "facing_dir", "$30": "curr_x_pos", "$34": "curr_y_pos", "$38": "dest_x_pos", "$3A": "dest_y_pos"}
 # A routine that brings in text drawn on a plane (the opening's prologue, revealed by turning one colour white).
@@ -1253,6 +1260,12 @@ class Translator:
 		if all(a[0] == "rel" for a in axes) and axes[0][1] == axes[1][1]:
 			other, shift = axes[0][1], (axes[0][2], axes[1][2])
 			return ("by", shift) if other == actor else ("to", other, shift)
+		if RUN_TIME_GOALS and {a[0] for a in axes} == {"cell", "rel"}:
+			# One axis from an object's cell, the other a constant: ("with", object, (dx, dy), axis, cell).
+			k = 0 if axes[0][0] == "rel" else 1
+			fixed = axes[1 - k]
+			shift = (axes[k][2], 0) if k == 0 else (0, axes[k][2])
+			return ("with", axes[k][1], shift, "z" if k == 0 else "x", fixed[1])
 		return None
 
 	def present(self, sc, st, ref, regs):
@@ -1270,6 +1283,13 @@ class Translator:
 		if not actor and ref in PROMOTING_CALLS:
 			actor = self.promote(st)
 		goal = self.goal(st, actor, regs) if actor and ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") else None
+		if goal and goal[0] == "with":
+			# A goal from an object's cell on one axis and a constant on the other (RUN_TIME_GOALS).
+			_, other, (dx, dy), axis, at = goal
+			sc.add("cmd", f"move {actor} to {other}" + (f" by {dx} 0 {dy}" if (dx, dy) != (0, 0) else "") + f" with {axis} {at}")
+			st["pos"].pop(actor, None)
+			self.stats["moves to an object's column or row"] += 1
+			return
 		if goal and goal[0] != "cell":
 			# A goal from an object's cell known only at run time: a walk by the shift, from the mover's or that object's.
 			dx, dy = goal[-1]
@@ -1343,6 +1363,16 @@ class Translator:
 					st["pos"].pop(m, None)
 			st["trail"] = []
 			self.stats["members gathered on the leader"] += 1
+			return
+		steps = st.get("step_regs", {})
+		if ref == "loc_5A99E" and actor and RUN_TIME_GOALS and regs.get("d2") is not None and steps.get("d0") and steps.get("d1") \
+				and steps["d0"][0] == steps["d1"][0] and steps["d0"][2] == steps["d1"][2] and self.slot_actor(st, steps["d0"][0]) == actor:
+			# loc_71572's step for the mover's own facing (a pixel a frame, negated: back) for d2 + 1 frames.
+			frames = num(regs["d2"]) + 1
+			cells = steps["d0"][2] * frames / 16
+			sc.add("cmd", f"move {actor} ahead {cells:g} speed {round(abs(cells) * STEP_MS * 60 / (frames * 1000), 3):g}")
+			st["pos"].pop(actor, None)
+			self.stats["moves along the mover's facing"] += 1
 			return
 		if ref == "loc_5A99E" and actor and all(regs.get(r) is not None for r in ("d0", "d1", "d2")):
 			# x_step_constant and y_step_constant (16.16 pixels a frame) for d2 + 1 frames: a walk by a distance.
@@ -1497,6 +1527,31 @@ class Translator:
 				best = (abs(dx) + abs(dy), name)
 		return best[1] if best else None
 
+	def facing_step(self, st, op, args, dest, regs):
+		"""loc_71572's x and y steps for an object's facing read into registers (`lea (loc_71572).l, a0`, the facing
+		halved, `move.b (a0,d2.w), d0` / `move.b $1(a0,d2.w), d1`, ext, swap, neg): st["step_regs"][reg] = (slot, axis,
+		sign). True when the instruction is taken care of."""
+		steps = st.setdefault("step_regs", {})
+		if op == "lea" and dest == "a0":
+			st["a0_facing_steps"] = args[0].startswith(f"({FACING_STEPS})")
+			return False
+		if op == "lsr" and args[:1] == ["#1"] and dest in st["facing_regs"]:
+			return True
+		m = re.fullmatch(r"(\$1)?\(a0,(d[0-7])\.w\)", args[0]) if op == "move" and len(args) == 2 and re.fullmatch(r"d[0-7]", dest) else None
+		if m and st.get("a0_facing_steps") and m.group(2) in st["facing_regs"]:
+			slot, turned = st["facing_regs"][m.group(2)]
+			regs.pop(dest, None)
+			steps[dest] = (slot, "y" if m.group(1) else "x", -1 if turned else 1)
+			return True
+		if dest in steps:
+			if op in ("ext", "swap"):
+				return True
+			if op == "neg":
+				steps[dest] = (*steps[dest][:2], -steps[dest][2])
+				return True
+			steps.pop(dest)
+		return False
+
 	def step(self, sc, st, ln, i, lines, target_of, label_name):
 		op, args, regs = ln.op, ln.args, st["regs"]
 		dest = args[-1] if args else ""
@@ -1506,6 +1561,8 @@ class Translator:
 			# The frames loc_5B168 and loc_5B1B8 wait after each step of their fades, less one.
 			st["fade_wait"] = self.names.const.num(self.names.const.resolve(args[0])) if args[0].startswith("#") else None
 
+		if RUN_TIME_GOALS and self.facing_step(st, op, args, dest, regs):
+			return
 		far = re.fullmatch(r"\$([0-9A-Fa-f]+)\(a4\)", args[1]) if op == "move" and len(args) == 2 and "(a4)" not in args[0] else None
 		if far and int(far.group(1), 16) >= OBJECT_SIZE and st["a4"] and st["a4"][0] in ("obj", "char"):
 			# A field of an object after the one a4 points at ($40(a4) is the next slot's type word: Event_StrippersAppearing).
@@ -1544,7 +1601,9 @@ class Translator:
 					elif (mover, src, ax, ay) == (mover2, src2, "x", "y"):
 						self.copy_goal(sc, st, mover, src)
 					else:
-						self.note(sc, "move", "a goal copied from other objects' cells axis by axis")
+						# Mixed axes (Event_KingRappyDefeated's new object, its x for both): Event_MoveObject sets the goal
+						# the walk takes right after, so nothing is drawn from it.
+						self.stats["goals copied axis by axis, replaced by the walk's own"] += 1
 			elif to and to[1] in ("curr_x_pos", "curr_y_pos") and to[0] and to[0][0] == "char" and to[0][1] > 1:
 				# A follower's slot put on an object's cell (Event_MeetingHahn, Cutscene_MeetingRune): the member who
 				# joins stands where the object that stood for it was, not in the follower line.
@@ -2467,6 +2526,7 @@ class Translator:
 		for r in ("d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"):
 			regs.pop(r, None)
 		st["facing_regs"] = {}
+		st["step_regs"] = {}
 		if tail:
 			if st.get("blank_dark"):
 				sc.add("cmd", f"fade in {FADE_SECONDS}")
@@ -3242,6 +3302,10 @@ PROMOTING_CALLS = {"Event_MoveObject", "Event_MoveObjectStatic", "Event_UpdateOb
 # say: MapDataMan_RappyCave shows King Rappy's second figure (hidden by its routine) once he is beaten and clears it
 # from Sekreas's reason on.
 PROMOTED_FLAGS = {("rappy_cave", 2): {"require_flag": "EventFlag_KingRappy", "block_flag": "EventFlag_SekreasReason"}}
+# The map data manager reads those flags only as the map loads, so a flag the event sets leaves the object standing until
+# the party enters the map again: the actors take game.json `flags_on_entry`. False hides them as the flag sets, as before.
+PROMOTED_ON_ENTRY = True
+ACTOR_FLAGS_ON_ENTRY = "flags_on_entry"
 
 
 GUILD = "Event_HuntersGuild"
@@ -3998,7 +4062,7 @@ def main():
 		npc = areas.extras[a]["npcs"][n]
 		shown = {k: names.flag("EventFlag_", v) for k, v in PROMOTED_FLAGS[(a, n)].items()} if (a, n) in PROMOTED_FLAGS else npc.get("flags", {})
 		moved.append({"id": f"obj.{a}.{n}", "area": a, "at": list(npc["at"]), "facing": npc["facing"] if npc["facing"] in FACINGS.values() else "south",
-			**shown, "solid": False})
+			**shown, **({ACTOR_FLAGS_ON_ENTRY: True} if shown and PROMOTED_ON_ENTRY else {}), "solid": False})
 	made_art = {f"obj.{a}.{n}": {"map_id": areas.extras[a]["map_id"], "type": c["type"], "art": c.get("art"), "palette": c.get("palette"),
 		"facing": c.get("facing", "south"), "events": c["events"], **({"uploads": c["uploads"]} if c.get("uploads") else {}),
 		**({"hidden": True} if tr.routine_bits(c["type"])["hidden"] and not tr.routine_bits(c["type"])["shows"] else {}),
