@@ -63,7 +63,8 @@ talk
 rest
 close
 walk 31 40
-# A townsperson wanders in front of the item shop's door: more tries after waits (inside, walks across the shop).
+# A townsperson wanders in front of the item shop's door: more tries after waits (inside, walks across the shop). The
+# old pieces sold first, so the bag has room for the Dimates.
 walk 28 26
 walk 28 23
 wait 2000
@@ -77,6 +78,25 @@ walk 28 23
 walk 35 32
 face north
 talk
+sell crmc_helm
+sell crmc_mail
+sell crmc_mail
+sell crmc_sword
+sell crmc_knife
+sell force_cane
+sell grpt_crown
+sell grpt_suit
+sell lasr_claw
+sell psy_robe
+sell silv_rod
+sell shadwblade
+sell silv_mail
+sell silv_mail
+sell silvshield
+sell silv_crown
+sell silv_helm
+sell laco_mail
+sell circlet
 buy escapipe 2
 buy dimate 5
 buy dimate 5
