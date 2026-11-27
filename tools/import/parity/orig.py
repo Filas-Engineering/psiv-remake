@@ -302,7 +302,8 @@ def play(name: str, out: Path, rom: Path, disasm: Path, areas: Path):
 		emu = Observed(rom, workdir=out / ".work")
 	finally:
 		os.dup2(saved, 2)
-	maps = nav.Maps(areas, disasm / "ps4.constants.asm")
+	# a map this tree's conversion lacks (made reachable since) is walked on the played build's grid (gate.py's snapshot)
+	maps = nav.Maps(areas, disasm / "ps4.constants.asm", out.parent.parent / "snap/data/game_full/areas")
 	if sc.resume:
 		emu.load_state(ROOT / "source-material/import/capture/states" / f"{sc.resume}.state")
 	emu.start(maps, sound_names(disasm / "ps4.constants.asm"), out)

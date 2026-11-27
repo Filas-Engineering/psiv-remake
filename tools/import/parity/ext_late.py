@@ -24,7 +24,9 @@ by its own join events and developer commands (each scenario says how).
                             sounds, input: orig.py's UNOBSERVED); the party, stats, items, money, flags and positions
                             are still recorded. The remake's setup is not traced, so the original's setup (the field
                             menu `menustats` opens) is not compared against nothing
-    untilbattle [read]      the battle an event or a map load starts, until its first COMD MACR RUN and 20 frames more,
+    untilbattle [read] [MAX]
+                            the battle an event or a map load starts (within MAX frames, default 6000; Zio's scene at
+                            the fort's top plays longer), until its first COMD MACR RUN and 20 frames more,
                             with no press on either side (ext_battle.py's `samebattle` starts a battle on the remake);
                             with `read`, the scene's lines before it are read through on the way (C every 20 frames
                             while a line is up, as `clear` does), and the remake's presses stop once its battle shows
@@ -87,6 +89,23 @@ STORY["edge_pd"] = STORY["rykros_courage"] + [
 	(0xE7, "story.anger_tower_end")]
 # The Profound Darkness fought: what the ending's map load looks for (RunEvent_Ending)
 STORY["ending"] = STORY["edge_pd"] + [(0xE8, "story.profound_darkness")]
+# Mid-game points, each the late save's flags up to the story point (the remake's chain runs set them in this order:
+# tools/import/zio_fort.txt, ladea_nurvus.txt). Zio's Fort before Juza: Rika joined, the party alys chaz hahn gryz rika
+STORY["zio_fort"] = [f for f in STORY["dezolis_df1"] if f[0] < 0x40]
+# Zio's Fort's top floor after Juza, before Zio's first battle (RunEvent_SavingDemi)
+STORY["zio_top"] = STORY["zio_fort"] + [(0x41, "story.juza"), (0x48, "story.juza_defeated")]
+# Ladea Tower's top floor after Alys's wound, the Plate System and Rune's return, before Gy-Laguiah and the Psyco Wand
+# (RunEvent_FindingPsycoWand): the party chaz gryz rika demi rune
+STORY["ladea_wand"] = STORY["zio_top"] + [
+	(0x42, "story.zio"), (0x43, "story.machine_center"), (0x44, "story.land_rover"), (0x47, "story.demi_joined"),
+	(0x61, "story.plate_engine"), (0x62, "story.rune_joined_again")]
+# Nurvus B4 before Zio's second battle (RunEvent_ZioNurvus): the Psyco Wand found, Alys's death, the fort's barrier broken
+STORY["nurvus_zio"] = STORY["ladea_wand"] + [
+	(0x63, "story.after_alys_death"), (0x67, "story.after_alys_death2"), (0x69, "story.gy_laguiah"), (0x64, "story.zio_fort_barrier")]
+# The Fissure of Fear commission taken and Tallas's mother talked to, at the Zio's Fort point (the Monsen cave)
+STORY["monsen_cave"] = STORY["zio_fort"] + [(0x2C, "story.fissure_of_fear"), (0x2D, "story.tallas_mother")]
+# The Man with Twist commission taken and Sekreas talked to, at the late save's point (the Rappy cave)
+STORY["rappy_cave"] = STORY["dezolis_df1"] + [(0xAD, "story.man_with_twist"), (0xAE, "story.sekreas")]
 
 
 def o_story(run, a):
@@ -185,9 +204,9 @@ def o_unobserved(run, a):
 
 def o_untilbattle(run, a):
 	e = run.emu
-	t = 0
-	while t < 6000 and e.r16(0xEF00) != MODE_BATTLE:
-		if a and e.r16(0xEF00) == 0x0C and e.r16(WIN_PLANE_END) > 0x6040:      # psivram.text_open
+	t, limit = 0, next((int(w) for w in a if w.isdigit()), 6000)
+	while t < limit and e.r16(0xEF00) != MODE_BATTLE:
+		if "read" in a and e.r16(0xEF00) == 0x0C and e.r16(WIN_PLANE_END) > 0x6040:      # psivram.text_open
 			e.tap("C", 4, 16)
 			t += 20
 		else:
@@ -198,7 +217,7 @@ def o_untilbattle(run, a):
 
 
 def r_untilbattle(build, step):
-	if len(step.words) > 1:
+	if "read" in step.words[1:]:
 		# the run of presses build.loop writes (one every 20 of the original's frames, learned from a first pass), each
 		# made only while the battle screen is not up, so none lands in the battle's menus
 		key = str(step.index)

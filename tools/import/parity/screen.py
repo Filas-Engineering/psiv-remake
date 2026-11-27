@@ -182,20 +182,43 @@ def windows_of(rgb: np.ndarray, fills, frames: bool = True) -> list[list[int]]:
 			box = [max(x0, 0), max(y0, 0), min(x1, w * 8) - max(x0, 0), min(y1, h * 8) - max(y0, 0)]
 			if not frames or framed(rgb, box):
 				out.append(box)
+			elif (inner := trimmed(rgb, box)) is not None:
+				out.append(inner)
 	return sorted(out, key=lambda b: (b[1], b[0]))
 
 
-def framed(rgb: np.ndarray, box) -> bool:
+def trimmed(rgb: np.ndarray, box, reach: int = 4):
+	"""A window whose fill runs into a background of the same colour (Zio's battle: the dark blue of the battle's window
+	fill in the clouds beside the command window) is one box of fill with the background's cells: the largest box inside
+	it, up to `reach` cells off each side, with a window's whole frame (a light line along most of each of its four
+	edges, which the clouds' light pixels are not), or None."""
+	x, y, w, h = box
+	best = None
+	for left in range(reach + 1):
+		for right in range(reach + 1):
+			for top in range(reach + 1):
+				for bottom in range(reach + 1):
+					if not left + right + top + bottom:
+						continue
+					inner = [x + 8 * left, y + 8 * top, w - 8 * (left + right), h - 8 * (top + bottom)]
+					if inner[2] < 32 or inner[3] < 24 or (best and inner[2] * inner[3] <= best[2] * best[3]):
+						continue
+					if framed(rgb, inner, share=0.8, edges=4):
+						best = inner
+	return best
+
+
+def framed(rgb: np.ndarray, box, share: float = 0.15, edges: int = 3) -> bool:
 	"""Whether a box of fill has a window's frame: a light line along at least three of its edges (each edge's best row or
 	column of its 8 px band, 15% of its length at least; one too short to measure counts). A map's tiles in the fill's
 	colour (the Climate Center's walls) have one such line at most."""
 	x, y, w, h = box
 	light = rgb.min(axis=-1) >= LIGHT
 	def line(band, length):
-		return length <= 0 or max(band[i].mean() for i in range(band.shape[0])) >= 0.15
-	edges = [line(light[y:y + 8, x + 8:x + w - 8], w - 16), line(light[y + h - 8:y + h, x + 8:x + w - 8], w - 16),
+		return length <= 0 or max(band[i].mean() for i in range(band.shape[0])) >= share
+	lit = [line(light[y:y + 8, x + 8:x + w - 8], w - 16), line(light[y + h - 8:y + h, x + 8:x + w - 8], w - 16),
 		line(light[y + 8:y + h - 8, x:x + 8].T, h - 16), line(light[y + 8:y + h - 8, x + w - 8:x + w].T, h - 16)]
-	return sum(edges) >= 3
+	return sum(lit) >= edges
 
 
 def diff(a: np.ndarray, b: np.ndarray, mask: np.ndarray | None = None, tolerance: int = 24):

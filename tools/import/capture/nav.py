@@ -26,8 +26,9 @@ def snake(name: str) -> str:
 
 
 class Maps:
-	def __init__(self, areas: Path, constants: Path):
+	def __init__(self, areas: Path, constants: Path, fallback: Path | None = None):
 		self.areas = areas
+		self.fallback = fallback      # the areas of a newer conversion, for a map this tree's conversion lacks
 		names = re.findall(r"^MapID_(\w+)\s*=", constants.read_text(), re.M)
 		self.ids = [snake(n) for n in names]
 		self.cache = {}
@@ -36,6 +37,8 @@ class Maps:
 		aid = self.ids[index]
 		if aid not in self.cache:
 			p = self.areas / f"{aid}.json"
+			if not p.exists() and self.fallback is not None:
+				p = self.fallback / f"{aid}.json"
 			self.cache[aid] = json.loads(p.read_text())["map"] if p.exists() else None
 		return aid, self.cache[aid]
 
@@ -88,7 +91,7 @@ def goto(e, maps: Maps, goal, log=print, max_frames=4000):
 			return True
 		if e.r16(psivram.GAME_MODE) != 0x0C:
 			return False          # a battle: the recipe handles it
-		if psivram.text_open(e):
+		if psivram.window_up(e):
 			# a scene on the way: read it through, as a player would
 			e.tap("C", 4, 16)
 			used += 20
@@ -114,7 +117,7 @@ def goto(e, maps: Maps, goal, log=print, max_frames=4000):
 				last, still = c, 0
 			else:
 				still += 1
-			if still > 40 or e.r16(psivram.FIELD_MAP) != map0 or psivram.text_open(e) \
+			if still > 40 or e.r16(psivram.FIELD_MAP) != map0 or psivram.window_up(e) \
 					or e.r16(psivram.GAME_MODE) != 0x0C:
 				break
 		e.run(1, "")

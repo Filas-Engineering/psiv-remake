@@ -840,6 +840,10 @@ class Compare:
 			lines = []
 		if not hits and not lines:
 			return
+		# a battle in which no HP changes on either side (Zio's first: every blow evaded, his own turns a barrier and a
+		# wait) leaves the original nothing to record, and the remake's log no line of damage or recovery
+		if not hits and not any(re.search(r"\btakes \d+ damage|\brecovers\b|\bfalls\b|\brevived?\b", x) for x in lines):
+			return
 		if bool(hits) != bool(lines):
 			self.add("battle.missing", "", "A battle is fought on one side only", f"{len(hits)} HP changes", f"{len(lines)} log lines")
 			return
