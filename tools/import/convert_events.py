@@ -2224,11 +2224,11 @@ class Translator:
 			elif ref == "GetFreeInventorySlot":
 				st["a0"] = ("free", None)
 				done = True
-			elif ref in SHOW_FIRST:
-				self.show(sc, st, True, d0, auto=ref in AUTO_DIALOGUE)
-				done = True
-			elif ref in SHOW_NEXT:
-				self.show(sc, st, False, auto=ref in AUTO_DIALOGUE)
+			elif ref in SHOW_FIRST or ref in SHOW_NEXT:
+				self.show(sc, st, ref in SHOW_FIRST, d0 if ref in SHOW_FIRST else None, auto=ref in AUTO_DIALOGUE)
+				if ref in TIMED_DIALOGUE_CLOSE and st.get("label") in TIMED_PANEL_LOADS:
+					sc.add("cmd", f"wait {round(TIMED_DIALOGUE_CLOSE[ref] / 60, 2)}")
+					self.stats["dialogue closes timed"] += 1
 				done = True
 			elif ref == "GetDialogueByID":
 				n = self.names.const.num(d0) if d0 is not None else None
@@ -2267,6 +2267,11 @@ class Translator:
 				done = True
 			elif ref in ("InitVRAMAndCRAM", "ClearPlanes_A_B_Buf"):
 				st["blank"] = True
+				done = True
+			elif ref == "Map_LoadChunks" and st.get("label") in TIMED_PANEL_LOADS:
+				# Its decompression holds the scene as a panel's load does.
+				sc.add("cmd", f"wait {round(MAP_CHUNKS_FRAMES / 60, 2)}")
+				self.stats["map chunk loads timed"] += 1
 				done = True
 			elif ref in ("Pal_IncreaseTone", "loc_58666", "VInt_Prepare") and self.frame_loop(i) is not None:
 				# A counted loop of frames (`moveq #N,dn` / label / ... / `dbf dn`): Pal_IncreaseTone steps the palette
@@ -2639,6 +2644,13 @@ RYKROS_LANDING = "le_roof_room"
 # line), and Pal_FadeIn over cleared planes still takes its frames.
 TIMED_PANEL_LOADS = {"Cutscene_Ending"}
 PANEL_TILES_PER_FRAME = 15.2
+# Event_RunDialogue4 after its lines: DMAPlane_A_VInt, the portrait's and the text's Window_Destroy and
+# Map_LoadChunks, 36 frames against the cartridge (the ending's second and third messages, from the last page's end to
+# the art and the holds after it).
+TIMED_DIALOGUE_CLOSE = {"Event_GetAndRunDialogue4": 36, "Event_RunDialogue4": 36}
+# Map_LoadChunks in those handlers (Cutscene_Ending's, after its lines and the fade to white): the cartridge goes from
+# the end of the white loop to the music $77 + 1 frames later and 28 more, the chunks' decompression.
+MAP_CHUNKS_FRAMES = 28
 # loc_5B168 and loc_5B1B8: a fade out over the 14 levels of a channel ($E) to black, and a fade in over them and the
 # step that finds nothing left to change.
 PALETTE_FADES = {"loc_5B168": ("out", 14), "loc_5B1B8": ("in", 15)}

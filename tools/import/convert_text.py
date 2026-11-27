@@ -77,6 +77,24 @@ TAG_ACTIONS = {
 	"elsydeon_breaks": "fx",
 }
 
+# RunText3 (Event_RunDialogue4, every message of Cutscene_Ending's tree) runs its $F2 actions inline and on no
+# timer of its own: TextAction_LoadPanel's Panel_Create NemDecomp and DMAPlanes_VInt hold the next character for the
+# panel's load (its tile count over convert_events.PANEL_TILES_PER_FRAME, and a frame), and TextAction_ElsydeonBroken
+# runs two loops of $13 + 1 frames (Pal_IncreaseTone to white, loc_58666 back). The page's hold (loc_6AF5E) counts
+# characters only, so these frames come on top. In those trees each such action is followed by a `{wait}` of its
+# frames. Other trees' text (RunText, RunText2) keeps its pages on a press and is left as it is.
+TIMED_ACTION_TREES = {42}
+TIMED_ACTION_FRAMES = {"elsydeon_breaks": 2 * (0x13 + 1)}
+# The same trees' page breaks and portraits, measured against the cartridge (the ending's eleven pages): loc_6AF5E's
+# clear (FillTextBackground, TextBufferToPlane) leaves 3 frames between the cleared page and the next one's first
+# character, whose own frame the reveal counts; a portrait (loc_6ADE0: the old portrait window destroyed, a frame,
+# the new art's NemDecomp and its window) 3 to 5 more.
+TIMED_PAGE_FRAMES = 2
+TIMED_PORTRAIT_FRAMES = 3
+# And each run's start: Event_RunDialogue4's Window_Create grows the box over 8 frames before RunText3 clears it and
+# draws, 11 frames before the first character beside the actions' own (the ending's three messages).
+TIMED_OPEN_FRAMES = 11
+
 CODES = {
 	"br": {"arg": "none", "shows": "newline", "reflow": True},
 	"fx": {"arg": "id", "shows": "", "reflow": False},
@@ -148,6 +166,13 @@ NAME_TABLES = {
 	"7": [(0, None, "location")],
 	"8": [(0, 6, "location"), (6, None, "item")],
 }
+
+
+def panel_load_frames(rom_path):
+	"""convert_events.panel_load_frames: the frames Panel_Create spends on each panel's art, by panel number."""
+	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	from convert_events import panel_load_frames as frames  # noqa: PLC0415
+	return frames(rom_path)
 
 
 def fail(message):
@@ -306,17 +331,21 @@ class Segment:
 CODE_PANELS_UP = {(6, 46, 2): [86, 87], (34, 1, 2): [51, 52], (35, 8, 1): [146, 147]}
 
 
-def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
+def build_segments(tokens, n, index, talk, portraits, flag_names, stats, panel_frames=None):
 	"""Split one message into displayable segments and the logic around them.
 
 	Returns (segments, ops). Each op is a dict; {"op": "say", "segment": k}
-	marks where segment k is shown.
+	marks where segment k is shown. panel_frames (panel number: frames its load holds the text) times the $F2
+	actions of TIMED_ACTION_TREES.
 	"""
+	timed = n in TIMED_ACTION_TREES
 	segments = []
 	ops = []
 	speaker = None
 	pending = []
 	cur = Segment(speaker)
+	if timed:
+		cur.add(f"{{wait:{TIMED_OPEN_FRAMES}}}")
 	# The panels up: `{panel_hide}` takes the last one away (Panel_Destroy), so it names it.
 	part = 1
 	panels = list(CODE_PANELS_UP.get((n, index, part), []))
@@ -369,10 +398,18 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 				else:
 					cur.add(f"{{{tag}:{arg}}}")
 				stats[f"tag {tag}"] += 1
+				frames = 0
+				if timed:
+					frames = panel_frames[arg] + 1 if name == "panel" and (panel_frames or {}).get(arg) else TIMED_ACTION_FRAMES.get(name, 0)
+				if frames:
+					cur.add(f"{{wait:{frames}}}")
+					stats["text actions timed"] += 1
 		elif kind == "$FC":
 			cur.add("{br}")
 		elif kind == "$FD":
 			cur.add("{page}")
+			if timed:
+				cur.add(f"{{wait:{TIMED_PAGE_FRAMES}}}")
 		elif kind == "$F9":
 			cur.add(f"{{wait:{value[0] if value else 0}}}")
 		elif kind == "$F4":
@@ -395,6 +432,8 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 					stats["unknown portrait"] += 1
 					pid = f"portrait_{p}"
 				cur.add(f"{{portrait:{pid}:{expression}}}" if expression else f"{{portrait:{pid}}}")
+				if timed:
+					cur.add(f"{{wait:{TIMED_PORTRAIT_FRAMES}}}")
 				speaker = pid
 		elif kind == "$F3":
 			ops.append({"op": "keep_facing"})
@@ -419,9 +458,13 @@ def build_segments(tokens, n, index, talk, portraits, flag_names, stats):
 			ops.append({"op": "close_window"})
 			speaker = None
 			cur.speaker = None
+			if timed:
+				cur.add(f"{{wait:{TIMED_OPEN_FRAMES}}}")
 			part += 1
 			panels = list(CODE_PANELS_UP.get((n, index, part), panels))
 	close("end")
+	# a run's opening hold with no run after it
+	pending = [x for x in pending if not (timed and x == f"{{wait:{TIMED_OPEN_FRAMES}}}")]
 	if pending:
 		ops.append({"op": "tags", "tags": "".join(pending)})
 	return segments, ops
@@ -1326,6 +1369,8 @@ def main():
 	notes = []
 	stats = Counter()
 
+	panel_frames = panel_load_frames(args.rom) if args.rom and args.rom.exists() else {}
+
 	jp_map, jp_counts = ({}, Counter())
 	if args.retranslation:
 		jp_map, jp_counts = align_japanese(trees, args.disasm, args.retranslation, problems)
@@ -1356,7 +1401,7 @@ def main():
 			tokens = tokenize(raw, talk, charset, where, problems)
 			for kind, value in tokens:
 				stats[f"code {kind}" if kind != "action" else f"code $F2 {value[0]}"] += 1
-			segments, ops = build_segments(tokens, n, index, talk, portraits, flag_names, stats)
+			segments, ops = build_segments(tokens, n, index, talk, portraits, flag_names, stats, panel_frames)
 			namespace = "talk" if talk else "dlg"
 			tree_id = f"{namespace}.{tree_label(n)}.{index:03d}"
 
