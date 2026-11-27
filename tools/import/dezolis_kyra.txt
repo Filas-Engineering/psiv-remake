@@ -63,6 +63,8 @@ walk 34 32
 face north
 talk
 buy telepipe 5
+buy telepipe 5
+buy telepipe 2
 buy trimate 4
 leave
 walk 35 40

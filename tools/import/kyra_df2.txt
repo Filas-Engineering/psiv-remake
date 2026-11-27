@@ -162,10 +162,6 @@ walk 64 37
 walk 31 28
 walk 61 43
 menu
-tech rune rever chaz
-tech chaz rever rune
-tech rune rever rika
-tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -177,10 +173,6 @@ walk 32 11
 walk 100 73
 walk 44 23
 menu
-tech rune rever chaz
-tech chaz rever rune
-tech rune rever rika
-tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -192,10 +184,6 @@ walk 33 44
 walk 112 97
 walk 34 52
 menu
-tech rune rever chaz
-tech chaz rever rune
-tech rune rever rika
-tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -207,10 +195,6 @@ walk 81 23
 walk 31 67
 walk 22 17
 menu
-tech rune rever chaz
-tech chaz rever rune
-tech rune rever rika
-tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -222,10 +206,6 @@ walk 21 18
 walk 25 47
 walk 19 43
 menu
-tech rune rever chaz
-tech chaz rever rune
-tech rune rever rika
-tech rune rever kyra
 tech kyra gires chaz
 tech kyra gires rika
 tech kyra gires rune
@@ -1844,14 +1824,6 @@ walk 63 77
 walk 20 20
 walk 27 24
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1866,14 +1838,6 @@ close
 walk 40 75
 walk 36 28
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1888,16 +1852,6 @@ close
 walk 77 54
 walk 31 40
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item trimate chaz
 item trimate rika
 item trimate rune
@@ -1993,16 +1947,6 @@ walk 31 29
 autobattle on inner recover expected
 walk 31 22
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2020,16 +1964,6 @@ tech kyra gires kyra
 close
 walk 63 77
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2047,16 +1981,6 @@ tech kyra gires kyra
 close
 walk 32 26
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2074,16 +1998,6 @@ tech kyra gires kyra
 close
 walk 31 31
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2101,16 +2015,6 @@ tech kyra gires kyra
 close
 walk 42 37
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2128,16 +2032,6 @@ tech kyra gires kyra
 close
 walk 43 27
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2155,16 +2049,6 @@ tech kyra gires kyra
 close
 walk 45 17
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2182,16 +2066,6 @@ tech kyra gires kyra
 close
 walk 42 37
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2209,16 +2083,6 @@ tech kyra gires kyra
 close
 walk 21 35
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2236,16 +2100,6 @@ tech kyra gires kyra
 close
 walk 20 16
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2263,16 +2117,6 @@ tech kyra gires kyra
 close
 walk 21 29
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2290,16 +2134,6 @@ tech kyra gires kyra
 close
 walk 20 39
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2317,16 +2151,6 @@ tech kyra gires kyra
 close
 walk 18 11
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2344,16 +2168,6 @@ tech kyra gires kyra
 close
 walk 31 25
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2685,14 +2499,6 @@ walk 20 29
 face south
 talk
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2709,14 +2515,6 @@ face north
 talk
 walk 62 45
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2733,14 +2531,6 @@ face north
 talk
 walk 46 39
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2757,14 +2547,6 @@ face north
 talk
 walk 22 53
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2781,14 +2563,6 @@ face north
 talk
 walk 26 45
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2808,14 +2582,6 @@ walk 56 33
 face south
 talk
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2832,14 +2598,6 @@ face north
 talk
 walk 62 25
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2856,14 +2614,6 @@ face north
 talk
 walk 70 47
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -2896,16 +2646,6 @@ item cure_paral rune
 item antidote rune
 item cure_paral kyra
 item antidote kyra
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
 item dimate chaz
 item dimate rika
 item dimate rune

@@ -389,9 +389,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -404,9 +401,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -419,9 +413,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -434,9 +425,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -482,9 +470,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -497,9 +482,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -512,9 +494,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -527,9 +506,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -575,9 +551,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -590,9 +563,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -605,9 +575,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -620,9 +587,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -668,9 +632,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -683,9 +644,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -698,9 +656,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -713,9 +668,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -761,9 +713,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -776,9 +725,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -791,9 +737,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -806,9 +749,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -854,9 +794,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -869,9 +806,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -884,9 +818,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -899,9 +830,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -947,9 +875,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -962,9 +887,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -977,9 +899,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -992,9 +911,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1040,9 +956,6 @@ walk 31 27
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1055,9 +968,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1070,9 +980,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1085,9 +992,6 @@ close
 walk 20 26
 walk 42 26
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1146,9 +1050,6 @@ autobattle on nurvus recover expected
 walk 31 27
 walk 44 19
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1163,9 +1064,6 @@ face north
 talk
 walk 31 13
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1180,9 +1078,6 @@ face north
 talk
 walk 23 11
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1197,9 +1092,6 @@ face north
 talk
 walk 15 67
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1211,9 +1103,6 @@ item monomate gryz
 close
 walk 28 73
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1225,9 +1114,6 @@ item monomate gryz
 close
 walk 48 32
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1249,6 +1135,10 @@ walk 22 45
 walk 31 34
 face north
 talk
+sell telepipe 7
+sell shadwblade
+buy dimate 5
+buy dimate 5
 buy dimate 5
 buy dimate 5
 buy dimate 5
@@ -1264,6 +1154,10 @@ face west
 talk
 rest
 close
+menu
+equip rune psyco_wand
+macro step nurvus 2 rune attack
+close
 walk 33 44
 walk 37 52
 walk 56 94
@@ -1271,9 +1165,6 @@ walk 47 49
 walk 31 27
 walk 44 19
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1288,9 +1179,6 @@ face north
 talk
 walk 31 13
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1305,9 +1193,6 @@ face north
 talk
 walk 23 11
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1322,9 +1207,6 @@ face north
 talk
 walk 15 67
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1336,9 +1218,6 @@ item monomate gryz
 close
 walk 28 73
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1350,9 +1229,6 @@ item monomate gryz
 close
 walk 48 32
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1367,9 +1243,6 @@ face north
 talk
 walk 71 11
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1384,9 +1257,6 @@ face north
 talk
 walk 78 11
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1398,9 +1268,6 @@ item monomate gryz
 close
 walk 30 36
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1415,9 +1282,6 @@ face north
 talk
 walk 76 79
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1429,9 +1293,6 @@ item monomate gryz
 close
 walk 17 27
 menu
-tech rune rever chaz
-tech rune rever rika
-tech rune rever gryz
 item dimate chaz
 item dimate rika
 item dimate rune
@@ -1456,9 +1317,9 @@ macro step zio 4 chaz ability githu e0
 macro create zio1
 macro option zio1 policy expected
 macro step zio1 0 demi ability barrier
-macro step zio1 1 rika piece psyco_wand
+macro step zio1 1 rika ability gires
 macro step zio1 2 gryz ability war_cry
-macro step zio1 3 rune ability gifoi e0
+macro step zio1 3 rune piece psyco_wand
 macro step zio1 4 chaz ability githu e0
 close
 autobattle on expected
@@ -1495,6 +1356,7 @@ menu
 macro delete nurvus
 macro delete zio
 macro delete zio1
+equip rune wood_cane
 close
 status
 quests

@@ -53,6 +53,16 @@ sell shadwblade
 sell shadwblade
 sell shadwblade
 sell shadwblade
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell antidote
+sell antidote
+sell antidote
+sell wood_cane
+sell dynamite
+sell dynamite
+sell dynamite
 buy telepipe 2
 buy escapipe 2
 buy monomate 5
@@ -1555,25 +1565,16 @@ autobattle on climb recover expected
 walk 96 97
 walk 16 24
 menu
-tech rune rever chaz
-tech rune rever rika
-tech chaz rever rune
 tech rika gisar
 tech wren recover_2 wren
 close
 walk 16 40
 menu
-tech rune rever chaz
-tech rune rever rika
-tech chaz rever rune
 tech rika gisar
 tech wren recover_2 wren
 close
 walk 46 24
 menu
-tech rune rever chaz
-tech rune rever rika
-tech chaz rever rune
 tech rika gisar
 tech wren recover_2 wren
 close
@@ -1637,12 +1638,6 @@ menu
 item moon_dew rune
 item moon_dew rika
 item moon_dew chaz
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
 item monomate chaz
 item monomate rika
 item monomate rune
@@ -1682,9 +1677,6 @@ autobattle on climb recover expected
 walk 32 33
 walk 30 24
 menu
-tech rune rever chaz
-tech rune rever rika
-tech chaz rever rune
 item monomate chaz
 item monomate rika
 item monomate rune
@@ -1699,9 +1691,6 @@ tech wren recover_2 wren
 close
 walk 44 22
 menu
-tech rune rever chaz
-tech rune rever rika
-tech chaz rever rune
 item monomate chaz
 item monomate rika
 item monomate rune
@@ -1716,9 +1705,6 @@ tech wren recover_2 wren
 close
 walk 26 28
 menu
-tech rune rever chaz
-tech rune rever rika
-tech chaz rever rune
 item monomate chaz
 item monomate rika
 item monomate rune
@@ -1779,12 +1765,6 @@ menu
 item moon_dew rune
 item moon_dew rika
 item moon_dew chaz
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
 item monomate chaz
 item monomate rika
 item monomate rune
