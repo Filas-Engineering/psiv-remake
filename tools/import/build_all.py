@@ -144,6 +144,9 @@ GAME_RULES = {
 	# in VehicleBoardingFlags: only floor (0), sand ($A) and ice blocks ($B) let ItemAction_LandRover/IceDigger call a
 	# vehicle (water 9 the Hydrofoil alone); a map change (1, a town's or spaceport's door) refuses with loc_2AA2C8.
 	"vehicle_call_off_exits": True,
+	# loc_5A99E walks an object by x_step_constant and y_step_constant (16.16 pixels a frame) for d2 + 1 frames: scenes
+	# nudge figures by a few pixels, which convert_events.py writes as fractions of a cell.
+	"sub_cell_moves": True,
 	# The battle setup clears Battle_Priority and skips loc_B62A (the preemptive and ambush roll) while
 	# Vehicle_Index is set: a battle aboard always opens normally.
 	"vehicle_opening": "normal",

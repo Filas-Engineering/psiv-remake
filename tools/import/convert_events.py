@@ -160,6 +160,11 @@ FACINGS = {0: "south", 4: "north", 8: "east", 0xC: "west"}
 # The flags that show an object an event makes in a slot its map leaves empty, reset on every area entry as the
 # original's object is gone once the map loads again.
 CREATED_FLAG = "made"
+# A handler started in up to this many areas, whose object depends on the map it runs on, is written once per area.
+PER_AREA_LIMIT = 4
+RUN_TIME_AREA = "an object of an area known only at run time"
+# The time of a walked cell, build_all.py's step_ms (game.json): a move's speed scales it.
+STEP_MS = 133.5
 # An object's fields the events write by offset as often as by name (ps4.constants.asm, "Common field object properties").
 OBJECT_FIELDS = {"$6": "facing_dir", "$30": "curr_x_pos", "$34": "curr_y_pos", "$38": "dest_x_pos", "$3A": "dest_y_pos"}
 # A routine that brings in text drawn on a plane (the opening's prologue, revealed by turning one colour white).
@@ -816,7 +821,7 @@ class Translator:
 		sc.add("note", kind, text)
 		self.notes[kind] += 1
 
-	def translate(self, label, name, tree, skippable, comment):
+	def translate(self, label, name, tree, skippable, comment, area=None):
 		sc = Script(name, skippable, comment)
 		start, end = self.body(label)
 		lines = self.asm.lines[start:end]
@@ -827,7 +832,7 @@ class Translator:
 		st = {"regs": {}, "cc": None, "cc_text": "", "tree": tree, "cursor": None, "battle": None, "a0": None,
 			"warp": {}, "added": set(), "a4": None, "move_flags": 0, "pos": {}, "dest": {}, "facing_regs": {}, "pos_regs": {},
 			"lineup": list(NEW_GAME_LINEUP) if label == "Event_GameStart" else None,
-			"area": self.start_areas.get(name), "label": label}
+			"area": area or self.start_areas.get(name), "label": label, "per_area": area is not None, "skip_to": None}
 		if label == "Event_GameStart":
 			# Title_StartOption stops the title's music; the new game (loc_44414) has Chaz and Alys in the party before
 			# the first line, which game.json's start lineup gives (build_all.py).
@@ -865,6 +870,9 @@ class Translator:
 		for i, ln in enumerate(lines):
 			if ln.label and i > 0:
 				sc.add("label", label_name(i))
+			if st["skip_to"] is not None and i < st["skip_to"]:
+				continue
+			st["skip_to"] = None
 			if ln.op is None or ln.op in ("dc", "even", "align", "cnop", "if", "else", "endif"):
 				continue
 			self.step(sc, st, ln, i, lines, target_of, label_name)
@@ -1309,7 +1317,14 @@ class Translator:
 			dx, dy = (signed32(num(regs[r])) * frames / 0x10000 for r in ("d0", "d1"))
 			here = self.position(st, actor)
 			if dx % 16 or dy % 16:
-				self.note(sc, kind, f"{ref}: {actor} shifts {dx:g} {dy:g} pixels, not a whole number of cells")
+				# A nudge of part of a cell (game.json sub_cell_moves), as long as the original's frames take: a move's
+				# speed scales the step time, which walks a cell.
+				cells = (abs(dx) + abs(dy)) / 16
+				speed = f" speed {round(cells * STEP_MS * 60 / (frames * 1000), 3):g}" if dx or dy else ""
+				sc.add("cmd", f"move {actor} by {dx / 16:g} 0 {dy / 16:g}{speed}")
+				if here:
+					st["pos"].pop(actor, None)
+				self.stats["moves by part of a cell"] += 1
 				return
 			if not here:
 				sc.add("cmd", f"move {actor} by {int(dx // 16)} 0 {int(dy // 16)}")
@@ -1371,7 +1386,7 @@ class Translator:
 	def unnamed(self, st):
 		"""Why the object a4 points at is no actor."""
 		return ("no object in a4" if not st["a4"] else "a character of a lineup known only at run time" if st["a4"][0] == "char"
-			else "an object of an area known only at run time" if not st["area"]
+			else RUN_TIME_AREA if not st["area"]
 			else f"object {st['a4'][1]} of {st['area']}, which the event creates (the map has no object there)"
 			if st["a4"][1] >= len(self.names.areas.extras.get(st["area"], {}).get("npcs", [])) else f"object {st['a4'][1]} of {st['area']}, which is no actor"
 			+ self.why_no_actor(st["area"], st["a4"][1]))
@@ -2534,6 +2549,10 @@ class Translator:
 				sc.add("if_goto", cond, label_name(ref))
 			else:
 				sc.add("goto", label_name(ref))
+				if st["per_area"] and ref > i:
+					# Written for one area: what the jump passes over does not run there, so its register writes (the
+					# object each map picks) do not count.
+					st["skip_to"] = ref
 			return
 		if kind == "global":
 			target = self.events_by_label.get(ref)
@@ -3518,7 +3537,27 @@ def main():
 		comment = [f"{lab} (ps4.asm line {asm.lines[asm.labels[lab]].no})"]
 		if tree:
 			comment.append(f"dialogue tree {tree}")
-		handler_scripts.append(tr.translate(lab, name, tree, name.startswith("cut."), comment))
+		counts = (Counter(notes), Counter(stats))
+		sc = tr.translate(lab, name, tree, name.startswith("cut."), comment)
+		areas_of = sorted(tr.start_area_sets.get(name, ()))
+		if 1 < len(areas_of) <= PER_AREA_LIMIT and any(it[0] == "note" and it[2].endswith(RUN_TIME_AREA) for it in sc.items):
+			# A handler several areas start that works on an object picked by the map it runs on
+			# (Event_CatchingRocky's Rocky, a different slot on each map): written once per area, where the map tests
+			# are decided and the object is named, and started by the area the party is on.
+			notes.clear()
+			notes.update(counts[0])
+			stats.clear()
+			stats.update(counts[1])
+			for area in areas_of:
+				handler_scripts.append(tr.translate(lab, f"{name}.{area}", tree, name.startswith("cut."), comment + [f"as it runs in {area}"], area))
+			whole = sc
+			sc = Script(name, name.startswith("cut."), comment)
+			sc.add("block", [line for area in areas_of for line in (f"if area {area}", f"\tcall {name}.{area}", "\treturn", "end")])
+			# Elsewhere it runs as written for no one area; its notes are counted in the copies.
+			sc.items += [it for it in whole.items if it[0] != "note"]
+			tr.scripts[name] = sc
+			stats["handlers written once per area"] += 1
+		handler_scripts.append(sc)
 		stats["handlers"] += 1
 	while tr.queue:
 		lab = tr.queue.pop(0)
@@ -3953,7 +3992,8 @@ def main():
 		f"message slots: {len(msgs)}, with text or logic: {sum(1 for m in msgs.values() if not m.get('empty') and m.get('ops'))}, empty: {sum(1 for m in msgs.values() if m.get('empty'))}",
 		f"events written: {len(kept)} in {len(paths)} files",
 		f"  message events (msg.*, talk.*): {sum(1 for s in kept if s.name.startswith(('msg.', 'talk.')))}",
-		f"  event handlers (evt.*): {sum(1 for s in kept if s.name.startswith('evt.'))} of {len(set(event_ptrs))} in EventPtrs",
+		f"  event handlers (evt.*): {sum(1 for s in kept if s.name.startswith('evt.') and s.name.count('.') == 1)} of {len(set(event_ptrs))} in EventPtrs",
+		f"  handler copies written for one area each (evt.<handler>.<area>): {sum(1 for s in kept if s.name.startswith('evt.') and s.name.count('.') == 2)}",
 		f"  cutscenes (cut.*): {sum(1 for s in kept if s.name.startswith('cut.'))} of {len(set(cutscene_ptrs)) - 1} in CutscenePtrs",
 		f"  run-event triggers (run.*): {sum(1 for s in kept if s.name.startswith('run.'))} of {len(set(run_ptrs))} in RunEventsJmpTbl",
 		f"  fragments (frag.*): {sum(1 for s in kept if s.name.startswith('frag.'))}",
