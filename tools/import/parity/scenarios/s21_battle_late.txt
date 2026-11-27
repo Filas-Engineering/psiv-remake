@@ -3,9 +3,10 @@ resume: motavia_trees
 dev: on
 # the original's party is set by logged RAM writes (Rune in slot 4, experience of level 30): the first win levels them
 # up, the field menu's EQUIP and STATE windows bring the battle stats to the new levels (as a player opening the menu
-# would) and logged writes refill them (an inn); the remake is warped here from the basement (a marked game), Rune joins
-# by his event, `dev experience` gives the same experience of level 30, so the first win levels them up there too, and
-# `dev rest` refills them after it; both fight the formations the original drew (`dev battle`)
+# would) and logged writes refill them (an inn), played unobserved as the remake's `dev rest` is not traced; the
+# remake is warped here from the basement (a marked game), Rune joins by his event, `dev experience` gives the same
+# experience of level 30, so the first win levels them up there too, and `dev rest` refills them after it; both fight
+# the formations the original drew (`dev battle`)
 # the original's menu windows read as
 # text pages the remake does not show (text, page.*); the original's formation group is Field_Map_Index for the frames
 # the battle loads, which reads as a visit to that map (order.areas); battle.reward pairs the first battle's window with
@@ -134,8 +135,10 @@ samebattle
 mark first_battle
 fight
 settle
+o: unobserved on
 o: menustats
 o: inn
+o: unobserved off
 r: dev rest
 samebattle 8A
 mark late_top

@@ -160,9 +160,14 @@ class Side:
 		"""The glyph match's text states that are whole: not one still being typed, not what a scroll leaves for a few frames."""
 		shots = {tuple(p["lines"]): p["shot"] for p in self.d.get("pages", [])}
 		states, wins, area = [], [], None
+		def encloses(box, inner):
+			return box[0] <= inner[0] and box[1] <= inner[1] and inner[0] + inner[2] <= box[0] + box[2] and inner[1] + inner[3] <= box[1] + box[3]
 		for e in self.events:
 			if e["k"] == "win":
-				wins = e["v"]
+				# a menu's windows that come to touch read as one box around them all (the Ice Digger's refusal typed in the
+				# item menu's message window joins it to the item list and the party window): still those windows
+				if not (len(e["v"]) == 1 and len(wins) > 1 and all(encloses(e["v"][0], w) for w in wins)):
+					wins = e["v"]
 			elif e["k"] == "map":
 				area = e["v"]
 			elif e["k"] == "text":
@@ -775,7 +780,9 @@ class Compare:
 		ta = {k: v for k, v in self.o.actor_tracks(a0, a1).items() if k >= 5}
 		tb = {k: v for k, v in self.r.actor_tracks(b0, b1).items() if not str(k).isalpha()}
 		lead = next(((x, y) for f, x, y in reversed(self.r.leader_track(0, b1))), None)
-		in_view = {k: v for k, v in tb.items() if lead is None or (abs(v[0][1] - lead[0]) <= 176 and abs(v[0][2] - lead[1]) <= 128)}
+		# the original's test (FieldObj_OnScreenTest) passes a sprite from $60 to $1E0 across and $60 to $180 down: 32 pixels
+		# past each edge of the 320x224 screen, which is centred on the leader
+		in_view = {k: v for k, v in tb.items() if lead is None or (abs(v[0][1] - lead[0]) <= 160 + 32 and abs(v[0][2] - lead[1]) <= 112 + 32)}
 		ma, mb, far = stats(ta), stats(in_view), stats({k: v for k, v in tb.items() if k not in in_view})
 		seconds = (a1 - a0) * self.o.ms / 1000
 		if bool(ma) != bool(mb):
@@ -825,6 +832,10 @@ class Compare:
 		# the remake's log starts over with each battle: one final log a battle
 		fights = [v for v, nxt in zip(logs, logs[1:] + [""]) if not nxt.startswith(v[:60]) or len(nxt) < len(v)]
 		lines = [x.strip() for v in fights for x in v.split(" | ")]
+		# the formation's names (ui.battle.log.enemies) are no blow: a battle left at its first command shows only them, as
+		# the original's has no HP change
+		if all(x.startswith("Enemies: ") for x in lines):
+			lines = []
 		if not hits and not lines:
 			return
 		if bool(hits) != bool(lines):
