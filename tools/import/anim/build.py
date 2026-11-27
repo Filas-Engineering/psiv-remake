@@ -447,10 +447,12 @@ def ability_map(anims, core_dir=CORE):
 				hit = next(((i, n) for nn, i, n in eskill_n if body.startswith(nn)), None)
 				seq = f"{base}/skill_{hit[0]:02X}_{hit[1].lower()}" if hit else None
 				# A skill only its AI's overrides use, not recorded for this enemy, plays another enemy's recording of the
-				# same EnemySkillID (the skill's animation objects are the skill's, whoever uses it).
+				# same EnemySkillID (the skill's animation objects are the skill's, whoever uses it), when that recording
+				# draws or plays anything: an empty one (Float Mine's WAITING) may be that enemy's own way of doing nothing.
 				if hit and not have(seq) and slot not in e.get("slots", []):
 					tail = f"/skill_{hit[0]:02X}_{hit[1].lower()}"
-					seq = next((s for s in sorted(by_seq) if s.startswith("enemy/") and s.endswith(tail)), seq)
+					seq = next((s for s in sorted(by_seq) if s.startswith("enemy/") and s.endswith(tail)
+						and (anims[by_seq[s]].get("sprites") or anims[by_seq[s]].get("sounds"))), seq)
 			actions[slot] = have(seq) if seq else None
 			if not actions[slot]:
 				out["missing"].append(f"{e['id']}/{slot}")
