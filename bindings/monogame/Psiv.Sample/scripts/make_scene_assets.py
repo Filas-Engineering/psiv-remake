@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Writes the two asset directories the scene presentation runs play, from the sample's built-in layouts in UI. SCENE
 (scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt,
-dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt, battle_any_item.txt and
-battle_event_music.txt):
+dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt, battle_any_item.txt,
+battle_event_music.txt and battle_music_loops.txt):
 
 * pictures/: the four story pictures the scene data's scripts show (harbor_dawn, storm, beacon, farewell) and one only
   the dialogue's `picture` tag shows (tag_card), each a plain generated pattern.
@@ -19,6 +19,8 @@ battle_event_music.txt):
 * alt/battle_front_cover.json (dump_covered.txt): the built-in front layout with an empty window drawn over the command
   window and the enemies' labels.
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
+* alt/field_loops.json (battle_music_loops.txt): the built-in field layout with `music_loops`
+  "town_tide_bells=field_bell_shore".
 * alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm).
 * alt/menu_press_cues.json (menu_press_cues.txt): the built-in menu layout with `screen_cues` "press".
 * alt/battle_front_all_items.json (battle_any_item.txt): the built-in front layout with `item_list` "all",
@@ -116,6 +118,9 @@ def main():
 	field = json.loads((ui / "field.json").read_text())
 	field["params"] = dict(field.get("params", {}), followers_arrive="behind")
 	save(out / "alt" / "field_behind.json", field)
+	field = json.loads((ui / "field.json").read_text())
+	field["params"] = dict(field.get("params", {}), music_loops="town_tide_bells=field_bell_shore")
+	save(out / "alt" / "field_loops.json", field)
 	shop = json.loads((ui / "shop.json").read_text())
 	shop["params"] = dict(shop.get("params", {}), steps=1)
 	save(out / "alt" / "shop_steps.json", shop)

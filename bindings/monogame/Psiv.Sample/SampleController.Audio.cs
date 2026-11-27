@@ -190,7 +190,7 @@ public sealed partial class SampleController
 			}
 			if (_battle.Phase == BattlePhase.Ended)
 			{
-				return AreaTrack(f);
+				return FieldTrack(f);
 			}
 			if (battle?.Music.Length > 0)
 			{
@@ -199,7 +199,7 @@ public sealed partial class SampleController
 			string kind = FieldRenderer.KindName(f?.AreaKind ?? AreaKind.Field).ToLowerInvariant();
 			return battle?.Source == BattleSource.Event ? "battle_scripted" : "battle_" + kind;
 		}
-		string area = AreaTrack(f);
+		string area = FieldTrack(f);
 		// The hold after an area change stops the music, unless the new area plays the track already playing, which goes on.
 		return _mapHoldMs > MapFadeInMs && area != _audio.Music ? "" : area;
 	}
@@ -211,6 +211,29 @@ public sealed partial class SampleController
 	private string KeeperParam(Screen screen, string param) => Ui.ParamText(screen == Screen.Shop ? "shop" : "inn", param, UiData(), "");
 
 	private static string AreaTrack(FieldInfo? f) => f is null ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
+
+	// The field layout's `music_loops` ("track=loop" pairs): after a battle or a load the area's track comes back as its
+	// loop, and the loop playing counts as the track playing, so an area that plays the track keeps the loop going.
+	private bool _loopNext;
+
+	private string FieldTrack(FieldInfo? f)
+	{
+		string area = AreaTrack(f);
+		string loop = MusicLoop(area);
+		return loop.Length > 0 && (_loopNext || _audio.Music == loop) ? loop : area;
+	}
+
+	private string MusicLoop(string track)
+	{
+		foreach (string pair in Ui.ParamText("field", "music_loops", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+		{
+			if (pair.IndexOf('=') is int eq and > 0 && pair[..eq] == track)
+			{
+				return pair[(eq + 1)..];
+			}
+		}
+		return "";
+	}
 
 	// After each update: the music and ambient loop for where play stands, the profile's volumes, the cues for what
 	// the input did on the screen it reached, and footsteps.
@@ -226,6 +249,10 @@ public sealed partial class SampleController
 		{
 			_scriptMusic = null;
 		}
+		if (_battle.Active)
+		{
+			_loopNext = true;
+		}
 		string music = MusicFor();
 		if (music.Length == 0)
 		{
@@ -234,6 +261,11 @@ public sealed partial class SampleController
 		else
 		{
 			_audio.PlayMusic(music, CrossfadeMs);
+			// The first track the field plays after the battle or the load ends the comeback.
+			if (!_battle.Active && _s.Mode != Mode.Title)
+			{
+				_loopNext = false;
+			}
 		}
 		if (string.IsNullOrEmpty(_scriptAmbient))
 		{

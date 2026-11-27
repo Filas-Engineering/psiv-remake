@@ -883,6 +883,19 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
 					}
 				}
+				else if (p.Name == "music_loops")
+				{
+					string? pairs = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					static bool Id(string t) => t.Length > 0 && t.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.');
+					if (pairs is null || !pairs.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(x => x.Split('=') is [string a, string b] && Id(a) && Id(b)))
+					{
+						Problem($"params.{p.Name}", "must be track=loop pairs of music ids split by spaces (lowercase letters, digits, '_' and '.')");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{pairs}'", out _)!;
+					}
+				}
 				else if (p.Name == "unnamed_enemies")
 				{
 					string? ids = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;

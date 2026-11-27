@@ -331,6 +331,7 @@ public sealed partial class SampleController
 			}
 			else
 			{
+				_loopNext = true;
 				Report(_s.Load(save.Slot));
 			}
 		}

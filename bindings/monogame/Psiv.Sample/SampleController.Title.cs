@@ -100,7 +100,11 @@ public sealed partial class SampleController
 				}));
 				break;
 			case "continue":
-				options.Add((id, T("ui.title.continue"), _s.ContinueGame));
+				options.Add((id, T("ui.title.continue"), () =>
+				{
+					_loopNext = true;
+					return _s.ContinueGame();
+				}));
 				break;
 			// The session says whether a load is accepted from here (refused away from the title by the spec's table).
 			case "load" when _s.CanLoad:
