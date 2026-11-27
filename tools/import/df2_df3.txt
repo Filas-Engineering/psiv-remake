@@ -99,8 +99,416 @@ status
 walk 118 157
 disembark
 walk 119 155
-# Sixteen rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
+# Twenty-four rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
 # its inn, a Telepipe from its item shop for the next round and the Hydrofoil back.
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
 walk 83 79
 walk 56 79
 menu
