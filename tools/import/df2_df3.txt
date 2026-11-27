@@ -2102,7 +2102,7 @@ macro step df3a 2 chaz ability rayblade e0
 macro step df3a 3 rune ability legeon
 macro create df3b
 macro option df3b policy expected
-macro step df3b 0 wren ability flare e0
+macro step df3b 0 wren item moon_dew
 macro step df3b 1 rika ability nasar
 macro step df3b 2 chaz ability nathu e0
 macro step df3b 3 rune ability efess
@@ -2114,7 +2114,7 @@ macro step df3c 2 chaz ability nathu e0
 macro step df3c 3 rune ability efess
 macro create df3d
 macro option df3d policy expected
-macro step df3d 0 wren ability flare e0
+macro step df3d 0 wren item moon_dew
 macro step df3d 1 rika ability gisar
 macro step df3d 2 chaz ability nathu e0
 macro step df3d 3 rune ability efess
