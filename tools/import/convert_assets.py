@@ -504,6 +504,11 @@ def map_job(job: tuple) -> dict:
 	sys.path.insert(0, str(Path(__file__).resolve().parent / "motion"))
 	rom = Path(rom_path).read_bytes()
 	w, h = len(grid[0]), len(grid)
+	at_load = list(special.get("chunk_patch", []))
+
+	def draw(*args, chunk_patch=None, **kwargs):
+		# A map data manager's writes at every load are in every picture of the map.
+		return render_map(*args, chunk_patch=at_load + list(chunk_patch or []), **kwargs)
 	# An area with field motion is drawn with the colors its palette tracks name (motion/assets_motion.py).
 	lines = (motion or {}).get("lines")
 	moving = None
@@ -514,12 +519,12 @@ def map_job(job: tuple) -> dict:
 		first = {k: v for _ms, frames in anims for k, v in frames[0].items()}
 		# A plane B that may become a layer is drawn apart too.
 		info: dict | None = {} if (motion or {}).get("layer") else None
-		full, above = render_map(rom, map_id, vram_patch=first, lines=lines, info=info)
+		full, above = draw(rom, map_id, vram_patch=first, lines=lines, info=info)
 		full, above = (img.crop(0, 0, w * 16, h * 16) for img in (full, above))
 		if motion:
 			import assets_motion
 
-			moving = assets_motion.render(rom, map_id, area_id, w, h, motion, Path(out_dir), render_map, first, full, info)
+			moving = assets_motion.render(rom, map_id, area_id, w, h, motion, Path(out_dir), draw, first, full, info)
 			full = moving.pop("ground", full)
 			above = moving.pop("above", above)
 	except Exception as e:  # a map the decoders cannot read keeps the kind's tileset
@@ -543,14 +548,14 @@ def map_job(job: tuple) -> dict:
 	if anims:
 		base = cell_blocks(full, w, h)
 		for ms, frames in anims:
-			pictures = [cell_blocks(render_map(rom, map_id, vram_patch={**first, **f}, lines=lines)[0].crop(0, 0, w * 16, h * 16), w, h) for f in frames]
+			pictures = [cell_blocks(draw(rom, map_id, vram_patch={**first, **f}, lines=lines)[0].crop(0, 0, w * 16, h * 16), w, h) for f in frames]
 			for y in range(h):
 				for x in range(w):
 					if any(p[y][x] != base[y][x] for p in pictures):
 						result["animated"].append({"at": [x, y], "ms": ms, "frames": [p[y][x] for p in pictures]})
 	# The world maps' chunk patches by flag: the map as it looks once each flag of the area's changes is set.
 	for flag, writes in patches.items():
-		patched, _ = render_map(rom, map_id, vram_patch=first, chunk_patch=writes, lines=lines)
+		patched, _ = draw(rom, map_id, vram_patch=first, chunk_patch=writes, lines=lines)
 		patched.crop(0, 0, w * 16, h * 16).save(Path(out_dir) / "maps" / f"{area_id}@{flag}.png")
 	return result
 
@@ -974,8 +979,16 @@ def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, ex
 		grid = area["map"]
 		map_id = int(extra["map_id"].lstrip("$"), 16)
 		special = {"cells": {}, "chest": bool(area.get("chests") or extra.get("event_chests")), "plant": extra.get("general_var") == 0x32}
-		flags = {c["flag"] for c in area.get("changes", [])}
+		# A change's picture key: its flag, or "!" and its block flag for a change with only a block flag.
+		flags = {c.get("flag") or "!" + c["block_flag"] for c in area.get("changes", [])}
 		mine = {f: w for f, w in patches.get(map_id, {}).items() if f in flags}
+		# The chunks a map data manager writes (convert_maps.py LAYOUT_WRITES): by the change they stand for, and at every
+		# load into every picture of the map.
+		for write in extra.get("layout_writes", []):
+			if write["key"] is None:
+				special.setdefault("chunk_patch", []).extend(tuple(w) for w in write["writes"])
+			elif write["key"] in flags:
+				mine.setdefault(write["key"], []).extend(tuple(w) for w in write["writes"])
 		for f in sorted(flags - set(mine)):
 			report["missing"].append(f"map {area_id}@{f}: no band patch for the change; its cells are drawn from the tileset")
 		jobs.append((str(args.rom.resolve()), dump, area_id, map_id, grid, special, str(out), mine, motion.get(area_id)))

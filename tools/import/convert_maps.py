@@ -88,12 +88,24 @@ UNLISTED = {
 	"KuranSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
 	"AirCastleSpace": "the spaceship's flight backdrop (loc_64B34), shown by the flight cutscene only",
 }
-# Map data managers whose chunk writes become changes by flag (layout_writes). MapDataMan_MonsenSign takes the danger
-# sign out of Monsen's fence once Tallas' mother has asked for help, until the Fract Ooze is beaten, and the yard's edge
-# triggers lead into Monsen's cave, so the cave is listed. The other routines that write chunks are doors and platforms
-# handled on their own (STORY_DOORS, the moving platforms) or write at offsets from a table. Empty leaves the layouts as
-# the maps have them and the cave unlisted, as before.
-LAYOUT_WRITES = {"MapDataMan_MonsenSign"}
+# Map data managers whose chunk writes become changes by flag (manager_chunk_writes): MapDataMan_MonsenSign takes the
+# danger sign out of Monsen's fence once Tallas' mother has asked for help, until the Fract Ooze is beaten, and the yard's
+# edge triggers lead into Monsen's cave, so the cave is listed. MapDataMan_KrupInn_F1 puts the flowers by Alys' bed
+# after her death, MapDataMan_AlysGravestone her gravestone at Krup, MapDataMan_RajaTemple the temple's opened wall once
+# Raja's temple is done; MapDataMan_JuzaRoom keeps the stairs to Zio hidden (their exit shut) until Juza is beaten and
+# MapDataMan_ValleyMazeOutside the Valley Maze's door walled until the path to Tonoe opens; MapDataMan_ZemaWaterfallBase
+# and MapDataMan_MileDead write at every load (the ruined Mile's weapon shop, inn and house are locked: their doors
+# go). The other routines that write chunks are doors and platforms handled on their own (STORY_DOORS, the moving
+# platforms). Only MapDataMan_MonsenSign leaves the layouts as the maps have them and the cave unlisted, as before.
+LAYOUT_WRITES = {"MapDataMan_MonsenSign", "MapDataMan_KrupInn_F1", "MapDataMan_JuzaRoom", "MapDataMan_AlysGravestone",
+	"MapDataMan_RajaTemple", "MapDataMan_ValleyMazeOutside", "MapDataMan_ZemaWaterfallBase", "MapDataMan_MileDead"}
+# extras.json's key, per area, for the chunks those routines write: [{"key": the change's picture key (its flag, or "!"
+# and its block flag) or null for a write at every load, "writes": [[plane, chunk x, chunk y, chunk], ...]}]. The asset
+# import draws them.
+LAYOUT_ART = "layout_writes"
+# A change's and a talk point's end flag (game/README.md, "Areas"): `block_flag` on a change, `block_until` on a hook.
+CHANGE_UNTIL = "block_flag"
+HOOK_UNTIL = "block_until"
 if "MapDataMan_MonsenSign" not in LAYOUT_WRITES:
 	UNLISTED["MonsenCave"] = "unused: its only way in is behind Monsen's fence ('Danger: Cracks in the Ground No Trespassing'), which nothing opens"
 # extras.json's key, on an object a map data manager clears by a flag, for that flag as require_flag or block_flag.
@@ -633,7 +645,10 @@ class Area:
 		self.rows = [[self.tile(c) for c in row] for row in codes]
 		self.changes: list[dict] = []
 		self.event_chests: list[dict] = []  # chests an interaction area's event stands in for (drawn, never opened as chests)
-		self.written_floor: dict[tuple[int, int], str] = {}  # cells a map data manager's chunk write turns to floor, and its flag
+		# cells a map data manager's chunk write turns to floor, and the flag it needs and the flag that stops it (or None)
+		self.written_floor: dict[tuple[int, int], tuple[str, str | None]] = {}
+		self.locked_doors: set[tuple[int, int]] = set()  # map-change cells a write at every load walls for good
+		self.layout_art: list[dict] = []  # LAYOUT_ART
 		self.markers: dict[str, tuple[int, int]] = {}
 		self.door_exits: list[dict] = []  # Map_Transition_Data_2: code-1 cells
 		self.edge_exits: list[dict] = []  # Map_Transition_Data_1: candidate cells, kept where reached
@@ -1056,6 +1071,27 @@ def layout_writes(asm: list[str], flags: dict) -> dict[str, list[tuple[list[str]
 	return out
 
 
+def manager_chunk_writes(motion: dict, asm: list[str], flags: dict) -> dict[str, list[tuple[list[str], list[str], str, int, int, int]]]:
+	"""Per MapDataMan_* routine, its chunk writes as layout_writes gives them: (flags that must be set, flags that must
+	be clear, plane, chunk x, chunk y, chunk), from the field motion's play of the routines (motion.json `chunk_set`
+	effects, offsets, tables and branches read by the interpreter); layout_writes' reading of the code without it."""
+	out: dict = {}
+	for routine in (motion.get("routines") or {}).get("data_managers", []):
+		for e in routine.get("effects", []):
+			if e.get("kind") != "chunk_set":
+				continue
+			if "when_flags" in e:
+				if len(e["when_flags"]) != 1:
+					continue  # under several settings of its flags: no single condition
+				need, block = list(e["when_flags"][0]), []
+			else:
+				need, block = [e[k] for k in ("require_flag",) if k in e], [e[k] for k in ("block_flag",) if k in e]
+			x, y = e["chunk_cell"]
+			out.setdefault(routine["label"], []).append(([flags[f] for f in need], [flags[f] for f in block], e["layer"], x, y,
+				int(e["chunk"].lstrip("$"), 16)))
+	return out or layout_writes(asm, flags)
+
+
 def manager_list(rom: "Rom", record: dict) -> list[int]:
 	"""The map's MapDataManagerJmpTbl indexes ($FFFF-ended words after the palette pointer and the four flag
 	bytes; the dump keeps only the first)."""
@@ -1460,7 +1496,9 @@ def main() -> int:
 	# Layouts a map data manager swaps in while a flag holds (Garuberk Tower's eyeballs), as changes by flag on the
 	# layer the party walks on.
 	swaps = layout_swaps(asm, flags)
-	writes = layout_writes(asm, flags)
+	writes = manager_chunk_writes(motion, asm, flags)
+	# Flag ids are story order (motion/managers.py): of several flags a write needs, the highest is set last.
+	flag_order = {name: k[1] for k, name in flags.items() if isinstance(k, tuple) and k[0] == "EventFlag"}
 	routine_names = []
 	for line in asm[next(i for i, l in enumerate(asm) if l.startswith("MapDataManagerJmpTbl:")) + 1:]:
 		m = re.match(r"\s+bra\.w\s+(\w+)", line)
@@ -1485,32 +1523,56 @@ def main() -> int:
 				for tile, cells in changed.items():
 					a.changes.append({"flag": flag, "tile": tile, "cells": cells})
 				report["layout_swaps"].append(f"{a.id}: {name} {flag} {sum(len(c) for c in changed.values())} cells")
-			# Chunks it writes while its flags hold, as changes by flag: the chunk's tiles from the first flag it needs,
-			# the map's own again from each flag that stops the write (changes written later win on a cell).
-			for need, block, plane, cx, cy, chunk in writes.get(name, []) if name in LAYOUT_WRITES else ():
-				if plane != layer or len(need) != 1:
+			# Chunks it writes while its flags hold, as changes by flag: from the flag it needs (of several, the last set),
+			# until the flag that stops it; a write under no flag is the map at every load. Cells of the walk layer
+			# take the chunk's collision, the other plane's cells keep theirs (`tile` None, filled with the map's tile
+			# as written out) so the change's picture shows the write.
+			groups: dict[tuple, list] = {}
+			for need, block, plane, cx, cy, chunk in writes.get(name, []) if name in LAYOUT_WRITES and layer else ():
+				groups.setdefault((max(need, key=lambda f: flag_order.get(f, -1)) if need else None, tuple(block)), []).append((plane, cx, cy, chunk))
+			table = rom.load_chunk_table(rom.data, a.map_id) if groups else None
+			for (need, block), chunks in groups.items():
+				if len(block) > 1:
+					report["layout_swaps"].append(f"{a.id}: {name} until any of {', '.join(block)}: not converted")
 					continue
-				table = rom.load_chunk_table(rom.data, a.map_id)
-				turned: dict[str, list[list[int]]] = {}
-				back: dict[str, list[list[int]]] = {}
-				for dy in (0, 1):
-					for dx in (0, 1):
-						x, y = cx * 2 + dx, cy * 2 + dy
-						if not a.inside((x, y)):
-							continue
-						old, new = a.codes[y][x], chunk_code(table, chunk, dx, dy)
-						if a.tile(new) != a.tile(old):
-							turned.setdefault(a.tile(new), []).append([x, y])
-							back.setdefault(a.tile(old), []).append([x, y])
+				until = block[0] if block else None
+				key = need or (f"!{until}" if until else None)
+				a.layout_art.append({"key": key, "writes": [list(w) for w in chunks]})
+				turned: dict[str | None, list[list[int]]] = {}
+				for plane, cx, cy, chunk in chunks:
+					for dy in (0, 1):
+						for dx in (0, 1):
+							x, y = cx * 2 + dx, cy * 2 + dy
+							if not a.inside((x, y)):
+								continue
+							old = a.codes[y][x]
+							new = chunk_code(table, chunk, dx, dy) if plane == layer else old
+							if key is None:
+								if new != old:
+									a.codes[y][x] = new
+									a.rows[y][x] = a.tile(new)
+									if old == CODE_MAP_CHANGE:
+										a.locked_doors.add((x, y))
+								continue
+							tile = a.tile(new) if a.tile(new) != a.tile(old) else None
+							turned.setdefault(tile, []).append([x, y])
+							if tile == "." and need:
+								a.written_floor[(x, y)] = (need, until)
+							if old == CODE_MAP_CHANGE != new:
+								# The door is there only while the write is not: its exit opens with the flag that stops the
+								# write, or shuts with the flag the write needs.
+								if until and not need:
+									a.exit_gates[(x, y)] = ("require_flag", until)
+								elif need and not until:
+									a.exit_gates[(x, y)] = ("block_flag", need)
+								else:
+									report["layout_swaps"].append(f"{a.id}: {name} door cell ({x}, {y}): the write needs a flag and stops at another")
+									continue
+								a.exit_fields[(x, y)] = {EXIT_CLOSED_TILE: "normal"}
 				for tile, cells in turned.items():
-					a.changes.append({"flag": need[0], "tile": tile, "cells": cells})
-					if tile == ".":
-						a.written_floor.update((tuple(c), need[0]) for c in cells)
-				for flag in block:
-					for tile, cells in back.items():
-						a.changes.append({"flag": flag, "tile": tile, "cells": cells})
-				report["layout_swaps"].append(f"{a.id}: {name} chunk {chunk:#x} at ({cx}, {cy}) from {need[0]} until {', '.join(block) or 'never'}: "
-					f"{sum(len(c) for c in turned.values())} cells")
+					a.changes.append({**({"flag": need} if need else {}), **({CHANGE_UNTIL: until} if until else {}), "tile": tile, "cells": cells})
+				report["layout_swaps"].append(f"{a.id}: {name} {len(chunks)} chunks from {need or 'the start'} until {until or 'never'}: "
+					f"{sum(len(c) for t, c in turned.items() if t)} cells turned")
 
 	# Exits. Doors fire on code-1 cells inside their range, edge exits on the other floor cells. A door
 	# the static layout has not drawn yet (a building that appears later, a sliding door a map update
@@ -1528,6 +1590,9 @@ def main() -> int:
 					cells = [c for c in box if a.codes[c[1]][c[0]] == CODE_MAP_CHANGE]
 				else:
 					cells = [c for c in box if a.floor(c) and a.codes[c[1]][c[0]] != CODE_MAP_CHANGE]
+				if not cells and kind_key == "doors" and set(box) & a.locked_doors:
+					report["dropped"].append(f"{where}: a map data manager walls its door at every load")
+					continue
 				if not cells and t["align"] in RANGE_BOXES:
 					cells = [c for c in box if a.floor(c)]
 					if not cells:
@@ -2100,8 +2165,10 @@ def main() -> int:
 			box = [(it["at"][0] + dx, it["at"][1] + dy) for dy in range(h) for dx in range(w)]
 			opened = {a.written_floor.get(c) for c in box}
 			if len(opened) == 1 and None not in opened and "block_flag" not in hook:
-				# Its box is what a chunk write opens to floor (Monsen's danger sign): it stands aside from the write's flag.
-				hook.update(block_flag=opened.pop(), solid="while_active")
+				# Its box is what a chunk write opens to floor (Monsen's danger sign): it stands aside while the write
+				# holds, from the flag the write needs until the flag that stops it.
+				need, until = opened.pop()
+				hook.update(block_flag=need, solid="while_active", **({HOOK_UNTIL: until} if until else {}))
 			# Interaction_ChkMapAreas: the point 16 px ahead of the leader inside the box.
 			ways = [(c, side, False) for c in box for side in neighbours(c)] if it["range"] in RANGE_BOXES else []
 			spots.append((hook, sorted(box, key=lambda c: (c in npc_cells, a.floor(c))), ways))
@@ -2252,6 +2319,8 @@ def main() -> int:
 				door["spots"] = [n for n, it in enumerate(a.interactions) if cells & {(it["at"][0] + dx, it["at"][1] + dy)
 					for dx in range(RANGE_BOXES.get(it["range"], (1, 1))[0]) for dy in range(RANGE_BOXES.get(it["range"], (1, 1))[1])}]
 			extras[a.id]["opened_doors"] = a.opened_doors
+		if a.layout_art:
+			extras[a.id][LAYOUT_ART] = a.layout_art
 	(meta / "area_names.json").write_text(json.dumps(names, indent="\t") + "\n")
 	(meta / "extras.json").write_text(json.dumps(extras, indent="\t") + "\n")
 	(meta / "hooks.json").write_text(json.dumps(hooks, indent="\t") + "\n")
@@ -2261,7 +2330,7 @@ def main() -> int:
 	used_flags = sorted({p[k] for a in ordered for p in a.ports + a.changes for k in ("flag", "block_flag") if k in p} |
 		{g[1] for a in ordered for g in a.exit_gates.values()} |
 		{f[k] for a in ordered for f in a.exit_fields.values() for k in ("require_flag", "block_flag") if k in f} |
-		{c[k] for a in ordered for c in a.conveyors for k in ("require_flag", "block_flag") if k in c} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag") if k in h and not h[k].startswith("chest.")})
+		{c[k] for a in ordered for c in a.conveyors for k in ("require_flag", "block_flag") if k in c} | {h[k] for hs in hooks.values() for h in hs for k in ("require_flag", "block_flag", HOOK_UNTIL) if k in h and not h[k].startswith("chest.")})
 	facing = FACINGS.get(piata_door["facing"], "north")
 	game = {"areas": [f"areas/{a.id}.json" for a in ordered], "start": {"area": start_area.id, "marker": start_marker, "facing": facing},
 		"events": [EVENTS_FILE], "flags": used_flags, "reset_flags": sorted({f for a in ordered for f in a.reset_flags}),
@@ -2549,6 +2618,17 @@ def area_json(a: Area) -> dict:
 		point.setdefault(POINT_NAME, f"ui.shop_kind.{point.get(SHOP_KIND, 'general')}")
 	for point in a.rests:
 		point.setdefault(POINT_NAME, "ui.inn.title")
+	# A change's cells whose tile the write leaves (a chunk of the other plane) keep the map's tile as written.
+	changes = []
+	for c in a.changes:
+		if c.get("tile", ".") is not None:
+			changes.append(c)
+			continue
+		by_tile: dict[str, list] = {}
+		for x, y in c["cells"]:
+			by_tile.setdefault(a.rows[y][x], []).append([x, y])
+		changes += [{**c, "tile": t, "cells": cells} for t, cells in by_tile.items()]
+	a.changes = changes
 	for key, items in (("exits", a.exits), ("shops", a.shops), ("rests", a.rests), ("chests", a.chests), ("ports", a.ports), ("zones", a.zones), ("changes", a.changes), (CONVEYORS, a.conveyors), (PLATFORMS, a.platforms)):
 		if items:
 			area[key] = items
