@@ -908,6 +908,12 @@ class Translator:
 			if k is not None:
 				sc.items.insert(k + 1, ("cmd", f"place leader at obj.{spec['area']}.{spec['object']} facing {spec['facing']} followers stay"))
 				self.stats["leaders placed on an object"] += 1
+				# The goal the handler then copies from the object's cell into Character_1 (dest_x_pos, dest_y_pos) is
+				# where the leader now stands: no walk (under scene_leader_moves a stale cell would move the leader).
+				goal = next((j for j in range(k + 2, len(sc.items)) if sc.items[j][0] == "cmd"
+					and re.fullmatch(r"move party\.1 to \S+ \S+ \S+ nowait", sc.items[j][1])), None)
+				if goal is not None:
+					del sc.items[goal]
 		if label in ENDINGS:
 			# Cutscene_Ending runs into the staff roll (CreditsStage1 to 3), after which the original stays on its last
 			# screen: the game rolls the credits, then ends.
