@@ -30,6 +30,15 @@ from sheetlib import SheetCache, converted, draw_figure  # noqa: E402
 ROOT = HERE.parents[2]
 ANIM = ROOT / "source-material/import/anim"
 BASE = "figures/anim/base.json"
+# The Enemy first opening (Battle_Priority $FF) shows no window: loc_52D6's bmi path passes Battle_ShowTransientWindow,
+# which only the party's "Surprise Attack!" opens.
+OPENING_SELECT = {"step:opening.enemy_first": "psiv.none_step"}
+# The Enemy first turn ($EE87) of EnemyAttack_DarkForce2 and EnemyAttack_ProfoundDarkness1 (convert_battle.py
+# OPENING_WAITS: the turn's `enemy_waiting`): an intro object with no name window, no ability and no target, which
+# ends the turn (Battle_Routine $16) after its frames. loc_3161C (Dark Force 2's, $83C): the backdrop's camera from $79
+# down to 0 a frame, 8 frames, then 7 steps of 8 frames; loc_30376 (Profound Darkness's, $864): 8 steps of 8 frames,
+# then $7F frames.
+OPENING_INTROS = {"dark_force_2": 0x79 + 8 + 7 * 8, "profound_darkness": 8 * 8 + 0x7F}
 
 
 def installed(entry: dict) -> bool:
@@ -94,6 +103,13 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 	# Battle_ShowTransientWindow) count: the `banner`, `result` and `opening` steps follow the speed, the motion does not.
 	doc = json.loads((anim / "battle_animation.json").read_text())
 	doc["settings"]["speed_steps"] = ["banner", "opening", "result"]
+	if "psiv.none_step" in doc["scripts"]:
+		for key, sid in OPENING_SELECT.items():
+			doc["select"].setdefault(key, sid)
+	for enemy, frames in OPENING_INTROS.items():
+		sid = f"psiv.opening_intro.{enemy}"
+		doc["scripts"][sid] = {"phases": {"forward": 0, "banner": 0, "animate": frames, "effect": 0, "result": 0, "back": 0}, "tracks": []}
+		doc["select"].setdefault(f"enemy:{enemy}/enemy_waiting", sid)
 	(out / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
 	manifest["battle_animation"] = "battle_animation.json"
 	return {"effects": len(plan["effects"]), "figures": changed, "skipped": skipped}
