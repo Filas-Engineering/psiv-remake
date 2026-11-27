@@ -807,6 +807,7 @@ class Translator:
 		# facing and first cell, as the event writes them, and the events that make it.
 		self.created = {}
 		self.promoted = set()  # (area, object) a handler moves or turns that convert_maps.py made no actor
+		self.stacking_battles = set()  # encounters of event battles that leave Map_Load_Flags bit 3 clear
 
 	def body(self, label):
 		start = self.asm.labels[label]
@@ -2133,6 +2134,10 @@ class Translator:
 			self.note(sc, "battle", f"event battle {n}: no encounter {encounter} in the battle import")
 			return
 		battle = f"battle {encounter} {BATTLE_OPENING_ENEMY_FIRST}" if n in ENEMY_FIRST_BATTLES else f"battle {encounter}"
+		# loc_53546 after the battle: with Map_Load_Flags bit 3 (Event_KingRappy sets it) the members stand where they
+		# were, without it (Event_Juza) bit 0, which every battle sets (loc_585C8), stacks them on the leader.
+		if not any(ln.op == "bset" and ln.args[:1] == ["#3"] and "Map_Load_Flags" in "".join(ln.args[1:]) for ln in self.current_lines):
+			self.stacking_battles.add(encounter)
 		if n in STORY_LOSSES:
 			# Zio's first battle ends on his third turn whatever happens (EnemyAttack_Zio3); the story goes on.
 			sc.add("block", [f"{battle} until survive {STORY_LOSSES[n]}", "win", "lose", "end"])
@@ -2142,6 +2147,16 @@ class Translator:
 		else:
 			sc.add("block", [battle, "win", "end"])
 		self.stats["battle"] += 1
+		# The map loads again after the battle, without the objects its data manager clears by a flag the handler set
+		# before it (Event_Juza sets EventFlag_Juza, so Juza is gone): one the handler turned or moved is cleared here,
+		# since the script's touch would keep it drawn.
+		area = self.start_areas.get(sc.name)
+		set_flags = {it[1].split()[1] for it in sc.items if it[0] == "cmd" and it[1].startswith("set ")}
+		said = " ".join(str(x) for it in sc.items for x in it[1:])
+		for h in self.names.areas.meta_hooks.get(area, []) if area else []:
+			n = h["id"].removeprefix("npc_")
+			if n.isdigit() and h.get("block_flag") in set_flags and not h.get("block_until") and re.search(rf"\bobj\.{area}\.{n}\b", said):
+				self.clear_object(sc, area, int(n))
 
 	def map_loaded(self, sc, st, i):
 		# A map drawn under a palette faded in over cleared planes shows at once (Cutscene_Alshline's Zema), unless
@@ -3301,6 +3316,85 @@ PROMOTING_CALLS = {"Event_MoveObject", "Event_MoveObjectStatic", "Event_UpdateOb
 # Such objects whose map data manager shows them by a flag rather than clearing them, which extras.json's `flags` cannot
 # say: MapDataMan_RappyCave shows King Rappy's second figure (hidden by its routine) once he is beaten and clears it
 # from Sekreas's reason on.
+# Handlers that redraw a block of the map from a table before they set the flag the map's change waits for
+# (convert_maps.py, the change's block_flag): each entry is the frames to hold less one, then four layout bytes, until
+# $FF. Event_JuzaDefeated flashes the hidden stairs at block (12,9): entries showing the first entry's blocks are the
+# change's picture (flag clear), the others the map as written (flag set).
+FRAME_WAITS = {"DMAPlane_A_VInt", "DMAPlane_B_VInt", "VInt_Prepare"}
+
+
+def timed_sound_loops(sc, asm, body, const):
+	"""A frame loop that counts dK down from N and plays a sound on the frames whose count has its low bits clear
+	(Event_MotaSpaceportAppearing: `move.w #$170, d7`, then `andi.w #7, d0` of the count and SFXID_GraveOpening every
+	8 frames while the spaceport rises, 47 times in 369 frames). The translation walks the body once, so it plays the
+	sound once behind a test it cannot decide: that becomes the sound on each such frame with the frames between as
+	waits."""
+	lines = asm.lines[body[0]:body[1]]
+	for i, ln in enumerate(lines):
+		if ln.op != "dbf" or len(ln.args) != 2:
+			continue
+		reg, top = ln.args
+		start = next((k for k in range(i, -1, -1) if lines[k].label == top), None)
+		count = next((x for x in reversed(lines[max(0, (start or 0) - 2):start or 0]) if x.op), None) if start else None
+		if count is None or count.op not in ("move", "moveq") or count.args[1:] != [reg]:
+			continue
+		n = const.expr(count.args[0])
+		loop = lines[start:i]
+		# `move.w dK, dX`, `andi.w #M, dX`, `bne.s`, then the sound: the count's own low bits pick the frames.
+		test = next((j for j in range(1, len(loop) - 2) if loop[j].op == "andi" and len(loop[j].args) == 2 and loop[j - 1].op == "move"
+			and loop[j - 1].args == [reg, loop[j].args[1]] and loop[j + 1].op == "bne" and loop[j + 2].op == "move"
+			and len(loop[j + 2].args) == 2 and "Sound_Index" in loop[j + 2].args[1]), None)
+		mask = const.expr(loop[test].args[0]) if test is not None else None
+		sound = loop[test + 2].args[0].lstrip("#") if test is not None else None
+		waits = any(x.op in ("jsr", "bsr") and re.sub(r"^\(|\)(\.[wl])?$", "", x.args[0]) in FRAME_WAITS for x in loop if x.args)
+		if n is None or mask is None or not sound or not sound.startswith("SFXID_") or not waits:
+			continue
+		cue = "sfx_" + re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", sound.removeprefix("SFXID_")).lower()
+		k = next((k for k, it in enumerate(sc.items) if it[:2] == ("cmd", f"sound {cue} nowait")), None)
+		if k is None or k == 0 or sc.items[k - 1][0] != "if_goto" or k + 1 >= len(sc.items) or sc.items[k + 1] != ("label", sc.items[k - 1][2]):
+			continue
+		timed, gap = [], 0
+		for v in range(n, -1, -1):
+			if v & mask == 0:
+				if gap:
+					timed.append(("cmd", f"wait {round(gap / 60, 3)}"))
+				timed.append(("cmd", f"sound {cue} nowait"))
+				gap = 0
+			gap += 1
+		timed.append(("cmd", f"wait {round(gap / 60, 3)}"))
+		sc.items[k - 1:k + 2] = timed
+
+
+# Handlers that wait in a loop for an object's routine to finish (dropped as a loop that only waits): the hold before
+# the command named. Event_PsycoWandChest waits for FieldObj_GyLaguiah to reach facing $C: its blinking in (a 20-frame
+# count, then loc_4DBE6's 97 frames and 12 single frames), the 7-frame appearance at 4 frames each, then
+# SFXID_FireBreath and the 6-frame roar at 6 frames each, before MusicID_TheBlackBlood.
+OBJECT_HOLDS = {"Event_PsycoWandChest": ("music play music.the_black_blood",
+	[f"wait {round((20 + 97 + 12 + 7 * 4) / 60, 2)}", "sound sfx_fire_breath nowait", f"wait {round(6 * 6 / 60, 2)}"])}
+LAYOUT_BLINKS = {"Event_JuzaDefeated": ("loc_6FBC4", "EventFlag_JuzaDefeated")}
+
+
+def layout_blink(sc, asm, names, table, flag_sym):
+	"""The redraw loop as the change's flag set and cleared with each entry's hold, before the handler sets it for good."""
+	data = []
+	for ln in asm.lines[asm.labels[table] + 1:]:
+		if ln.label and ln.label[0] not in "+-/" or ln.op != "dc":
+			break
+		data += [int(a.lstrip("$"), 16) if a.startswith("$") else int(a) for a in ln.args]
+	data = data[:data.index(0xFF)] if 0xFF in data else data
+	flag = names.flag("EventFlag_", flag_sym)
+	at = next(k for k, it in enumerate(sc.items) if it[:2] == ("cmd", f"set {flag}"))
+	lines, shown = [], False
+	for k in range(0, len(data) - 4, 5):
+		want = data[k + 1:k + 5] != data[1:5]
+		if want != shown:
+			lines.append(("cmd", f"{'set' if want else 'clear'} {flag}"))
+			shown = want
+		lines.append(("cmd", f"wait {round((data[k] + 1) / 60, 3)}"))
+	sc.items[at:at] = lines
+	sc.items = [it for it in sc.items if not (it[0] == "note" and it[1] in ("loop", "branch"))]
+
+
 PROMOTED_FLAGS = {("rappy_cave", 2): {"require_flag": "EventFlag_KingRappy", "block_flag": "EventFlag_SekreasReason"}}
 # The map data manager reads those flags only as the map loads, so a flag the event sets leaves the object standing until
 # the party enters the map again: the actors take game.json `flags_on_entry`. False hides them as the flag sets, as before.
@@ -3651,6 +3745,16 @@ def main():
 		trees = start_trees.get(name)
 		tree = trees.most_common(1)[0][0] if trees else None
 		if trees and len(trees) > 1:
+			# Started from several trees as often (Event_KingRappy, from tree 24's and tree 25's message $3D): the
+			# tree that holds the messages the handler shows (its `moveq #n, d0` before a GetDialogueByID routine).
+			start, stop = tr.body(lab)
+			shown = [const.expr(ln.args[0]) for ln, nxt in zip(asm.lines[start:stop], asm.lines[start + 1:stop])
+				if ln.op == "moveq" and len(ln.args) == 2 and ln.args[1] == "d0" and nxt.op in ("jsr", "jmp") and nxt.args
+				and re.sub(r"^\(|\)(\.[wl])?$", "", nxt.args[0]) in SHOW_FIRST]
+			top = max(trees.values())
+			tree = max((t for t, c in trees.items() if c == top),
+				key=lambda t: (sum(n is not None and messages.exists(messages.ref(t, n)) for n in shown), -list(trees).index(t)))
+		if trees and len(trees) > 1:
 			ambiguous.append(f"{name}: started from trees {dict(trees)}, messages read from tree {tree}")
 		tr.current_lines = asm.lines[slice(*tr.body(lab))]
 		comment = [f"{lab} (ps4.asm line {asm.lines[asm.labels[lab]].no})"]
@@ -3658,6 +3762,13 @@ def main():
 			comment.append(f"dialogue tree {tree}")
 		counts = (Counter(notes), Counter(stats))
 		sc = tr.translate(lab, name, tree, name.startswith("cut."), comment)
+		if lab in LAYOUT_BLINKS:
+			layout_blink(sc, asm, names, *LAYOUT_BLINKS[lab])
+		timed_sound_loops(sc, asm, tr.body(lab), const)
+		if lab in OBJECT_HOLDS:
+			before, held = OBJECT_HOLDS[lab]
+			at = next(k for k, it in enumerate(sc.items) if it[:2] == ("cmd", before))
+			sc.items[at:at] = [("cmd", c) for c in held]
 		areas_of = sorted(tr.start_area_sets.get(name, ()))
 		if 1 < len(areas_of) <= PER_AREA_LIMIT and any(it[0] == "note" and it[2].endswith(RUN_TIME_AREA) for it in sc.items):
 			# A handler several areas start that works on an object picked by the map it runs on
@@ -4099,7 +4210,7 @@ def main():
 	# The story panels the scripts and the text show and the opening's prologue background, as the asset import names them.
 	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
 		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
-	fragment = {"events": paths, "flags": flags, "actors": actors, "look_actors": looks, "actor_flags": names.actor_flags, "made_actors": made, "moved_actors": moved, "audio": sorted(names.audio), "portraits": sorted(keepers),
+	fragment = {"events": paths, "flags": flags, "actors": actors, "look_actors": looks, "actor_flags": names.actor_flags, "stacking_battles": sorted(tr.stacking_battles), "made_actors": made, "moved_actors": moved, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"pictures": pictures, "vars": {v: 0 for v in sorted(names.vars)},
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],

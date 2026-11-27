@@ -117,6 +117,9 @@ GAME_RULES = {
 	# An event's battle sets Map_Load_Flags bit 3 (Event_ClmCenterForcedBattle and the rest), and loc_53546 returns on
 	# it before placing the members: they stand where they were (bit 0, a random battle's, stacks them on the leader).
 	"event_battle_keeps_trail": True,
+	# Character_1 is the leader: an event's Event_MoveCharacter of it walks the party's leader, and the leader stays there
+	# (Cutscene_AlysWounded ends with the leader at 33,35, a row below where it walked from).
+	"scene_leader_moves": True,
 	"field_steps_aboard": False,
 	"belt_steps": False,
 	# FieldControls_GetInput holds a talk press until the leader's step ends; the townspeople check all five party slots
@@ -352,6 +355,10 @@ def finish(full, events_out):
 				if e["at"] == found["at"] and e["to"] == found["to"]:
 					e[EXIT_SOUND] = found["sound"]
 		dump(path, data)
+	# Event battles without Map_Load_Flags bit 3 (convert_events.py): the members stand on the leader after them.
+	stacking = load(events_out / "game_events.json").get("stacking_battles", [])
+	if stacking:
+		config["event_battles_stack_trail"] = stacking
 	# Actors a flag hides wherever a script left them (R194): their game.json entries carry the talk point's flags.
 	actor_flags = load(events_out / "game_events.json").get("actor_flags", {})
 	for k, a in enumerate(config["actors"]):
