@@ -50,14 +50,15 @@ wait 40
 expect state leader exit_yard_b 6 3
 shot build/shots/library/exit_click.png
 
-# Classic input (a held key steps a cell per step time): the same crossing and the same exit.
+# Classic input (a held key steps a cell per step time): the same crossing and the same exit. A step needs the key held
+# its whole 250 ms, counted in 50 ms ticks, so a one-cell hold is 16 frames (256 ms), which covers it at any tick phase.
 fieldinput classic
 dev warp exit_yard_a 5 3
 wait 5
-hold Right 12
+hold Right 16
 wait 20
 expect state leader exit_yard_b 6 3
-hold Right 12
+hold Right 16
 wait 20
 expect state leader exit_yard_b 7 3
 hold Down 20
