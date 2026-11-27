@@ -827,7 +827,9 @@ class Compare:
 	def battles(self):
 		"""Battles are random on both sides, so what is compared is what a hit does: each party member's numbers as ranges,
 		the reward lines, and whether a battle happened at all."""
-		hits = [e for e in self.o.of("battle") if all(abs(v) < 1000 for v in e["v"]["change"].values())]
+		# (actor 0's rises before any command are the formation's hit points being set as the battle loads, no blow)
+		hits = [e for e in self.o.of("battle") if all(abs(v) < 1000 for v in e["v"]["change"].values())
+			and not (e["v"]["actor"] == 0 and all(v > 0 for v in e["v"]["change"].values()))]
 		logs = [e["v"] for e in self.r.of("battlelog") if e["v"]]
 		# the remake's log starts over with each battle: one final log a battle
 		fights = [v for v, nxt in zip(logs, logs[1:] + [""]) if not nxt.startswith(v[:60]) or len(nxt) < len(v)]
