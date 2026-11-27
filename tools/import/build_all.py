@@ -364,6 +364,12 @@ def finish(full, events_out):
 	made = [a for a in load(events_out / "game_events.json").get("made_actors", []) if a["id"] not in listed]
 	config["actors"] += made
 	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | {a["id"] for a in made})
+	# Map objects a handler moves or turns that the maps import made no actor (convert_events.py PROMOTE_MOVED_OBJECTS):
+	# nameless actors at home on the object's cell, hidden by the object's own flags.
+	listed = {a if isinstance(a, str) else a["id"] for a in config["actors"]}
+	moved = [a for a in load(events_out / "game_events.json").get("moved_actors", []) if a["id"] not in listed]
+	config["actors"] += moved
+	config["nameless_actors"] = sorted(set(config.get("nameless_actors", [])) | {a["id"] for a in moved})
 	config["tick_ms"] = TICK_MS
 	config.update(GAME_RULES)
 	config["presentation"].update(PRESENTATION_RULES)

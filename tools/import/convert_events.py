@@ -799,6 +799,7 @@ class Translator:
 		# (area, slot) -> an object an event puts in a slot its map leaves empty: its type word, palette byte, art tile,
 		# facing and first cell, as the event writes them, and the events that make it.
 		self.created = {}
+		self.promoted = set()  # (area, object) a handler moves or turns that convert_maps.py made no actor
 
 	def body(self, label):
 		start = self.asm.labels[label]
@@ -1001,6 +1002,21 @@ class Translator:
 		if st["area"] and ((st["area"], slot[1]) in self.object_actors or (st["area"], slot[1]) in self.created_here(st)):
 			return f"obj.{st['area']}.{slot[1]}"
 		return None
+
+	def promote(self, st):
+		"""The actor of a map object the event moves or turns that convert_maps.py made no actor (PROMOTE_MOVED_OBJECTS):
+		from now on it is one, a nameless actor at home on the object's cell."""
+		slot = st.get("alias", {}).get(st["a4"], st["a4"])
+		if not PROMOTE_MOVED_OBJECTS or not slot or slot[0] != "obj" or not st["area"]:
+			return None
+		npcs = self.names.areas.extras.get(st["area"], {}).get("npcs", [])
+		key = (st["area"], slot[1])
+		if slot[1] >= len(npcs) or npcs[slot[1]]["object"] in INVISIBLE_OBJECTS or key in st.get("making", {}):
+			return None
+		self.object_actors.add(key)
+		self.promoted.add(key)
+		self.stats["map objects made actors to move or turn"] += 1
+		return f"obj.{key[0]}.{key[1]}"
 
 	def created_here(self, st):
 		"""The objects this event made so far, in its area, with a cell: script actors it shows by their flag."""
@@ -1236,6 +1252,8 @@ class Translator:
 		d0 = num(regs["d0"]) if regs.get("d0") is not None else None
 		d1 = num(regs["d1"]) if regs.get("d1") is not None else None
 		actor = self.subject(st)
+		if not actor and ref in PROMOTING_CALLS:
+			actor = self.promote(st)
 		goal = self.goal(st, actor, regs) if actor and ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") else None
 		if goal and goal[0] != "cell":
 			# A goal from an object's cell known only at run time: a walk by the shift, from the mover's or that object's.
@@ -3006,6 +3024,15 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 				and ("require_flag" in h or "block_flag" in h)}
 			floor = reachable_floor(data, solid, landed)
 			region = {c for c in floor if holds(pos, *c)}
+			gated = {tuple(h["at"]) for h in areas.meta_hooks.get(area, []) if "at" in h and h.get("solid") == "while_active"
+				and ("require_flag" in h or "block_flag" in h)}
+			if not region and gated and RUN_REGIONS_PAST_GATES:
+				# The cells that pass lie behind talk points that stand aside with a flag (Mile's ranch behind its
+				# guards, RunEvent_MileSandWorm): the party enters them once those have gone.
+				floor = reachable_floor(data, solid - gated, landed)
+				region = {c for c in floor if holds(pos, *c)} - gated
+				if region:
+					stats["run-event triggers on cells behind talk points a flag moves"] += 1
 			if not region:
 				# The cells that pass are an exit (the Landale's launch row at the bottom of the hangar): the
 				# original's trigger wins over the map transition there. Here it fires one step before, on the
@@ -3038,6 +3065,9 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 	return out
 
 
+# A run-event trigger whose cells the party reaches only past talk points that stand aside with a flag (solid while
+# active): step hooks where it enters them then. False reports it unhooked (no reachable cell), as before.
+RUN_REGIONS_PAST_GATES = True
 # Run-event triggers whose position tests branch to a second trigger of flags alone (the rest of the map):
 # RunEvent_CarnivorousTrees outside the forest strip starts Kyra's meeting ($8013) once the trees are beaten and
 # until she joins. A flag hook in the polling areas, after the event that sets its flag.
@@ -3187,6 +3217,16 @@ VEHICLE_FIELD_MUSIC = "MusicID_LandMaster"
 WARP_FOLLOWERS = {4: "down", 8: "up", 0xC: "left", 0x10: "right"}
 # An actor a script cleared and whose talk point a flag hides for good: the flags on the game.json actor (R194).
 ACTOR_FLAGS = True
+# Map objects a handler moves or turns (Event_MoveObject, Event_MoveObjectStatic, Event_UpdateObjFacing, loc_5A99E) that
+# the maps import made no actor (the talk point stands beside the object, or it has none): a nameless actor at home on
+# the object's cell, hidden by the flags the map data manager clears it by (extras.json `flags`), so the move or turn
+# is written. False leaves them a NOTE, as before.
+PROMOTE_MOVED_OBJECTS = True
+PROMOTING_CALLS = {"Event_MoveObject", "Event_MoveObjectStatic", "Event_UpdateObjFacing", "loc_5A99E"}
+# Such objects whose map data manager shows them by a flag rather than clearing them, which extras.json's `flags` cannot
+# say: MapDataMan_RappyCave shows King Rappy's second figure (hidden by its routine) once he is beaten and clears it
+# from Sekreas's reason on.
+PROMOTED_FLAGS = {("rappy_cave", 2): {"require_flag": "EventFlag_KingRappy", "block_flag": "EventFlag_SekreasReason"}}
 
 
 GUILD = "Event_HuntersGuild"
@@ -3935,6 +3975,15 @@ def main():
 	exit_cells = lambda a: {tuple(e["at"]) for e in areas.data.get(a, {}).get("exits", [])}
 	made = [{"id": f"obj.{a}.{n}", "area": a, "at": c["at"], "facing": c.get("facing", "south"), "require_flag": tr.created_flag(a, n),
 		"solid": bool(tr.routine_bits(c["type"])["solid"]) and tuple(c["at"]) not in exit_cells(a)} for (a, n), c in sorted(tr.created.items())]
+	# The map objects a handler moves or turns, made actors here (PROMOTE_MOVED_OBJECTS): at home on the object's cell,
+	# facing as the map places it, hidden by the flags that clear it at load. Not solid: its talk point, if any, still
+	# blocks the cell beside it.
+	moved = []
+	for a, n in sorted(tr.promoted):
+		npc = areas.extras[a]["npcs"][n]
+		shown = {k: names.flag("EventFlag_", v) for k, v in PROMOTED_FLAGS[(a, n)].items()} if (a, n) in PROMOTED_FLAGS else npc.get("flags", {})
+		moved.append({"id": f"obj.{a}.{n}", "area": a, "at": list(npc["at"]), "facing": npc["facing"] if npc["facing"] in FACINGS.values() else "south",
+			**shown, "solid": False})
 	made_art = {f"obj.{a}.{n}": {"map_id": areas.extras[a]["map_id"], "type": c["type"], "art": c.get("art"), "palette": c.get("palette"),
 		"facing": c.get("facing", "south"), "events": c["events"], **({"uploads": c["uploads"]} if c.get("uploads") else {}),
 		**({"hidden": True} if tr.routine_bits(c["type"])["hidden"] and not tr.routine_bits(c["type"])["shows"] else {}),
@@ -3971,7 +4020,7 @@ def main():
 	# The story panels the scripts and the text show and the opening's prologue background, as the asset import names them.
 	pictures = sorted({f"panel_{n}" for n in tr.panels_used | text_panels} | {PROLOGUE_PICTURE},
 		key=lambda p: (p == PROLOGUE_PICTURE, int(p.removeprefix("panel_")) if p != PROLOGUE_PICTURE else 0)) if NEXT_PUSH else []
-	fragment = {"events": paths, "flags": flags, "actors": actors, "look_actors": looks, "actor_flags": names.actor_flags, "made_actors": made, "audio": sorted(names.audio), "portraits": sorted(keepers),
+	fragment = {"events": paths, "flags": flags, "actors": actors, "look_actors": looks, "actor_flags": names.actor_flags, "made_actors": made, "moved_actors": moved, "audio": sorted(names.audio), "portraits": sorted(keepers),
 		"pictures": pictures, "vars": {v: 0 for v in sorted(names.vars)},
 		"music": {"encounters": battle_music, MUSIC_VEHICLES: vehicle_music, MUSIC_AREAS: area_music}, "blank_area": BLANK_AREA if uses_blank else None,
 		"vehicles": [{"id": v, **VEHICLE_FIELD[v], "encounters": [],
