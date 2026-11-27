@@ -2175,24 +2175,6 @@ status
 autobattle on expected
 walk 64 53
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever kyra
-tech chaz rever kyra
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate kyra
-tech wren recover_2 wren
-tech rika gisar
-tech kyra gires chaz
-tech kyra gires rika
-tech kyra gires rune
-tech kyra gires kyra
 close
 status
 dev rest  # SCAFFOLD: balance
@@ -2581,30 +2563,6 @@ tech kyra gires kyra
 close
 walk 31 25
 menu
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate kyra
-item monomate chaz
-item monomate rika
-item monomate rune
-item monomate kyra
-tech wren recover_2 wren
-tech rika gisar
-tech kyra gires chaz
-tech kyra gires rika
-tech kyra gires rune
-tech kyra gires kyra
 close
 # The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
 # Gisar and Kyra's Nafoi (Lashiec is weak to fire).
@@ -3118,38 +3076,6 @@ status
 # Telele (his strength down) and Nawat and Nathu, then Flare, Nawat, Nathu, Gisar and Kyra's Medice.
 walk 33 18
 menu
-item cure_paral chaz
-item antidote chaz
-item cure_paral rika
-item antidote rika
-item cure_paral rune
-item antidote rune
-item cure_paral kyra
-item antidote kyra
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-tech rune rever wren
-tech chaz rever wren
-tech rune rever kyra
-tech chaz rever kyra
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate kyra
-item dimate chaz
-item dimate rika
-item dimate rune
-item dimate kyra
-tech wren recover_2 wren
-tech rika gisar
-tech kyra gires chaz
-tech kyra gires rika
-tech kyra gires rune
-tech kyra gires kyra
 close
 menu
 macro create df2a

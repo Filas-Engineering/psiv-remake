@@ -734,16 +734,6 @@ face north
 talk
 walk 30 33
 menu
-tech rune rever raja
-tech raja rever rune
-tech raja rever chaz
-tech raja rever rika
-tech rune rever chaz
-tech rune rever rika
-tech raja gires chaz
-tech raja gires rika
-tech raja gires rune
-tech raja gires raja
 close
 status
 dev rest  # SCAFFOLD: balance

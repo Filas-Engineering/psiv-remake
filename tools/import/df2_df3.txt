@@ -35,6 +35,27 @@ sell telepipe
 sell telepipe
 sell telepipe
 sell telepipe
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell cure_paral
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell antidote
+sell wood_cane
 buy moon_dew 5
 buy moon_dew 3
 leave
@@ -99,7 +120,7 @@ status
 walk 118 157
 disembark
 walk 119 155
-# Twenty-four rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
+# Thirty-six rounds of battles in the island cave's first hall with Seth, each ended with the Telepipe to Zema, a night at
 # its inn, a Telepipe from its item shop for the next round and the Hydrofoil back.
 walk 83 79
 walk 56 79
@@ -140,6 +161,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -191,6 +215,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -242,6 +269,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -293,6 +323,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -344,6 +377,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -395,6 +431,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -446,6 +485,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -497,6 +539,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -548,6 +593,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -599,6 +647,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -650,6 +701,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -701,6 +755,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -752,6 +809,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -803,6 +863,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -854,6 +917,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -905,6 +971,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -956,6 +1025,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1007,6 +1079,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1058,6 +1133,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1109,6 +1187,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1160,6 +1241,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1211,6 +1295,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1262,6 +1349,9 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1313,6 +1403,657 @@ walk 42 43
 walk 26 30
 face north
 talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
+buy telepipe
+leave
+walk 27 40
+walk 30 50
+walk 100 85
+menu
+autobattle on expected
+item hydrofoil
+walk 118 157
+disembark
+walk 119 155
+autobattle on expected
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 83 79
+walk 56 79
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 57 81
+menu
+travel town zema telepipe
+walk 99 83
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+sell cure_paral
+sell antidote
+sell dynamite
 buy telepipe
 leave
 walk 27 40
@@ -1370,37 +2111,15 @@ macro option df3c policy expected
 macro step df3c 0 wren ability recover_2
 macro step df3c 1 rika item moon_dew
 macro step df3c 2 chaz ability nathu e0
-macro step df3c 3 rune ability nawat e0
+macro step df3c 3 rune ability efess
 macro create df3d
 macro option df3d policy expected
 macro step df3d 0 wren ability flare e0
 macro step df3d 1 rika ability gisar
 macro step df3d 2 chaz ability nathu e0
-macro step df3d 3 rune ability nawat e0
+macro step df3d 3 rune ability efess
 close
 menu
-item moon_dew chaz
-item moon_dew rika
-item moon_dew rune
-tech rune rever chaz
-tech chaz rever chaz
-tech rune rever rika
-tech chaz rever rika
-tech rune rever rune
-tech chaz rever rune
-item cure_paral chaz
-item antidote chaz
-item cure_paral rika
-item antidote rika
-item cure_paral rune
-item antidote rune
-item dimate chaz
-item dimate chaz
-item dimate rika
-item dimate rika
-item dimate rune
-item dimate rune
-tech wren recover_2 wren
 close
 autobattle on expected
 dev rest  # SCAFFOLD: balance
