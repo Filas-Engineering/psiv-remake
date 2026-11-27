@@ -178,18 +178,29 @@ public sealed partial class SampleController
 		// The sprite walks there a cell per step time, along the move's route when the record gives one; the event waits
 		// until it arrives.
 		int cellMs = CellMs(a);
-		int cells;
+		int cells = a.Route is { Count: > 1 } walked && walked[^1] == new RouteCell(actor.X, actor.Y) ? walked.Count - 1
+			: Math.Abs(actor.X - from.X) + Math.Abs(actor.Y - from.Y);
+		// Under sub_cell_moves a move that changes how far off its cell the actor stands lasts the part of a cell time its
+		// exact distance is, the cells walked and the glide to the new nudge sharing it.
+		(float nx, float ny) = (actor.NudgeX / 256f, actor.NudgeY / 256f);
+		(float fx, float fy) = _field.ActorNudge(actor.Id);
+		int totalMs = cells * cellMs;
+		if ((nx, ny) != (fx, fy))
+		{
+			float exact = Math.Abs(actor.X + nx - from.X - fx) + Math.Abs(actor.Y + ny - from.Y - fy);
+			totalMs = (int)MathF.Round(exact * cellMs);
+			_field.NudgePace(actor.Id, totalMs);
+			cellMs = cells > 0 ? Math.Max(1, totalMs / cells) : cellMs;
+		}
 		if (a.Route is { Count: > 1 } route && route[^1] == new RouteCell(actor.X, actor.Y))
 		{
 			_field.Route(actor.Id, route.Select(c => (c.X, c.Y)), cellMs);
-			cells = route.Count - 1;
 		}
 		else
 		{
 			_field.Pace(actor.Id, cellMs);
-			cells = Math.Abs(actor.X - from.X) + Math.Abs(actor.Y - from.Y);
 		}
-		return cells > 0 ? cells * cellMs : ShortestAnimationMs;
+		return totalMs > 0 ? totalMs : ShortestAnimationMs;
 	}
 
 	// A party member's move or turn is presentation the game does not keep (it keeps only the leader's cell, which a
@@ -210,7 +221,26 @@ public sealed partial class SampleController
 		{
 			return null;
 		}
-		if (move && a.HasOffset)
+		// Under sub_cell_moves a shift keeps its fraction of a cell, as the game keeps it for its actors: the member ends on
+		// the cell its exact place rounds to (halves up) and stands off it by the rest. A move with no shift, a position or
+		// a place puts it on a cell.
+		(float X, float Y) nudge = default;
+		bool subCell = move && (_gameInfo ??= _s.GameInfo()).SubCellMoves;
+		(float X, float Y) fromNudge = subCell ? _field.MemberNudge(a.Subject) : default;
+		if (subCell && a.Type == ActionType.Move && a.HasOffset)
+		{
+			bool own = !a.HasPosition && a.Target.Length == 0;
+			(int, float) Exact(int c, float n, double off)
+			{
+				int steps = (int)Math.Round((c + n + off) * 256);
+				int whole = (int)Math.Floor((steps + 128) / 256.0);
+				return (whole, (steps - whole * 256) / 256f);
+			}
+			(int x, float nx) = Exact(cell.X, own ? fromNudge.X : 0f, a.OffsetX);
+			(int y, float ny) = Exact(cell.Y, own ? fromNudge.Y : 0f, a.OffsetZ);
+			(cell, nudge) = ((x, y), (nx, ny));
+		}
+		else if (move && a.HasOffset)
 		{
 			cell = (cell.X + (int)Math.Round(a.OffsetX, MidpointRounding.AwayFromZero), cell.Y + (int)Math.Round(a.OffsetZ, MidpointRounding.AwayFromZero));
 		}
@@ -221,7 +251,16 @@ public sealed partial class SampleController
 		}
 		// A place puts the member down at once, turned the way it names.
 		int cellMs = a.Instant || a.Type == ActionType.Place ? 0 : CellMs(a);
-		int cells = _field.MoveMember(a.Subject, lineup, cell.X, cell.Y, cellMs);
+		int nudgeMs = 0;
+		if (nudge != fromNudge && cellMs > 0 && _field.MemberCell(a.Subject, lineup) is { } start)
+		{
+			// The move lasts the part of a cell time its exact distance is, the cells walked and the glide sharing it.
+			int whole = Math.Abs(cell.X - start.X) + Math.Abs(cell.Y - start.Y);
+			nudgeMs = (int)MathF.Round((Math.Abs(cell.X + nudge.X - start.X - fromNudge.X) + Math.Abs(cell.Y + nudge.Y - start.Y - fromNudge.Y)) * cellMs);
+			int moved = _field.MoveMember(a.Subject, lineup, cell.X, cell.Y, whole > 0 ? Math.Max(1, nudgeMs / whole) : cellMs, nudge, nudgeMs);
+			return moved > 0 || nudgeMs > 0 ? Math.Max(nudgeMs, 1) : ShortestAnimationMs;
+		}
+		int cells = _field.MoveMember(a.Subject, lineup, cell.X, cell.Y, cellMs, nudge);
 		if (a.Type == ActionType.Place)
 		{
 			if (DirectionNamed(a.Facing) is { } placed)

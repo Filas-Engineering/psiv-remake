@@ -148,11 +148,13 @@ public sealed record SessionOptions
 	public bool WallClock { get; init; }
 }
 
-// TitleMusic, VictoryMusic and DefeatMusic are game.json's tracks, "" when the data names none.
+// TitleMusic, VictoryMusic and DefeatMusic are game.json's tracks, "" when the data names none. SubCellMoves: game.json `sub_cell_moves`, a
+// script's `move ... by` keeping the fractions of a cell of its offsets (a host's own member moves keep them too).
 public sealed record GameInfo(string Title, string GameBuild, int RulesVersion, int TickMs, int RoundMs, int ManualSlots, int AutosaveSlots, int ItemCap, int MoneyCap,
 	IReadOnlyList<string> Languages, string TitleMusic, string VictoryMusic, string DefeatMusic, bool MagicDefense = false, int AffinityDivisor = 100,
 	FlashLevel FlashDefault = FlashLevel.Reduced, bool FlashOriginal = true, bool PartyTalkAmbient = true, int MusicFadeMs = -1, int CellPixels = 16,
-	bool Autosave = true, int BagSlots = 0, bool BagSingle = false, int MapLoadHoldMs = 0, bool MapLoadHoldOnLoad = false);
+	bool Autosave = true, int BagSlots = 0, bool BagSingle = false, int MapLoadHoldMs = 0, bool MapLoadHoldOnLoad = false,
+	bool SubCellMoves = false);
 
 // An element the data knows. Element values past Holy are the ones rules.json declares, numbered by Index.
 public sealed record ElementInfo(Element Index, string Id, string Name);
@@ -262,11 +264,12 @@ public sealed record FieldPoint(PointKind Kind, string Id, int X, int Y, string 
 // untouched actor stands at the talk point named after it.
 // Solid: it blocks walking on its cell now. Animation: the one-shot animation playing, with its milliseconds left and in
 // all; Visible already holds its end state. SpriteEnemy or Look: its figure (a script's `look`, else game.json's), "" for the
-// host's own. Wanders: it walks about by itself now (game.json `wander`).
+// host's own. Wanders: it walks about by itself now (game.json `wander`). NudgeX, NudgeY: under GameInfo.SubCellMoves, how far
+// it stands off X, Y in 256ths of a cell (east and south positive).
 public sealed record FieldActor(string Id, string Name, int X, int Y, Direction Facing, bool Visible, bool Scripted, bool Solid = false,
 	ActorVanish Vanish = ActorVanish.None, string Animation = "", int AnimationMs = 0, int AnimationTotalMs = 0, ActorRemoval Removal = ActorRemoval.None,
 	string SpriteEnemy = "", string Look = "", bool Wanders = false, bool Patrols = false, bool OnPath = false, int HomeX = 0, int HomeY = 0, int PathX = 0,
-	int PathY = 0, int FootprintW = 0, int FootprintH = 0);
+	int PathY = 0, int FootprintW = 0, int FootprintH = 0, int NudgeX = 0, int NudgeY = 0);
 
 public enum PlatformMode { Loop, OneWay, Triggered }
 

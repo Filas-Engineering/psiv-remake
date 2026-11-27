@@ -99,6 +99,9 @@ struct ActorPlace {
 	int patrolWalked = 0;
 	// Its path (game.json `path`): field ticks into the loop.
 	int pathTick = 0;
+	// Under game.json `sub_cell_moves`, how far it stands off its cell, in 256ths of a cell (east and south positive).
+	int nudgeX = 0;
+	int nudgeY = 0;
 };
 
 // Where a moving platform of the party's area is: microseconds along its run from `from` (0) to `to` (cells times its

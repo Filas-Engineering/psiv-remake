@@ -287,6 +287,9 @@ std::string actorsChunk(const World& w) {
 		if (place.pathTick != 0) {
 			o.key("path").text(id).num(place.pathTick).end();
 		}
+		if (place.nudgeX != 0 || place.nudgeY != 0) {
+			o.key("nudge").text(id).num(place.nudgeX).num(place.nudgeY).end();
+		}
 	}
 	return o.str();
 }
@@ -861,8 +864,9 @@ bool readActors(const std::string& payload, World& w, std::string& error) {
 			}
 			place.visible = in.num(l[6]) != 0;
 			w.actors[in.text(l[1])] = place;
-		} else if ((l[0] == "vanish" || l[0] == "anim" || l[0] == "removed" || l[0] == "look" || l[0] == "wander" || l[0] == "patrol" || l[0] == "path") &&
-			in.need(l, l[0] == "anim" ? 4 : l[0] == "look" || l[0] == "wander" || l[0] == "patrol" ? 3 : 2)) {
+		} else if ((l[0] == "vanish" || l[0] == "anim" || l[0] == "removed" || l[0] == "look" || l[0] == "wander" || l[0] == "patrol" || l[0] == "path" ||
+					l[0] == "nudge") &&
+			in.need(l, l[0] == "anim" ? 4 : l[0] == "look" || l[0] == "wander" || l[0] == "patrol" || l[0] == "nudge" ? 3 : 2)) {
 			auto actor = w.actors.find(in.text(l[1]));
 			if (actor == w.actors.end()) {
 				in.fail("'" + l[0] + "' for an actor with no 'actor' line");
@@ -885,6 +889,9 @@ bool readActors(const std::string& payload, World& w, std::string& error) {
 				actor->second.patrolWalked = in.integer(l[3]);
 			} else if (l[0] == "path") {
 				actor->second.pathTick = in.integer(l[2]);
+			} else if (l[0] == "nudge") {
+				actor->second.nudgeX = in.integer(l[2]);
+				actor->second.nudgeY = in.integer(l[3]);
 			}
 		} else {
 			in.fail("unknown line '" + l[0] + "'");

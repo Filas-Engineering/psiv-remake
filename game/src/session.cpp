@@ -1730,8 +1730,10 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 		const auto found = here ? here->markers.find(marker) : std::map<std::string, Cell>::const_iterator();
 		return here && found != here->markers.end() ? std::optional<Cell>(found->second) : std::nullopt;
 	};
-	// `own` is the subject's cell in the area, the start of a `move <actor> by`.
-	auto goalOf = [&](std::optional<Cell> own) -> std::optional<Cell> {
+	// `own` is the subject's cell in the area, the start of a `move <actor> by`. With `nudge` (an actor's, under game.json
+	// `sub_cell_moves`) a move's offsets keep their fractions of a cell: `nudge` comes in as how far the subject stands off
+	// `own` and goes out as how far it ends off the goal, in 256ths of a cell.
+	auto goalOf = [&](std::optional<Cell> own, std::pair<int, int>* nudge = nullptr) -> std::optional<Cell> {
 		std::optional<Cell> goal;
 		if (action.has_position) {
 			goal = Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
@@ -1745,9 +1747,26 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 		} else if (action.target != action.subject) {
 			goal = actorCell(action.target);
 		}
+		if (goal && nudge && data_.config.subCellMoves && action.type == ActionType::move) {
+			// From the subject's own place, nudge and all, for a `move <actor> by`; from the goal's cell for the rest.
+			const bool fromOwn = action.has_offset && action.target.empty() && !action.has_position;
+			const auto exact = [](int cell, int off, double offset) {
+				const long total = cell * 256L + off + std::lround(offset * 256.0);
+				const long whole = total >= -128 ? (total + 128) / 256 : -((-total + 127) / 256);
+				return std::pair<int, int>{static_cast<int>(whole), static_cast<int>(total - whole * 256)};
+			};
+			const auto [x, nx] = exact(goal->x, fromOwn ? nudge->first : 0, action.has_offset ? action.offset.x : 0.0);
+			const auto [y, ny] = exact(goal->y, fromOwn ? nudge->second : 0, action.has_offset ? action.offset.z : 0.0);
+			*goal = Cell{x, y};
+			*nudge = {nx, ny};
+			return goal;
+		}
 		if (goal && action.has_offset) {
 			goal->x += static_cast<int>(std::lround(action.offset.x));
 			goal->y += static_cast<int>(std::lround(action.offset.z));
+		}
+		if (nudge) {
+			*nudge = {0, 0};
 		}
 		return goal;
 	};
@@ -1831,10 +1850,13 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 	switch (action.type) {
 	case ActionType::move:
 	case ActionType::place_actor: {
-		const std::optional<Cell> goal = goalOf(place.area == world_.area ? std::optional<Cell>(place.cell) : std::nullopt);
+		std::pair<int, int> nudge{place.nudgeX, place.nudgeY};
+		const std::optional<Cell> goal = goalOf(place.area == world_.area ? std::optional<Cell>(place.cell) : std::nullopt, &nudge);
 		if (!goal) {
 			return;
 		}
+		place.nudgeX = nudge.first;
+		place.nudgeY = nudge.second;
 		if (action.type == ActionType::place_actor || place.area != world_.area) {
 			actionRoute_ = {*goal};
 		} else {
@@ -2664,6 +2686,8 @@ bool Session::actorView(const ActorDef& def, const Area& here, ActorView& view) 
 		view.animationMs = p.animationMs;
 		view.animationTotalMs = p.animationTotalMs;
 		view.removed = p.removed;
+		view.nudgeX = p.nudgeX;
+		view.nudgeY = p.nudgeY;
 	} else if (const std::optional<ActorHome> home = actorHome(&here, def.id)) {
 		view.cell = home->cell;
 		view.facing = home->facing;

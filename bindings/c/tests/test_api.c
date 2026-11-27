@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 27,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 28,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -2721,7 +2721,7 @@ static void testMotion(void) {
 	for (int32_t i = 0; i < count; ++i) {
 		sawPatrol = sawPatrol || (strcmp(actors[i].id, "mill_hand") == 0 && actors[i].patrols && !actors[i].on_path);
 		sawPath = sawPath || (strcmp(actors[i].id, "mill_wheel") == 0 && actors[i].on_path && actors[i].home_x == 11 && actors[i].home_y == 4 &&
-			actors[i].footprint_w == 1 && actors[i].footprint_h == 1 && actors[i].path_x == 0);
+			actors[i].footprint_w == 1 && actors[i].footprint_h == 1 && actors[i].path_x == 0 && actors[i].nudge_x == 0 && actors[i].nudge_y == 0);
 	}
 	CHECK(sawPatrol && sawPath);
 	CHECK_OK(psiv_update(s, 100, PSIV_DIRECTION_NONE));

@@ -37,6 +37,7 @@ public struct PsivGameInfo
 	public int CellPixels;
 	public int Autosave, BagSlots, BagSingle;
 	public int MapLoadHoldMs, MapLoadHoldOnLoad;
+	public int SubCellMoves;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -146,6 +147,7 @@ public struct PsivActor
 	public IntPtr SpriteEnemy, Look;
 	public int Wanders;
 	public int Patrols, OnPath, HomeX, HomeY, PathX, PathY, FootprintW, FootprintH;
+	public int NudgeX, NudgeY;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -493,7 +495,7 @@ public struct PsivPacingBoss { public IntPtr Flag, Encounter, Area; public int A
 public static unsafe partial class Native
 {
 	public const string Library = "psiv_session";
-	public const uint AbiVersion = 27;
+	public const uint AbiVersion = 28;
 	// PSIV_SLOT_COUNT: the places a member wears equipment, which the member structs index by psiv_equip_slot.
 	public const int SlotCount = 7;
 

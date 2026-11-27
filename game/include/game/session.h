@@ -417,6 +417,10 @@ struct ActorView {
 	int pathY = 0;
 	int footprintWidth = 0;
 	int footprintHeight = 0;
+	// Under game.json `sub_cell_moves`, how far it stands off `cell`, in 256ths of a cell (east and south positive): draw it
+	// at cell plus (nudgeX, nudgeY) / 256.
+	int nudgeX = 0;
+	int nudgeY = 0;
 };
 
 // One who walks behind the leader (a lineup member after the first, then the script's follower actor) and the cell it

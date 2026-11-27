@@ -537,3 +537,45 @@ TEST(moveByShiftsFromTheActorsCellOrTheTarget) {
 	const std::vector<ActorView> walked = t.actorsHere();
 	CHECK(find(walked, "dockhand") && find(walked, "dockhand")->cell == (Cell{home.x - 2, home.y}));
 }
+
+// game.json sub_cell_moves: a move by a shift keeps its fraction of a cell, and the actor stands that far off the cell
+// the whole shift rounds to; shifts add up, a move to a position puts it on a cell again, a save keeps the nudge. The
+// default rounds each shift to cells.
+TEST(subCellMovesKeepTheFractionOfAShift) {
+	const std::string head = "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tmove dockhand by 0.25 0 -0.5\n\tmove dockhand by 0.375 0 0\n";
+	for (bool sub : {false, true}) {
+		GameData d = test::withScript("events/tidewater.ev", head + "\tsay guide \"Hm.\"\nend\n");
+		d.config.subCellMoves = sub;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "tidewater", "guide_front", Facing::North);
+		CHECK(s.interact().empty());
+		CHECK(s.linePending());
+		const std::vector<ActorView> here = s.actorsHere();
+		const ActorView* dockhand = find(here, "dockhand");
+		CHECK(dockhand);
+		if (!dockhand) {
+			continue;
+		}
+		// 4.25 then 4.625 across (5, 0.375 short of it), 3.5 down (4, half a cell short of it: halves round up).
+		CHECK(dockhand->cell == (sub ? Cell{5, 4} : Cell{4, 3}));
+		CHECK_EQ(dockhand->nudgeX, sub ? -96 : 0);
+		CHECK_EQ(dockhand->nudgeY, sub ? -128 : 0);
+		test::confirmLines(s);
+		std::string text;
+		CHECK(s.saveText(text).empty());
+		Session loaded(d, SessionOptions());
+		CHECK(loaded.loadSaveText(text).empty());
+		CHECK_EQ(loaded.world().actors["dockhand"].nudgeX, sub ? -96 : 0);
+		CHECK_EQ(loaded.world().actors["dockhand"].nudgeY, sub ? -128 : 0);
+	}
+	// A move to a position puts the actor on a cell again.
+	GameData d = test::withScript("events/tidewater.ev", head + "\tmove dockhand to 2 0 2\n\tsay guide \"Hm.\"\nend\n");
+	d.config.subCellMoves = true;
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	CHECK(s.interact().empty());
+	const std::vector<ActorView> after = s.actorsHere();
+	const ActorView* placed = find(after, "dockhand");
+	CHECK(placed && placed->cell == (Cell{2, 2}) && placed->nudgeX == 0 && placed->nudgeY == 0);
+}

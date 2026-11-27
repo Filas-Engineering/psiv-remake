@@ -122,6 +122,12 @@ public sealed class FieldRenderer
 		public float PX { get; private set; }
 		public float PY { get; private set; }
 		public int Frame { get; private set; }
+		// How far off its cell it stands (GameInfo.SubCellMoves), in cells: gliding from one nudge to the next over its own time.
+		private (float X, float Y) _nudgeFrom;
+		private (float X, float Y) _nudgeTo;
+		private int _nudgeMs;
+		private int _nudgeElapsedMs;
+		public (float X, float Y) Nudge => _nudgeTo;
 
 		public ActorWalk(int x, int y)
 		{
@@ -167,24 +173,42 @@ public sealed class FieldRenderer
 		public void Advance(int dtMs)
 		{
 			_elapsedMs += dtMs;
+			_nudgeElapsedMs += dtMs;
 			Place();
+		}
+
+		// Glides from where the nudge is drawn now to (x, y) cells off the cell over `ms` (0 puts it there at once).
+		public void NudgeTo(float x, float y, int ms)
+		{
+			_nudgeFrom = NudgeNow();
+			_nudgeTo = (x, y);
+			_nudgeMs = Math.Max(0, ms);
+			_nudgeElapsedMs = 0;
+			Place();
+		}
+
+		private (float X, float Y) NudgeNow()
+		{
+			float k = _nudgeMs <= 0 ? 1f : Math.Min(1f, _nudgeElapsedMs / (float)_nudgeMs);
+			return (_nudgeFrom.X + (_nudgeTo.X - _nudgeFrom.X) * k, _nudgeFrom.Y + (_nudgeTo.Y - _nudgeFrom.Y) * k);
 		}
 
 		private void Place()
 		{
 			int last = _cells.Count - 1;
 			int segment = Math.Min(_elapsedMs / _cellMs, last);
+			(float nx, float ny) = NudgeNow();
 			if (segment >= last)
 			{
-				(PX, PY) = _cells[last];
+				(PX, PY) = (_cells[last].X + nx, _cells[last].Y + ny);
 				Frame = 0;
 				return;
 			}
 			float t = (_elapsedMs - segment * _cellMs) / (float)_cellMs;
 			(int ax, int ay) = _cells[segment];
 			(int bx, int by) = _cells[segment + 1];
-			PX = ax + (bx - ax) * t;
-			PY = ay + (by - ay) * t;
+			PX = ax + (bx - ax) * t + nx;
+			PY = ay + (by - ay) * t + ny;
 			Facing = bx > ax ? Direction.East : bx < ax ? Direction.West : by > ay ? Direction.South : Direction.North;
 			Frame = t < 0.5f ? 1 + segment % 2 : 0;
 		}
@@ -233,6 +257,8 @@ public sealed class FieldRenderer
 	private readonly Dictionary<string, ActorWalk> _actors = [];
 	// Milliseconds per cell for each actor's next walk, from its move's speed.
 	private readonly Dictionary<string, int> _paces = [];
+	// Milliseconds the next change of each actor's nudge glides over.
+	private readonly Dictionary<string, int> _nudgePaces = [];
 	// The cells of each actor's next walk, from its move's record (PresentedAction::route), starting where it stood.
 	private readonly Dictionary<string, List<(int X, int Y)>> _routes = [];
 	// Party members a script moved or turned during the current scene, drawn there instead of in the walking line,
@@ -340,8 +366,14 @@ public sealed class FieldRenderer
 	// The cell an actor is drawn at or walking to, if it is on screen in this area.
 	public (int X, int Y)? ActorCell(string id) => _actors.TryGetValue(id, out ActorWalk? w) ? w.Target : null;
 
+	// How far off its cell an actor is drawn or gliding to, in cells (GameInfo.SubCellMoves); (0, 0) when not on screen.
+	public (float X, float Y) ActorNudge(string id) => _actors.TryGetValue(id, out ActorWalk? w) ? w.Nudge : (0f, 0f);
+
 	// The time per cell of the actor's next walk; without one the actor is put at its new cell at once.
 	public void Pace(string id, int cellMs) => _paces[id] = cellMs;
+
+	// How long the actor's next change of nudge glides; without one it takes the new nudge at once.
+	public void NudgePace(string id, int ms) => _nudgePaces[id] = ms;
 
 	// The actor's next walk goes along these cells (the move's record), a cell per `cellMs`.
 	public void Route(string id, IEnumerable<(int X, int Y)> cells, int cellMs)
@@ -401,11 +433,12 @@ public sealed class FieldRenderer
 	// A script moves a party member: it walks there along x, then along y, a cell per `cellMs` (0 puts it there at
 	// once), and ends facing its last leg, as the game does for actors. A member outside the lineup that has no cell
 	// yet is put there at once, as the game puts an actor without a talk point. Returns the cells walked.
-	public int MoveMember(string id, IReadOnlyList<string> lineup, int x, int y, int cellMs)
+	// `nudge` (GameInfo.SubCellMoves) is how far off the cell it ends, in cells, glided to over `nudgeMs`.
+	public int MoveMember(string id, IReadOnlyList<string> lineup, int x, int y, int cellMs, (float X, float Y) nudge = default, int nudgeMs = 0)
 	{
 		if (MemberCell(id, lineup) is not (int fx, int fy))
 		{
-			Place(id, lineup, x, y);
+			Place(id, lineup, x, y).Walk.NudgeTo(nudge.X, nudge.Y, 0);
 			return 0;
 		}
 		MemberPlace m = Place(id, lineup, fx, fy);
@@ -416,13 +449,18 @@ public sealed class FieldRenderer
 		if (cellMs > 0)
 		{
 			m.Walk.WalkTo(x, y, cellMs);
+			m.Walk.NudgeTo(nudge.X, nudge.Y, nudgeMs);
 		}
 		else
 		{
 			m.Walk = new ActorWalk(x, y);
+			m.Walk.NudgeTo(nudge.X, nudge.Y, 0);
 		}
 		return Math.Abs(x - fx) + Math.Abs(y - fy);
 	}
+
+	// How far off its cell a party member a scene moved is drawn or gliding to, in cells; (0, 0) for the rest.
+	public (float X, float Y) MemberNudge(string id) => _members.TryGetValue(id, out MemberPlace? m) ? m.Walk.Nudge : (0f, 0f);
 
 	// A script turns a party member toward a cell, along the longer axis (a tie turns it north or south), as the
 	// game turns actors. Nothing happens when the cell is its own.
@@ -728,6 +766,7 @@ public sealed class FieldRenderer
 		_enemyRoutes.Clear();
 		_actors.Clear();
 		_routes.Clear();
+		_nudgePaces.Clear();
 		ClearScene();
 		// The banner follows the session's arrival announcement (game.json's arrive_notice and the area's own).
 		_bannerLeftMs = f.AnnounceArrival ? BannerMs : 0;
@@ -937,6 +976,12 @@ public sealed class FieldRenderer
 						_actors[a.Id] = w = new ActorWalk(a.X, a.Y);
 					}
 				}
+			}
+			(float nx, float ny) = (a.NudgeX / 256f, a.NudgeY / 256f);
+			if (w.Nudge != (nx, ny))
+			{
+				// A move the controller timed glides to the new nudge; anything else puts it there.
+				w.NudgeTo(nx, ny, _nudgePaces.Remove(a.Id, out int nudgeMs) ? nudgeMs : 0);
 			}
 			if (!w.Walking)
 			{

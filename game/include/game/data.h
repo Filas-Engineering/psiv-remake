@@ -485,6 +485,10 @@ struct GameConfig {
 	// game.json `vehicle_call_off_exits`: true: a vehicle is not called from the item list onto an exit: the party's cell,
 	// or under `vehicle_body` the square the vehicle would take, holds none.
 	bool vehicleCallOffExits = false;
+	// game.json `sub_cell_moves`: true: a script's `move ... by` keeps the fraction of a cell of its x and z offsets: an
+	// actor stands that far off its cell (ActorPlace::nudgeX, nudgeY) until a move to a marker, position or actor, or a
+	// place, puts it on a cell again. False rounds each offset to whole cells.
+	bool subCellMoves = false;
 	// game.json `event_battle_keeps_trail`: true: under `restart_after_battle` a battle a script started leaves the
 	// followers where they stood (field steps still count from 0).
 	bool eventBattleKeepsTrail = false;

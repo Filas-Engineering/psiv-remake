@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 27
+#define PSIV_ABI_VERSION 28
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -323,6 +323,10 @@ typedef struct psiv_game_info {
 	 * load holds too. */
 	int32_t map_load_hold_ms;
 	int32_t map_load_hold_on_load;
+	/* game.json sub_cell_moves: 1 when a script's `move ... by` keeps the fractions of a cell of its offsets. The session
+	 * does so for its actors (psiv_actor's nudge_x and nudge_y); a host that works out party members' moves itself
+	 * (psiv_action's offset) keeps them too instead of rounding to cells. */
+	int32_t sub_cell_moves;
 } psiv_game_info;
 
 PSIV_API psiv_status psiv_game_info_get(psiv_session* session, psiv_game_info* out);
@@ -883,6 +887,10 @@ typedef struct psiv_actor {
 	int32_t path_y;
 	int32_t footprint_w;
 	int32_t footprint_h;
+	/* Under game.json sub_cell_moves, how far it stands off its cell (x, y), in 256ths of a cell, east and south positive:
+	 * draw it at (x + nudge_x / 256, y + nudge_y / 256). 0 otherwise. */
+	int32_t nudge_x;
+	int32_t nudge_y;
 } psiv_actor;
 
 /* A cell of a route. */

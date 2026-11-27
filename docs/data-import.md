@@ -108,6 +108,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `vehicle_menu` | true | whether the field menu opens aboard a vehicle; false refuses it (the original's menu button steps off) |
 | `vehicle_exit_floor` | false | true: the party steps off only from a vehicle standing on plain floor, not on water or soft ground |
 | `vehicle_call_off_exits` | false | true: a vehicle is not called onto an exit (the party's cell, or the square `vehicle_body` takes); the original refuses a call where a cell of the chunk is a map change |
+| `sub_cell_moves` | false | true: a script's `move ... by` keeps the fraction of a cell of its offsets, the actor standing that far off its cell until a move to a marker, position or actor, or a place; the original's scenes nudge figures by a few pixels |
 | `vehicle_body` | 1 | aboard, the vehicle collides as a square of N by N cells (1 to 4) reaching east and north of the party's cell, snapped onto that grid on boarding; a step of `vehicle_step_cells` is checked as it starts, at the square it ends on; the original's vehicles collide as a 2 by 2 chunk |
 | `vehicle_body_order` | none | terrain names, lowest first: the square stands on the highest of them among its cells (the original takes the highest collision code); empty: every cell must be crossed |
 | `interact_after_step` | false | interact during the leader's unfinished step waits until the step ends |

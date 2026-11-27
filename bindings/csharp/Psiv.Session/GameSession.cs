@@ -176,7 +176,8 @@ public sealed unsafe class GameSession : IDisposable
 		return new GameInfo(Native.Str(i.Title), Native.Str(i.GameBuild), i.RulesVersion, i.TickMs, i.RoundMs, i.ManualSlots, i.AutosaveSlots, i.ItemCap,
 			i.MoneyCap, Native.Strs(i.Languages, i.LanguageCount), Native.Str(i.TitleMusic), Native.Str(i.VictoryMusic), Native.Str(i.DefeatMusic),
 			i.MagicDefense != 0, i.AffinityDivisor, (FlashLevel)i.FlashDefault, i.FlashOriginal != 0, i.PartyTalkAmbient != 0, i.MusicFadeMs, i.CellPixels,
-			i.Autosave != 0, i.BagSlots, i.BagSingle != 0, i.MapLoadHoldMs, i.MapLoadHoldOnLoad != 0);
+			i.Autosave != 0, i.BagSlots, i.BagSingle != 0, i.MapLoadHoldMs, i.MapLoadHoldOnLoad != 0,
+			i.SubCellMoves != 0);
 	}
 
 	public Profile Profile()
@@ -498,7 +499,7 @@ public sealed unsafe class GameSession : IDisposable
 		{
 			actors.Add(new FieldActor(Native.Str(a.Id), Native.Str(a.Name), a.X, a.Y, (Direction)a.Facing, a.Visible != 0, a.Scripted != 0, a.Solid != 0,
 				(ActorVanish)a.Vanish, Native.Str(a.Animation), a.AnimationMs, a.AnimationTotalMs, (ActorRemoval)a.Removal, Native.Str(a.SpriteEnemy), Native.Str(a.Look),
-				a.Wanders != 0, a.Patrols != 0, a.OnPath != 0, a.HomeX, a.HomeY, a.PathX, a.PathY, a.FootprintW, a.FootprintH));
+				a.Wanders != 0, a.Patrols != 0, a.OnPath != 0, a.HomeX, a.HomeY, a.PathX, a.PathY, a.FootprintW, a.FootprintH, a.NudgeX, a.NudgeY));
 		}
 		return new FieldView(info, grid, enemies, markers, exits, points, actors, FieldVehicles());
 	}

@@ -817,6 +817,7 @@ psiv_status psiv_game_info_get(psiv_session* session, psiv_game_info* out) {
 		out->autosave = session->session->autosaveOn();
 		out->bag_slots = c.bagSlots;
 		out->bag_single = c.bagSingle;
+		out->sub_cell_moves = c.subCellMoves;
 		return PSIV_OK;
 	});
 }
@@ -1848,7 +1849,7 @@ psiv_status psiv_field_actors(psiv_session* session, const psiv_actor** out, int
 			list[i] = {arena.str(a.id), arena.str(session->session->displayName(a.id)), a.cell.x, a.cell.y, static_cast<int32_t>(a.facing), a.visible, a.scripted,
 				a.solid, static_cast<int32_t>(a.vanish), arena.str(a.animation), a.animationMs, a.animationTotalMs, static_cast<int32_t>(a.removed),
 				arena.str(a.spriteEnemy), arena.str(a.look), a.wanders, a.patrols, a.onPath, a.home.x, a.home.y, a.pathX, a.pathY, a.footprintWidth,
-				a.footprintHeight};
+				a.footprintHeight, a.nudgeX, a.nudgeY};
 		}
 		*out = list;
 		*count = static_cast<int32_t>(actors.size());

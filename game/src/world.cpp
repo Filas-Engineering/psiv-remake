@@ -226,7 +226,8 @@ bool sameWorld(const World& a, const World& b, std::string* diff) {
 				p.second.animationTotalMs == q.second.animationTotalMs && p.second.removed == q.second.removed &&
 				p.second.lookEnemy == q.second.lookEnemy && p.second.look == q.second.look && p.second.wanderProgress == q.second.wanderProgress &&
 				p.second.wanderPauseMs == q.second.wanderPauseMs && p.second.patrolStep == q.second.patrolStep &&
-				p.second.patrolWalked == q.second.patrolWalked && p.second.pathTick == q.second.pathTick;
+				p.second.patrolWalked == q.second.patrolWalked && p.second.pathTick == q.second.pathTick &&
+				p.second.nudgeX == q.second.nudgeX && p.second.nudgeY == q.second.nudgeY;
 		});
 	};
 	if (!sameActors(a.actors, b.actors)) return differs("actors");

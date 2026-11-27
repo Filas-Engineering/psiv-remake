@@ -853,6 +853,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	reader.boolean(json, "vehicle_menu", c.vehicleMenu, false);
 	reader.boolean(json, "vehicle_exit_floor", c.vehicleExitFloor, false);
 	reader.boolean(json, "vehicle_call_off_exits", c.vehicleCallOffExits, false);
+	reader.boolean(json, "sub_cell_moves", c.subCellMoves, false);
 	reader.boolean(json, "event_battle_keeps_trail", c.eventBattleKeepsTrail, false);
 	reader.integer(json, "vehicle_body", c.vehicleBody, false, 1, 4);
 	{
