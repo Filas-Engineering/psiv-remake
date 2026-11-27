@@ -396,7 +396,15 @@ status
 # The hall's door to F1 Part9 stays walled until the Xe-A-Thouls (their illusions and blocks share story.xe_a_thoul),
 # so F1 Part9 is reached as in the original, through the castle's rooms to Part6's door at (63,93), with Rever and heals on the way.
 walk 64 37
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 31 28
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 61 43
 menu
 tech rune rever chaz
@@ -411,7 +419,15 @@ tech rika gisar
 tech wren recover_2 wren
 close
 walk 32 11
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 100 73
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 44 23
 menu
 tech rune rever chaz
@@ -426,7 +442,15 @@ tech rika gisar
 tech wren recover_2 wren
 close
 walk 33 44
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 112 97
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 34 52
 menu
 tech rune rever chaz
@@ -441,7 +465,15 @@ tech rika gisar
 tech wren recover_2 wren
 close
 walk 81 23
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 31 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 22 17
 menu
 tech rune rever chaz
@@ -456,7 +488,15 @@ tech rika gisar
 tech wren recover_2 wren
 close
 walk 21 18
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 25 47
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 19 43
 menu
 tech rune rever chaz
@@ -471,7 +511,15 @@ tech rika gisar
 tech wren recover_2 wren
 close
 walk 33 54
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 63 93
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
 walk 31 29
 # Rounds of battles in F1 Part9, each ended on its recovery floor.
 walk 27 30
