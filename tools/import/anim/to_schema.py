@@ -52,14 +52,6 @@ DRIVER_COMMANDS = range(0xFB, 0xFF)
 # CloseRangeWpns_SoundIndexes: the sounds of the weapons BattleObj_ClsRngAttackTrail swings.
 CLOSE_RANGE_SOUNDS = {"sfx_sword", "sfx_rod", "sfx_claw"}
 SCRIPT_EVENT_CUES = {"sfx_slasher": "critical", "sfx_sword": "hit", "sfx_recovery": "heal", "sfx_buff_cast": "status"}
-# BattleObj_LandRoverAtk, BattleObj_IceDiggerAtk and BattleObj_HydrofoilAtk: the sound each of the attack's ability
-# objects plays and its delay in frames (the high and low bytes of their $1C), from the effect's first frame. The
-# recorder's three vehicle attacks all ran the Land Rover's, whose sounds they carry.
-VEHICLE_ATTACK_SOUNDS = {
-	"vehicle.land_rover_attack": [("sfx_shot", 0), ("sfx_megid", 10)],
-	"vehicle.ice_digger_attack": [("sfx_laser_attack", 0)],
-	"vehicle.hydrofoil_attack": [("sfx_shot", 0), ("sfx_legeon", 10)],
-}
 NUMBER_KINDS = ["damage", "critical", "weak", "resisted", "immune", "heal", "tp", "revive", "felled"]
 
 
@@ -328,10 +320,6 @@ class Converter:
 				# and 12 frames after the first (the recordings hit without one).
 				if sid.startswith("attack.") and snake(name) in CLOSE_RANGE_SOUNDS and not any(n == "sfx_Slasher" for _, _, n in a["sounds"]):
 					tracks += [{"type": "sound", "at": at(t + d), "cue": snake(name), "if": "critical"} for d in (4, 8, 12)]
-		if sid in VEHICLE_ATTACK_SOUNDS:
-			effect = next((t for t, _, name in a["sounds"] if snake(name) == "sfx_shot" and start <= t < end), starts["effect"])
-			tracks = [t for t in tracks if t["type"] != "sound"]
-			tracks += [{"type": "sound", "at": at(effect + delay), "cue": cue} for cue, delay in VEHICLE_ATTACK_SOUNDS[sid]]
 		tracks += self.palette_tracks(sid, a, start, end, at)
 		tracks += self.shake_tracks(sid, a, start, end, at)
 		# A hit's white goes over any colour the line has then.
