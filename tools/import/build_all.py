@@ -45,6 +45,10 @@ CLEAR_FLAG = "story.profound_darkness"
 # (AdjustMusicIDs) and then set Saved_Sound_Index to MusicID_DungeonArrange2Cont, which every other map of both has
 # as its song, so going on into them finds it "playing" and Dungeon Arrange 2 goes on. Each such map plays that track.
 SONG_KEPT_AS = {"DungeonArrange2Cont": "DungeonArrange2"}
+# A battle's end plays Saved_Sound_Index (loc_44CA), which those maps keep at the Cont track, and a load the map's own
+# song, the Cont track on every map past the entrance: the song comes back without its opening. The Cont track is a
+# music id of its own (convert_ui.py's field `music_loops`; a load on the entrance map plays it too).
+SONG_LOOPS = {"DungeonArrange2": "DungeonArrange2Cont"}
 # FieldObj_Move walks 2 pixels a frame (loc_47AA8 at speed 1, $FFFFECE0), a 16-pixel cell in 8 frames: 133.5 ms at
 # 59.92 Hz, in towns, dungeons and the world maps alike; the vehicles take half and a quarter of it. Exact step timing
 # keeps the fraction over any distance.
@@ -374,8 +378,11 @@ def finish(full, events_out):
 	config["presentation"]["chest_opened_notice"] = CHEST_OPENED_NOTICE and all(k in texts for k in opened)
 	if CHEST_OPENED_NOTICE and not config["presentation"]["chest_opened_notice"]:
 		print(f"chest opened notice off until the text table has {', '.join(k for k in opened if k not in texts)}")
+	def music_id(song):
+		return "music." + re.sub(r"[^a-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", song).lower()).strip("_")
+	loops = {music_id(loop) for song, loop in SONG_LOOPS.items() if music_id(song) in area_tracks}
 	played = {FIELD_SOUNDS["chest"], *FIELD_SOUNDS["travel"].values(), *FIELD_SOUNDS["travel_things"].values()} | {
-		v["move"] for v in FIELD_SOUNDS["vehicles"].values()} | area_tracks
+		v["move"] for v in FIELD_SOUNDS["vehicles"].values()} | area_tracks | loops
 	config["presentation"]["audio"] = sorted(set(config["presentation"]["audio"]) | played)
 	if NEXT_PUSH:
 		config["presentation"].setdefault("music", {})[MUSIC_FADE_MS[0]] = MUSIC_FADE_MS[1]
