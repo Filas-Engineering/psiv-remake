@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* fix (sample): an `auto` line holds each box `auto_hold_ms_per_char` for each character it shows, its line breaks no longer counted; `dialogue_fx.txt`.
 * field layout param `music_loops` (`track=loop` pairs of music ids) (sample; additive): after a battle or a load the area's track comes back as its loop, and the loop playing counts as the track playing, so an area that plays the track keeps the loop going; arriving from another track plays the track itself; default none. `battle_music_loops.txt`.
 * fix (sample): Attack by a member whose weapon's own attack (equipment.json `attack`) reaches all enemies, with no one-enemy attack in the other hand, has no target step: Confirm sets the command, as an all-enemies ability does. `battle_attack_all.txt`.
 * battle layout params `event_battle_music` (`scene` default, `encounter`) and `unnamed_enemies` (enemy ids) (sample; additive): under `encounter` an event's battle whose encounter has a track plays it over the script's music, which does not come back after the battle; the listed enemies are left out of `enemy_groups`; defaults unchanged. `battle_event_music.txt`.

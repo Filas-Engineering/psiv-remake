@@ -26,11 +26,14 @@ waitstatehas 200 tags resume
 expect audio music resume
 waitstatehas 200 tags cut
 expect audio music stop fade 0
-# The script's `auto` line goes on by itself, with no advance cue, to the next line, which waits.
+# The script's `auto` line goes on by itself, with no advance cue, to the next line, which waits. It shows at once and
+# holds 100 ms for each of its 18 characters shown (1,800 ms, 113 frames): its two line breaks add nothing.
 press Enter
 audio mark
-waitstatehas 200 line fades away
-waitstatehas 300 line Gone for good
+waitstatehas 200 line The bell
+wait 108
+expect statehas line The bell
+waitstatehas 10 line Gone for good
 expect noaudio cue line
 wait 60
 expect state line Gone for good.

@@ -77,7 +77,7 @@ STRINGS = {
 		"pictures.hide": "{picture_hide:chart}That is all I know.{picture_hide:tower} Off you go.{pictures_clear}",
 		"fx.flash": "{flash:red}The beacon flares red!{wait:40}{flash:dusk} And the sky darkens.{flash:smoke}",
 		"fx.hush": "{hush}Quiet... listen.{wait:30}{resume} There, the tune again.{cut}",
-		"fx.auto": "The bell fades away.",
+		"fx.auto": "The bell\\nfades\\naway.",
 		"fx.after": "Gone for good.",
 	},
 	"ja": {

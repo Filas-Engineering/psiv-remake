@@ -36,6 +36,9 @@ public sealed partial class SampleController
 	// The line up is the script's `auto`: it reveals at `auto_cps`, holds `auto_hold_ms_per_char` a character a box and
 	// goes on with no press, page arrow, hint or cue.
 	private bool _autoLine;
+
+	// The characters an auto line's box holds for: those it shows, its line breaks left out.
+	private static int HeldChars(DialogueBox box) => box.End - box.Text.AsSpan(0, box.End).Count('\n');
 	private List<DialoguePage> _pages = [];
 	private string _pagesOf = "";
 	private int _page;
@@ -532,7 +535,7 @@ public sealed partial class SampleController
 			if (_autoLine)
 			{
 				RevealBox(box, fresh, dtMs, new ActionInput(new InputState(), _bindings));
-				if (!fresh && Revealed(box).Done && _shownMs >= box.End * DialogueParam("auto_hold_ms_per_char", 50))
+				if (!fresh && Revealed(box).Done && _shownMs >= HeldChars(box) * DialogueParam("auto_hold_ms_per_char", 50))
 				{
 					NextBox(box);
 				}

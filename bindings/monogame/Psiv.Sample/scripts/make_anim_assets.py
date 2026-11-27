@@ -373,6 +373,8 @@ def main():
 			"resume": {"action": "music_resume"},
 			"cut": {"action": "music_cut"},
 		})
+		# The `auto` line reveals at once and holds 100 ms a character shown, its line breaks not counted.
+		dialogue.setdefault("params", {}).update({"auto_cps": 1000, "auto_hold_ms_per_char": 100})
 		write(out / "alt/dialogue_fx.json", dialogue)
 		dialogue["tags"]["glow"] = {"action": "fx", "values": {"1": "turn.default", "2": "no.such_fx"}}
 		write(out / "alt/dialogue_fx_broken.json", dialogue)
