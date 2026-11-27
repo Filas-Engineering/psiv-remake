@@ -1776,28 +1776,28 @@ macro step pdheal 4 hahn ability nares
 macro create pdmeg
 macro option pdmeg policy expected
 macro step pdmeg 0 wren ability barrier_2
-macro step pdmeg 1 rika ability dblslash e0
+macro step pdmeg 1 rika ability nasar
 macro step pdmeg 2 chaz ability megid
 macro step pdmeg 3 rune ability efess
 macro step pdmeg 4 hahn ability astral e0
 macro create pdmegw
 macro option pdmegw policy expected
 macro step pdmegw 0 wren ability recover_2
-macro step pdmegw 1 rika ability nasar
+macro step pdmegw 1 rika ability dblslash e0
 macro step pdmegw 2 chaz ability megid
 macro step pdmegw 3 rune ability efess
 macro step pdmegw 4 hahn ability astral e0
 macro create pdrev
 macro option pdrev policy expected
 macro step pdrev 0 wren ability barrier_2
-macro step pdrev 1 rika ability nasar
+macro step pdrev 1 rika ability dblslash e0
 macro step pdrev 2 chaz ability crosscut e0
 macro step pdrev 3 rune item moon_dew
 macro step pdrev 4 hahn ability nares
 macro create pdbuff
 macro option pdbuff policy expected
 macro step pdbuff 0 wren ability barrier_2
-macro step pdbuff 1 rika ability nasar
+macro step pdbuff 1 rika ability dblslash e0
 macro step pdbuff 2 chaz ability crosscut e0
 macro step pdbuff 3 rune item moon_dew
 macro step pdbuff 4 hahn item sol_dew
