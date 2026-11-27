@@ -59,6 +59,7 @@ buy monomate 5
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil

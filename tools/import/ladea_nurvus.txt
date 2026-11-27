@@ -10,9 +10,9 @@
 # so the techniques are left for him. Dimates between walks on Ladea's floors and in Nurvus, Monomates and Telepipes
 # from Krup's item shop with each night there, Demi's Medic Pw and Rune's Rever before the bosses, and the last night
 # before Zio at Kadary, whose item shop sells Dimates.
-# The Land Rover to Aiedo: Escapipes, Telepipes and Dimates, a night at the supermarket's inn, the battle drops sold,
-# then ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath) and ceramic helms for Chaz and
-# Gryz with what the money allows, the replaced pieces sold; then back over the sand to Ladea.
+# The Land Rover to Aiedo: the battle drops sold first (the bag counts pieces), Escapipes, Telepipes and Dimates, a
+# night at the supermarket's inn, then ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath)
+# and ceramic helms for Chaz and Gryz with what the money allows, the replaced pieces sold; then back over the sand to Ladea.
 walk 47 81
 walk 47 82
 menu
@@ -20,25 +20,6 @@ item land_rover
 walk 37 59
 walk 48 53
 walk 42 24
-face north
-talk
-buy escapipe 2
-buy telepipe 5
-buy telepipe 4
-leave
-walk 39 24
-face north
-talk
-buy dimate 5
-leave
-walk 50 32
-face north
-talk
-rest
-close
-walk 31 32
-walk 46 35
-walk 39 34
 face north
 talk
 sell crmc_knife
@@ -71,6 +52,25 @@ sell claw
 sell titn_axe
 sell titn_sword
 sell wood_cane
+buy escapipe 2
+buy telepipe 5
+buy telepipe 4
+leave
+walk 39 24
+face north
+talk
+buy dimate 5
+leave
+walk 50 32
+face north
+talk
+rest
+close
+walk 31 32
+walk 46 35
+walk 39 34
+face north
+talk
 buy crmc_mail
 buy crmc_mail
 leave
@@ -104,6 +104,7 @@ sell titn_helm
 leave
 walk 39 40
 walk 13 14
+walk 38 61
 menu
 item land_rover
 walk 206 139
@@ -157,6 +158,7 @@ buy telepipe
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 206 139
@@ -185,6 +187,7 @@ buy telepipe
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 206 139
@@ -213,6 +216,7 @@ buy telepipe
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 206 139
@@ -241,6 +245,7 @@ buy telepipe
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 206 139
@@ -269,6 +274,7 @@ buy telepipe
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 206 139
@@ -361,6 +367,7 @@ close
 status
 # Call the Land Rover outside Krup and drive over the sand to Zio's Fort.
 walk 11 11
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -466,6 +473,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -558,6 +566,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -650,6 +659,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -742,6 +752,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -834,6 +845,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -926,6 +938,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -1018,6 +1031,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94
@@ -1110,6 +1124,7 @@ buy monomate 5
 leave
 walk 31 40
 walk 38 56
+walk 109 154
 menu
 item land_rover
 walk 56 94

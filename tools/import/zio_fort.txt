@@ -2733,6 +2733,43 @@ talk
 rest
 close
 walk 24 42
+# The battle drops sold at the item shop, so the bag has room for the Machine Center's Control Key.
+walk 40 29
+walk 31 34
+face north
+talk
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crbn_suit
+sell crbn_suit
+sell crbn_suit
+sell crbnshield
+sell crbnshield
+sell lthr_cloth
+sell lthr_cloth
+sell lthr_cloth
+sell lthr_band
+sell lthr_crown
+sell lthr_helm
+sell lthrshield
+sell hunt_knife
+sell hunt_knife
+sell dagger
+sell boomerang
+sell claw
+sell claw
+leave
+walk 31 40
 walk 38 56
 # Back in from the sand once, so Krup is on the Telepipe's list (the event's warp does not register it).
 walk 109 154

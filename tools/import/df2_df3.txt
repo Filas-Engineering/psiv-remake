@@ -34,6 +34,8 @@ item ice_digger
 walk 154 89
 disembark
 walk 127 69
+# The crater's name window holds the field (and AdjustGumbiousMap's move to B2) for about three seconds.
+wait 3500
 autobattle on expected
 walk 30 23
 walk 30 24
@@ -66,6 +68,8 @@ rest
 close
 walk 33 40
 walk 30 50
+# Off Zema's door ring: a vehicle is not called onto a door (VehicleBoardingFlags).
+walk 100 85
 # The Hydrofoil to the island cave's mouth on Motavia, where Seth joins.
 menu
 autobattle on expected
@@ -121,6 +125,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -171,6 +176,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -221,6 +227,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -271,6 +278,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -321,6 +329,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -371,6 +380,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -421,6 +431,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -471,6 +482,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -521,6 +533,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -571,6 +584,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -621,6 +635,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -671,6 +686,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -721,6 +737,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -771,6 +788,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -821,6 +839,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil
@@ -871,6 +890,7 @@ buy telepipe
 leave
 walk 27 40
 walk 30 50
+walk 100 85
 menu
 autobattle on expected
 item hydrofoil

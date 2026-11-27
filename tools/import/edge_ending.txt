@@ -1671,8 +1671,9 @@ walk 31 20
 face north
 talk
 travel port mota_spaceport_ship
-# The Land Rover to the hole.
+# The Land Rover to the hole, called off the spaceport's door ring.
 walk 30 44
+walk 54 93
 menu
 item land_rover
 walk 54 111
