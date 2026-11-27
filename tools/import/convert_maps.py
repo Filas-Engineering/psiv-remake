@@ -632,6 +632,7 @@ class Area:
 		self.width = len(codes[0]) if codes else 0
 		self.rows = [[self.tile(c) for c in row] for row in codes]
 		self.changes: list[dict] = []
+		self.event_chests: list[dict] = []  # chests an interaction area's event stands in for (drawn, never opened as chests)
 		self.written_floor: dict[tuple[int, int], str] = {}  # cells a map data manager's chunk write turns to floor, and its flag
 		self.markers: dict[str, tuple[int, int]] = {}
 		self.door_exits: list[dict] = []  # Map_Transition_Data_2: code-1 cells
@@ -2012,6 +2013,9 @@ def main() -> int:
 			under = [c for c in a.chests if c["flag"] == f"chest.{it['flag']:02x}" and tuple(c["at"]) in box]
 			for c in under:
 				a.chests.remove(c)
+				# Still drawn: the event opens its lid (Event_UpdateObjFacing 4) as the chest's flag is set, and shuts it
+				# again (facing 0) where it clears the flag (Event_Phonon without Demi). extras.json `event_chests`.
+				a.event_chests.append({k: c[k] for k in ("id", "at", "flag")})
 				report["chests_under_events"].append(f"{c['id']} at {c['at']}: the interaction area's event {it['index']:#x} runs there instead")
 
 	# Hooks: a talk point per object (event npc.<area>.<n>) and per interaction area (spot.<area>.<n>), the
@@ -2223,6 +2227,8 @@ def main() -> int:
 			"npcs": a.npcs,
 			"interactions": a.interactions,
 		}
+		if a.event_chests:
+			extras[a.id]["event_chests"] = a.event_chests
 		# Floor cells whose collision code the run-event triggers test under the leader (RunEvent_Recovery: 2).
 		coded = {}
 		for y, row in enumerate(a.codes):

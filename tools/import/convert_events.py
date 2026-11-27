@@ -1003,6 +1003,16 @@ class Translator:
 			return f"obj.{st['area']}.{slot[1]}"
 		return None
 
+	def event_chest(self, st):
+		"""The chest an interaction area's event stands in for (extras.json `event_chests`) in the object slot a4 names: the
+		map's chests take the slots after its objects, in order."""
+		slot = st.get("alias", {}).get(st["a4"], st["a4"])
+		if not slot or slot[0] != "obj" or not st["area"]:
+			return None
+		extra = self.names.areas.extras.get(st["area"], {})
+		cid = f"{st['area']}_chest_{slot[1] - len(extra.get('npcs', [])) + 1}"
+		return next((c for c in extra.get("event_chests", []) if c["id"] == cid), None)
+
 	def promote(self, st):
 		"""The actor of a map object the event moves or turns that convert_maps.py made no actor (PROMOTE_MOVED_OBJECTS):
 		from now on it is one, a nameless actor at home on the object's cell."""
@@ -1252,6 +1262,11 @@ class Translator:
 		d0 = num(regs["d0"]) if regs.get("d0") is not None else None
 		d1 = num(regs["d1"]) if regs.get("d1") is not None else None
 		actor = self.subject(st)
+		if not actor and ref == "Event_UpdateObjFacing" and self.event_chest(st):
+			# A chest's lid (facing 4 open, 0 shut) where an interaction area's event stands in for the chest: the asset
+			# import draws the chest open while its flag is set, which the event sets and clears around these turns.
+			self.stats["chest lids turned, drawn by the chest's flag"] += 1
+			return
 		if not actor and ref in PROMOTING_CALLS:
 			actor = self.promote(st)
 		goal = self.goal(st, actor, regs) if actor and ref in ("Event_MoveCharacter", "Event_MoveObject", "Event_MoveObjectStatic") else None
@@ -2230,7 +2245,7 @@ class Translator:
 				# Art the event decompresses into VRAM (Event_ZioNurvus's Zio and its beam): what the objects it makes are
 				# drawn from, over the map's own sprite uploads.
 				st["uploads"] = [u for u in st.get("uploads", []) if u[0] != st["vram_tile"]] + [(st["vram_tile"], st["a0_label"])]
-			if ref in ("EventFlags_Set", "EventFlags_Clear", "ChestFlags_Set", "TempEveFlags_Set", "TempEveFlags_Clear"):
+			if ref in ("EventFlags_Set", "EventFlags_Clear", "ChestFlags_Set", "ChestFlags_Clear", "TempEveFlags_Set", "TempEveFlags_Clear"):
 				prefix = {"Ev": "EventFlag_", "Ch": "ChestFlag_", "Te": "TempEveFlag_"}[ref[:2]]
 				flag = self.names.flag(prefix, d0) if d0 is not None else None
 				if flag:

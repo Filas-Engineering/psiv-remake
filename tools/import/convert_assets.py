@@ -973,7 +973,7 @@ def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, ex
 		areas[area_id] = area
 		grid = area["map"]
 		map_id = int(extra["map_id"].lstrip("$"), 16)
-		special = {"cells": {}, "chest": bool(area.get("chests")), "plant": extra.get("general_var") == 0x32}
+		special = {"cells": {}, "chest": bool(area.get("chests") or extra.get("event_chests")), "plant": extra.get("general_var") == 0x32}
 		flags = {c["flag"] for c in area.get("changes", [])}
 		mine = {f: w for f, w in patches.get(map_id, {}).items() if f in flags}
 		for f in sorted(flags - set(mine)):
@@ -1020,15 +1020,20 @@ def build_tilesets(args, rom: bytes, dump: Path, out: Path, area_files: dict, ex
 		entry["objects"] = objs
 		tilesets.append(entry)
 
-		if result.get("chest") and area.get("chests"):
+		if result.get("chest") and (area.get("chests") or extras.get(area_id, {}).get("event_chests")):
 			closed, opened = (Image(16, 32, px) for px in result["chest"])
 			pic, _ = sheet([closed, opened], 2)
 			name = f"objects/chest_{hashlib.sha1(bytes(pic.px)).hexdigest()[:10]}.png"
 			if not (out / name).exists():
 				pic.save(out / name)
-			for chest in area["chests"]:
+			for chest in area.get("chests", []):
 				objects.append({"area": area_id, "point": chest["id"], "image": name, "frame": [16, 32], "frames": [0],
 					"size": [1, 2], "open": {"frames": [1]}})
+			for chest in extras.get(area_id, {}).get("event_chests", []):
+				# A chest an interaction area's event stands in for (convert_maps.py): on its cell, its lid open while its
+				# flag is set, as the event's turns of the chest object show it.
+				objects.append({"area": area_id, "at": chest["at"], "image": name, "frame": [16, 32], "frames": [0],
+					"size": [1, 2], "open": {"frames": [1]}, "open_flag": chest["flag"]})
 		if result.get("animated"):
 			taken = points_of(area)
 			cells = [a for a in result["animated"] if tuple(a["at"]) not in taken]
