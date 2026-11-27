@@ -13,6 +13,14 @@ A `game_cli` built from `origin/main` (library 0.18.0) runs every script on the 
 
 A chapter counts as reached when its closing `status` shows the field in the area the chapter ends in.
 
+## On feat/integrate a9a1bcfe3 (lift doors, vehicle squares)
+
+On a9a1bcfe3's data no seed of 1 to 16 left Aiedo: a vehicle is not called onto a chunk that holds a door (`vehicle_call_off_exits`, VehicleBoardingFlags), and a town's exit lands the party on its door ring. The scripts now step off the ring first (Aiedo, Krup, Zema, the Mota spaceport). The lift landings (Event_RidingElevator lands the party on the shut door's talk point) had also cut every way into the lift maps off from the converters' reach, so Wren, the Climate Center's, Vahal Fort's and the Weapon Plant's objects and Kuran's Dark Force triggers were left out; the reach starts from such a landing again.
+
+Script changes in the same pass: the drops sold before the bag fills (Krup before the Control Key, Aiedo's item shop, Meese before the Air Castle's Dimates), a wait out of the Gumbious crater's name window before AdjustGumbiousMap moves the party to B2, eight Moon Dews from Meese and twenty-four rounds (from sixteen) in the island cave for the third Dark Force, the leftover Moon Dews sold at Meese so the towers' rings fit, and no reflect shield for Chaz (the Elsydeon is two-handed, and the shield took it off before Ryre and The Profound Darkness).
+
+Seeds 1 to 16 reach the staff roll: 0 before, 11 after (`/private/tmp/claude-501/eng/tools/chain.py`). Where the other five stop: the Nurvus Zio (Rune comes with no technique points after his Gigra through Nurvus), Lashiec, three Le-Faw-Gans on Rykros, the third Dark Force (about 9 in 10 win from the same saves with other random streams) and The Profound Darkness (about 5 in 6, from 1 in 2 while Chaz was unarmed).
+
 ## On engine 0.19 (feat/integrate fae62eb0)
 
 A return to a town now lands on the world map beside it, as the original's Telepipe and Ryuka do: each `travel town X telepipe` is followed by a walk in at the town's door (Krup (108,153), Zema (99,83), Meese (147,52), Jut (121,77), Kadary (49,83); the Dezolis spaceport has no return and still lands inside). The field menu's Confirm to open a page changes nothing for `game_cli`'s menu commands.
