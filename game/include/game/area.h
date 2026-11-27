@@ -85,6 +85,9 @@ struct Hook {
 	std::string event;
 	std::string requireFlag;
 	std::string blockFlag;
+	// `block_until`: once this flag is set, blockFlag blocks no more (a talk point that stands aside from one story point
+	// until a later one).
+	std::string blockUntil;
 	int line = 0;
 	// Flag hooks: fires once per game, which the save keeps, without a block flag.
 	bool once = false;
@@ -242,9 +245,11 @@ struct DungeonExitTarget {
 };
 
 // Map cells that become `tile` while the flag is set (F8, F10): a bridge repaired, a barrier removed, a place sealed.
-// Later changes win over earlier ones on the same cell.
+// With `blockFlag` only until that flag is set too; a change may give only `blockFlag`, so it holds until that flag is
+// set. Later changes win over earlier ones on the same cell.
 struct CellChange {
 	std::string flag;
+	std::string blockFlag;
 	char tile = '.';
 	std::vector<Cell> cells;
 	int line = 0;

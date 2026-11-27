@@ -156,7 +156,7 @@ private:
 				on_map(waypoint, map, line, ", where the party is at this point");
 			}
 			// The target is a marker, or else an actor (its cell); `move <actor> by` has none.
-			if (!a.has_position && !(a.has_offset && a.target.empty()) && (registry_.has(NameKind::marker, a.target) || !registry_.has(NameKind::actor, a.target))) {
+			if (!a.has_position && !a.has_ahead && !(a.has_offset && a.target.empty()) && (registry_.has(NameKind::marker, a.target) || !registry_.has(NameKind::actor, a.target))) {
 				name(NameKind::marker, a.target, line);
 				on_map(a.target, map, line, ", where the party is at this point");
 			}

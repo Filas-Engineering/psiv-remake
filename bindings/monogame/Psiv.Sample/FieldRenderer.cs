@@ -1114,14 +1114,16 @@ public sealed class FieldRenderer
 		}
 		if (picture is not null && written is not null && written.Width == f.Width && written.Height == f.Height)
 		{
-			// The picture shows the map as written. A cell whose flag's change has a picture of its own shows that, the
+			// The picture shows the map as written. A cell whose holding change has a picture of its own shows that, the
 			// latest set change winning as in the game; any other cell whose terrain is not as written (a change without
-			// a picture, a broken barrier) shows its tile.
+			// a picture, a broken barrier) shows its tile. A change holds while its flag is set (one with only a block
+			// flag, keyed "!" and that flag, needs none) and its block flag is not.
 			s.Image(Paint(picture.Ground), ox, oy, f.Width * tile, f.Height * tile, Color.White);
 			var patched = new Dictionary<(int X, int Y), int>();
-			foreach ((string flag, IReadOnlyDictionary<(int X, int Y), int> cells) in picture.Patches.Where(p => Flag(p.Flag)))
+			bool Holds(string key, string? block) => (key.StartsWith('!') || Flag(key)) && (block is null || !Flag(block));
+			foreach ((string flag, IReadOnlyDictionary<(int X, int Y), int> cells) in picture.Patches)
 			{
-				foreach ((string _, (int X, int Y)[] changed) in written.Changes.Where(c => c.Flag == flag))
+				foreach ((string _, string? _, (int X, int Y)[] changed) in written.Changes.Where(c => c.Flag == flag && Holds(c.Flag, c.Block)))
 				{
 					foreach ((int X, int Y) c in changed.Where(cells.ContainsKey))
 					{

@@ -103,6 +103,16 @@ struct Action {
 	// position (`move <actor> by <x> <y> <z>`), the goal is the actor's own place when the action starts, shifted.
 	bool has_offset = false;
 	Vec3 offset;
+	// move to a marker or an actor: `with x <n>` and `with z <n>` put the goal on that x or z, whatever the target's (and
+	// its shift) gives there: has_fixed_x with fixed_x, has_fixed_z with fixed_z.
+	bool has_fixed_x = false;
+	double fixed_x = 0;
+	bool has_fixed_z = false;
+	double fixed_z = 0;
+	// move: `move <actor> ahead <n>`: n cells along the way the actor faces when the move starts (back for a negative n),
+	// worked out by the game. No target, position or offset.
+	bool has_ahead = false;
+	double ahead = 0;
 	// place_actor: north, east, south or west, or empty to keep the actor's facing. place_leader: the same for the leader,
 	// whose actor is `subject`, or `same` for that actor's facing.
 	std::string facing;

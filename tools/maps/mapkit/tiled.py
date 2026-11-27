@@ -24,7 +24,7 @@ REQUIRED_MAP_PROPERTIES = ["id"]
 OBJECT_PROPERTIES = {
 	"marker": {},
 	"exit": {"to": "string", "marker": "string", "fall": "bool", "require_flag": "string", "block_flag": "string", "closed_tile": "string", "sound": "string", "fires": "string", "followers": "string", "arrival_event": "string", "arrival_step": "string"},
-	"hook": {"trigger": "string", "event": "string", "require_flag": "string", "block_flag": "string", "once": "bool", "tile": "string", "solid": "string",
+	"hook": {"trigger": "string", "event": "string", "require_flag": "string", "block_flag": "string", "block_until": "string", "once": "bool", "tile": "string", "solid": "string",
 		"actor_at": "json list", "across": "bool", "cells": "json list", "actor": "string", "talk_at": "string", "turns": "bool",
 		"touch_from": "string"},
 	"shop": {"kind": "string", "stock": "json list", "sell_percent": "int", "require_flag": "string", "block_flag": "string", "script_only": "bool", "keeper": "string", "voice": "string", "name": "string"},
@@ -34,11 +34,11 @@ OBJECT_PROPERTIES = {
 	"zone": {"table": "json list", "visible": "json object", "random": "json object"},
 	"helm": {},
 	"gangway": {},
-	"change": {"flag": "string", "tile": "string", "cells": "json list"},
+	"change": {"flag": "string", "block_flag": "string", "tile": "string", "cells": "json list"},
 	"conveyor": {"cells": "json list", "direction": "string", "step_ms": "number", "require_flag": "string", "block_flag": "string"},
 }
 REQUIRED_PROPERTIES = {"exit": ["to", "marker"], "hook": ["event"], "shop": ["stock"], "chest": ["flag"], "port": ["marker"], "zone": ["table"],
-	"change": ["flag", "tile", "cells"], "conveyor": ["cells", "direction"]}
+	"change": ["tile", "cells"], "conveyor": ["cells", "direction"]}
 NAMED_CLASSES = {"marker", "hook", "shop", "rest", "chest", "port", "zone", "helm"}
 # Hooks with these triggers have no cell; their object's position is ignored.
 CELL_FREE_TRIGGERS = {"load", "flag", "touch"}
@@ -409,7 +409,10 @@ def _read_object(obj, tw, th, area, lists, problems):
 		if props["tile"] not in areajson.CELL_CHARACTERS:
 			problems.append(f"{where}: property 'tile' must be one map character: {', '.join(areajson.CELL_CHARACTERS)}")
 			return
-		lists["changes"].append({"flag": props["flag"], "tile": props["tile"], "cells": props["cells"]})
+		if "flag" not in props and "block_flag" not in props:
+			problems.append(f"{where} needs property 'flag' or 'block_flag'")
+			return
+		lists["changes"].append({k: props[k] for k in ("flag", "block_flag", "tile", "cells") if k in props})
 		return
 	if cls == "conveyor":
 		lists["conveyors"].append(props)

@@ -219,6 +219,51 @@ TEST(shopsHaveKindsAndTheirStockAndDoorsFollowTheStory) {
 	CHECK(s.shopOpen(*market.shop("ashfall_fine_arms")));
 }
 
+// A change with a block flag holds from its flag until the block flag; one with only a block flag until that flag.
+TEST(aChangeCanHoldUntilABlockFlag) {
+	GameData d = test::data();
+	Area& market = d.areas.at("ashfall_market");
+	CellChange until;
+	until.flag = "fells.bridge_mended";
+	until.blockFlag = "fells.ash_storm";
+	until.tile = '#';
+	until.cells = {{6, 3}};
+	CellChange clear;
+	clear.blockFlag = "fells.guild_open";
+	clear.tile = '#';
+	clear.cells = {{5, 3}};
+	market.changes.push_back(until);
+	market.changes.push_back(clear);
+	Session s(d, SessionOptions());
+	test::placeParty(s, "ashfall_market", "bridge_west", Facing::East);
+	const char written = market.rows[3][6];
+	CHECK_EQ(tile(s, {6, 3}), written);
+	CHECK_EQ(tile(s, {5, 3}), '#');
+	s.world().flags["fells.bridge_mended"] = true;
+	CHECK_EQ(tile(s, {6, 3}), '#');
+	s.world().flags["fells.ash_storm"] = true;
+	CHECK_EQ(tile(s, {6, 3}), written);
+	s.world().flags["fells.guild_open"] = true;
+	CHECK_EQ(tile(s, {5, 3}), market.rows[3][5]);
+}
+
+// A hook's `block_until` ends its block flag: the shrine answers before it is sealed and again once the guild opens.
+TEST(aHooksBlockFlagCanEndWithBlockUntil) {
+	GameData d = test::data();
+	for (Hook& h : d.areas.at("ashfall_market").hooks) {
+		if (h.id == "shrine") {
+			h.blockUntil = "fells.guild_open";
+		}
+	}
+	Session s(d, SessionOptions());
+	test::placeParty(s, "ashfall_market", "shrine_front", Facing::East);
+	CHECK(s.interactTarget() && s.interactTarget()->ready);
+	s.world().flags["fells.shrine_sealed"] = true;
+	CHECK(s.interactTarget() && !s.interactTarget()->ready);
+	s.world().flags["fells.guild_open"] = true;
+	CHECK(s.interactTarget() && s.interactTarget()->ready);
+}
+
 // F8 and F10: cells that change by flag (the bridge, the sealed shrine, the vault's gate, door and illusion), a pit
 // that drops to the floor below, a transport tile, and a door that opens only for a party holding its key.
 TEST(mapCellsChangeByFlagAndTheVaultsMechanismsWork) {

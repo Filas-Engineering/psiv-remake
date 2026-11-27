@@ -570,6 +570,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			reader.text(h, "event", hook.event, true);
 			reader.text(h, "require_flag", hook.requireFlag, false);
 			reader.text(h, "block_flag", hook.blockFlag, false);
+			reader.text(h, "block_until", hook.blockUntil, false);
 			std::string trigger = "interact";
 			reader.text(h, "trigger", trigger, false);
 			const int triggerIndex = gameEnumIndex("hook_trigger", trigger);
@@ -854,7 +855,8 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			reader.only(c, gameKeys("area", "changes[]"));
 			CellChange change;
 			change.line = c.line;
-			reader.text(c, "flag", change.flag, true);
+			reader.text(c, "block_flag", change.blockFlag, false);
+			reader.text(c, "flag", change.flag, change.blockFlag.empty());
 			std::string tile = ".";
 			reader.text(c, "tile", tile, true);
 			if (tile.size() != 1 || std::string(kMapTiles).find(tile[0]) == std::string::npos) {
@@ -867,7 +869,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 					Cell cell;
 					if (reader.cell(at, cell)) {
 						if (!area.inside(cell)) {
-							reader.fail(at, "data.not_on_map", {"change of '" + change.flag + "'"});
+							reader.fail(at, "data.not_on_map", {"change of '" + (change.flag.empty() ? change.blockFlag : change.flag) + "'"});
 						}
 						change.cells.push_back(cell);
 					}

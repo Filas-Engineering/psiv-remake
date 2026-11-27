@@ -15,9 +15,10 @@ public sealed record ActionShape(string Kind, string Effect, string Element);
 public sealed record TileHook(string Id, char Tile, (int X, int Y)[] Cells, string RequireFlag, string BlockFlag);
 
 // An area's map as its file writes it, before any change: each cell's terrain (CellFlags' terrain and barrier bits),
-// its changes by flag in data order, the ids of its points (hooks, chests, shops, rests, ports, helms) and of its chests,
-// its tile step hooks, and the interact hooks solid only while their flags hold.
-public sealed record AreaMap(int Width, int Height, CellFlags[] Written, List<(string Flag, (int X, int Y)[] Cells)> Changes, HashSet<string> Points,
+// its changes by flag in data order (each by its picture key: its flag, or "!" and its block flag for a change with only a
+// block flag; and its block flag or null), the ids of its points (hooks, chests, shops, rests, ports, helms) and of its
+// chests, its tile step hooks, and the interact hooks solid only while their flags hold.
+public sealed record AreaMap(int Width, int Height, CellFlags[] Written, List<(string Flag, string? Block, (int X, int Y)[] Cells)> Changes, HashSet<string> Points,
 	HashSet<string> Chests, List<TileHook> TileHooks, HashSet<string> SolidWhileActive)
 {
 	public const CellFlags TerrainBits = CellFlags.TerrainMask | CellFlags.Barrier;
@@ -325,8 +326,13 @@ public sealed partial class GameData
 		Music.Add($"{FieldRenderer.KindName(kind).ToLowerInvariant()}_{id}");
 		string[] rows = [.. Array(area, "map").Select(Text).OfType<string>()];
 		int width = rows.Length == 0 ? 0 : rows[0].Length;
-		var changes = new List<(string, (int X, int Y)[])>();
-		Each(Array(area, "changes"), $"{file} changes", c => changes.Add((c.GetProperty("flag").GetString()!, Cells(c))));
+		var changes = new List<(string, string?, (int X, int Y)[])>();
+		Each(Array(area, "changes"), $"{file} changes", c =>
+		{
+			string? block = c.TryGetProperty("block_flag", out JsonElement b) ? Text(b) : null;
+			string? flag = c.TryGetProperty("flag", out JsonElement f) ? Text(f) : null;
+			changes.Add((flag ?? "!" + block, block, Cells(c)));
+		});
 		var points = new HashSet<string>(new[] { "hooks", "chests", "shops", "rests", "ports", "helms" }.SelectMany(list => Array(area, list)).Select(IdOf).OfType<string>());
 		Keepers.UnionWith(new[] { "shops", "rests" }.SelectMany(list => Array(area, list)).Select(IdOf).OfType<string>());
 		static string Flag(JsonElement hook, string name) => hook.TryGetProperty(name, out JsonElement f) ? Text(f) ?? "" : "";

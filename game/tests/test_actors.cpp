@@ -541,6 +541,34 @@ TEST(moveByShiftsFromTheActorsCellOrTheTarget) {
 // game.json sub_cell_moves: a move by a shift keeps its fraction of a cell, and the actor stands that far off the cell
 // the whole shift rounds to; shifts add up, a move to a position puts it on a cell again, a save keeps the nudge. The
 // default rounds each shift to cells.
+// `move <actor> ahead <n>` goes along the actor's facing as the move starts, back for a negative n; `with x` and `with z`
+// take a goal from an actor or the leader on a fixed column or row.
+TEST(aMoveCanGoAheadOrTakeOneAxisFromItsTarget) {
+	const std::string head = "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tface dockhand east\n\tmove dockhand ahead 2\n\tface dockhand south\n\tmove dockhand ahead -1\n";
+	GameData d = test::withScript("events/tidewater.ev", head + "\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	CHECK(s.interact().empty());
+	const std::vector<ActorView> here = s.actorsHere();
+	const ActorView* dockhand = find(here, "dockhand");
+	CHECK(dockhand && dockhand->cell == (Cell{6, 3}));
+	test::confirmLines(s);
+	const Cell leader = s.world().position;
+	GameData fixed = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to party.1 with z 2\n\tsay guide \"Hm.\"\n\tmove dockhand to party.1 by 1 0 0 with x 3\n\tsay guide \"Hm.\"\nend\n");
+	Session t(fixed, SessionOptions());
+	test::placeParty(t, "tidewater", "guide_front", Facing::North);
+	CHECK(t.interact().empty());
+	const std::vector<ActorView> first = t.actorsHere();
+	const ActorView* onRow = find(first, "dockhand");
+	CHECK(onRow && onRow->cell == (Cell{leader.x, 2}));
+	test::confirmLines(t);
+	const std::vector<ActorView> second = t.actorsHere();
+	const ActorView* onColumn = find(second, "dockhand");
+	CHECK(onColumn && onColumn->cell == (Cell{3, leader.y}));
+}
+
 TEST(subCellMovesKeepTheFractionOfAShift) {
 	const std::string head = "event tidewater_arrival skippable\nend\n"
 		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tmove dockhand by 0.25 0 -0.5\n\tmove dockhand by 0.375 0 0\n";

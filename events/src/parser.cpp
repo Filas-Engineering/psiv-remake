@@ -1001,6 +1001,9 @@ private:
 			a.name(s.ins.action.subject, "an actor name");
 			if (cmd == "move" && a.keyword("by")) {
 				s.ins.action.has_offset = true;
+			} else if (cmd == "move" && a.keyword("ahead")) {
+				s.ins.action.has_ahead = true;
+				a.number(s.ins.action.ahead, "a number of cells");
 			} else if (cmd == "move" && a.keyword("via")) {
 				do {
 					std::string marker;
@@ -1011,8 +1014,8 @@ private:
 			} else if (cmd == "move") {
 				a.expect_keyword("to");
 			}
-			if (s.ins.action.has_offset) {
-				// `move <actor> by <x> <y> <z>`: from where the actor stands.
+			if (s.ins.action.has_offset || s.ins.action.has_ahead) {
+				// `move <actor> by <x> <y> <z>` and `move <actor> ahead <n>`: from where the actor stands.
 			} else if (a.next_is_number()) {
 				s.ins.action.has_position = true;
 				a.number(s.ins.action.position.x, "an x coordinate");
@@ -1025,6 +1028,15 @@ private:
 				a.number(s.ins.action.offset.x, "an x offset");
 				a.number(s.ins.action.offset.y, "a y offset");
 				a.number(s.ins.action.offset.z, "a z offset");
+			}
+			// `with x <n>`, `with z <n>`: a goal from a marker or an actor, on that x or z.
+			while (cmd == "move" && !s.ins.action.target.empty() && !a.failed() && a.keyword("with")) {
+				std::string axis;
+				if (a.name(axis, "x or z") && axis != "x" && axis != "z") {
+					a.error("script.expected_found", {"x or z", "name '" + axis + "'"});
+				}
+				(axis == "z" ? s.ins.action.has_fixed_z : s.ins.action.has_fixed_x) = true;
+				a.number(axis == "z" ? s.ins.action.fixed_z : s.ins.action.fixed_x, "a coordinate");
 			}
 			if (cmd == "place" && a.keyword("facing")) {
 				if (a.name(s.ins.action.facing, "north, east, south or west") && !is_direction(s.ins.action.facing)) {

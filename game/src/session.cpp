@@ -284,7 +284,8 @@ std::string invalidWorld(const GameData& data, const World& w) {
 }
 
 bool hookHolds(const Hook& hook, const World& world) {
-	return (hook.requireFlag.empty() || world.flag(hook.requireFlag)) && (hook.blockFlag.empty() || !world.flag(hook.blockFlag));
+	return (hook.requireFlag.empty() || world.flag(hook.requireFlag)) &&
+		(hook.blockFlag.empty() || !world.flag(hook.blockFlag) || (!hook.blockUntil.empty() && world.flag(hook.blockUntil)));
 }
 
 bool rangeHolds(const FlagRange& range, const World& world) {
@@ -787,6 +788,7 @@ public:
 		}
 		// game.json may give an animation its own length, which stands in for the script's.
 		events::Action shown = action;
+		s_.resolveRunTimeGoal(shown);
 		const PresentationNames& names = s_.data_.config.presentation;
 		const bool timed = action.type == events::ActionType::animate || ((action.type == events::ActionType::show_actor || action.type == events::ActionType::hide_actor) && !action.target.empty());
 		if (timed && names.animationSeconds.count(action.target)) {
@@ -1440,6 +1442,7 @@ public:
 
 	events::Handle start_action(const events::Action& action) override {
 		events::Action shown = action;
+		s_.resolveRunTimeGoal(shown);
 		const PresentationNames& names = s_.data_.config.presentation;
 		const bool timed = action.type == events::ActionType::animate || ((action.type == events::ActionType::show_actor || action.type == events::ActionType::hide_actor) && !action.target.empty());
 		if (timed && names.animationSeconds.count(action.target)) {
@@ -1713,6 +1716,55 @@ std::vector<Cell> Session::actorRoute(const Area& area, const std::string& actor
 		route.insert(route.end(), leg.begin(), leg.end());
 	}
 	return route;
+}
+
+// `move <actor> ahead <n>` goes n cells along the way the subject faces as the move starts (a character, the leader's
+// way), so it becomes a shift from where the subject stands; a goal from a marker or an actor (a character's being the
+// leader's cell) with `with x` or `with z` takes that x or z and becomes a position. Without the target's cell the
+// fixed axes are dropped and the move goes to the target as written.
+void Session::resolveRunTimeGoal(events::Action& action) const {
+	if (action.type != events::ActionType::move) {
+		return;
+	}
+	if (action.has_ahead) {
+		Facing facing = world_.facing;
+		if (!data_.db.character(action.subject)) {
+			const auto it = world_.actors.find(action.subject);
+			if (it != world_.actors.end() && it->second.area == world_.area) {
+				facing = it->second.facing;
+			} else if (const std::optional<ActorHome> home = actorHome(area(), action.subject)) {
+				facing = home->facing;
+			}
+		}
+		const Cell step = stepFrom(Cell{0, 0}, facing);
+		action.has_ahead = false;
+		action.has_offset = true;
+		action.offset = {step.x * action.ahead, 0, step.y * action.ahead};
+		action.target.clear();
+		action.has_position = false;
+	}
+	if (action.has_fixed_x || action.has_fixed_z) {
+		std::optional<Cell> goal;
+		const Area* here = area();
+		if (const auto marker = here ? here->markers.find(action.target) : std::map<std::string, Cell>::const_iterator();
+			here && marker != here->markers.end()) {
+			goal = marker->second;
+		} else if (data_.db.character(action.target)) {
+			goal = world_.position;
+		} else if (action.target != action.subject) {
+			goal = actorCell(action.target);
+		}
+		if (goal) {
+			const double x = action.has_fixed_x ? action.fixed_x : goal->x + (action.has_offset ? action.offset.x : 0.0);
+			const double z = action.has_fixed_z ? action.fixed_z : goal->y + (action.has_offset ? action.offset.z : 0.0);
+			action.has_position = true;
+			action.position = {x, 0, z};
+			action.target.clear();
+			action.has_offset = false;
+			action.offset = {};
+		}
+		action.has_fixed_x = action.has_fixed_z = false;
+	}
 }
 
 // The end state of a move, place, face, show, hide or timed `anim` of one of the game's actors. Party members and
@@ -2695,7 +2747,9 @@ bool Session::actorView(const ActorDef& def, const Area& here, ActorView& view) 
 	} else {
 		return false;
 	}
-	if ((!def.requireFlag.empty() && !world_.flag(def.requireFlag)) || (!def.blockFlag.empty() && world_.flag(def.blockFlag))) {
+	const auto latched = def.flagsOnEntry ? entryFlags_.find(def.id) : entryFlags_.end();
+	if (latched != entryFlags_.end() ? !latched->second
+			: (!def.requireFlag.empty() && !world_.flag(def.requireFlag)) || (!def.blockFlag.empty() && world_.flag(def.blockFlag))) {
 		view.visible = false;
 	}
 	view.solid = view.visible && solidActors_.count(def.id) > 0;
@@ -2925,9 +2979,12 @@ const Area* Session::areaAt(const std::string& id) const {
 	if (here) {
 		open.insert(world_.brokenHere.begin(), world_.brokenHere.end());
 	}
+	auto changeHolds = [&](const CellChange& change) {
+		return (change.flag.empty() || world_.flag(change.flag)) && (change.blockFlag.empty() || !world_.flag(change.blockFlag));
+	};
 	std::string key;
 	for (const CellChange& change : base->changes) {
-		key += world_.flag(change.flag) ? '1' : '0';
+		key += changeHolds(change) ? '1' : '0';
 	}
 	for (Cell c : open) {
 		key += ";" + std::to_string(c.x) + "," + std::to_string(c.y);
@@ -2948,7 +3005,7 @@ const Area* Session::areaAt(const std::string& id) const {
 		std::vector<std::string>& rows = view->second.second.rows;
 		rows = base->rows;
 		for (const CellChange& change : base->changes) {
-			if (world_.flag(change.flag)) {
+			if (changeHolds(change)) {
 				for (Cell c : change.cells) {
 					rows[c.y][c.x] = change.tile;
 				}
@@ -3458,6 +3515,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	latchedDirection_.reset();
 	background_.clear();
 	world_ = std::move(save.value->world);
+	latchEntryFlags();
 	pendingFinds_.clear();
 	if (data_.config.restartOnLoad) {
 		world_.areaSteps = 0;
@@ -3960,6 +4018,15 @@ void Session::arrive(Cell cell, bool belt) {
 	}
 }
 
+void Session::latchEntryFlags() {
+	entryFlags_.clear();
+	for (const ActorDef& def : data_.config.actorDefs) {
+		if (def.flagsOnEntry) {
+			entryFlags_[def.id] = (def.requireFlag.empty() || world_.flag(def.requireFlag)) && (def.blockFlag.empty() || !world_.flag(def.blockFlag));
+		}
+	}
+}
+
 void Session::enterArea(const std::string& areaId, const std::string& marker, std::optional<Cell> standing) {
 	const Area* a = data_.area(areaId);
 	if (!a) {
@@ -4048,6 +4115,7 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	for (const std::string& flag : data_.config.areaFlags) {
 		world_.flags.erase(flag);
 	}
+	latchEntryFlags();
 	resetPlatforms(false);
 	stepProgressUs_ = 0;
 	if (encounterMode() == EncounterMode::Visible) {

@@ -692,6 +692,18 @@ void Interpreter::record(const Action& action) {
 	case ActionType::move:
 	case ActionType::place_actor: {
 		ActorState& a = actor(action.subject);
+		if (action.has_ahead || action.has_fixed_x || action.has_fixed_z) {
+			// A goal the game works out when the move starts: nothing to rebuild it from, so the game keeps its place.
+			a.has_offset = false;
+			a.offset = Vec3();
+			a.has_position = false;
+			a.marker.clear();
+			a.via.clear();
+			a.placed = false;
+			a.facing.clear();
+			skipped_offsets_.erase(action.subject);
+			break;
+		}
 		if (action.has_offset && !action.has_position && action.target.empty()) {
 			// From where the actor stands: one more shift after its last target, if it had one.
 			a.has_offset = true;

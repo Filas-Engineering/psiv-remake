@@ -1175,6 +1175,9 @@ private:
 	bool exitTakes(const Area& area, const Exit& exit, Cell from) const;
 	// `animationMs` is how long an `anim` plays by the data, 0 for an instant one.
 	void applyActorAction(const events::Action& action, int animationMs);
+	// A move whose goal the game works out as it starts (`ahead`, `with x`, `with z`) as one hosts know: a shift from
+	// where the subject stands, or a position.
+	void resolveRunTimeGoal(events::Action& action) const;
 	ActorPlace& touchActor(const std::string& actor);
 	std::optional<Cell> actorCell(const std::string& actor) const;
 	// The cells from `from` through each stop in turn: along x then y, or with `pathfind` around what stands in the way.
@@ -1304,6 +1307,9 @@ private:
 	mutable std::map<std::string, std::pair<std::string, Area>> areaViews_;
 	// Actors whose cell blocks walking while they are shown: game.json homes with `solid`, and talk points with `actor_at`.
 	std::set<std::string> solidActors_;
+	// Whether each `flags_on_entry` actor's flags held as the party last entered an area (or the game started or loaded).
+	std::map<std::string, bool> entryFlags_;
+	void latchEntryFlags();
 	std::map<std::string, std::size_t> actorDefIndex_;
 	mutable std::map<std::string, AreaIndex> areaIndex_;
 	// The index last asked for.

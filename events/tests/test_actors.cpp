@@ -288,6 +288,32 @@ TEST(a_move_by_shifts_from_the_target_or_from_where_the_actor_stands) {
 	CHECK(compile_with(r, "event a unskippable\n\tmove keeper by 1 0 0\n\tmove keeper to door by 1 0 0\n\tmove keeper to hall by 1 0 0\nend\n").size() == 1u);
 }
 
+// `move <actor> ahead <n>` and a goal from a target on a fixed x or z (`with x <n>`, `with z <n>`) are the game's to work out
+// when the move starts; nothing rebuilds them, so a later rebuild leaves the actor where the game has it.
+TEST(a_move_ahead_or_with_a_fixed_axis_is_left_to_the_game) {
+	Program p = test::compile_ok("event a unskippable\n\tmove keeper ahead -1 speed 2\n\tmove keeper to door with z 4\n\tmove keeper to door by 0 0 -1 with x 3 with z 2 nowait\nend\n");
+	CHECK(p.code[0].action.has_ahead && p.code[0].action.ahead == -1 && p.code[0].action.target.empty() && !p.code[0].action.has_offset);
+	CHECK(events::describe(p.code[0].action) == "move keeper ahead -1 speed 2");
+	CHECK(p.code[1].action.has_fixed_z && !p.code[1].action.has_fixed_x && p.code[1].action.fixed_z == 4);
+	CHECK(events::describe(p.code[1].action) == "move keeper to door with z 4");
+	CHECK(events::describe(p.code[2].action) == "move keeper to door by 0 0 -1 with x 3 with z 2");
+	auto d = test::compile_errors("event a unskippable\n\tmove keeper to door with y 2\n\tmove keeper ahead\nend\n");
+	CHECK(test::has_diagnostic(d, 2, "x or z"));
+	CHECK(test::has_diagnostic(d, 3, "expected a number of cells"));
+	events::Registry r;
+	r.add(events::NameKind::actor, "keeper");
+	r.add(events::NameKind::marker, "door");
+	CHECK(compile_with(r, "event a unskippable\n\tmove keeper ahead 0.5\n\tmove keeper to keeper with x 1\nend\n").empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	it.start("a");
+	for (int guard = 0; it.status() == Status::running && guard < 1000; ++guard) {
+		host.advance(0.1);
+		it.step(0.1);
+	}
+	CHECK(it.presentation().actors.empty() || (it.presentation().actors[0].marker.empty() && !it.presentation().actors[0].has_position));
+}
+
 // The rebuild after a skip puts a shift on the last target (a position takes it in), and moves an actor with no target by
 // the shifts it skipped, which the host has not seen; after a restore the host's own place has them already.
 TEST(a_skip_or_restore_rebuilds_moves_by_without_shifting_twice) {

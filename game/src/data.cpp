@@ -357,6 +357,7 @@ void readActors(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 			reader.boolean(entry, "solid", actor.solid, false);
 			reader.text(entry, "require_flag", actor.requireFlag, false);
 			reader.text(entry, "block_flag", actor.blockFlag, false);
+			reader.boolean(entry, "flags_on_entry", actor.flagsOnEntry, false);
 			if (const JsonValue* wander = reader.field(entry, "wander", JsonValue::Type::Object, false)) {
 				reader.only(*wander, gameKeys("game.json", "actors[].wander"));
 				ActorWander w;
@@ -1596,6 +1597,7 @@ void checkReferences(const GameData& data, Problems& problems) {
 			}
 			flagAt(h.line, h.requireFlag);
 			flagAt(h.line, h.blockFlag);
+			flagAt(h.line, h.blockUntil);
 			if (h.actorAt && std::find(c.actors.begin(), c.actors.end(), h.id) == c.actors.end()) {
 				at(h.line, "data.actor_at_not_actor", {h.id});
 			}
@@ -1654,6 +1656,7 @@ void checkReferences(const GameData& data, Problems& problems) {
 		}
 		for (const CellChange& change : area.changes) {
 			flagAt(change.line, change.flag);
+			flagAt(change.line, change.blockFlag);
 		}
 		for (const Chest& ch : area.chests) {
 			for (const auto& [id, n] : ch.items) {

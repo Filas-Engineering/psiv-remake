@@ -136,12 +136,20 @@ std::string describe(const Action& action) {
 				out += " " + w;
 			}
 		}
-		if (action.has_position || !action.target.empty() || !action.has_offset) {
+		if (action.has_ahead) {
+			out += " ahead " + num(action.ahead);
+		} else if (action.has_position || !action.target.empty() || !action.has_offset) {
 			out += action.type == ActionType::move ? " to " : " ";
 			out += action.has_position ? num(action.position.x) + " " + num(action.position.y) + " " + num(action.position.z) : action.target;
 		}
 		if (action.has_offset) {
 			out += " by " + num(action.offset.x) + " " + num(action.offset.y) + " " + num(action.offset.z);
+		}
+		if (action.has_fixed_x) {
+			out += " with x " + num(action.fixed_x);
+		}
+		if (action.has_fixed_z) {
+			out += " with z " + num(action.fixed_z);
 		}
 		if (action.speed > 0) {
 			out += " speed " + num(action.speed);

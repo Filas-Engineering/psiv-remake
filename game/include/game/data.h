@@ -303,6 +303,9 @@ struct ActorDef {
 	// whatever a script showed.
 	std::string requireFlag;
 	std::string blockFlag;
+	// `flags_on_entry`: requireFlag and blockFlag are read as the party enters an area (and as a game starts or loads),
+	// so a flag set or cleared while the party stays shows or hides the actor only once the party enters an area again.
+	bool flagsOnEntry = false;
 	int line = 0;
 	// Walks about its home by itself; needs a home.
 	std::optional<ActorWander> wander = std::nullopt;
