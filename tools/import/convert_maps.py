@@ -74,6 +74,15 @@ SHIP_PORT_CLOSES = {"AirCastle": "EventFlag_Lashiec"}
 # WinSystem_Main refuses SAVE while Dungeon_Teleport_Index is set and on these maps (ps4.asm, before loc_592C8).
 NO_SAVE_MAPS = {"AcademyBasement", "AcademyBasement_B1", "AcademyBasement_B2", "AngerTower_F2", "InnerSanctuary_B1"}
 AREA_SAVING = "saving"
+# The black hold after entering a map, by map (area `load_hold_ms`; game.json's map_load_hold_ms stays the fallback).
+# GameMode_LoadFieldMap decompresses the map's art (loc_519D2 Kosinski, loc_51A1A Nemesis, loc_51A5C Kosinski to RAM)
+# and its chunks (Map_LoadChunks, Kosinski) with the screen dark, then fades in (Pal_FadeIn) before Game_Mode_Index
+# turns to the field. Over the 54 maps the parity captures enter (Genesis Plus GX, Game_Mode_Index $08 to $0C, 113
+# loads), that time is 29 frames plus 0.00062 a decompressed Kosinski byte plus 0.066 a Nemesis tile, within 5 frames
+# of every load (1.7 frames RMS); the hold is it less the fade-in's 14 frames (build_all.py's PRESENTATION_RULES).
+AREA_LOAD_HOLD = "load_hold_ms"
+LOAD_FRAMES = (29.0, 0.00062, 0.066)
+LOAD_FADE_IN_FRAMES = 14
 
 # Map variants the loader swaps in (AdjustReshelMap, AdjustMileMap): the base map, the variant and the flag,
 # in the order the loader tests them. Each is a load hook in the base map that warps to the variant.
@@ -549,6 +558,33 @@ class Rom:
 		return [[layout[(y >> 1) * stride + (x >> 1)] if (y >> 1) * stride + (x >> 1) < len(layout) else -1
 			for x in range(stride * 2)] for y in range(rows * 2)]
 
+	def load_hold_ms(self, map_id: int) -> int:
+		"""The dark hold GameMode_LoadFieldMap keeps entering the map, from what it decompresses (AREA_LOAD_HOLD)."""
+		pos = self.map_ptr(self.data, map_id) + 2
+		kos = tiles = 0
+		while self.u16(pos) < 0x8000:  # loc_519D2: tile count, Kosinski art
+			kos += len(self.kosinski(self.u32(pos + 2)))
+			pos += 6
+		pos += 2
+		while (w := self.u16(pos)) < 0x8000 or w == 0xFFFE:  # loc_51A1A: Nemesis art to VRAM, $FFFE to RAM
+			src = self.u32(pos + 4) if w == 0xFFFE else self.u32(pos + 2)
+			tiles += self.u16(src) & 0x7FFF
+			pos += 8 if w == 0xFFFE else 6
+		pos += 2
+		while self.u16(pos) != 0xFFFF:  # loc_51A5C: Kosinski to RAM
+			kos += len(self.kosinski(self.u32(pos + 2)))
+			pos += 6
+		pos += 2 + 4  # the planes' sizes
+		pos += 2  # loc_51AB2: the walk layer and a pad byte
+		for _ in range(2):  # each plane's camera steps, with two longs when 0
+			pos += 2 + (8 if self.u16(pos) & 0xFF == 0 else 0)
+		while self.u16(pos) != 0xFFFF:  # Map_LoadChunks
+			kos += len(self.kosinski(self.u32(pos)))
+			pos += 4
+		base, per_byte, per_tile = LOAD_FRAMES
+		frames = round(base + per_byte * kos + per_tile * tiles)
+		return max(0, round((frames - LOAD_FADE_IN_FRAMES) * 1000 / 59.92))
+
 	def world_layout(self, map_id: int) -> bytes:
 		bands = MOTAVIA_BG_BANDS if map_id == 0 else DEZOLIS_BG_BANDS
 		return b"".join(self.data[self.u32(bands + 4 * i) : self.u32(bands + 4 * i) + 1024] for i in range(16))
@@ -671,6 +707,7 @@ class Area:
 		self.dungeon_exit: dict | None = None
 		self.town_travel = True
 		self.saving = True
+		self.load_hold_ms: int | None = None
 		self.named = True
 		self.ship_landing: tuple[int, int] | None = None
 		self.warp_targets: set[tuple[int, int]] = set()
@@ -1452,6 +1489,7 @@ def main() -> int:
 			raise SystemExit(f"area id {area_id} derived twice")
 		taken.add(area_id)
 		areas[map_id] = Area(map_id, area_id, name, rom.walk_codes(map_id), record)
+		areas[map_id].load_hold_ms = rom.load_hold_ms(map_id)
 
 	report: dict = {"skipped_maps": skipped, "dropped": [], "approximated": [], "spawn_moved_off_exit": [], "spawn_on_door": [], "town_returns": []}
 
@@ -2594,6 +2632,8 @@ def area_json(a: Area) -> dict:
 		area[TOWN_TRAVEL] = False
 	if not a.saving:
 		area[AREA_SAVING] = False
+	if a.load_hold_ms is not None:
+		area[AREA_LOAD_HOLD] = a.load_hold_ms
 	if not a.named:
 		area[AREA_ARRIVE_NOTICE] = False
 	elif a.notice_from is not None:

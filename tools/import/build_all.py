@@ -183,7 +183,7 @@ MUSIC_FADE_MS = ("fade_ms", 0)
 # map comes 68 frames after the map changes (Genesis Plus GX from the principal state through six Academy and Piata
 # exits: PalFadeOut_ClrSpriteTbl black on the 13th frame, then RefreshMap black 32 to 67 frames, 55 most often, then
 # Pal_FadeIn). The hold is what is left after the 14-frame fade-out (convert_ui.py's `map_fade_out_ms`), on a save's
-# load too.
+# load too. Each area gives its own by what its load decompresses (convert_maps.py's AREA_LOAD_HOLD); this is the rest's.
 PRESENTATION_RULES = {"flash_default": "original", "map_load_hold_ms": round((68 - 14) * 1000 / 59.92), "map_load_hold_on_load": True}
 # The original's MESSAGE and BTL SPD settings: five cursor positions each, the third at a new game (loc_44414). A
 # character waits Message_Speed frames plus one (RunText), and a battle message (speed + 1) * 12 frames ($FFFFEE66),

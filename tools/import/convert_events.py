@@ -1443,14 +1443,27 @@ class Translator:
 			here = self.position(st, actor) if actor else None
 			if here and ENGINE_NEXT["camera_to"]:
 				# To another object's cell (Cutscene_ZioDefeated's Demi, Event_GetCharacter's a4 curr_x_pos and
-				# curr_y_pos, as the event placed it): the cell it stands on, the offset read with it in whole cells.
-				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=here[0] + on[0][2] // 16, y=here[1] + on[1][2] // 16) + speed)
+				# curr_y_pos, as the event placed it): the pixel the event put it on, else the cell it stands on, with the
+				# offset read with it, both to the half cell and finer (Demi's x $1E8 is half a cell; game.json
+				# sub_cell_moves keeps the fraction).
+				px = st.get("px", {}).get(actor)
+				if px and px[2] == here:
+					x, y = (px[0] + on[0][2]) / 16, (px[1] + on[1][2]) / 16 + 1
+				else:
+					x, y = here[0] + on[0][2] / 16, here[1] + on[1][2] / 16
+				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=f"{x:g}", y=f"{y:g}") + speed)
 				self.stats["camera moves to an object's cell"] += 1
+				if x % 1 or y % 1:
+					self.stats["camera moves between cells"] += 1
 				return
 		if ref == "Event_MoveCamera" and d0 is not None and d1 is not None:
-			cell = (d0 // 16, d1 // 16 + 1)
+			# Camera_X_Pos_FG is d0 - $98 and Camera_Y_Pos_FG d1 - $58: d0, d1 centered as a cell's corner is, to the
+			# fraction of a cell.
+			cell = (d0 / 16, d1 / 16 + 1)
 			if ENGINE_NEXT["camera_to"]:
-				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=cell[0], y=cell[1]) + speed)
+				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=f"{cell[0]:g}", y=f"{cell[1]:g}") + speed)
+				if cell[0] % 1 or cell[1] % 1:
+					self.stats["camera moves between cells"] += 1
 				return
 			self.note(sc, kind, f"{ref} to cell {cell[0]} {cell[1]} (needs a camera move to a cell)")
 			return
@@ -1974,6 +1987,8 @@ class Translator:
 					elif ENGINE_NEXT["place"]:
 						sc.add("cmd", ENGINE_NEXT["place"].format(actor=actor, x=cell[0], y=cell[1]))
 						st["pos"][actor] = cell
+						# The pixel it was put on, for a camera aimed at it (good while it stays on that cell).
+						st.setdefault("px", {})[actor] = (got["x"], got["y"], cell)
 					else:
 						# Put there at once: a fast walk stands in for a placement.
 						sc.add("cmd", f"move {actor} to {cell[0]} 0 {cell[1]} speed 16")
