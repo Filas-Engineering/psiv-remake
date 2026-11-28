@@ -192,13 +192,18 @@ struct World {
 	std::vector<std::string> pictures;
 	// Where a script's `camera to` put the scene camera (`held`, on `cell`) or that `camera reset` sends it back to the
 	// leader (not held), with the milliseconds of the move left and in all (world chunk line `scene_camera`, written while
-	// held or moving). Entering an area resets it.
+	// held or moving). Entering an area resets it. Under game.json `sub_cell_moves` a `camera to` between cells keeps its
+	// fraction: the camera centers nudgeX, nudgeY 256ths of a cell off `cell` (east and south positive).
 	struct SceneCamera {
 		bool held = false;
 		Cell cell;
 		int ms = 0;
 		int totalMs = 0;
-		bool operator==(const SceneCamera& o) const { return held == o.held && cell == o.cell && ms == o.ms && totalMs == o.totalMs; }
+		int nudgeX = 0;
+		int nudgeY = 0;
+		bool operator==(const SceneCamera& o) const {
+			return held == o.held && cell == o.cell && ms == o.ms && totalMs == o.totalMs && nudgeX == o.nudgeX && nudgeY == o.nudgeY;
+		}
 		bool operator!=(const SceneCamera& o) const { return !(*this == o); }
 	};
 	SceneCamera sceneCamera;

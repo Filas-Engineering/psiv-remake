@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 28,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 29,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -2489,7 +2489,7 @@ static void testScene(void) {
 	CHECK_OK(psiv_pictures(s, &pictures, &count));
 	CHECK(count == 2 && strcmp(pictures[0], "harbor_dawn") == 0 && strcmp(pictures[1], "beacon") == 0);
 	CHECK_OK(psiv_scene_camera_get(s, &camera));
-	CHECK(camera.held && camera.x == 6 && camera.y == 1 && camera.ms == 1500 && camera.total_ms == 1500);
+	CHECK(camera.held && camera.x == 6 && camera.y == 1 && camera.ms == 1500 && camera.total_ms == 1500 && camera.nudge_x == 0 && camera.nudge_y == 0);
 	int fades = 0;
 	int cameras = 0;
 	CHECK_OK(psiv_actions_poll(s, &actions, &count));
@@ -2735,7 +2735,7 @@ static void testMotion(void) {
 	CHECK_OK(psiv_walk(s, PSIV_DIRECTION_EAST));
 	psiv_field_info field;
 	CHECK_OK(psiv_field_info_get(s, &field));
-	CHECK(strcmp(field.riding_platform, "raft") == 0 && field.step_mask == 0 && strcmp(field.area_name_key, "area.wren_mill") == 0);
+	CHECK(strcmp(field.riding_platform, "raft") == 0 && field.step_mask == 0 && strcmp(field.area_name_key, "area.wren_mill") == 0 && field.load_hold_ms == 0);
 	CHECK_OK(psiv_update(s, 1000, PSIV_DIRECTION_NONE));
 	CHECK_OK(psiv_platforms(s, &platforms, &count));
 	CHECK(platforms[0].end == 1 && platforms[0].carrying && platforms[0].x == 9);

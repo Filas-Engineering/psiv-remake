@@ -37,7 +37,7 @@ const std::map<std::string, std::string>& diagnostic_text() {
 		{"script.battle_needs_win_section", "battle: needs a 'win' section"},
 		{"script.block_empty", "{0}: the block is empty"},
 		{"script.call_unknown_event", "call: unknown event '{0}'"},
-		{"script.camera_cell", "a camera cell is two whole numbers of 0 or more"},
+		{"script.camera_cell", "a camera cell is two numbers of 0 or more"},
 		{"script.cannot_used_as_flag_variable", "'{0}' cannot be used as a flag or variable name"},
 		{"script.choice_needs_at_least_two", "choice: needs at least two options"},
 		{"script.choice_back_twice", "choice: only one 'option back'"},

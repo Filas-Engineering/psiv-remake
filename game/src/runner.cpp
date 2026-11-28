@@ -1128,7 +1128,8 @@ bool Runner::execute(const std::string& rawLine) {
 	} else if (cmd == "camera" && w.size() == 1) {
 		const World::SceneCamera& c = session_.sceneCamera();
 		const std::string moving = c.ms > 0 ? ", " + std::to_string(c.ms) + "/" + std::to_string(c.totalMs) + " ms" : "";
-		print(c.held ? "  camera: at " + std::to_string(c.cell.x) + " " + std::to_string(c.cell.y) + moving
+		const std::string nudge = c.nudgeX != 0 || c.nudgeY != 0 ? " nudged " + std::to_string(c.nudgeX) + " " + std::to_string(c.nudgeY) : "";
+		print(c.held ? "  camera: at " + std::to_string(c.cell.x) + " " + std::to_string(c.cell.y) + nudge + moving
 					 : "  camera: leader" + (c.ms > 0 ? " (returning" + moving + ")" : std::string()));
 	} else if (cmd == "motion" && w.size() == 1) {
 		const FieldMotion m = session_.fieldMotion();

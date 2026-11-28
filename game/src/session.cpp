@@ -2140,24 +2140,38 @@ void Session::timeSceneCamera(events::Action& action) const {
 	const Cell from = camera.held ? camera.cell : world_.position;
 	// game.json `scene_camera_from_view`: a camera not held starts from the center of the host's view in this area, in
 	// cells and fractions of a cell.
-	double fromX = from.x, fromY = from.y;
+	double fromX = from.x + (camera.held ? camera.nudgeX / 256.0 : 0.0), fromY = from.y + (camera.held ? camera.nudgeY / 256.0 : 0.0);
 	if (!camera.held && data_.config.sceneCameraFromView && hostView_ && hostView_->area == world_.area) {
 		const HostView& v = *hostView_;
 		fromX = (v.x + v.width / 2.0 - v.cell / 2.0) / v.cell;
 		fromY = (v.y + v.height / 2.0 - v.cell / 2.0) / v.cell;
 	}
-	Cell to = world_.position;
+	double toX = world_.position.x, toY = world_.position.y;
 	if (action.type == events::ActionType::camera_to) {
 		const Area* here = area();
 		if (action.has_position) {
-			to = Cell{static_cast<int>(action.position.x), static_cast<int>(action.position.y)};
+			const SceneCameraGoal goal = sceneCameraGoal(action);
+			toX = goal.cell.x + goal.nudgeX / 256.0;
+			toY = goal.cell.y + goal.nudgeY / 256.0;
 		} else if (here && here->markers.count(action.target)) {
-			to = here->markers.at(action.target);
+			toX = here->markers.at(action.target).x;
+			toY = here->markers.at(action.target).y;
 		} else {
 			return;
 		}
 	}
-	action.seconds = (std::abs(to.x - fromX) + std::abs(to.y - fromY)) / action.speed;
+	action.seconds = (std::abs(toX - fromX) + std::abs(toY - fromY)) / action.speed;
+}
+
+Session::SceneCameraGoal Session::sceneCameraGoal(const events::Action& action) const {
+	// The cell a position rounds to (halves up); under game.json `sub_cell_moves` the rest in 256ths of a cell.
+	SceneCameraGoal goal;
+	goal.cell = Cell{static_cast<int>(std::floor(action.position.x + 0.5)), static_cast<int>(std::floor(action.position.y + 0.5))};
+	if (data_.config.subCellMoves) {
+		goal.nudgeX = static_cast<int>(std::lround((action.position.x - goal.cell.x) * 256.0));
+		goal.nudgeY = static_cast<int>(std::lround((action.position.y - goal.cell.y) * 256.0));
+	}
+	return goal;
 }
 
 void Session::moveSceneCamera(const events::Action& action, int ms) {
@@ -2172,18 +2186,22 @@ void Session::moveSceneCamera(const events::Action& action, int ms) {
 	}
 	const Area* here = area();
 	std::optional<Cell> cell;
+	SceneCameraGoal goal;
 	if (action.has_position) {
-		cell = Cell{static_cast<int>(action.position.x), static_cast<int>(action.position.y)};
+		goal = sceneCameraGoal(action);
+		cell = goal.cell;
 	} else if (here && here->markers.count(action.target)) {
 		cell = here->markers.at(action.target);
 	}
 	if (!cell || !here || cell->x >= here->width() || cell->y >= here->height()) {
-		warn("camera to " + (action.has_position ? std::to_string(static_cast<int>(action.position.x)) + " " + std::to_string(static_cast<int>(action.position.y)) : action.target) +
+		warn("camera to " + (action.has_position ? std::to_string(goal.cell.x) + " " + std::to_string(goal.cell.y) : action.target) +
 			": not a cell of the area");
 		return;
 	}
 	camera.held = true;
 	camera.cell = *cell;
+	camera.nudgeX = goal.nudgeX;
+	camera.nudgeY = goal.nudgeY;
 	camera.ms = camera.totalMs = std::max(0, ms);
 }
 
@@ -4241,8 +4259,9 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	arrivalStep_ = world_.aboard.empty() ? pendingArrivalStep_ : std::nullopt;
 	pendingArrivalStep_.reset();
 	arrivalStepPhase_ = 0;
-	// The step waits out the black hold a host shows after the area change (presentation.map_load_hold_ms).
-	arrivalStepUs_ = -1000LL * data_.config.presentation.mapLoadHoldMs;
+	// The step waits out the black hold a host shows after the area change (the area's load_hold_ms, else
+	// presentation.map_load_hold_ms).
+	arrivalStepUs_ = -1000LL * mapLoadHoldMs();
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
@@ -4250,6 +4269,11 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	if (arrivalAnnounced_) {
 		emit(OutputKind::Notice, "game.arrive", {a->id});
 	}
+}
+
+int Session::mapLoadHoldMs() const {
+	const Area* a = area();
+	return a && a->loadHoldMs >= 0 ? a->loadHoldMs : data_.config.presentation.mapLoadHoldMs;
 }
 
 void Session::placeFollowers() {

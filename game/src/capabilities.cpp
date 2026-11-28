@@ -19,7 +19,7 @@ namespace game {
 
 const std::vector<rules::DataKeySet>& gameDataKeys() {
 	static const std::vector<rules::DataKeySet> sets = {
-		rules::DataKeySet("area", "", {"id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "dungeon_exit", "map", "markers", "exits", "hooks", "shops", "rests", "chests", "ports", "zones", "helms", "gangway", "changes", "conveyors", "arrive_notice", "counters", "platforms", "field_status", "name", "field_poison", "field_paralysis", "arrival_from", "arrival_not_from", "return", "arrival_followers", "town_travel", "saving"}),
+		rules::DataKeySet("area", "", {"id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "dungeon_exit", "map", "markers", "exits", "hooks", "shops", "rests", "chests", "ports", "zones", "helms", "gangway", "changes", "conveyors", "arrive_notice", "counters", "platforms", "field_status", "name", "field_poison", "field_paralysis", "arrival_from", "arrival_not_from", "return", "arrival_followers", "town_travel", "saving", "load_hold_ms"}),
 		rules::DataKeySet("area", "arrive_notice[]", {"from", "notice"}),
 		rules::DataKeySet("area", "name[]", {"from", "flag", "key"}),
 		rules::DataKeySet("area", "changes[]", {"flag", "block_flag", "tile", "cells"}),

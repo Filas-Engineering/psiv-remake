@@ -686,6 +686,9 @@ public:
 	// Whether the last area entry announced itself (game.arrive and a host's banner, R107): game.json's arrive_notice and
 	// the area's own.
 	bool arrivalAnnounced() const { return arrivalAnnounced_; }
+	// The black hold a host shows after entering the party's area: the area's `load_hold_ms`, else game.json's
+	// presentation.map_load_hold_ms.
+	int mapLoadHoldMs() const;
 	// The sound cue of the exit the party left by at the last area entry (an area exit's `sound`); empty when it came
 	// another way or the exit has none.
 	const std::string& exitSound() const { return exitSound_; }
@@ -1260,6 +1263,13 @@ private:
 	void moveSceneCamera(const events::Action& action, int ms);
 	// A `camera to` or `camera reset` given a speed: its seconds by the cells between the camera and its goal.
 	void timeSceneCamera(events::Action& action) const;
+	// Where a `camera to X Y` aims: a cell and, under game.json sub_cell_moves, the fraction past it in 256ths of a cell.
+	struct SceneCameraGoal {
+		Cell cell;
+		int nudgeX = 0;
+		int nudgeY = 0;
+	};
+	SceneCameraGoal sceneCameraGoal(const events::Action& action) const;
 	bool arrivalAnnounced_ = true;
 	// Field time left of game.json `arrive_hold_ms` after the last announced arrival; not saved.
 	int arriveHoldMs_ = 0;

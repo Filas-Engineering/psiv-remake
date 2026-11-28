@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 28
+#define PSIV_ABI_VERSION 29
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -743,6 +743,9 @@ typedef struct psiv_field_info {
 	/* The text key area_name comes from: the area's `name` variant for where the party came from and the flags, else
 	 * "area.<id>". */
 	const char* area_name_key;
+	/* The black hold after entering this area: the area's load_hold_ms, else psiv_game_info.map_load_hold_ms. A host
+	 * that holds the screen dark after an area change holds it this long. */
+	int32_t load_hold_ms;
 } psiv_field_info;
 
 typedef struct psiv_enemy {
@@ -1859,6 +1862,10 @@ typedef struct psiv_scene_camera {
 	int32_t y;
 	int32_t ms;
 	int32_t total_ms;
+	/* Under game.json sub_cell_moves, how far past x, y the camera centers, in 256ths of a cell (east and south positive):
+	 * a `camera to` between cells. 0 otherwise. */
+	int32_t nudge_x;
+	int32_t nudge_y;
 } psiv_scene_camera;
 PSIV_API psiv_status psiv_scene_camera_get(psiv_session* session, psiv_scene_camera* out);
 /* The entries in order. PSIV_NOT_FOUND while no credits play. */

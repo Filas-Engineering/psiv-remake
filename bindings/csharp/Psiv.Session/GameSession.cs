@@ -448,7 +448,7 @@ public sealed unsafe class GameSession : IDisposable
 			f.LeaderX, f.LeaderY, (Direction)f.Facing, f.PlayerControl != 0, f.GraceMs, Native.Str(f.Music), Native.Str(f.Region), Native.Str(f.Aboard), f.LeaderStepMs,
 			Native.Str(f.ShipPort), f.RunStepMs, f.StepProgressMs, f.ConveyorStepMs, f.ConveyorProgressMs, f.StepMask,
 			f.AnnounceArrival != 0, f.LeaderStepUs, f.RunStepUs, f.StepProgressUs, f.ConveyorStepUs, f.ConveyorProgressUs, Native.Str(f.ExitSound), f.NextTickUs,
-			f.StepLandsInUs, f.RunStepLandsInUs, Native.Str(f.RidingPlatform), Native.Str(f.AreaNameKey));
+			f.StepLandsInUs, f.RunStepLandsInUs, Native.Str(f.RidingPlatform), Native.Str(f.AreaNameKey), f.LoadHoldMs);
 	}
 
 	public IReadOnlyList<string> FieldRows()
@@ -1248,7 +1248,7 @@ public sealed unsafe class GameSession : IDisposable
 	public SceneCamera SceneCamera()
 	{
 		Must(Native.SceneCameraGet(_handle, out PsivSceneCamera c));
-		return new SceneCamera(c.Held != 0, c.X, c.Y, c.Ms, c.TotalMs);
+		return new SceneCamera(c.Held != 0, c.X, c.Y, c.Ms, c.TotalMs, c.NudgeX, c.NudgeY);
 	}
 
 	// Null while no credits play.

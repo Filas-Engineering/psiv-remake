@@ -111,6 +111,7 @@ public struct PsivFieldInfo
 	public IntPtr ExitSound;
 	public long NextTickUs, StepLandsInUs, RunStepLandsInUs;
 	public IntPtr RidingPlatform, AreaNameKey;
+	public int LoadHoldMs;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -232,7 +233,7 @@ public struct PsivAction
 }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivSceneCamera { public int Held, X, Y, Ms, TotalMs; }
+public struct PsivSceneCamera { public int Held, X, Y, Ms, TotalMs, NudgeX, NudgeY; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivCamera { public IntPtr Id; public int Target; public IntPtr Area, Marker, Follow; public double Zoom; }
@@ -495,7 +496,7 @@ public struct PsivPacingBoss { public IntPtr Flag, Encounter, Area; public int A
 public static unsafe partial class Native
 {
 	public const string Library = "psiv_session";
-	public const uint AbiVersion = 28;
+	public const uint AbiVersion = 29;
 	// PSIV_SLOT_COUNT: the places a member wears equipment, which the member structs index by psiv_equip_slot.
 	public const int SlotCount = 7;
 

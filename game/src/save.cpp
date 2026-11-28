@@ -229,7 +229,12 @@ std::string worldChunk(const World& w) {
 		o.key("picture").text(picture).end();
 	}
 	if (w.sceneCamera.held || w.sceneCamera.ms > 0) {
-		o.key("scene_camera").num(w.sceneCamera.held ? 1 : 0).num(w.sceneCamera.cell.x).num(w.sceneCamera.cell.y).num(w.sceneCamera.ms).num(w.sceneCamera.totalMs).end();
+		o.key("scene_camera").num(w.sceneCamera.held ? 1 : 0).num(w.sceneCamera.cell.x).num(w.sceneCamera.cell.y).num(w.sceneCamera.ms).num(w.sceneCamera.totalMs);
+		// The fraction of a cell past it (sub_cell_moves), written only when there is one.
+		if (w.sceneCamera.nudgeX != 0 || w.sceneCamera.nudgeY != 0) {
+			o.num(w.sceneCamera.nudgeX).num(w.sceneCamera.nudgeY);
+		}
+		o.end();
 	}
 	for (const auto& [id, place] : w.platforms) {
 		o.key("platform").text(id).num(place.positionUs).num(place.heading).num(place.pauseMs).num(place.boarded ? 1 : 0).end();
@@ -625,12 +630,17 @@ bool readWorld(const std::string& payload, World& w, std::string& error) {
 			w.areaMusic = in.text(l[1]);
 		} else if (k == "picture" && in.need(l, 1)) {
 			w.pictures.push_back(in.text(l[1]));
-		} else if (k == "scene_camera" && in.need(l, 5)) {
+		} else if (k == "scene_camera" && in.need(l, l.size() == 8 ? 7 : 5)) {
 			w.sceneCamera.held = in.integer(l[1]) == 1;
 			w.sceneCamera.cell = {in.integer(l[2]), in.integer(l[3])};
 			w.sceneCamera.ms = in.integer(l[4]);
 			w.sceneCamera.totalMs = in.integer(l[5]);
-			if (w.sceneCamera.ms < 0 || w.sceneCamera.totalMs < w.sceneCamera.ms) {
+			if (l.size() >= 8) {
+				w.sceneCamera.nudgeX = in.integer(l[6]);
+				w.sceneCamera.nudgeY = in.integer(l[7]);
+			}
+			if (w.sceneCamera.nudgeX <= -256 || w.sceneCamera.nudgeX >= 256 || w.sceneCamera.nudgeY <= -256 || w.sceneCamera.nudgeY >= 256 ||
+				w.sceneCamera.ms < 0 || w.sceneCamera.totalMs < w.sceneCamera.ms) {
 				in.fail("bad scene_camera line");
 			}
 		} else if (k == "platform" && in.need(l, 5)) {

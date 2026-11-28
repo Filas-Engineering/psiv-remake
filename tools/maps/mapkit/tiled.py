@@ -14,10 +14,10 @@ TILE_IDS = {"floor": 0, "wall": 1, "water": 2, "soft": 3, "barrier": 4, "counter
 FLIP_BITS = 0xF0000000
 MAP_PROPERTIES = {"id": "string", "kind": "string", "encounter_mode": "string", "step_ms": "number", "music": "string", "region": "string", "arrival": "string",
 	"arrival_followers": "string", "arrival_from": "json list", "arrival_not_from": "json list", "dungeon_exit": "json object", "return": "json object", "town_travel": "bool", "saving": "bool",
-	"arrive_notice": "bool or json", "field_status": "bool", "field_poison": "bool", "field_paralysis": "bool", "name": "string or json list", "counters": "json list", "platforms": "json list"}
+	"load_hold_ms": "int", "arrive_notice": "bool or json", "field_status": "bool", "field_poison": "bool", "field_paralysis": "bool", "name": "string or json list", "counters": "json list", "platforms": "json list"}
 # Map properties in the area format's order, as the importer copies them and the exporter writes them.
 AREA_PROPERTIES = ("kind", "encounter_mode", "step_ms", "music", "region", "arrival", "arrival_followers", "arrival_from", "arrival_not_from", "dungeon_exit", "return", "town_travel", "saving",
-	"arrive_notice", "field_status", "field_poison", "field_paralysis", "name", "counters", "platforms")
+	"load_hold_ms", "arrive_notice", "field_status", "field_poison", "field_paralysis", "name", "counters", "platforms")
 REQUIRED_MAP_PROPERTIES = ["id"]
 
 # Per object class: property name to type. "json" is a string property holding JSON text of the given shape.

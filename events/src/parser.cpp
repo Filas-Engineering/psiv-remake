@@ -1132,9 +1132,9 @@ private:
 				s.ins.action.type = ActionType::camera_to;
 				if (a.next_is_number()) {
 					s.ins.action.has_position = true;
+					// A cell, or a place between cells (`camera to 4.5 7`), which a game may keep (game.json sub_cell_moves).
 					if (a.number(s.ins.action.position.x, "a cell's x") && a.number(s.ins.action.position.y, "a cell's y") &&
-						(s.ins.action.position.x != std::floor(s.ins.action.position.x) || s.ins.action.position.y != std::floor(s.ins.action.position.y) ||
-							s.ins.action.position.x < 0 || s.ins.action.position.y < 0)) {
+						(s.ins.action.position.x < 0 || s.ins.action.position.y < 0)) {
 						a.error("script.camera_cell", {});
 					}
 				} else {

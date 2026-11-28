@@ -1597,6 +1597,7 @@ psiv_status psiv_field_info_get(psiv_session* session, psiv_field_info* out) {
 		out->run_step_lands_in_us = motion.runStepLandsInUs;
 		out->riding_platform = session->arena.str(session->session->ridingPlatform());
 		out->area_name_key = session->arena.str(session->session->areaNameKey(a->id));
+		out->load_hold_ms = session->session->mapLoadHoldMs();
 		return PSIV_OK;
 	});
 }
@@ -3192,7 +3193,7 @@ psiv_status psiv_scene_camera_get(psiv_session* session, psiv_scene_camera* out)
 			return nullArgument(session, "out");
 		}
 		const game::World::SceneCamera& c = session->session->sceneCamera();
-		*out = {c.held ? 1 : 0, c.cell.x, c.cell.y, c.ms, c.totalMs};
+		*out = {c.held ? 1 : 0, c.cell.x, c.cell.y, c.ms, c.totalMs, c.nudgeX, c.nudgeY};
 		return PSIV_OK;
 	});
 }

@@ -243,10 +243,10 @@ public sealed partial class SampleController
 	// The session's scene camera (`camera to`, `camera reset`): the state last seen, where the ease started, where the field
 	// was last centered, and the state an instant action jumped to. The session runs the camera down on its ticks, so
 	// between ticks the ease goes on by frame time, at most a tick ahead of it.
-	private (bool Held, int X, int Y, int TotalMs) _sceneKey;
+	private (bool Held, float X, float Y, int TotalMs) _sceneKey;
 	private (float X, float Y) _sceneFrom;
 	private (float X, float Y)? _lastFocus;
-	private (bool Held, int X, int Y, int TotalMs)? _sceneJump;
+	private (bool Held, float X, float Y, int TotalMs)? _sceneJump;
 	private bool _sceneJumpPending;
 	private int _sceneMs = -1;
 	private int _sceneMsClock;
@@ -256,7 +256,9 @@ public sealed partial class SampleController
 	private (float X, float Y)? SceneFocus(List<string> lineup)
 	{
 		SceneCamera c = _s.SceneCamera();
-		var key = (c.Held, c.X, c.Y, c.TotalMs);
+		// The goal with its fraction of a cell (sub_cell_moves).
+		(float X, float Y) goal = (c.X + c.NudgeX / 256f, c.Y + c.NudgeY / 256f);
+		var key = (c.Held, goal.X, goal.Y, c.TotalMs);
 		(float X, float Y) leader = _field.Leader(lineup);
 		if (key != _sceneKey)
 		{
@@ -279,7 +281,7 @@ public sealed partial class SampleController
 		{
 			return null;
 		}
-		(float X, float Y) to = c.Held ? (c.X, c.Y) : leader;
+		(float X, float Y) to = c.Held ? goal : leader;
 		return (_sceneFrom.X + (to.X - _sceneFrom.X) * t, _sceneFrom.Y + (to.Y - _sceneFrom.Y) * t);
 	}
 

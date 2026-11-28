@@ -148,6 +148,30 @@ TEST(aCameraMoveAtASpeedTakesTheCellsBetween) {
 	CHECK(!s.sceneCamera().held && s.sceneCamera().totalMs == cells * 500);
 }
 
+// `camera to` a place between cells: under sub_cell_moves the camera keeps the fraction (in 256ths of a cell past the cell
+// it rounds to), saved and timed with it; otherwise it rounds to the cell.
+TEST(aCameraBetweenCellsKeepsItsFractionUnderSubCellMoves) {
+	GameData d = test::withScript("events/camera.ev", "event camera unskippable\n\tcamera to 3.5 2.25 nowait\nend\nevent quick unskippable\n\tcamera to 2.5 2.25 speed 2 nowait\nend\n");
+	for (const bool keep : {false, true}) {
+		d.config.subCellMoves = keep;
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devRunEvent("camera").empty());
+		test::confirmLines(s);
+		const World::SceneCamera& c = s.sceneCamera();
+		CHECK(c.held && c.cell == (Cell{4, 2}));
+		CHECK_EQ(c.nudgeX, keep ? -128 : 0);
+		CHECK_EQ(c.nudgeY, keep ? 64 : 0);
+		const rules::Result<SaveFile> parsed = parseSave(textOf(s));
+		CHECK(parsed.ok() && parsed.value->world.sceneCamera == s.sceneCamera());
+		// The move at a speed times from the camera's exact place: a cell either way (3.5 to 2.5, or 4 to 3), half a second.
+		CHECK(s.devRunEvent("quick").empty());
+		test::confirmLines(s);
+		CHECK_EQ(s.sceneCamera().totalMs, 500);
+	}
+}
+
 TEST(aCameraNotHeldCanStartFromTheHostsView) {
 	GameData d = test::withScript("events/camera.ev", "event back unskippable\n\tcamera reset speed 2 nowait\nend\n");
 	for (const bool fromView : {false, true}) {
@@ -246,6 +270,28 @@ TEST(anExitsArrivalStepWalksTheLeaderOutThenGathersTheFollowers) {
 	CHECK(s.world().position == door);
 	CHECK(s.walk(Facing::West).key == "game.refuse.walk_field_only" || s.mode() == Mode::Event);
 	CHECK(s.world().position == out);
+}
+
+// An area's load_hold_ms is the hold after entering it, in place of game.json's map_load_hold_ms: the arrival step waits it
+// out, and mapLoadHoldMs reports it.
+TEST(anAreasOwnLoadHoldTimesTheArrivalStep) {
+	GameData data = test::sceneData();
+	data.config.presentation.mapLoadHoldMs = 900;
+	data.areas.at("wren_gallery").exits.at(0).arrivalStep = Facing::South;
+	data.areas.at("wren_loft").loadHoldMs = 300;
+	Session s(data, SessionOptions());
+	inGallery(s);
+	CHECK_EQ(s.mapLoadHoldMs(), 900);
+	s.world().position = s.area()->markers.at("gallery_door");
+	CHECK(s.walk(Facing::South).empty());
+	const Cell door = s.area()->markers.at("loft_door");
+	CHECK(s.world().area == "wren_loft" && s.world().position == door);
+	CHECK_EQ(s.mapLoadHoldMs(), 300);
+	s.update(250, {});
+	CHECK(s.world().position == door);
+	// Past the area's 300 ms (not the 900 of game.json) the leader steps out.
+	s.update(250, {});
+	CHECK(s.world().position == (Cell{door.x, door.y + 1}));
 }
 
 TEST(fieldMotionSaysWhenTheNextTickAndTheStepsLandingCome) {

@@ -363,6 +363,9 @@ struct Area {
 	bool townTravel = true;
 	// `saving` false: the field menu's save is refused here (game.refuse.save_here); a script's save prompt still saves.
 	bool saving = true;
+	// `load_hold_ms`: the black hold a host shows on entering this area, in place of game.json's
+	// presentation.map_load_hold_ms; -1 when the area gives none.
+	int loadHoldMs = -1;
 	// `return`: where a return to this town lands, in another area (the field beside it), in place of `arrival`.
 	std::optional<DungeonExitTarget> returnTo;
 	std::vector<std::string> rows;

@@ -142,9 +142,11 @@ end
 	ActionType type = ActionType::move;
 	CHECK(events::parse_action_type("camera_to", type) && type == ActionType::camera_to);
 	CHECK(events::parse_action_type("camera_reset", type) && type == ActionType::camera_reset);
-	auto d = test::compile_errors("event a unskippable\n\tcamera to 1.5 2\n\tcamera to -1 2\n\tcamera to 3\n\tcamera spin\nend\n");
-	CHECK(test::has_diagnostic(d, 2, "a camera cell is two whole numbers of 0 or more"));
-	CHECK(test::has_diagnostic(d, 3, "a camera cell is two whole numbers of 0 or more"));
+	// A place between cells is a cell's x and y too.
+	CHECK_EQ(events::describe(test::compile_ok("event a unskippable\n\tcamera to 1.5 2\nend\n").code[0].action), std::string("camera to 1.5 2"));
+	auto d = test::compile_errors("event a unskippable\n\tcamera to 0 -0.5\n\tcamera to -1 2\n\tcamera to 3\n\tcamera spin\nend\n");
+	CHECK(test::has_diagnostic(d, 2, "a camera cell is two numbers of 0 or more"));
+	CHECK(test::has_diagnostic(d, 3, "a camera cell is two numbers of 0 or more"));
 	CHECK(test::has_diagnostic(d, 4, "expected a cell's y"));
 	CHECK(test::has_diagnostic(d, 5, "expected 'cut', 'move', 'to' or 'reset'"));
 	events::Registry r;

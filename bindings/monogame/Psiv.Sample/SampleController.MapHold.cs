@@ -4,9 +4,9 @@ using Psiv.Session;
 
 namespace Psiv.Sample;
 
-// game.json's `presentation.map_load_hold_ms` (GameInfo.MapLoadHoldMs): after an area change by an exit, a warp or travel
-// the screen stays black that long, then fades in, and the new area's music starts once the hold ends (a track already
-// playing goes on through it); after a load only with `map_load_hold_on_load`. Before the hold, the layout's timing
+// game.json's `presentation.map_load_hold_ms` (GameInfo.MapLoadHoldMs), or the area's own `load_hold_ms`
+// (FieldInfo.LoadHoldMs): after an area change by an exit, a warp or travel the screen stays black that long, then fades
+// in, and the new area's music starts once the hold ends (a track already playing goes on through it); after a load only with `map_load_hold_on_load`. Before the hold, the layout's timing
 // `map_fade_out_ms` dims the last frame of the area left to black over that long (black where the host keeps no frame).
 public sealed partial class SampleController
 {
@@ -47,17 +47,20 @@ public sealed partial class SampleController
 			return _mapHoldAfterArea;
 		}
 		// The frame of the area change itself, before UpdateMapHold starts the hold (not the first area of a new game or a load).
-		GameInfo game = _gameInfo ??= _s.GameInfo();
-		string area = _s.FieldInfo()?.AreaId ?? "";
-		return game.MapLoadHoldMs > 0 && _s.Mode == Mode.Event && area.Length > 0 && _mapHoldArea.Length > 0 && area != _mapHoldArea
+		FieldInfo? field = _s.FieldInfo();
+		string area = field?.AreaId ?? "";
+		return (field?.LoadHoldMs ?? 0) > 0 && _s.Mode == Mode.Event && area.Length > 0 && _mapHoldArea.Length > 0 && area != _mapHoldArea
 			&& Ui.ParamText("field", "map_hold_events", UiData(), "show") == "wait";
 	}
 
 	private void UpdateMapHold(int dtMs)
 	{
 		GameInfo game = _gameInfo ??= _s.GameInfo();
-		if (game.MapLoadHoldMs <= 0)
+		FieldInfo? field = _s.FieldInfo();
+		if (game.MapLoadHoldMs <= 0 && (field?.LoadHoldMs ?? 0) <= 0 && _mapHoldMs <= 0)
 		{
+			// No hold anywhere yet: the area is still followed, so the first area with a hold of its own holds on entry.
+			_mapHoldArea = _s.Mode == Mode.Title ? "" : field?.AreaId ?? _mapHoldArea;
 			return;
 		}
 		if (_s.Mode == Mode.Title)
@@ -67,11 +70,11 @@ public sealed partial class SampleController
 			_mapFadeOutMs = 0;
 			return;
 		}
-		string area = _s.FieldInfo()?.AreaId ?? _mapHoldArea;
+		string area = field?.AreaId ?? _mapHoldArea;
 		if (area.Length > 0 && area != _mapHoldArea)
 		{
 			_mapFadeOutMs = _mapHoldArea.Length > 0 ? Timing("map_fade_out_ms") : 0;
-			_mapHoldMs = _mapHoldArea.Length > 0 || game.MapLoadHoldOnLoad ? _mapFadeOutMs + game.MapLoadHoldMs + MapFadeInMs : 0;
+			_mapHoldMs = _mapHoldArea.Length > 0 || game.MapLoadHoldOnLoad ? _mapFadeOutMs + (field?.LoadHoldMs ?? game.MapLoadHoldMs) + MapFadeInMs : 0;
 			_mapHoldTotalMs = _mapHoldMs;
 			_mapHoldAfterArea = _mapHoldArea.Length > 0;
 			_mapHoldArea = area;

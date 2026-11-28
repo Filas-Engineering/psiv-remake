@@ -203,7 +203,9 @@ public sealed record CreditsEntry(CreditsEntryKind Kind, string Key, string Text
 // finished.
 // The scene camera scripts' `camera to` and `camera reset` set: Held on the cell X, Y, or on the leader; Ms and TotalMs the
 // move toward it (or back to the leader) left and in all, 0 once arrived.
-public sealed record SceneCamera(bool Held, int X, int Y, int Ms, int TotalMs);
+// NudgeX, NudgeY: under game.json sub_cell_moves, how far past X, Y it centers, in 256ths of a cell (a `camera to` between
+// cells).
+public sealed record SceneCamera(bool Held, int X, int Y, int Ms, int TotalMs, int NudgeX = 0, int NudgeY = 0);
 
 public sealed record CreditsInfo(string Id, string Music, int Shown, long ElapsedMs, long TotalMs, ValueList<CreditsEntry> Entries);
 
@@ -218,12 +220,13 @@ public sealed record Zone(string Id, int FromX, int FromY, int ToX, int ToY, IRe
 // ConveyorStepMs and ConveyorProgressMs: the belt under the party, 0 off one. StepMask: where CanStep allows a step, 1 north,
 // 2 east, 4 south, 8 west. AnnounceArrival: the last area entry announced itself (game.json's arrive_notice and the area's
 // own), for a host's banner. The ...Us values: the step times and progress in microseconds, exact under game.json's
-// step_timing exact (fractional step_ms, the time past each step carried into the next).
+// step_timing exact (fractional step_ms, the time past each step carried into the next). LoadHoldMs: the black hold after
+// entering the area, its own load_hold_ms, else GameInfo.MapLoadHoldMs.
 public sealed record FieldInfo(string AreaId, string AreaName, AreaKind AreaKind, EncounterMode EncounterMode, int Width, int Height, int StepMs,
 	int LeaderX, int LeaderY, Direction Facing, bool PlayerControl, int GraceMs, string Music, string Region, string Aboard, int LeaderStepMs, string ShipPort = "", int RunStepMs = 0,
 	int StepProgressMs = 0, int ConveyorStepMs = 0, int ConveyorProgressMs = 0, int StepMask = 0, bool AnnounceArrival = true, long LeaderStepUs = 0,
 	long RunStepUs = 0, long StepProgressUs = 0, long ConveyorStepUs = 0, long ConveyorProgressUs = 0, string ExitSound = "", long NextTickUs = 0,
-	long StepLandsInUs = 0, long RunStepLandsInUs = 0, string RidingPlatform = "", string AreaNameKey = "");
+	long StepLandsInUs = 0, long RunStepLandsInUs = 0, string RidingPlatform = "", string AreaNameKey = "", int LoadHoldMs = 0);
 
 // Actor: the reserved name scripts address it by ("enemy.<zone>.<n>"); an action with that subject moves or turns this enemy.
 public sealed record FieldEnemy(int Id, string Encounter, string Zone, int X, int Y, Direction Facing, EnemyState State, string Actor = "");
