@@ -104,6 +104,13 @@ FADE_SECONDS = 0.25
 # Pal_IncreaseTone and loc_58666 move each channel by 2 of its $E every 4th frame (Main_Frame_Count & 3).
 WHITE_STEP_FRAMES = 4
 WHITE_STEPS = 7
+# Event_Recovery's palette pulse: loc_6D3BA raises the red and green of every colour by 2 of $E every 4th frame for 16
+# frames (4 steps, 8 of 14 levels: 146 of 255, blue left as it is) and loc_6D40A takes them back toward
+# Palette_Table_Buffer_2 the same way; a tint fade out and in.
+PALETTE_TINTS = {
+	"loc_6D3BA": "fade out 0.27 tint 146 146 0",
+	"loc_6D40A": "fade in 0.27 tint 146 146 0",
+}
 # A table-driven camera shake's repeated sound: the driver restarts it every 4th frame, which a player of whole
 # effects would stack; one play a half second stands in for it.
 SHAKE_SOUND_SECONDS = 0.5
@@ -221,6 +228,11 @@ def number(text):
 	if text.startswith("-$"):
 		return -int(text[2:], 16)
 	return int(text)
+
+
+def signed16(value):
+	value &= 0xFFFF
+	return value - 0x10000 if value & 0x8000 else value
 
 
 def signed32(value):
@@ -1456,6 +1468,12 @@ class Translator:
 				if x % 1 or y % 1:
 					self.stats["camera moves between cells"] += 1
 				return
+			if d0 is None and d1 is not None and on[0] and on[0][:2] == (("char", 1), "x") and abs(on[0][2]) < 16 and ENGINE_NEXT["camera_to"]:
+				# Along the leader's column to a row (Event_PsycoWandChest: Character_1's curr_x_pos and $160): the leader's
+				# x is the run event's, known only at run time.
+				sc.add("cmd", f"camera to leader {d1 / 16 + 1:g}" + speed)
+				self.stats["camera moves along the leader's column"] += 1
+				return
 		if ref == "Event_MoveCamera" and d0 is not None and d1 is not None:
 			# Camera_X_Pos_FG is d0 - $98 and Camera_Y_Pos_FG d1 - $58: d0, d1 centered as a cell's corner is, to the
 			# fraction of a cell.
@@ -1792,6 +1810,33 @@ class Translator:
 			self.stats["heals"] += 1
 			return
 		if op == "move" and args == ["max_tp(a0)", "curr_tp(a0)"] and st["a0"] and st["a0"][0] == "char":
+			return
+		if op == "move" and len(args) == 2 and re.search(r"\(Camera_[XY]_Pos_FG\)", args[1]) and ENGINE_NEXT["camera_to"]:
+			# The camera put on a pixel by a run of writes with nothing between but other camera words
+			# (Cutscene_ProfoundDarkness's 0, 0 over its own planes, Cutscene_CrashLanding's $558, $78): once the run has
+			# set both axes, the cell it centers, as Event_MoveCamera's d0 = Camera_X_Pos_FG + $98 and
+			# d1 = Camera_Y_Pos_FG + $58 give it. A long write's pixel is its high word.
+			value = self.names.const.num(self.names.const.resolve(args[0][1:])) if args[0].startswith("#") else (
+				self.names.const.num(regs[args[0]]) if regs.get(args[0]) is not None else None)
+			run = st.get("camera_run")
+			if not run or run["items"] != len(sc.items) or i - run["line"] > 8:
+				run = st["camera_run"] = {"px": {}, "items": len(sc.items), "line": i, "item": None}
+			run["line"] = i
+			if value is None:
+				run["px"]["unknown"] = True
+				return
+			pixel = signed16(value >> 16 if ln.text.split()[0].endswith(".l") else value)
+			run["px"]["x" if "Camera_X" in args[1] else "y"] = pixel
+			if "x" in run["px"] and "y" in run["px"] and "unknown" not in run["px"]:
+				x, y = (run["px"]["x"] + 0x98) / 16, (run["px"]["y"] + 0x58) / 16 + 1
+				cmd = ENGINE_NEXT["camera_to"].format(x=f"{x:g}", y=f"{y:g}")
+				if run["item"] is not None:
+					sc.items[run["item"]] = ("cmd", cmd)
+				else:
+					sc.add("cmd", cmd)
+					run["item"] = len(sc.items) - 1
+					self.stats["camera put on a pixel"] += 1
+				run["items"] = len(sc.items)
 			return
 		if op == "move" and len(args) == 2 and args[0] == "(a0)+" and "Camera_X_Step_Counter" in args[1]:
 			# A camera step read from a table in a loop: the dbf that closes it writes the shake.
@@ -2472,7 +2517,10 @@ class Translator:
 					self.stats["frame loop waits"] += 1
 				elif ref != "VInt_Prepare":
 					fading = min(frames, WHITE_STEP_FRAMES * WHITE_STEPS)
-					sc.add("cmd", f"fade {'out' if ref == 'Pal_IncreaseTone' else 'in'} {round(fading / 60, 2)} white")
+					# Over cleared planes the colours go white and back to the black around the panels
+					# (Cutscene_AeroPrism): a white tint, which leaves the black fade standing; else a white fade.
+					look = "tint 255 255 255" if st.get("blank_dark") else "white"
+					sc.add("cmd", f"fade {'out' if ref == 'Pal_IncreaseTone' else 'in'} {round(fading / 60, 2)} {look}")
 					if frames > fading:
 						sc.add("cmd", f"wait {round((frames - fading) / 60, 2)}")
 					self.stats["white fades"] += 1
@@ -2587,6 +2635,10 @@ class Translator:
 			elif ref == PD_LIGHTNING:
 				self.lightning(sc)
 				done = True
+			elif ref in PALETTE_TINTS:
+				sc.add("cmd", PALETTE_TINTS[ref])
+				self.stats["palette tints"] += 1
+				done = True
 			elif ref.startswith("loc_") and ref in self.asm.labels and self.in_sections(ref):
 				sc.add("call", self.fragment(ref, st["tree"]))
 				done = True
@@ -2652,6 +2704,9 @@ class Translator:
 				lab = self.current_lines[ref].label
 				if lab == PD_LIGHTNING:
 					self.lightning(sc)
+				elif lab in PALETTE_TINTS:
+					sc.add("cmd", PALETTE_TINTS[lab])
+					self.stats["palette tints"] += 1
 				elif lab and lab[0] not in "+-/":
 					sc.add("call", self.fragment(lab, st["tree"]))
 				else:

@@ -494,7 +494,8 @@ class Builder:
 		# its fade-in (`map_hold_events`).
 		# Field notices' sounds (`notice_cues`): the Ice Digger breaking a block plays SFXID_IceBroken (TileColl_IceBlock);
 		# poison, paralysis wearing off and a machine standing up play none.
-		# Nor has it a line of its own for a job taken or a save loaded, or a pointer whose walk can find no path:
+		# Nor has it a line of its own for a job taken, a save loaded, a rest (RecoverStats heals without a word: the inns'
+		# keepers speak, Event_Recovery only flashes the palette), or a pointer whose walk can find no path:
 		# `quiet_notices`.
 		# A follower is an object that only walks toward the one ahead once it moves (FieldObj_GetAutoInput): a member an
 		# event put down stands there until the leader sets off (`scene_members`); a battle an event starts (RunEventBattle, into
@@ -511,7 +512,7 @@ class Builder:
 		# field (`scene_end_music`).
 		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "music_loops": "music.dungeon_arrange2=music.dungeon_arrange2_cont",
 			"music_kept": "music.dungeon_arrange2_cont=music.dungeon_arrange2", "chest_events": "wait", "scene_end_music": "keep",
-			"notice_cues": "game.barrier_broken=ice_broken", "quiet_notices": "game.job.available game.loaded ui.field.no_way", "scene_members": "stay", "battle_members": "line"},
+			"notice_cues": "game.barrier_broken=ice_broken", "quiet_notices": "game.job.available game.loaded game.rested ui.field.no_way", "scene_members": "stay", "battle_members": "line"},
 			"windows": [placename, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
