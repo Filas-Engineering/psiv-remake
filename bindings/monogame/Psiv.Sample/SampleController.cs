@@ -370,6 +370,9 @@ public sealed partial class SampleController
 		}
 		_innStep = InnFlow[0];
 		_shopStep = ShopFlow[0];
+		// A shop opened again starts its first step's holds afresh.
+		_shopStepMs = 0;
+		_shopModeFirst = false;
 		ResetMenuChild();
 		_pickMember = null;
 		_pickAction = null;

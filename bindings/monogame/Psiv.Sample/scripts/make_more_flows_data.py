@@ -5,6 +5,8 @@
   both languages, so the inn's `decline` step shows its own line and the farewell another;
 * Tidewater's stall with a keeper voice (`voice.more_stall`) that has only `welcome` and `mode` lines of its own, so
   the shop's `mode` step after the welcome has a line to hold (`mode_ms`) and every other line is the library's;
+* a cart beside the stall (`tidewater_cart`, no voice, its front `cart_front`), whose keeper has the library's lines
+  only, so no `mode` line of its own;
 * a test enemy (`test_bounty`, one hit point, 2400 experience) and its encounter `more_bounty` (in no zone table: the
   scripts start it with `dev battle`), so a won battle raises every member several levels and the level-ups take more
   than one page.
@@ -60,6 +62,8 @@ def main():
 	tidewater = load(tidewater_file)
 	tidewater["rests"][0]["voice"] = "voice.more_inn"
 	tidewater["shops"][0]["voice"] = "voice.more_stall"
+	tidewater["shops"].append({"id": "tidewater_cart", "at": [9, 2], "stock": ["tonic"], "sell_percent": 50})
+	tidewater["markers"]["cart_front"] = [9, 3]
 	save(tidewater_file, tidewater)
 
 	for language in game_json["languages"]:

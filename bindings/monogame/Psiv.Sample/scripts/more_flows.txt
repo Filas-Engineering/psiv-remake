@@ -275,6 +275,32 @@ wait 40
 press Escape
 wait 3
 expect screen Field
+# The cart's keeper has no `mode` line of its own: under `welcome_auto_ms` its welcome takes no press and goes on to the
+# choice by itself after 500 ms, the choices up at once (the stall's welcome above, with its own `mode` line, still took
+# a press). `flow_ms` is 0 on the list.
+cmd walk cart_front
+press Up
+wait 3
+press Enter
+expect screen Shop
+wait 3
+expect state uifield.shop.flow_step welcome
+press Enter
+wait 3
+expect state uifield.shop.flow_step welcome
+wait 30
+expect state uifield.shop.flow_step mode
+expect state uifield.shop.choices_ready true
+expect statehas windows shop/choices
+press Enter
+wait 3
+expect state uifield.shop.flow_step list
+expect state uifield.shop.flow_ms 0
+press Escape
+wait 3
+press Escape
+wait 3
+expect screen Field
 
 # Travel over the menu's windows: one place to go goes at once (`one_destination` "go"), but the Homing Shell lists its
 # one town (`town` "list") with the menu's windows still drawn under the list.

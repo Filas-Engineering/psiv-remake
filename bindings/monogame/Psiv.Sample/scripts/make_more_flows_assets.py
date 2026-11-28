@@ -9,7 +9,8 @@ of BASE with layout files that use the items docs/ui-layout.md describes under "
   press for 500 ms (`welcome_ms` reading the row's `tab`, `equipment` and `item_id`, `mode_ms`; a `choices` window
   shown by `choices_ready`), the question takes none and opens the YES/NO by itself after 500 ms (`question_ms` as
   `lines(voice_line)` times 500, `question_press` "ignore", a held Confirm counting three
-  times, `held_hurry` 3), the YES/NO none for its first 500 ms (`confirm_wait_ms`);
+  times, `held_hurry` 3), the YES/NO none for its first 500 ms (`confirm_wait_ms`); a keeper with no `mode` line of its
+  own goes on from the welcome by itself after 500 ms (`welcome_auto_ms`);
 * title: an `intro` of three steps (`studio`, `story`, `logo`) and `after_defeat` "intro:logo"; the story step scrolls a
   picture of the manifest's `pictures` through an image element's `src` with `repeat`, the logo step crops a title art
   layer's frame, and the menu shows the right half of a PNG of the asset directory (`ui/more_sign.png`);
@@ -270,7 +271,7 @@ def main():
 	typed = shop(m)
 	typed["flow"] = ["welcome", "mode", "list", "question", "confirm", "result"]
 	# the holds read the row's fields and count the keeper's line's lines (one line: 500)
-	typed["params"].update(welcome_ms="tab == 0 && !equipment && item_id != '' ? 500 : 0", mode_ms=500, question_ms="lines(voice_line) * 500", question_press="ignore", confirm_wait_ms=500, held_hurry=3)
+	typed["params"].update(welcome_ms="tab == 0 && !equipment && item_id != '' ? 500 : 0", welcome_auto_ms=500, mode_ms=500, question_ms="lines(voice_line) * 500", question_press="ignore", confirm_wait_ms=500, held_hurry=3)
 	rh, pad = m["rh"], m["pad"]
 	typed["windows"].insert(-1, {"name": "choices", "visible": "open && flow_step == 'mode' && choices_ready", "anchor": "center", "w": "W / 2",
 		"h": f"2 * {rh} + {2 * pad}", "z": 5, "frame": "panel", "padding": [pad, pad, pad, pad], "elements": [

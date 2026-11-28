@@ -197,6 +197,25 @@ public sealed partial class SampleController
 	private int ShopTyped(int dtMs, ActionInput input) =>
 		input.Down(GameAction.Confirm) || input.Down(GameAction.Back) ? dtMs * Math.Max(1, Ui.Param("shop", "held_hurry", UiData(), 1)) : dtMs;
 
+	// Whether the shop's keeper has a `mode` line of its own, ahead of the welcome its `mode` step falls back to (the
+	// voice's keys first, then the library's, as `VoiceLine` looks them up).
+	private bool ShopOwnModeLine(ShopInfo shop)
+	{
+		IEnumerable<string> prefixes = shop.Voice.Length > 0 ? [shop.Voice, "ui.shop"] : ["ui.shop"];
+		foreach (string prefix in prefixes)
+		{
+			foreach (string moment in (string[])["mode", "welcome"])
+			{
+				string key = $"{prefix}.{moment}";
+				if (_s.FormatText(key, []) != key)
+				{
+					return moment == "mode";
+				}
+			}
+		}
+		return false;
+	}
+
 	// The `mode` step's choices are up: not while the keeper's line that follows the welcome is held by `mode_ms`.
 	private bool ShopChoicesReady(ShopInfo? shop, InventoryEntry? entry) =>
 		_shopStep != "mode" || !_shopModeFirst || shop is null || _shopStepMs >= ShopHold("mode_ms", shop, entry);
@@ -280,8 +299,19 @@ public sealed partial class SampleController
 		switch (_shopStep)
 		{
 		// The welcome takes no press until the layout's `welcome_ms` (one meanwhile plays no cue, as at every hold below).
+		// Under `welcome_auto_ms` a keeper with no `mode` line of its own takes none at all: the welcome goes on to the next
+		// step by itself once that has passed.
 		case "welcome":
 			_shopStepMs += ShopTyped(dtMs, input);
+			if (!ShopOwnModeLine(shop) && ShopHold("welcome_auto_ms", shop, entry) is int auto and > 0)
+			{
+				_silentPress = true;
+				if (_shopStepMs >= auto)
+				{
+					ShopGo(ShopStepBy("welcome", 1) ?? "list");
+				}
+				break;
+			}
 			if (_shopStepMs < ShopHold("welcome_ms", shop, entry))
 			{
 				_silentPress = true;
@@ -496,7 +526,8 @@ public sealed partial class SampleController
 			.Set("total", shop is not null && at is not null ? ShopPrice(shop, at) * (steps ? _shopCount : 1) : 0)
 			.Set("result_text", _shopResult)
 			.Set("result_ok", _shopResultOk)
-			.Set("choices_ready", ShopChoicesReady(shop, at));
+			.Set("choices_ready", ShopChoicesReady(shop, at))
+			.Set("flow_ms", _shopStep == "question" ? _shopQuestionMs : _shopStep is "welcome" or "mode" or "confirm" ? _shopStepMs : 0);
 		if (entries.Count > 0)
 		{
 			InventoryEntry selected = entries[Math.Clamp(_list.Cursor, 0, entries.Count - 1)];
