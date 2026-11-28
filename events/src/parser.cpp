@@ -1130,7 +1130,14 @@ private:
 				a.number(s.ins.action.seconds, "a blend time in seconds");
 			} else if (a.keyword("to")) {
 				s.ins.action.type = ActionType::camera_to;
-				if (a.next_is_number()) {
+				if (a.keyword("leader")) {
+					// The party leader's column and a row: `target` names the leader, `position.x` stays 0.
+					s.ins.action.has_position = true;
+					s.ins.action.target = "leader";
+					if (a.number(s.ins.action.position.y, "a cell's y") && s.ins.action.position.y < 0) {
+						a.error("script.camera_cell", {});
+					}
+				} else if (a.next_is_number()) {
 					s.ins.action.has_position = true;
 					// A cell, or a place between cells (`camera to 4.5 7`), which a game may keep (game.json sub_cell_moves).
 					if (a.number(s.ins.action.position.x, "a cell's x") && a.number(s.ins.action.position.y, "a cell's y") &&

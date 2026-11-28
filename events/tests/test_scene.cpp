@@ -165,6 +165,10 @@ TEST(camera_to_and_reset_take_a_speed) {
 	CHECK_EQ(events::describe(p.code[0].action), std::string("camera to 4 7 speed 3.75"));
 	CHECK_EQ(events::describe(p.code[1].action), std::string("camera reset speed 7.5"));
 	CHECK(test::has_diagnostic(test::compile_errors("event a unskippable\n\tcamera reset speed -1\nend\n"), 2, "the speed cannot be negative"));
+	// The leader's column and a row: `leader` in the target with the row as the position's y.
+	const Program leader = test::compile_ok("event a unskippable\n\tcamera to leader 22 speed 3.75\nend\n");
+	CHECK(leader.code[0].action.has_position && leader.code[0].action.target == "leader" && leader.code[0].action.position.y == 22);
+	CHECK_EQ(events::describe(leader.code[0].action), std::string("camera to leader 22 speed 3.75"));
 	CHECK(test::has_diagnostic(test::compile_errors("event a unskippable\n\tcamera cut harbor speed 2\nend\n"), 2, "unexpected"));
 }
 

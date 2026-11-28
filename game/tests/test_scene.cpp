@@ -148,6 +148,20 @@ TEST(aCameraMoveAtASpeedTakesTheCellsBetween) {
 	CHECK(!s.sceneCamera().held && s.sceneCamera().totalMs == cells * 500);
 }
 
+// `camera to leader <y>`: the leader's column and that row, timed by the cells between at a speed.
+TEST(aCameraToTheLeadersColumnKeepsItsColumn) {
+	const GameData d = test::withScript("events/camera.ev", "event camera unskippable\n\tcamera to leader 0 speed 4 nowait\nend\n");
+	Session s(d, SessionOptions());
+	CHECK(s.newGame().empty());
+	test::confirmLines(s);
+	const Cell leader = s.world().position;
+	CHECK(leader.y > 0);
+	CHECK(s.devRunEvent("camera").empty());
+	test::confirmLines(s);
+	CHECK(s.sceneCamera().held && s.sceneCamera().cell == (Cell{leader.x, 0}));
+	CHECK(s.sceneCamera().totalMs == leader.y * 250);
+}
+
 // `camera to` a place between cells: under sub_cell_moves the camera keeps the fraction (in 256ths of a cell past the cell
 // it rounds to), saved and timed with it; otherwise it rounds to the cell.
 TEST(aCameraBetweenCellsKeepsItsFractionUnderSubCellMoves) {

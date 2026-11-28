@@ -199,7 +199,7 @@ std::string describe(const Action& action) {
 		out += " " + action.subject;
 		break;
 	case ActionType::camera_to:
-		out += " " + (action.has_position ? num(action.position.x) + " " + num(action.position.y) : action.target);
+		out += " " + (action.has_position ? (action.target == "leader" ? std::string("leader") : num(action.position.x)) + " " + num(action.position.y) : action.target);
 		if (action.seconds > 0) {
 			out += " " + num(action.seconds);
 		}

@@ -2165,10 +2165,12 @@ void Session::timeSceneCamera(events::Action& action) const {
 
 Session::SceneCameraGoal Session::sceneCameraGoal(const events::Action& action) const {
 	// The cell a position rounds to (halves up); under game.json `sub_cell_moves` the rest in 256ths of a cell.
+	// `camera to leader <y>`: the party leader's column.
+	const double x = action.target == "leader" ? world_.position.x : action.position.x;
 	SceneCameraGoal goal;
-	goal.cell = Cell{static_cast<int>(std::floor(action.position.x + 0.5)), static_cast<int>(std::floor(action.position.y + 0.5))};
+	goal.cell = Cell{static_cast<int>(std::floor(x + 0.5)), static_cast<int>(std::floor(action.position.y + 0.5))};
 	if (data_.config.subCellMoves) {
-		goal.nudgeX = static_cast<int>(std::lround((action.position.x - goal.cell.x) * 256.0));
+		goal.nudgeX = static_cast<int>(std::lround((x - goal.cell.x) * 256.0));
 		goal.nudgeY = static_cast<int>(std::lround((action.position.y - goal.cell.y) * 256.0));
 	}
 	return goal;

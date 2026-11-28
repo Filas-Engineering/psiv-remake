@@ -9,7 +9,7 @@ const std::vector<CommandInfo>& script_commands() {
 		{"ask", {"ask [<text>] [into <flag>] ... yes ... no ... end"}, false, false},
 		{"battle", {"battle <encounter> [aboard <vehicle>] [opening normal|party_first|enemy_first] [until survive <rounds>|until defeat <enemy>] ... win ... [lose ...] [flee ...] end"}, false, false},
 		{"call", {"call <event>"}, true, false},
-		{"camera", {"camera cut <camera> [nowait]", "camera move <camera> <seconds> [nowait]", "camera to <marker> [seconds] [nowait]", "camera to <x> <y> [seconds] [nowait]",
+		{"camera", {"camera cut <camera> [nowait]", "camera move <camera> <seconds> [nowait]", "camera to <marker> [seconds] [nowait]", "camera to <x> <y> [seconds] [nowait]", "camera to leader <y> [seconds] [nowait]",
 					   "camera reset [seconds] [nowait]"},
 			false, true},
 		{"choice", {"choice [<text>] [header <text>] [keep] [into <variable>] option <text> [state <word> [if <condition>]] ... [option back] end", "choice clear"}, false, false},

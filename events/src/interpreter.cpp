@@ -784,7 +784,8 @@ void Interpreter::record(const Action& action) {
 		p.camera.clear();
 		p.camera_to = action.type == ActionType::camera_to;
 		p.camera_reset = !p.camera_to;
-		p.camera_marker = p.camera_to && !action.has_position ? action.target : std::string();
+		// A marker, or `leader` with a position (`camera to leader <y>`).
+		p.camera_marker = p.camera_to ? action.target : std::string();
 		p.camera_has_position = p.camera_to && action.has_position;
 		p.camera_position = p.camera_has_position ? action.position : Vec3();
 		break;
