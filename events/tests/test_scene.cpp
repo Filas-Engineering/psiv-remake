@@ -506,6 +506,28 @@ end
 	CHECK(test::has_diagnostic(compile_with(r, "event e unskippable\n\tplace leader at stranger\nend\n"), 2, "unknown actor 'stranger'"));
 }
 
+// `fade ... tint R G B [to N]` carries `tint R G B` as its subject and the amount as its strength; it is not kept for
+// a save, so a restore rebuilds the fades before it; a bad color or amount is an error.
+TEST(tint_fade_reaches_the_host_and_is_not_saved) {
+	Program p = test::compile_ok("event a unskippable\n\tfade out 0.25 tint 255 255 0 to 0.5\n\tfade in 0.25 tint 146 146 0\n\tfade out 0.25 tint 0 255 0\n\twait 1\nend\n");
+	CHECK(p.code[0].action.type == ActionType::fade_out && p.code[0].action.subject == "tint 255 255 0" && p.code[0].action.strength == 0.5);
+	CHECK(p.code[1].action.type == ActionType::fade_in && p.code[1].action.subject == "tint 146 146 0" && p.code[1].action.strength == 0);
+	CHECK(test::has_diagnostic(compile_with(events::Registry(), "event a unskippable\n\tfade out tint 255 255\nend\n"), 2, "red, green and blue"));
+	CHECK(test::has_diagnostic(compile_with(events::Registry(), "event a unskippable\n\tfade out tint 255 255 0 to 2\nend\n"), 2, "at most 1"));
+	CHECK(!compile_with(events::Registry(), "event a unskippable\n\tfade out 0.5 to 0.5\nend\n").empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	for (int i = 0; i < 4; ++i) {
+		it.step(0);
+		host.advance(0.25);
+		it.step(0.25);
+	}
+	CHECK(with_prefix(host.trace, "action fade ") == (std::vector<std::string>{"action fade out 0.25 tint 255 255 0 to 0.5", "action fade in 0.25 tint 146 146 0",
+		"action fade out 0.25 tint 0 255 0"}));
+	CHECK(!it.save().presentation.fade_set);
+}
+
 // `fade ... white` fades to or from white: the action carries `white` as its subject, and a save while the screen is
 // white is written as events-save 7 and rebuilt as a white fade.
 TEST(white_fade_reaches_the_host_and_survives_a_save) {

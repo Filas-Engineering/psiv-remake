@@ -1169,6 +1169,22 @@ private:
 			}
 			if (a.keyword("white")) {
 				s.ins.action.subject = "white";
+			} else if (a.keyword("tint")) {
+				// Red, green and blue, 0 to 255 each.
+				std::string tint = "tint";
+				for (int c = 0; c < 3 && !a.failed(); ++c) {
+					std::int64_t v = 0;
+					if (a.integer(v, "a color as red, green and blue from 0 to 255") && (v < 0 || v > 255)) {
+						a.error("script.tint_channel", {});
+					}
+					tint += " " + std::to_string(v);
+				}
+				s.ins.action.subject = tint;
+			}
+			if (s.ins.action.subject.rfind("tint ", 0) == 0 && a.keyword("to")) {
+				if (a.number(s.ins.action.strength, "an amount above 0, at most 1") && (s.ins.action.strength <= 0 || s.ins.action.strength > 1)) {
+					a.error("script.fade_amount", {});
+				}
 			}
 			action_options(ctx, a, s, false, false, false);
 		} else if (cmd == "shake") {

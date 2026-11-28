@@ -22,10 +22,22 @@ public sealed partial class SampleController
 	}
 
 	private readonly List<Animation> _animations = [];
-	// The screen's darkness after the last fade, 0 to 1.
+	// The screen's darkness after the last black or white fade, 0 to 1.
 	private float _darkness;
-	// The last script fade was to or from white (`fade ... white`), so the darkness is drawn white.
+	// The last black or white fade was to or from white (`fade ... white`), so the darkness is drawn white.
 	private bool _fadeWhite;
+	// The color a tint fade (`fade ... tint R G B`) adds over the scene and the darkness, and how much of it stands.
+	private Color _tint;
+	private float _tintAmount;
+
+	// A tint fade's color and how far it goes (`to`, 1 without it); null for a black or white fade.
+	private static (Color Color, float Peak)? TintOf(PresentationAction a)
+	{
+		string[] w = a.Subject.Split(' ');
+		return w.Length == 4 && w[0] == "tint" && byte.TryParse(w[1], out byte r) && byte.TryParse(w[2], out byte g) && byte.TryParse(w[3], out byte b)
+			? (new Color(r, g, b), a.Strength > 0 ? (float)a.Strength : 1f)
+			: null;
+	}
 
 	// The labels sliding across the top, one per playing action that has no picture of its own.
 	public IEnumerable<string> Labels => _animations.Where(a => a.Labeled).Select(a => LabelOf(a.Action));
@@ -338,14 +350,15 @@ public sealed partial class SampleController
 	// The end state of an action, for one that finished or was put up at once.
 	private void EndAnimation(PresentationAction a)
 	{
-		if (a.Type == ActionType.FadeOut)
+		if (a.Type is ActionType.FadeOut or ActionType.FadeIn && TintOf(a) is { } tint)
 		{
-			_darkness = 1f;
-			_fadeWhite = a.Subject == "white";
+			// A tint stands on its own, over whatever black or white the fades before it left.
+			_tint = tint.Color;
+			_tintAmount = a.Type == ActionType.FadeOut ? tint.Peak : 0f;
 		}
-		else if (a.Type == ActionType.FadeIn)
+		else if (a.Type is ActionType.FadeOut or ActionType.FadeIn)
 		{
-			_darkness = 0f;
+			_darkness = a.Type == ActionType.FadeOut ? 1f : 0f;
 			_fadeWhite = a.Subject == "white";
 		}
 	}
@@ -366,14 +379,14 @@ public sealed partial class SampleController
 		}
 	}
 
-	// How dark the scripts' fades leave the screen now, 0 to 1.
+	// How dark the scripts' black and white fades leave the screen now, 0 to 1.
 	private float Darkness(out bool white)
 	{
 		float darkness = _darkness;
 		white = _fadeWhite;
 		foreach (Animation a in _animations)
 		{
-			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut)
+			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut && TintOf(a.Action) is null)
 			{
 				darkness = a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress;
 				white = a.Action.Subject == "white";
@@ -382,10 +395,27 @@ public sealed partial class SampleController
 		return darkness;
 	}
 
+	// How much of a tint the scripts' tint fades add now, 0 to 1 of its color.
+	private float Tint(out Color color)
+	{
+		float amount = _tintAmount;
+		color = _tint;
+		foreach (Animation a in _animations)
+		{
+			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut && TintOf(a.Action) is { } tint)
+			{
+				amount = (a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress) * tint.Peak;
+				color = tint.Color;
+			}
+		}
+		return amount;
+	}
+
 	// The fade's black, once a frame: over the scene and its panels, under the dialogue box, the name entry and the text
 	// log, which call this before they draw; else, from DrawAnimations, over everything.
 	private bool _darknessDrawn;
-	// The `darkness` probe: how dark the last frame's fade drew and what it lay under, `none` without one.
+	// The `darkness` probe: how dark the last frame's fade drew, the tint it added (`tint R G B AMOUNT`) and what they lay
+	// under, `none` without either.
 	private string _probeDarkness = "none";
 
 	private void DrawDarkness(IDrawSurface s, string under = "nothing")
@@ -397,7 +427,24 @@ public sealed partial class SampleController
 			{
 				s.Fill(0, 0, s.Width, s.Height, (white ? Color.White : Color.Black) * darkness);
 			}
-			_probeDarkness = darkness > 0f ? $"{darkness.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}{(white ? " white" : "")} under {under}" : "none";
+			float tint = Tint(out Color tintColor);
+			if (tint > 0f)
+			{
+				// Alpha 0 adds the color (the surfaces blend premultiplied): each channel rises, clipped at full.
+				Color add = tintColor * tint;
+				s.Fill(0, 0, s.Width, s.Height, new Color(add.R, add.G, add.B, (byte)0));
+			}
+			System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+			List<string> parts = [];
+			if (darkness > 0f)
+			{
+				parts.Add($"{darkness.ToString("0.00", inv)}{(white ? " white" : "")}");
+			}
+			if (tint > 0f)
+			{
+				parts.Add($"tint {tintColor.R} {tintColor.G} {tintColor.B} {tint.ToString("0.00", inv)}");
+			}
+			_probeDarkness = parts.Count > 0 ? $"{string.Join(" and ", parts)} under {under}" : "none";
 		}
 		_darknessDrawn = true;
 	}

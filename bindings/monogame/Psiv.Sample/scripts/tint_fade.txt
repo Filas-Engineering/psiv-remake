@@ -1,0 +1,20 @@
+# A tint fade (make_scene_extras_data.py's `tint_pulse`): yellow added over the field, rising to half over half a
+# second, held, and back to none, under the scene's (empty) dialogue layer; then a black fade, a white tint over it up
+# and back, and the black still standing until its own fade in. The probe names the darkness and the tint.
+
+cmd set text instant
+expect screen Title
+press Enter
+waitstatehas 200 line The ferry bumps
+pressuntil Enter Field 400
+dev encounters off
+expect state darkness none
+dev event tint_pulse
+wait 15
+expect statehas darkness tint 255 255 0
+waitstate 40 darkness tint 255 255 0 0.50 under dialogue
+waitstate 90 darkness none
+waitstate 90 darkness 1.00 under dialogue
+waitstate 40 darkness 1.00 and tint 255 255 255 1.00 under dialogue
+waitstate 60 darkness 1.00 under dialogue
+waitstate 90 darkness none

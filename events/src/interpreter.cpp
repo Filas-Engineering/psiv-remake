@@ -790,6 +790,10 @@ void Interpreter::record(const Action& action) {
 		break;
 	case ActionType::fade_in:
 	case ActionType::fade_out:
+		if (action.subject.rfind("tint ", 0) == 0) {
+			// A tint adds a color over the scene and hides nothing: the screen kept for a save stays as it was.
+			break;
+		}
 		p.fade_set = true;
 		p.faded_out = action.type == ActionType::fade_out;
 		p.fade_white = action.subject == "white";

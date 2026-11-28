@@ -71,6 +71,8 @@ const std::map<std::string, std::string>& diagnostic_text() {
 		{"script.mixing_one_condition_supported_split", "mixing 'and' and 'or' in one condition is not supported; split it into nested ifs"},
 		{"script.money_at_least_1", "the amount of money must be at least 1"},
 		{"script.music_fade_ms", "a music fade is a whole number of milliseconds from 1 to 60000"},
+		{"script.tint_channel", "a tint's red, green and blue are each from 0 to 255"},
+		{"script.fade_amount", "a fade's amount (`to`) is above 0 and at most 1"},
 		{"script.nowait_has_effect_inside_every", "'nowait' has no effect inside '{0}'; every branch already runs in parallel"},
 		{"script.on_skip_directly_close_event", "'on skip' must directly close an event body and may appear only once"},
 		{"script.on_skip_ignored_skip_now", "'on skip' is ignored: a skip now plays the rest of the event at once, applying its state changes; remove the block"},
