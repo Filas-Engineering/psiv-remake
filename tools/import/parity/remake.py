@@ -277,7 +277,8 @@ class Build:
 			out += ["audio log", "audio mark"]
 			if self.learned is not None and self.learned.get("field_marks", {}).get(a[0]):
 				out.append("cmd status")
-			elif self.learned is not None and self.deferred:
+			elif self.learned is not None and (self.deferred or self.learned.get("line_marks", {}).get(a[0])):
+				# Taken while a line or a banner is up: the numbers once the next run of presses has read it.
 				self.late_status.append(a[0])
 			self.actors(self.area_at(f"mark:{a[0]}"))
 			self.shot(a[0])
@@ -592,7 +593,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 			print(f"  {sc.name}: no battle started in the remake's encounter walk (step {key})", file=sys.stderr)
 	if "end" not in markers:
 		print(f"  {sc.name}: pass 1 did not reach the end of the script", file=sys.stderr)
-	learned = {"areas": {}, "field_marks": {}}
+	learned = {"areas": {}, "field_marks": {}, "line_marks": {}}
 	for key, count in ({} if reparse else first.loops).items():
 		at = [markers.get(f"it:{key}:{j}") for j in range(count)] + [markers.get(f"loopend:{key}")]
 		pressed = [at[j] is not None and at[j + 1] is not None and at[j + 1] - at[j] > sum(LOOP_WAIT) + 1 for j in range(count)]
@@ -609,6 +610,7 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 		learned["areas"][m] = area
 	for mark, s in shots.items():
 		learned["field_marks"][mark] = s["screen"] == "Field"
+		learned["line_marks"][mark] = s["screen"] == "Dialogue"
 
 	# pass 2: the presses that happened, and nothing else that waits on the game except walks
 	if not reparse:

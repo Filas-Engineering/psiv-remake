@@ -70,10 +70,19 @@ mark telepipe_places
 tap C
 wait 60
 mark telepipe_chosen
-clear 900 60               # the message read through, then the map loads
-r: pressuntil X Field 300  # (a menu still up if the trip did not start)
-settle
-wait 60
+o: clear 900 60            # the message read through, then the map loads
+# The remake's arrival banner holds the dialogue screen, so a run of presses until the field has control would go on into
+# Piata and read the south gate guards' arrival lines before the checkpoint, where the original's window is only
+# opening: the remake presses only until its trip starts (the travel message read), then waits for Piata.
+r: pressuntil Enter Dialogue 900
+r: waitstatehas 900 leader piata
+# The Telepipe lands on the world map and the original enters Piata from there inside the field mode, so its settle
+# passes while the town still loads and these 60 frames end about as it shows, the guards' window opening; the remake
+# waits out its hold and checks as soon, before its guards' line.
+o: settle
+o: wait 60
+r: waitstate 400 maphold 0
+r: wait 4
 mark telepipe_arrival
 clear 3000 60              # the original lands by Piata's south gate, where its guards speak
 mark after_arrival

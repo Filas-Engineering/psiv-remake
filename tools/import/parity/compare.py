@@ -666,10 +666,18 @@ class Compare:
 		"""Stretches between sync points both runs have: area changes, pages, marks."""
 		def points(side: Side):
 			out, seen = [], {}
+			# The original names the map only once the field runs: a load from a save (not a door, whose map is named
+			# before its load) shows the map as its load ends, so its entry is taken from the load's start, where the
+			# remake's (whose hold follows the area change) is.
+			load, loaded = None, None      # the load under way, and (its start, the frame the field came back) once done
 			for e in side.events:
+				if e["k"] == "mode":
+					loaded = (load, e["f"]) if e["v"] == "field" and load is not None else None
+					load = e["f"] if e["v"] == "load_map" else None
 				if e["k"] == "map":
 					n = seen[e["v"]] = seen.get(e["v"], 0) + 1
-					out.append((f"enters {e['v']}" + (f" ({n})" if n > 1 else ""), side.t(e["f"])))
+					at = loaded[0] if loaded and loaded[1] == e["f"] else e["f"]
+					out.append((f"enters {e['v']}" + (f" ({n})" if n > 1 else ""), side.t(at)))
 				elif e["k"] == "mark":
 					out.append((f"mark {e['v']}", side.t(e["f"])))
 			return out
