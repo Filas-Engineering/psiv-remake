@@ -1132,7 +1132,8 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# The title's music after its intro and an arrival event through the map load hold (make_arrival_hold_data.py over the
 	# arrival copy, make_arrival_hold_assets.py): `intro_end_music` a track on a skip (arrival_hold) and "stop" as the intro
 	# ends (title_music_stop); under `map_hold_events` "wait" no line while the screen is dark, the landing area's music
-	# starting with the fade-in before the event warps onward; a copy whose `intro_end_music` is no track id reports it.
+	# starting with the fade-in before the event warps onward, and with the styles timing `map_hold_event_ms` 100 the line
+	# 100 ms after the fade-in (arrival_hold_delay); a copy whose `intro_end_music` is no track id reports it.
 	python3 -I $(SAMPLE_SCRIPTS)/make_arrival_hold_data.py $(BUILD)/arrival_data $(BUILD)/arrival_hold_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_arrival_hold_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/arrival_hold_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --check-assets --assets $(BUILD)/arrival_hold_assets
@@ -1146,6 +1147,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_arrival_hold_saves --assets $(BUILD)/arrival_hold_run \
 		--script $(SAMPLE_SCRIPTS)/arrival_hold.txt --frames 600 > $(BUILD)/sample_arrival_hold_headless.txt || { cat $(BUILD)/sample_arrival_hold_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_arrival_hold_headless.txt
+	rm -rf $(BUILD)/sample_arrival_hold_delay_saves $(BUILD)/arrival_hold_delay_run
+	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/arrival_hold_delay_run
+	cp $(BUILD)/arrival_hold_delay_run/alt/styles_event_delay.json $(BUILD)/arrival_hold_delay_run/ui/styles.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_arrival_hold_delay_saves --assets $(BUILD)/arrival_hold_delay_run \
+		--script $(SAMPLE_SCRIPTS)/arrival_hold_delay.txt --frames 400 > $(BUILD)/sample_arrival_hold_delay_headless.txt || { cat $(BUILD)/sample_arrival_hold_delay_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_arrival_hold_delay_headless.txt
 	rm -rf $(BUILD)/sample_title_music_stop_saves $(BUILD)/title_music_stop_run
 	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/title_music_stop_run
 	cp $(BUILD)/title_music_stop_run/alt/title_stop.json $(BUILD)/title_music_stop_run/ui/title.json

@@ -5,7 +5,8 @@ EXPORT changed as docs/ui-layout.md describes under "The title's music after its
 * title: an `intro` of one step (`studio`, 600 ms) and `intro_end_music` "victory_bright_sail", the track that takes over
   once the intro ends or is skipped; alt/title_stop.json the same with "stop", alt/title_broken.json with a value that is
   no track id, which the Makefile checks on copies;
-* field: `map_hold_events` "wait", so an event waits through the map load hold and its fade-in.
+* field: `map_hold_events` "wait", so an event waits through the map load hold and its fade-in; alt/styles_event_delay.json
+  the styles with the timing `map_hold_event_ms` 100, so it waits that much longer (arrival_hold_delay.txt).
 
 Usage: make_arrival_hold_assets.py EXPORT BASE OUT
 """
@@ -59,6 +60,9 @@ def main():
 	field = load(ui / "field.json")
 	field["params"] = dict(field.get("params", {}), map_hold_events="wait")
 	save(out / "ui" / "field.json", field)
+	styles = load(ui / "styles.json")
+	styles["timings"]["map_hold_event_ms"] = 100
+	save(out / "alt" / "styles_event_delay.json", styles)
 
 
 if __name__ == "__main__":

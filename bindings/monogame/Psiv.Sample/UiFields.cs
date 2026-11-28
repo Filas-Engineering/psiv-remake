@@ -58,6 +58,7 @@ public static class UiFields
 		["music_fade_ms"] = 800,
 		["music_stop_ms"] = 150,
 		["map_fade_out_ms"] = 0,
+		["map_hold_event_ms"] = 0,
 		["victory_field_music_ms"] = 0,
 		["escape_field_music_ms"] = 0,
 		["game_over_return_ms"] = 0,

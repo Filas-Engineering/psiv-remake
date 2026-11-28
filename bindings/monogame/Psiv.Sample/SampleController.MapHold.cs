@@ -20,6 +20,8 @@ public sealed partial class SampleController
 	private int _mapHoldTotalMs;
 	// The hold followed another area (not a new game's or a load's first area).
 	private bool _mapHoldAfterArea;
+	// The hold, its fade-in and the styles timing `map_hold_event_ms` after it, still to run: how long a held event waits.
+	private int _mapHoldEventMs;
 
 	private int MapFadeOutLeft => _mapHoldMs - (_mapHoldTotalMs - _mapFadeOutMs);
 
@@ -28,9 +30,10 @@ public sealed partial class SampleController
 	public float LeftFrameFade => _mapFadeOutMs > 0 && MapFadeOutLeft > 0 ? 1f - (float)MapFadeOutLeft / _mapFadeOutMs : -1f;
 
 	// The field layout's `map_hold_events` "wait": an event running through the hold and its fade-in (one that started on
-	// landing, or a scene that warped) waits, drawn as the field with no line, until the screen has faded in; the area's
+	// landing, or a scene that warped) waits, drawn as the field with no line, until the screen has faded in and the
+	// styles timing `map_hold_event_ms` has passed after it (the field's first frames before it runs an event); the area's
 	// music starts as the fade-in begins, so it plays before the event can go on and warp the party further.
-	private bool MapHoldWaits => _mapHoldMs > 0 && _s.Mode == Mode.Event && Ui.ParamText("field", "map_hold_events", UiData(), "show") == "wait";
+	private bool MapHoldWaits => (_mapHoldMs > 0 || _mapHoldEventMs > 0) && _s.Mode == Mode.Event && Ui.ParamText("field", "map_hold_events", UiData(), "show") == "wait";
 
 	// Under "wait", an event's music stops and fades from the frame it lands to the end of the hold, played once the screen
 	// has faded in: a landing event that opens by stopping the music stops the area's track after it has begun.
@@ -57,7 +60,7 @@ public sealed partial class SampleController
 	{
 		GameInfo game = _gameInfo ??= _s.GameInfo();
 		FieldInfo? field = _s.FieldInfo();
-		if (game.MapLoadHoldMs <= 0 && (field?.LoadHoldMs ?? 0) <= 0 && _mapHoldMs <= 0)
+		if (game.MapLoadHoldMs <= 0 && (field?.LoadHoldMs ?? 0) <= 0 && _mapHoldMs <= 0 && _mapHoldEventMs <= 0)
 		{
 			// No hold anywhere yet: the area is still followed, so the first area with a hold of its own holds on entry.
 			_mapHoldArea = _s.Mode == Mode.Title ? "" : field?.AreaId ?? _mapHoldArea;
@@ -67,6 +70,7 @@ public sealed partial class SampleController
 		{
 			_mapHoldArea = "";
 			_mapHoldMs = 0;
+			_mapHoldEventMs = 0;
 			_mapFadeOutMs = 0;
 			return;
 		}
@@ -76,11 +80,13 @@ public sealed partial class SampleController
 			_mapFadeOutMs = _mapHoldArea.Length > 0 ? Timing("map_fade_out_ms") : 0;
 			_mapHoldMs = _mapHoldArea.Length > 0 || game.MapLoadHoldOnLoad ? _mapFadeOutMs + (field?.LoadHoldMs ?? game.MapLoadHoldMs) + MapFadeInMs : 0;
 			_mapHoldTotalMs = _mapHoldMs;
+			_mapHoldEventMs = _mapHoldMs > 0 ? _mapHoldMs + Timing("map_hold_event_ms") : 0;
 			_mapHoldAfterArea = _mapHoldArea.Length > 0;
 			_mapHoldArea = area;
 			return;
 		}
 		_mapHoldMs = Math.Max(0, _mapHoldMs - dtMs);
+		_mapHoldEventMs = Math.Max(0, _mapHoldEventMs - dtMs);
 	}
 
 	private void DrawMapHold(IDrawSurface s)
