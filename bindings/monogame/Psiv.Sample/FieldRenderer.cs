@@ -770,6 +770,8 @@ public sealed class FieldRenderer
 				_returns.Clear();
 				_leader.Snap(f.LeaderX, f.LeaderY);
 				Arrive(view, lineup);
+				// A warp loads the area again, so the pulled camera starts centered as on any way in.
+				_pullCamera = null;
 			}
 			return;
 		}
@@ -1030,8 +1032,8 @@ public sealed class FieldRenderer
 
 	// The camera of field_camera_pull, per axis: it follows the leader only while the leader moves away from the view's
 	// center, so a leader placed off center (by a scene, or by the area's edge) walks back to the center before the camera
-	// moves again. A jump of a cell or more is a placement and moves no camera. An area starts centered, and so does a
-	// leader left outside the view.
+	// moves again. A jump of a cell or more is a placement and moves no camera. An area starts centered, and so do a
+	// script's warp within it and a leader left outside the view.
 	private (int X, int Y) Pull((float X, float Y) leader, int tile, Rectangle viewport, int centeredX, int centeredY)
 	{
 		float dx = leader.X - _pullLeader.X, dy = leader.Y - _pullLeader.Y;

@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* fix (sample): under `field_camera_pull` a script's `warp` within the area the party is in starts the camera centered on the leader, as entering an area does, instead of keeping the camera from before the warp; `small_camera_pull.txt` (make_camera_pull_data.py).
 * styles cursor fields `blink_shown_ms` (default 0) and `blink_origin` (`clock` default, `window`), probe `blinkhidden` (sample; additive): a blinking cursor's shown part can last longer than its hidden part, and under `window` the blink runs from when the pointer's window showed, the hidden part first, instead of from the clock; defaults unchanged. `blink_origin.txt`.
 * dialogue layout param `reveal_start` (`after` default, `at_once`; sample; additive): under `at_once` a page's first character shows on the frame its reveal starts (or its waits end), each next one a character's time later, one character's time ahead of the default; default unchanged. `reveal_start.txt`.
 * styles timing `map_hold_event_ms` (default 0; sample; additive): under the field's `map_hold_events` "wait" an event held through the map load hold goes on this long after the fade-in ends (a host's field taking frames before it runs an event), the field drawn with no line meanwhile; 0 unchanged. `arrival_hold_delay.txt`.

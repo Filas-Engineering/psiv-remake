@@ -448,12 +448,14 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(call small_run,small_field,1100)
 	$(call small_run,small_menus,700)
 	$(call small_run,small_battle,1100)
-	# The camera that moves only when the leader passes the view's center (field_camera_pull), on Saltgrass.
+	# The camera that moves only when the leader passes the view's center (field_camera_pull), on Saltgrass, with a
+	# script's warp within the area (make_camera_pull_data.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_camera_pull_data.py $(GAME)/data $(CORE)/data $(BUILD)/camera_pull_data
 	rm -rf $(BUILD)/sample_small_camera_pull_saves $(BUILD)/small_camera_pull_assets
 	cp -R $(BUILD)/small_assets $(BUILD)/small_camera_pull_assets
 	cp $(BUILD)/small_camera_pull_assets/alt/styles_pull.json $(BUILD)/small_camera_pull_assets/ui/styles.json
-	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_small_camera_pull_saves --assets $(BUILD)/small_camera_pull_assets --script $(SAMPLE_SCRIPTS)/small_camera_pull.txt \
-		--frames 600 > $(BUILD)/sample_small_camera_pull_headless.txt || (cat $(BUILD)/sample_small_camera_pull_headless.txt; exit 1)
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/camera_pull_data/game/data --dev --saves $(BUILD)/sample_small_camera_pull_saves --assets $(BUILD)/small_camera_pull_assets --script $(SAMPLE_SCRIPTS)/small_camera_pull.txt \
+		--frames 800 > $(BUILD)/sample_small_camera_pull_headless.txt || (cat $(BUILD)/sample_small_camera_pull_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_small_camera_pull_headless.txt
 	# Confirm and the prompt only on the faced cell (field_interact_faced), beside the shipped data's stall.
 	rm -rf $(BUILD)/sample_small_interact_faced_saves $(BUILD)/small_interact_faced_assets
