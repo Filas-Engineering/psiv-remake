@@ -162,13 +162,16 @@ public sealed partial class SampleController
 	private string? ShopNext(string step, params string[] wanted) =>
 		ShopFlow.Skip(ShopFlow.IndexOf(step) + 1).FirstOrDefault(wanted.Contains);
 
-	private void ShopGo(string step)
+	// The step a press goes to begins on that press's frame: its time toward a hold counts the frame (an original that
+	// draws the line's first letter on the frame it reads the press), hurried as a held button hurries a keeper's line.
+	private void ShopGo(string step, int dtMs = 0, ActionInput? input = null)
 	{
+		int pressMs = input is not { } held ? 0 : step == "confirm" ? dtMs : ShopTyped(dtMs, held);
 		_shopModeFirst = step == "mode" && _shopStep == "welcome";
 		_shopStep = step;
-		_shopStepMs = 0;
+		_shopStepMs = pressMs;
 		_keeperMoment = step switch { "quantity" or "question" or "confirm" => "confirm", "farewell" => "farewell", "mode" => "mode", _ => "welcome" };
-		_shopQuestionMs = 0;
+		_shopQuestionMs = pressMs;
 		_shopSoldHold = false;
 		if (step == "farewell")
 		{
@@ -276,11 +279,12 @@ public sealed partial class SampleController
 		InventoryEntry? entry = rows.Count > 0 ? rows[Math.Clamp(_list.Cursor, 0, rows.Count - 1)] : null;
 		switch (_shopStep)
 		{
-		// The welcome takes no press until the layout's `welcome_ms`.
+		// The welcome takes no press until the layout's `welcome_ms` (one meanwhile plays no cue, as at every hold below).
 		case "welcome":
 			_shopStepMs += ShopTyped(dtMs, input);
 			if (_shopStepMs < ShopHold("welcome_ms", shop, entry))
 			{
+				_silentPress = true;
 				break;
 			}
 			if (input.Back)
@@ -289,7 +293,7 @@ public sealed partial class SampleController
 			}
 			else if (input.Confirm)
 			{
-				ShopGo(ShopStepBy("welcome", 1) ?? "list");
+				ShopGo(ShopStepBy("welcome", 1) ?? "list", dtMs, input);
 			}
 			break;
 		// The choice of buying or selling takes no press until the layout's `mode_ms`.
@@ -297,6 +301,7 @@ public sealed partial class SampleController
 			_shopStepMs += ShopTyped(dtMs, input);
 			if (_shopStepMs < ShopHold("mode_ms", shop, entry))
 			{
+				_silentPress = true;
 				break;
 			}
 			if (input.Back)
@@ -350,7 +355,7 @@ public sealed partial class SampleController
 				_shopYes = true;
 				if (ShopNext("list", "quantity", "question", "confirm") is { } next)
 				{
-					ShopGo(next);
+					ShopGo(next, dtMs, input);
 				}
 				else
 				{
@@ -375,7 +380,7 @@ public sealed partial class SampleController
 				if (ShopNext("quantity", "question", "confirm") is { } next)
 				{
 					_shopYes = true;
-					ShopGo(next);
+					ShopGo(next, dtMs, input);
 				}
 				else
 				{
@@ -390,6 +395,7 @@ public sealed partial class SampleController
 			// The param may read the question as `voice_line`, so the hold can follow its length.
 			int hold = ShopHold("question_ms", shop, entry);
 			bool presses = hold <= 0 || Ui.ParamText("shop", "question_press", UiData(), "advance") != "ignore";
+			_silentPress = !presses;
 			if (presses && input.Back)
 			{
 				ShopBack("question");
@@ -407,6 +413,7 @@ public sealed partial class SampleController
 			_shopStepMs += dtMs;
 			if (_shopStepMs < ShopHold("confirm_wait_ms", shop, entry))
 			{
+				_silentPress = true;
 				break;
 			}
 			if (input.Back || input.Confirm && !_shopYes)

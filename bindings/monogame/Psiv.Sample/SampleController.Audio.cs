@@ -23,7 +23,8 @@ public sealed partial class SampleController
 	private string? _scriptMusic;
 	private string? _scriptAmbient;
 	private bool _refused;
-	// A press the screen took with no sound at all (the battle's blank attack row under `attack_unarmed` "none").
+	// A press the screen took with no sound at all (the battle's blank attack row under `attack_unarmed` "none", a shop step's
+	// press held off by the layout's `welcome_ms`, `mode_ms`, `question_press` or `confirm_wait_ms`).
 	private bool _silentPress;
 	private int _lastTextTickMs = int.MinValue / 2;
 	private int _lastStepMs = int.MinValue / 2;

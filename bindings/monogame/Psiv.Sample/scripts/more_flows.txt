@@ -212,7 +212,7 @@ wait 3
 expect screen Field
 # Typed keeper lines (alt/shop_typed.json): the welcome and the choice (the stall's own `mode` line) take no press for
 # 500 ms, the choices show once that has passed; the question takes no press and opens the YES/NO by itself after 500 ms; the YES/NO takes none for
-# its first 500 ms. A held Confirm makes the question's time run three times as fast.
+# its first 500 ms; a press held off plays no cue. A held Confirm makes the question's time run three times as fast.
 assets swap ui/shop.json alt/shop_typed.json
 wait 3
 press Enter
@@ -229,9 +229,11 @@ expect state uifield.shop.flow_step mode
 expect state voice voice.more_stall.mode
 expect state uifield.shop.choices_ready false
 expect statenot windows shop/choices
+audio mark
 press Enter
 wait 3
 expect state uifield.shop.flow_step mode
+expect noaudio cue confirm
 wait 30
 expect state uifield.shop.choices_ready true
 expect statehas windows shop/choices
@@ -241,11 +243,14 @@ expect state uifield.shop.flow_step list
 press Enter
 wait 3
 expect state uifield.shop.flow_step question
+audio mark
 press Enter
 wait 3
 press Escape
 wait 3
 expect state uifield.shop.flow_step question
+expect noaudio cue confirm
+expect noaudio cue back
 wait 33
 expect state uifield.shop.flow_step confirm
 press Enter
