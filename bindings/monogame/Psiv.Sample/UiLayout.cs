@@ -708,7 +708,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 	// Screen params that take one of two words, the first being what the screen does without the param.
 	private static readonly Dictionary<string, (string A, string B, string What)> WordParams = new()
 	{
-		["bag_order"] = ("sort", "acquired", "whether the Items page and the battle's Item list show the bag in the sort turned with a key (the session's order in battle) or in the order things came into it"),
+		["bag_order"] = ("sort", "acquired", "whether the Items page, the battle's Item list and the shop's sell list show the bag in the sort turned with a key (the session's order in battle and the shop) or in the order things came into it"),
 		["ability_order"] = ("learned", "latest_first", "whether the technique and skill lists put the abilities in the order learned or the last learned first"),
 		["attack_unarmed"] = ("attack", "none", "whether a member with no weapon in either hand attacks bare-handed or has a blank attack row that does nothing"),
 		["click_actor"] = ("walk", "interact", "whether a click on an actor walks up to it and faces it, or also interacts"),
@@ -739,7 +739,8 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["row_value"] = ("show", "hide", "whether a settings row shows its value beside its label"),
 		["screen_cues"] = ("screens", "press", "whether a menu screen opening or closing plays menu_open or menu_close, or the cue of the press that changed the screen"),
 		["settings"] = ("step", "picker", "whether Confirm on a settings row steps its value or opens a list of its levels"),
-		["stack_rows"] = ("stacked", "single", "whether the Items page and the find's bag list one row per item with its count or one row per copy"),
+		["stack_rows"] = ("stacked", "single", "whether the Items page, the find's bag and the shop's sell list show one row per item with its count or one row per copy"),
+		["sale_result"] = ("result", "list", "whether a sale goes to the shop's result step or straight back to the list's first row with the keeper's thanks"),
 		["use_refusal"] = ("keep", "close_menu", "whether an item use the field refuses leaves the menu as it was or shows its refusal over the item's actions until a press closes the menu"),
 		["unusable"] = ("dim", "hide", "whether abilities not usable in the field show dimmed or not at all"),
 	};

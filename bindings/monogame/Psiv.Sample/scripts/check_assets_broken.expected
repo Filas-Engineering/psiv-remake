@@ -300,7 +300,7 @@ assets: ui/menu_equip.json: places[1]: field 'label' must be a non-empty string
 assets: ui/menu_equip.json: places[2]: 'head' is listed twice
 assets: ui/menu_equip.json: places[3]: missing field 'slot'
 assets: ui/menu_equip.json: -: the built-in layout of this screen stands in
-assets: ui/menu_items.json: params.stack_rows: must be "stacked" or "single": whether the Items page and the find's bag list one row per item with its count or one row per copy
+assets: ui/menu_items.json: params.stack_rows: must be "stacked" or "single": whether the Items page, the find's bag and the shop's sell list show one row per item with its count or one row per copy
 assets: ui/menu_items.json: params.count_format: must be a string that formats the count as {0} (no other placeholders, no single quotes): "x{0}", or "" for none
 assets: ui/menu_items.json: params.count_format_one: must be a string that formats the count as {0} (no other placeholders, no single quotes): "x{0}", or "" for none
 assets: ui/menu_items.json: params.actions: no element draws the field 'actions', so the action list an item opens would not show

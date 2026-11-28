@@ -21,7 +21,9 @@ battle_event_music.txt and battle_music_loops.txt):
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
 * alt/field_loops.json (battle_music_loops.txt): the built-in field layout with `music_loops`
   "town_tide_bells=field_bell_shore".
-* alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm).
+* alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm); alt/shop_sell.json
+  (shop_voice.txt) the same with the sell list in the order things came, a row a copy, in pages of one row, and a sale
+  back on the list (`bag_order` "acquired", `stack_rows` "single", `page_rows` 1, `sale_result` "list").
 * alt/menu_press_cues.json (menu_press_cues.txt): the built-in menu layout with `screen_cues` "press".
 * alt/battle_front_all_items.json (battle_any_item.txt): the built-in front layout with `item_list` "all",
   `item_order` "equipment_then_items", `worn_order` "body head weapon" and `option_page` 4.
@@ -124,6 +126,8 @@ def main():
 	shop = json.loads((ui / "shop.json").read_text())
 	shop["params"] = dict(shop.get("params", {}), steps=1)
 	save(out / "alt" / "shop_steps.json", shop)
+	shop = dict(shop, params=dict(shop["params"], bag_order="acquired", stack_rows="single", page_rows=1, sale_result="list"))
+	save(out / "alt" / "shop_sell.json", shop)
 	layout = json.loads((ui / "battle_front.json").read_text())
 	layout["params"] = dict(layout.get("params", {}), item_list="all", item_order="equipment_then_items", worn_order="body head weapon", option_page=4)
 	save(out / "alt" / "battle_front_all_items.json", layout)

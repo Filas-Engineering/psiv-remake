@@ -11,7 +11,8 @@ down to Wren Gallery whose exit plays the `gallery_door` sound. game.json gets `
 * The bell's event resets the camera at once (no seconds) and shows the farewell picture.
 * Tidewater's stall gets the voice `voice.hall_stall`, whose lines take the keeper's parameters ({0} the shop's kind
   word, {1} the item, {2} the count, {3} the total, {4} the price of one) and have their own buying and selling
-  results (`confirm_buy`, `thanks_buy`, `thanks_sell`; selling confirms with the plain `confirm`).
+  results (`confirm_buy`, `thanks_buy`, `thanks_sell`; selling confirms with the plain `confirm`) and its own line on
+  the sell list (`list_sell`).
 
 Usage: make_scene_data.py SCENE_DATA OUT
 
@@ -77,6 +78,7 @@ VOICE = {
 		"voice.hall_stall.confirm": "Part with {2} {1} for {3}?",
 		"voice.hall_stall.thanks_buy": "{2} {1}, {3} paid. Thank you!",
 		"voice.hall_stall.thanks_sell": "{3} for {2} {1}. A fair trade.",
+		"voice.hall_stall.list_sell": "What will you part with?",
 	},
 	"ja": {
 		"voice.hall_stall.welcome": "{0}の みせへ ようこそ。",
@@ -84,6 +86,7 @@ VOICE = {
 		"voice.hall_stall.confirm": "{1}を {2}こ、{3}で うる?",
 		"voice.hall_stall.thanks_buy": "{1}を {2}こ、{3} いただきました。",
 		"voice.hall_stall.thanks_sell": "{1} {2}こで {3}。いい とりひきだ。",
+		"voice.hall_stall.list_sell": "なにを うる?",
 	},
 }
 

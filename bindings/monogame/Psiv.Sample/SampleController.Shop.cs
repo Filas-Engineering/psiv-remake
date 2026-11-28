@@ -17,6 +17,10 @@ public sealed partial class SampleController
 	// The last trade's outcome in the steps (the session's notice or refusal) and whether it went through.
 	private string _shopResult = "";
 	private bool _shopResultOk;
+	// The page of the list shown under the shop layout's `page_rows`.
+	private int _shopPage;
+	// A sale back on the list (`sale_result` "list"): the list takes no press until the layout's `result_ms` has passed.
+	private bool _shopSoldHold;
 
 	private static readonly List<string> ShopStepsFlow = ["mode", "list", "quantity", "result"];
 
@@ -27,7 +31,62 @@ public sealed partial class SampleController
 	// A layout that shows `result_text` takes the trades' outcomes there instead of the notices.
 	private bool ShopResultShown => Layout.Screen("shop").Reads("result_text");
 
-	private List<InventoryEntry> ShopRows(ShopInfo shop) => _tab == 0 ? shop.Stock.ToList() : _s.Inventory().Where(i => i.Price >= 0).ToList();
+	// The list's rows: the stock, or the bag (in the order things came into it under the shop layout's `bag_order`
+	// "acquired", every copy a row under its `stack_rows` "single"), only the page shown under its `page_rows`.
+	private List<InventoryEntry> ShopRows(ShopInfo shop)
+	{
+		List<InventoryEntry> rows = ShopAllRows(shop);
+		return ShopPageRows > 0 ? [.. rows.Skip(_shopPage * ShopPageRows).Take(ShopPageRows)] : rows;
+	}
+
+	private List<InventoryEntry> ShopAllRows(ShopInfo shop)
+	{
+		if (_tab == 0)
+		{
+			return shop.Stock.ToList();
+		}
+		bool acquired = Ui.ParamText("shop", "bag_order", UiData(), "sort") == "acquired";
+		List<InventoryEntry> bag = [.. _s.Inventory(acquired ? ItemSort.Acquired : ItemSort.Id).Where(i => i.Price >= 0)];
+		return Ui.ParamText("shop", "stack_rows", UiData(), "stacked") == "single" ? [.. bag.SelectMany(i => Enumerable.Repeat(i, i.Count))] : bag;
+	}
+
+	// The shop layout's `page_rows` N (default 0, one scrolling list): the list goes in pages of N, Left and Right turn to
+	// the page before or after (not past the first or last) with the cursor on its first row.
+	private int ShopPageRows => Math.Max(0, Ui.Param("shop", "page_rows", UiData(), 0));
+
+	private void ShopListReset()
+	{
+		_list.Reset();
+		_shopPage = 0;
+	}
+
+	// Left or Right on a paged list: true when the page turned.
+	private bool ShopTurnPage(ActionInput input, ShopInfo shop)
+	{
+		if (ShopPageRows <= 0)
+		{
+			return false;
+		}
+		int pages = Math.Max(1, (ShopAllRows(shop).Count + ShopPageRows - 1) / ShopPageRows);
+		int turn = input.Pressed(GameAction.Right) ? 1 : input.Pressed(GameAction.Left) ? -1 : 0;
+		if (turn == 0 || _shopPage + turn < 0 || _shopPage + turn >= pages)
+		{
+			return false;
+		}
+		_shopPage += turn;
+		_list.Reset();
+		_audio.PlayCue("cursor");
+		return true;
+	}
+
+	// After a trade the page stays within the rows left.
+	private void ShopClampPage(ShopInfo shop)
+	{
+		if (ShopPageRows > 0)
+		{
+			_shopPage = Math.Clamp(_shopPage, 0, Math.Max(0, (ShopAllRows(shop).Count - 1) / ShopPageRows));
+		}
+	}
 
 	private int ShopPrice(ShopInfo shop, InventoryEntry entry) => _tab == 0 ? entry.Price : entry.Price * shop.SellPercent / 100;
 
@@ -46,7 +105,7 @@ public sealed partial class SampleController
 		if (input.Pressed(GameAction.PagePrev) || input.Pressed(GameAction.PageNext))
 		{
 			_tab = 1 - _tab;
-			_list.Reset();
+			ShopListReset();
 		}
 		if (input.Back)
 		{
@@ -59,6 +118,10 @@ public sealed partial class SampleController
 		{
 			return;
 		}
+		if (ShopTurnPage(input, shop))
+		{
+			return;
+		}
 		var list = ShopRows(shop);
 		_list.Move(input, list.Count);
 		if (input.Confirm && list.Count > 0)
@@ -67,6 +130,7 @@ public sealed partial class SampleController
 			RememberTrade(shop, list[_list.Cursor], 1, traded);
 			KeeperAnswered(traded);
 			ShopReport(traded);
+			ShopClampPage(shop);
 		}
 	}
 
@@ -99,6 +163,7 @@ public sealed partial class SampleController
 		_shopStep = step;
 		_keeperMoment = step switch { "quantity" or "question" or "confirm" => "confirm", "farewell" => "farewell", "mode" => "mode", _ => "welcome" };
 		_shopQuestionMs = 0;
+		_shopSoldHold = false;
 		if (step == "farewell")
 		{
 			_shopResult = "";
@@ -133,8 +198,9 @@ public sealed partial class SampleController
 		else
 		{
 			ShopGo(back);
-			// Back to the choice of buying or selling from the list, the keeper asks again.
-			_keeperMoment = back == "mode" ? "again" : _keeperMoment;
+			// Back to the choice of buying or selling from the list, the keeper asks again; back to the list from the
+			// question, the keeper's `declined` line.
+			_keeperMoment = back == "mode" ? "again" : step is "question" or "confirm" ? "declined" : _keeperMoment;
 		}
 	}
 
@@ -142,7 +208,16 @@ public sealed partial class SampleController
 	{
 		PsivResult traded = _tab == 0 ? _s.Buy(entry.Id, count) : _s.Sell(entry.Id, count);
 		RememberTrade(shop, entry, count, traded);
-		if (ShopFlow.Contains("result"))
+		ShopClampPage(shop);
+		// The shop layout's `sale_result` "list": a sale goes back to the list's first row with the keeper's thanks.
+		if (_tab == 1 && traded.Ok && Ui.ParamText("shop", "sale_result", UiData(), "result") == "list")
+		{
+			ShopGo("list");
+			ShopListReset();
+			_shopSoldHold = true;
+			_shopResultMs = 0;
+		}
+		else if (ShopFlow.Contains("result"))
 		{
 			_shopStep = "result";
 			_shopResultMs = 0;
@@ -194,8 +269,9 @@ public sealed partial class SampleController
 			if (input.Confirm)
 			{
 				_tab = _shopChoice;
-				_list.Reset();
+				ShopListReset();
 				_shopStep = "list";
+				_keeperMoment = "list";
 			}
 			break;
 		case "list":
@@ -204,11 +280,25 @@ public sealed partial class SampleController
 				ShopBack("list");
 				return;
 			}
+			// A sale back on the list waits for the keeper's thanks (`result_ms`).
+			if (_shopSoldHold)
+			{
+				_shopResultMs += dtMs;
+				if (_shopResultMs < Ui.Param("shop", "result_ms", UiData().Set("voice_line", ShopVoiceLine(shop, entry, _shopCount)), 0))
+				{
+					return;
+				}
+				_shopSoldHold = false;
+			}
 			// Without a mode step the tab keys switch buying and selling, as on the tabs.
 			if (!ShopFlow.Contains("mode") && (input.Pressed(GameAction.PagePrev) || input.Pressed(GameAction.PageNext)))
 			{
 				_tab = 1 - _tab;
-				_list.Reset();
+				ShopListReset();
+				return;
+			}
+			if (ShopTurnPage(input, shop))
+			{
 				return;
 			}
 			_list.Move(input, rows.Count);
@@ -311,6 +401,7 @@ public sealed partial class SampleController
 			.Set("name", shop?.Name ?? "")
 			.Set("open", shop is not null)
 			.Set("tab", _tab)
+			.Set("page", _shopPage)
 			.Set("money_value", _s.WorldInfo().Money)
 			.Set("keeper", shop is null ? -1 : Keeper(art, shop.Id));
 		SetBag(ctx)
@@ -328,6 +419,7 @@ public sealed partial class SampleController
 			.Set("list", _list)
 			.Set("compare", "")
 			.Set("equipment", false)
+			.Set("item_id", "")
 			.Set("wear_members", new List<UiContext>());
 		InventoryEntry? at = entries.Count > 0 ? entries[Math.Clamp(_list.Cursor, 0, entries.Count - 1)] : null;
 		bool steps = ShopSteps;
@@ -349,6 +441,7 @@ public sealed partial class SampleController
 		{
 			InventoryEntry selected = entries[Math.Clamp(_list.Cursor, 0, entries.Count - 1)];
 			SetDescription(ctx, DescriptionOf(selected));
+			ctx.Set("item_id", selected.Id);
 			if (selected.IsEquipment)
 			{
 				ctx.Set("equipment", true).Set("wear_members", LookMembers(ctx, selected.Id));
@@ -377,7 +470,9 @@ public sealed partial class SampleController
 	private string _probeKeeper = "-";
 
 	// The shop or rest point open and what its keeper says now: `welcome` (a shop opening), `mode` (the shop's choice of
-	// buying or selling), `again` (that choice once more, back from the list), `confirm` (a rest point opening), `thanks` after a trade, `cannot_afford` after a refusal for money.
+	// buying or selling), `again` (that choice once more, back from the list), `list` (the list opened from that choice),
+	// `declined` (back on the list from the question), `confirm` (a rest point opening), `thanks` after a trade,
+	// `cannot_afford` after a refusal for money.
 	private string? _keeperPoint;
 	private string _keeperMoment = "welcome";
 
@@ -394,16 +489,18 @@ public sealed partial class SampleController
 		_keeperMoment = result.Ok ? "thanks" : result.Error!.Key == "game.refuse.no_money" ? "cannot_afford" : _keeperMoment;
 
 	// The keeper's line, the first key the tables have of: VOICE.MOMENT_SIDE and VOICE.MOMENT when the point has a voice,
-	// then ui.KIND.MOMENT_SIDE and ui.KIND.MOMENT. SIDE (`buy` or `sell`) is given for a shop's `confirm` and `thanks`. An
-	// inn's `decline` falls back to `farewell` under each prefix, a shop's `mode` to `welcome`, its `again` to `mode` and then
-	// `welcome`.
+	// then ui.KIND.MOMENT_SIDE and ui.KIND.MOMENT. SIDE (`buy` or `sell`) is given for a shop's `confirm`, `thanks`, `list`
+	// and `declined`. An inn's `decline` falls back to `farewell` under each prefix, a shop's `mode` to `welcome`, its
+	// `again` and `list` to `mode` and then `welcome`, its `declined` to `welcome`.
 	private string VoiceLine(string voice, string kind, string moment, string side, params object[] parameters)
 	{
 		string[] values = [.. parameters.Select(p => Convert.ToString(p, System.Globalization.CultureInfo.InvariantCulture) ?? "")];
 		IEnumerable<string> prefixes = voice.Length > 0 ? [voice, $"ui.{kind}"] : [$"ui.{kind}"];
 		foreach (string prefix in prefixes)
 		{
-			string[] keys = side.Length > 0 ? [$"{prefix}.{moment}_{side}", $"{prefix}.{moment}"] : moment == "decline" ? [$"{prefix}.decline", $"{prefix}.farewell"]
+			string[] keys = moment == "list" ? [$"{prefix}.list_{side}", $"{prefix}.list", $"{prefix}.mode", $"{prefix}.welcome"]
+				: moment == "declined" ? [$"{prefix}.declined_{side}", $"{prefix}.declined", $"{prefix}.welcome"]
+				: side.Length > 0 ? [$"{prefix}.{moment}_{side}", $"{prefix}.{moment}"] : moment == "decline" ? [$"{prefix}.decline", $"{prefix}.farewell"]
 				: moment == "mode" ? [$"{prefix}.mode", $"{prefix}.welcome"] : moment == "again" ? [$"{prefix}.again", $"{prefix}.mode", $"{prefix}.welcome"]
 				: [$"{prefix}.{moment}"];
 			foreach (string key in keys)
@@ -415,7 +512,7 @@ public sealed partial class SampleController
 				}
 			}
 		}
-		moment = moment == "decline" ? "farewell" : moment is "mode" or "again" ? "welcome" : moment;
+		moment = moment == "decline" ? "farewell" : moment is "mode" or "again" or "list" or "declined" ? "welcome" : moment;
 		_probeVoice = $"ui.{kind}.{moment}";
 		return T($"ui.{kind}.{moment}", parameters);
 	}
@@ -425,7 +522,7 @@ public sealed partial class SampleController
 	// when there are none (the welcome).
 	private string ShopVoiceLine(ShopInfo shop, InventoryEntry? at, int count)
 	{
-		string side = _keeperMoment is "confirm" or "thanks" ? (_tab == 0 ? "buy" : "sell") : "";
+		string side = _keeperMoment is "confirm" or "thanks" or "list" or "declined" ? (_tab == 0 ? "buy" : "sell") : "";
 		string name = shop.Name.Length > 0 ? shop.Name : T(NameKind.ShopKind, (int)shop.Kind);
 		object[] values = _keeperMoment == "thanks" && _voiceTrade is { } traded ? [name, traded.Name, traded.Count, traded.Count * traded.Unit, traded.Unit]
 			: _keeperMoment == "confirm" && at is not null ? [name, at.Name, count, ShopPrice(shop, at) * count, ShopPrice(shop, at)]
