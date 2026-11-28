@@ -1902,8 +1902,10 @@ class Translator:
 			self.call(sc, st, args[0], i, target_of, label_name, tail=op == "jmp")
 			return
 		if op == "rts":
-			# A cutscene over cleared planes returns to a caller that reloads the map and fades it in.
+			# A cutscene over cleared planes returns to a caller that reloads the map and fades it in, the panels gone
+			# (Cutscene_MeetingWren's).
 			if st.get("blank_dark"):
+				self.clear_pictures(sc, st)
 				sc.add("cmd", f"fade in {FADE_SECONDS}")
 			sc.add("return")
 			return
@@ -2581,6 +2583,7 @@ class Translator:
 		st["step_regs"] = {}
 		if tail:
 			if st.get("blank_dark"):
+				self.clear_pictures(sc, st)
 				sc.add("cmd", f"fade in {FADE_SECONDS}")
 			sc.add("return")
 
