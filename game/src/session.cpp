@@ -2138,6 +2138,14 @@ void Session::timeSceneCamera(events::Action& action) const {
 	}
 	const World::SceneCamera& camera = world_.sceneCamera;
 	const Cell from = camera.held ? camera.cell : world_.position;
+	// game.json `scene_camera_from_view`: a camera not held starts from the center of the host's view in this area, in
+	// cells and fractions of a cell.
+	double fromX = from.x, fromY = from.y;
+	if (!camera.held && data_.config.sceneCameraFromView && hostView_ && hostView_->area == world_.area) {
+		const HostView& v = *hostView_;
+		fromX = (v.x + v.width / 2.0 - v.cell / 2.0) / v.cell;
+		fromY = (v.y + v.height / 2.0 - v.cell / 2.0) / v.cell;
+	}
 	Cell to = world_.position;
 	if (action.type == events::ActionType::camera_to) {
 		const Area* here = area();
@@ -2149,7 +2157,7 @@ void Session::timeSceneCamera(events::Action& action) const {
 			return;
 		}
 	}
-	action.seconds = (std::abs(to.x - from.x) + std::abs(to.y - from.y)) / action.speed;
+	action.seconds = (std::abs(to.x - fromX) + std::abs(to.y - fromY)) / action.speed;
 }
 
 void Session::moveSceneCamera(const events::Action& action, int ms) {

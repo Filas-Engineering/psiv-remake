@@ -488,6 +488,10 @@ struct GameConfig {
 	// game.json `vehicle_call_off_exits`: true: a vehicle is not called from the item list onto an exit: the party's cell,
 	// or under `vehicle_body` the square the vehicle would take, holds none.
 	bool vehicleCallOffExits = false;
+	// game.json `scene_camera_from_view`: true: a script's `camera to` or `camera reset` with a speed, while the scene
+	// camera is not held, is timed from the center of the view the host last reported in this area (setView) instead of
+	// the leader's cell, so a camera the host left off the leader comes back over that distance.
+	bool sceneCameraFromView = false;
 	// game.json `sub_cell_moves`: true: a script's `move ... by` keeps the fraction of a cell of its x and z offsets: an
 	// actor stands that far off its cell (ActorPlace::nudgeX, nudgeY) until a move to a marker, position or actor, or a
 	// place, puts it on a cell again. False rounds each offset to whole cells.

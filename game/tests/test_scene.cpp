@@ -148,6 +148,23 @@ TEST(aCameraMoveAtASpeedTakesTheCellsBetween) {
 	CHECK(!s.sceneCamera().held && s.sceneCamera().totalMs == cells * 500);
 }
 
+TEST(aCameraNotHeldCanStartFromTheHostsView) {
+	GameData d = test::withScript("events/camera.ev", "event back unskippable\n\tcamera reset speed 2 nowait\nend\n");
+	for (const bool fromView : {false, true}) {
+		d.config.sceneCameraFromView = fromView;
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		const Cell leader = s.world().position;
+		// The view the host reports stands two cells west and one north of the leader.
+		const int cell = 16, width = 320, height = 224;
+		s.setView((leader.x - 2) * cell + cell / 2 - width / 2, (leader.y - 1) * cell + cell / 2 - height / 2, width, height, cell);
+		CHECK(s.devRunEvent("back").empty());
+		test::confirmLines(s);
+		CHECK(!s.sceneCamera().held && s.sceneCamera().totalMs == (fromView ? 1500 : 0));
+	}
+}
+
 TEST(musicFadesComeFromTheCommandOrTheData) {
 	Session s(test::sceneData(), SessionOptions());
 	inGallery(s);
