@@ -144,7 +144,9 @@ public sealed partial class SampleController
 	{
 		if (view is not null)
 		{
-			_field.EnterArea(view, lineup);
+			// The followers' cells the warp gave them, so they are put down there and not glide in from the old ones.
+			_field.SessionFollowers = _s.Followers();
+			_field.EnterArea(view, lineup, warp: true);
 		}
 		return 0;
 	}

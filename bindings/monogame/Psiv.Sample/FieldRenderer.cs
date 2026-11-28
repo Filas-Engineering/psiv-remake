@@ -748,13 +748,21 @@ public sealed class FieldRenderer
 	}
 
 	// A new area: what the old one showed goes, the leader stands on its cell and the followers arrive. The controller
-	// calls it as a script's warp is presented, so a place or pose later in the same event step lands in the new area
-	// instead of being cleared by the next Track; Track calls it for every other way in.
-	public void EnterArea(FieldView view, IReadOnlyList<string> lineup)
+	// calls it as a script's warp is presented (`warp`), so a place or pose later in the same event step lands in the new
+	// area instead of being cleared by the next Track; Track calls it for every other way in. A script's warp within the
+	// area puts the party down as well: the members the scene placed take their places in the line at once.
+	public void EnterArea(FieldView view, IReadOnlyList<string> lineup, bool warp = false)
 	{
 		FieldInfo f = view.Info;
 		if (f.AreaId == _area)
 		{
+			if (warp)
+			{
+				_members.Clear();
+				_returns.Clear();
+				_leader.Snap(f.LeaderX, f.LeaderY);
+				Arrive(view, lineup);
+			}
 			return;
 		}
 		_area = f.AreaId;

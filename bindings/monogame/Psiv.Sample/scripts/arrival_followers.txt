@@ -4,7 +4,7 @@
 # Homing Shell used from the generated interior lands on Saltgrass's `return` (stacked), where a load hook's scene warps
 # with `followers up` (the cell north of the leader), with no `followers` word (stacked) and with `followers left`
 # against a wall (stacked), each line read while the follower stands there; then a step, a dialogue, a developer's warp,
-# a save and a load, and a battle's end; then the music through the hold after an area change (make_arrival_data.py's
+# a save and a load, a battle's end, and a scene's warp within the area after it moved the follower; then the music through the hold after an area change (make_arrival_data.py's
 # map_load_hold_ms), going on when the new area plays the same track. With --window the shot lines save screenshots under build/shots/arrival/ (run
 # from bindings/).
 
@@ -85,6 +85,17 @@ wait 10
 expect screen Field
 wait 2
 expect actor mystic 6 4
+
+# A scene moves the follower aside, then warps within the same area with `followers up`: the follower stands in the line
+# north of the leader from the warp on, not where the scene put it.
+dev event arrival_scene_warp
+waitstate 120 line The line stands north of the leader.
+expect state leader arrival_field 6 4
+expect actor mystic 6 3
+press Enter
+wait 5
+expect screen Field
+expect actor mystic 6 3
 watch off
 
 # The hold after an area change (map_load_hold_ms 300): the field's track goes on into Saltgrass, which plays the same
