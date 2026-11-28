@@ -82,6 +82,7 @@ class Build:
 		self.lines.append("trace " + ",".join(self.probes()))
 		self.lines += ["audio mark", "wait 2"]
 		self.deferred = None       # a settle's run of presses held back past the checkpoints that follow it
+		self.spent = 0             # frames a checkpoint's screenshot took, which the original's checkpoint does not
 		self.late_status = []      # checkpoints among them that the field's status is read for once the presses are done
 		for step in sc.steps:
 			if step.side in ("both", "remake"):
@@ -189,6 +190,7 @@ class Build:
 
 	def step(self, step):
 		op, a, out = step.words[0], step.words[1:], self.lines
+		spent, self.spent = self.spent, 0
 		if step.side == "remake":
 			out.append(step.text)
 		elif op == "tap":
@@ -197,7 +199,10 @@ class Build:
 		elif op == "hold":
 			out.append(f"hold {'+'.join(KEYS[k] for k in a[0])} {frames(a[1])}")
 		elif op == "wait":
-			out.append(f"wait {frames(a[0])}")
+			# a wait right after a checkpoint is shorter by the frame its screenshot took, so checkpoints a run of waits
+			# apart fall as many of the original's frames apart
+			if frames(a[0]) > spent:
+				out.append(f"wait {frames(a[0]) - spent}")
 		elif op == "goto" and "held" in a[2:] and self.keys_in(step.index):
 			# a cell the walk cannot reach (people in the way that a click-walk plans around or gives up on): the
 			# original's walk pushes on with held direction keys, and so does the remake, with the original's keys for as
@@ -282,6 +287,7 @@ class Build:
 				self.late_status.append(a[0])
 			self.actors(self.area_at(f"mark:{a[0]}"))
 			self.shot(a[0])
+			self.spent = 1
 		elif op == "watch":
 			self.marker(f"watch:{a[0]}:start")
 			area = self.area_at(f"watch:{a[0]}:start")
