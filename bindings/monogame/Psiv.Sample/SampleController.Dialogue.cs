@@ -115,7 +115,7 @@ public sealed partial class SampleController
 	}
 
 	// The box's revealed characters and whether it is done, `ms` after it came up (the dialogue's own box by default).
-	// Each character takes 1000 / cps ms, and a punctuation character with a pause holds the next one back that much longer,
+	// Each character takes 1000 / cps ms (the first one shown once its time has passed, or at once under `reveal_start`), and a punctuation character with a pause holds the next one back that much longer,
 	// as a wait does at its place; a wait after the last character holds the box from being done. Without pauses and waits
 	// that is the box's time times the speed.
 	private (int Count, bool Done) Revealed(DialogueBox box, int? ms = null)
@@ -125,6 +125,12 @@ public sealed partial class SampleController
 		if (cps == int.MaxValue)
 		{
 			return (box.End, true);
+		}
+		// The dialogue layout's `reveal_start` "at_once": the first character shows as the reveal starts (or its waits end),
+		// each next one a character's time later, so the box is one character's time ahead of "after".
+		if (Ui.ParamText("dialogue", "reveal_start", UiData(), "after") == "at_once")
+		{
+			lineMs += 1000 / cps;
 		}
 		List<(int At, int Ms)> waits = [.. box.Page.Tags.Where(t => t.Name == "wait" && t.At >= box.Start && t.At - box.Start <= box.End)
 			.Select(t => (t.At - box.Start, WaitMs(t.Value) ?? 0))];

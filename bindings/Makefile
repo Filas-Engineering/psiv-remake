@@ -528,6 +528,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	python3 -I $(SAMPLE_SCRIPTS)/make_tag_data.py $(GAME)/data $(CORE)/data $(BUILD)/tag_data
 	$(call tag_run,dialogue_tags,)
 	$(call tag_run,dialogue_tags_ja,--language ja --strict-text)
+	# `reveal_start` "at_once": a line's first character on the frame its reveal starts.
+	python3 -I $(SAMPLE_SCRIPTS)/make_reveal_start_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/reveal_start_assets
+	rm -rf $(BUILD)/sample_reveal_start_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_reveal_start_saves --assets $(BUILD)/reveal_start_assets \
+		--script $(SAMPLE_SCRIPTS)/reveal_start.txt --frames 400 > $(BUILD)/sample_reveal_start_headless.txt || (cat $(BUILD)/sample_reveal_start_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_reveal_start_headless.txt
 	# Narration gathered in a window without a box over stacked still pictures, in English and Japanese.
 	python3 -I $(SAMPLE_SCRIPTS)/make_narration_data.py $(GAME)/data $(CORE)/data $(BUILD)/narration_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_narration_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/narration_assets

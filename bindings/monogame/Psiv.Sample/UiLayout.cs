@@ -732,6 +732,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["navigation"] = ("tabs", "list", "whether the field menu's entries are tabs turned with Left and Right or a list chosen with Up, Down and Confirm"),
 		["one_destination"] = ("list", "go", "whether a travel use with one place to go lists it or goes at once"),
 		["playback_confirm"] = ("hurry", "ignore", "whether Confirm during a round's playback finishes the step playing or does nothing"),
+		["reveal_start"] = ("after", "at_once", "whether a line's first character shows once a character's time has passed or as its reveal starts, each next one a character's time later"),
 		["prompt_pages"] = ("page", "together", "whether a choice's prompt of several pages shows its earlier pages first, the options with its last, or all in one box"),
 		["battle_members"] = ("keep", "line", "whether party members a scene placed keep their places after a battle the scene starts or are back in the line when the field returns"),
 		["scene_members"] = ("return", "stay", "whether party members a scene moved walk back into line when it ends or stand where it left them until the leader sets off"),

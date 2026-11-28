@@ -1760,6 +1760,8 @@ Param `escape_message` (a text key, default none) on either battle file, with a 
 
 ### Dialogue: the reveal while Confirm is held, and the open cue
 
+Param `reveal_start` (`"after"` default, or `"at_once"`): under `at_once` the box's first character shows on the frame its reveal starts (or its waits end), each next one a character's time after it, so every page is one character's time ahead of `after`, where the first shows once a character's time has passed. `reveal_start.txt`.
+
 Param `reveal_confirm` (`"complete"` default, or `"hold"`): with `hold` a press never completes a page; while Confirm is held the reveal runs at param `reveal_hold_cps` (expression, characters a second, default 120; only when faster than the text speed's), and the page finishes only by its own reveal, then waits for a press as before. It applies to the box, narration and the party talk by speaker; the battle's result window shows its lines whole and has no reveal. Skip works as before.
 
 Param `dialogue_open_sound` (a cue id, default `""`: none): played when the box opens, on the first line or choice after a frame without one; later lines and pages while it stays open play nothing.

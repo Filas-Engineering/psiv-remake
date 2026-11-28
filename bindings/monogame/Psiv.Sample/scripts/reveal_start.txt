@@ -1,0 +1,15 @@
+# The dialogue layout's `reveal_start` "at_once" (make_tag_data.py's copy, make_reveal_start_assets.py's set, with
+# --dev): the guide's first line shows its first character on the frame its reveal starts, then one a character's time
+# (20 ms at 50 a second) apart; under the default "after" the first frame shows none.
+
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev event dialogue_tags
+wait 1
+expect screen Dialogue
+expect state reveal 1/126
+wait 2
+expect state reveal 2/126
+wait 1
+expect state reveal 3/126
