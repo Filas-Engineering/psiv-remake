@@ -69,6 +69,9 @@ STORY["kyra_air_castle"] = STORY["dezolis_df1"] + [
 	(0x95, "story.carnivorous_trees"), (0x96, "story.inner_sanctuary"), (0x97, "story.lutz_revelation"),
 	(0x98, "story.eclipse_torch_stolen"), (0x99, "story.air_castle_found"), (0x9A, "story.xe_a_thoul"), (0x9F, "story.air_castle"),
 	(0xA0, "story.kyra_joined"), (0xA4, "story.climate_center"), (0xA5, "story.d_elm_lars_defeated")]
+# The Inner Sanctuary with Kyra before Lutz's revelation (RunEvent_LutzRevelation): the Air Castle point without the
+# revelation and what follows it (the Eclipse Torch stolen, the castle found, Xe-A-Thoul, the castle)
+STORY["kyra_lutz"] = [f for f in STORY["kyra_air_castle"] if f[0] not in (0x97, 0x98, 0x99, 0x9A, 0x9F)]
 # Garuberk Tower's top before the second Dark Force: Lashiec and the fake chest's Spector beaten, the Eclipse Torch back
 # at Gumbious (the Hydrofoil) and used on the carnivorous trees (kyra_df2.txt's route)
 STORY["kyra_df2"] = STORY["kyra_air_castle"] + [
