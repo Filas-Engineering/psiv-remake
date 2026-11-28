@@ -125,12 +125,12 @@ class Builder:
 		return {"type": "pointer", "cursor": "slot_battle" if battle else "slot", "x": self.n(x) if isinstance(x, int) else self.e(x),
 			"y": self.n(y) if isinstance(y, int) else self.e(y), "size": self.n(8), **extra}
 
-	def red(self, x, y, **extra) -> dict:
-		return {"type": "pointer", "cursor": "red", "x": self.n(x) if isinstance(x, int) else self.e(x), "y": self.n(y) if isinstance(y, int) else self.e(y),
+	def red(self, x, y, cursor: str = "red", **extra) -> dict:
+		return {"type": "pointer", "cursor": cursor, "x": self.n(x) if isinstance(x, int) else self.e(x), "y": self.n(y) if isinstance(y, int) else self.e(y),
 			"size": self.n(8), **extra}
 
 	def options(self, items: str, selected: str, x: int, y: int, text: str = "text", battle: bool = False, step: int = 16, enabled: str | None = None,
-			first: str | None = None, most: int | None = None) -> dict:
+			first: str | None = None, most: int | None = None, cursor: str = "red") -> dict:
 		"""The original's option column: the empty slot box at x, the label two cells right, the red box over the
 		chosen row's slot, `step` pixels a row (window-relative)."""
 		shown = None
@@ -141,7 +141,7 @@ class Builder:
 		colour = f"({enabled}) ? 'text' : 'dim'" if enabled else "text"
 		template = [
 			self.slot(0, 0, battle),
-			self.red(0, 0, visible=f"i == {selected}"),
+			self.red(0, 0, cursor, visible=f"i == {selected}"),
 			{"type": "text", "value": text, "x": self.n(16), "size": self.size, "color": colour},
 		]
 		if shown:
@@ -185,6 +185,10 @@ class Builder:
 		blink = self.spec["cursors"]["red"]["blink"]
 		# The red cursor shows 26 frames, then hides 26 and shows 16: one period of 26 frames is the nearest even blink.
 		blink_ms = round(blink["hidden_frames"] * 1000 / 60)
+		# Battle_UpdateRedCursor(2): the red box $19 frames, the empty one $F ($FFFF41D2, $FFFF41D4), counted only while a
+		# battle menu waits; the battle clears both as it loads ($FFFF4000-$47FF), so its first wait starts on the empty
+		# box. The sample times it from the window's showing.
+		battle_blink = {"blink_ms": round(0xF * 1000 / 60), "blink_shown_ms": round(0x19 * 1000 / 60), "blink_origin": "window"}
 		k = self.k
 		return {
 			"version": 1,
@@ -248,7 +252,8 @@ class Builder:
 				"slot_battle": {"type": "image", "image": "ui/slot_battle.png", "size": 8 * k},
 				"slot_vehicle": {"type": "image", "image": "ui/slot_vehicle.png", "size": 8 * k},
 				"slot_vehicle_menu": {"type": "image", "image": "ui/slot_vehicle_menu.png", "size": 8 * k},
-				"red_vehicle": {"type": "image", "image": "ui/cursor_vehicle.png", "size": 8 * k, "blink_ms": blink_ms},
+				"red_battle": {"type": "image", "image": "ui/cursor.png", "size": 8 * k, **battle_blink},
+				"red_vehicle": {"type": "image", "image": "ui/cursor_vehicle.png", "size": 8 * k, **battle_blink},
 				"red_vehicle_still": {"type": "image", "image": "ui/cursor_vehicle.png", "size": 8 * k},
 				"mark": {"type": "image", "image": "ui/mark.png", "size": 8 * k},
 				"command": {"type": "image", "image": "ui/battle_cursor.png", "size": 16 * k},
@@ -1464,7 +1469,7 @@ class Builder:
 		icons = "list_kind == 'command' && len(vehicle) == 0"
 		# The main options open as a window of their own each round (Battle_CreateWindow from its middle).
 		top = self.window("top", ox, oy, ow, oh, frame="battle", visible="menu_shown && list_kind == 'top'",
-			elements=[self.options("menu_items", "cursor", 8, 8, battle=True)])
+			elements=[self.options("menu_items", "cursor", 8, 8, battle=True, cursor="red_battle")])
 		command_icons = self.window("command_icons", by_slot([self.n(v["rect"]["x"] * 8) for v in comd_rects]), comd_rects[0]["rect"]["y"] * 8, kw, kh,
 			frame="battle", visible=f"menu_shown && {icons}", elements=[
 			{"type": "repeater", "items": "menu_items", "count": f"min({len(COMMAND_ICONS)}, len(menu_items))", "x": self.n(8), "y": self.n(8), "layout": "row",
@@ -1485,7 +1490,7 @@ class Builder:
 		rows = {"type": "repeater", "items": "menu_items", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": 0, "template": [
 			*({**self.slot(0, 16 * r, True), "visible": f"i == {first}"} for r in range(4)),
 			{**self.slot(0, 0, True), "visible": shown, "y": row_y},
-			{**self.red(0, 0), "visible": f"{shown} && i == cursor", "y": row_y},
+			{**self.red(0, 0, "red_battle"), "visible": f"{shown} && i == cursor", "y": row_y},
 			# An item's name has the row to the count's column (ten letters in the item window), the others stop short of the cost.
 			{"type": "text", "value": "name", "visible": shown, "x": self.n(16), "y": row_y, "size": self.size, "color": "usable ? 'text' : 'dim'",
 				"max_width": f"({right}) - (list_kind == 'item' ? {self.n(16)} : {self.n(40)})", "ellipsis": False},
@@ -1505,7 +1510,7 @@ class Builder:
 		macro_shown = "menu_shown && list_kind == 'macro'"
 		macro_letters = self.window("macro_letters", 32, 32, 40, 136, frame="battle", grow=False, visible=macro_shown, elements=[
 			{"type": "repeater", "items": "menu_items", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
-				self.slot(0, 0, True), self.red(0, 0, visible="i == cursor"),
+				self.slot(0, 0, True), self.red(0, 0, "red_battle", visible="i == cursor"),
 				{"type": "text", "value": "slot_label", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]}])
 		macro_lines = self.window("macro_lines", 80, 72, 136, 88, frame="battle", grow=False, visible=macro_shown, elements=[
 			{"type": "repeater", "items": "macro_lines", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
@@ -1663,7 +1668,7 @@ def vehicle_battle(front: dict, k: int) -> dict:
 	text = json.dumps(front)
 	text = text.replace('"frame": "battle"', '"frame": "vehicle"').replace('"cursor": "slot_battle"', '"cursor": "slot_vehicle"')
 	# Battle_UpdateRedCursor's lit phase aboard is $197, the vehicle art's own box, not the red one.
-	text = text.replace('"cursor": "red"', '"cursor": "red_vehicle"').replace('"cursor": "red_still"', '"cursor": "red_vehicle_still"')
+	text = text.replace('"cursor": "red_battle"', '"cursor": "red_vehicle"').replace('"cursor": "red_still"', '"cursor": "red_vehicle_still"')
 	text = text.replace(" || (list_kind == 'command' && len(vehicle) > 0)", " || list_kind == 'options'")
 	text = text.replace("list_kind == 'skill' && uses >= 0", "(list_kind == 'skill' || list_kind == 'options') && uses >= 0")
 	data = json.loads(text)
