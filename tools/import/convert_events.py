@@ -2442,6 +2442,12 @@ class Translator:
 				done = True
 			elif ref in ("InitVRAMAndCRAM", "ClearPlanes_A_B_Buf"):
 				st["blank"] = True
+				if ref == "InitVRAMAndCRAM" and not st.get("dark"):
+					# It opens with PalFadeOut_ClrSpriteTbl: the screen shown fades out first (Cutscene_Ending over the map
+					# just loaded).
+					sc.add("cmd", f"fade out {FADE_SECONDS}")
+					st["dark"] = True
+					self.stats["fade outs before a VRAM clear"] += 1
 				if ref == "InitVRAMAndCRAM":
 					# VRAM cleared: no panel's art is left, whichever event drew it (Cutscene_MeetingWren's after
 					# Cutscene_ZioDefeated's).
