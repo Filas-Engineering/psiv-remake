@@ -43,8 +43,10 @@ OUTSIDE_EXPERIENCE_UNTIL = "story.reunion"
 CLEAR_FLAG = "story.profound_darkness"
 # MapUpdate_LadeaTwAirCstlMusic: the Ladea Tower's and the Air Castle's entrance maps play Dungeon Arrange 2
 # (AdjustMusicIDs) and then set Saved_Sound_Index to MusicID_DungeonArrange2Cont, which every other map of both has
-# as its song, so going on into them finds it "playing" and Dungeon Arrange 2 goes on. Each such map plays that track.
-SONG_KEPT_AS = {"DungeonArrange2Cont": "DungeonArrange2"}
+# as its song, so going on into them finds it "playing" and Dungeon Arrange 2 goes on. Those maps keep their own song,
+# a music id of its own (the sound driver's track table: DungeonArrange2Cont is the song past its opening), which a
+# map load from elsewhere plays (warp_to in the parity runs), and Dungeon Arrange 2 playing counts as it (convert_ui.py's
+# field `music_kept`).
 # A battle's end plays Saved_Sound_Index (loc_44CA), which those maps keep at the Cont track, and a load the map's own
 # song, the Cont track on every map past the entrance: the song comes back without its opening. The Cont track is a
 # music id of its own (convert_ui.py's field `music_loops`; a load on the entrance map plays it too).
@@ -349,7 +351,6 @@ def finish(full, events_out):
 			name, x, y = spec.split()
 			data.setdefault("markers", {}).setdefault(name, [int(x), int(y)])
 		song = extras.get(path.stem, {}).get("music", "")
-		song = SONG_KEPT_AS.get(song, song)
 		if re.fullmatch(r"[A-Za-z0-9]+", song):
 			data["music"] = "music." + re.sub(r"[^a-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", song).lower()).strip("_")
 			area_tracks.add(data["music"])

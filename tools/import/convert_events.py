@@ -2009,6 +2009,11 @@ class Translator:
 				if kind == "music":
 					sc.add("cmd", f"music area {audio}")
 					self.stats["area music changes"] += 1
+				elif kind in ("stop", "stop_cut"):
+					# Event_ZioNurvus, Event_DarkForce2, The Profound Darkness's: the battle's end (loc_44CA) plays the stop,
+					# so no track comes back after it.
+					sc.add("cmd", "music area none")
+					self.stats["area music changes"] += 1
 				else:
 					self.note(sc, "audio", f"the area's music becomes {src}")
 			elif "Saved_Sound_Index" in dst:
