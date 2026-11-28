@@ -3179,10 +3179,15 @@ def run_event_hooks(asm, const, names, areas, run_ptrs, events_by_index, polls, 
 					and ("require_flag" in h or "block_flag" in h)}
 				floor = reachable_floor(data, solid, landed)
 				cells = {tuple(c) for c in areas.extras.get(area, {}).get("collision_cells", {}).get(f"{code:X}", [])} & floor
-				# The trigger fires when the leader steps onto the code from another (Saved_Tile_Collision_Standing).
+				# The trigger fires when the leader steps onto the code from another: FieldRoutine_Controls calls
+				# UpdateCharacterStandCollision every frame the leader is not between cells, copying
+				# Tile_Collision_Standing to Saved_Tile_Collision_Standing first, so a step from one cell of the code to
+				# the next does not fire it again (enter_only). The event leaves FieldControls_GetInput reading the
+				# held pad as before, so a walk goes on past it (walk_on).
 				edge = sorted(c for c in cells if any(n not in cells for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1))))
 				for x, y in edge:
-					out[area].append({"id": f"run_{name.removeprefix('run.')}_{x}_{y}", "at": [x, y], "trigger": "step", "event": events_by_index[index]})
+					out[area].append({"id": f"run_{name.removeprefix('run.')}_{x}_{y}", "at": [x, y], "trigger": "step", "event": events_by_index[index],
+						"enter_only": True, "walk_on": True})
 				stats["run-event tile step hooks"] += len(edge)
 			continue
 		cond = run_event_conditions(asm, const, names, lab)
