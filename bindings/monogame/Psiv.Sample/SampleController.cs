@@ -930,6 +930,7 @@ public sealed partial class SampleController
 			"glide" => _s.FieldInfo() is { } glide ? $"next {glide.NextTickUs} lands {glide.StepLandsInUs} run {glide.RunStepLandsInUs}" : "-",
 			_ when key.StartsWith("uifield.", StringComparison.Ordinal) => FieldProbe(key["uifield.".Length..]),
 			"wrapped" => _probeWrapped,
+			"blinkhidden" => Ui.BlinkHidden.ToString(CultureInfo.InvariantCulture),
 			"loglines" => _probeLogLines,
 			"narration" or "narrationreveal" => NarrationState(key),
 			// The characters of the line on screen that the dialogue's bitmap font draws in the fallback font.

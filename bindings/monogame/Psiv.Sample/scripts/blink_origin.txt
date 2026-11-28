@@ -1,0 +1,15 @@
+# A cursor style's `blink_origin` "window" with `blink_shown_ms` (make_blink_origin_assets.py): the title's extra
+# window shows its pointer hidden for the first 240 ms, then shown for 400 ms, then hidden again (frames of 16 ms; the
+# probe counts the pointers a blink hid on the frame drawn last).
+
+expect screen Title
+wait 1
+expect state blinkhidden 1
+wait 10
+expect state blinkhidden 1
+wait 10
+expect state blinkhidden 0
+wait 15
+expect state blinkhidden 0
+wait 10
+expect state blinkhidden 1

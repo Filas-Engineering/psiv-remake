@@ -22,7 +22,7 @@ public static class Capabilities
 	// The state probes (`expect state KEY VALUE`); SampleController.State answers `?` for any other key.
 	public static readonly string[] Probes = ["aboard", "abovecover", "always_run", "ambient", "ambient_talk", "anim", "animated", "animframe", "animkey", "animsprites", "animtracks", "area", "auto_advance",
 		"auto_macro", "auto_policy", "auto_trouble", "backdrop", "backdropdim", "backdropfx", "banner", "battle_speed", "battlelayout", "battlelines", "battlelog", "battlelogshown", "battlemenu", "battleoverlay",
-		"battlejolt", "battlephase", "battleshake", "battlesync", "battleunusable", "bitmapfonts", "buffer", "camera", "cell", "clock", "commands", "compare", "console", "consolelast", "conveyors", "credits",
+		"battlejolt", "battlephase", "battleshake", "battlesync", "battleunusable", "bitmapfonts", "blinkhidden", "buffer", "camera", "cell", "clock", "commands", "compare", "console", "consolelast", "conveyors", "credits",
 		"darkness", "description", "destinations", "dev", "devdraw", "deverror", "devmark", "dialogue", "dialogueoverlaps", "dialoguepage", "difficulty", "effectsize",
 		"encounters", "enemygroups", "enemyplaces", "enemyicons", "enemymarks", "exitmarks", "fieldcamera", "fieldinput", "fieldlook", "fieldmarks", "fieldmotion", "fieldpicture", "figureposes", "figures", "figuresizes", "flash",
 		"flashing", "flying", "follower", "fontmissing", "formation", "glide", "held", "hudmark", "interact_prompt", "interactprompt", "interacttarget", "itemsort", "keeper", "language",

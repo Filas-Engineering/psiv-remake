@@ -147,7 +147,25 @@ public sealed record UiTextStyle(UiExpr? Size, string? Color, TextRole? Role);
 // Skin: which of the UI skin's frames a generated frame takes, `menu` (ui.frame) or `battle` (ui.battle_frame, else ui.frame).
 public sealed record UiFrameStyle(string Type, string? Image, int Border, int Scale, string? Color, int Thickness, string Skin = "menu");
 
-public sealed record UiCursorStyle(string Type, string? Image, int Size, string Color, int BlinkMs);
+// `blink_ms` hides the cursor every other period (0: steady); `blink_shown_ms` gives the shown part its own length;
+// `blink_origin` "window" times the blink from when the cursor's window showed, the hidden part first.
+public sealed record UiCursorStyle(string Type, string? Image, int Size, string Color, int BlinkMs, int BlinkShownMs = 0, bool FromWindow = false)
+{
+	// Whether the blink hides the cursor at `clockMs`, its window shown since `shownMs`.
+	public bool Hidden(int clockMs, int shownMs)
+	{
+		if (BlinkMs <= 0)
+		{
+			return false;
+		}
+		int shown = BlinkShownMs > 0 ? BlinkShownMs : BlinkMs;
+		if (FromWindow)
+		{
+			return Math.Max(0, clockMs - shownMs) % (BlinkMs + shown) < BlinkMs;
+		}
+		return clockMs % (BlinkMs + shown) >= shown;
+	}
+}
 
 public sealed record UiScaling(string Mode, float SafeLeft, float SafeTop, float SafeRight, float SafeBottom, string Filter);
 
@@ -354,7 +372,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["styles.scaling"] = ["mode", "safe_area", "filter"],
 		["styles.text_styles{}"] = ["size", "color", "role"],
 		["styles.frames{}"] = ["type", "image", "border", "scale", "color", "thickness", "skin"],
-		["styles.cursors{}"] = ["type", "image", "size", "color", "blink_ms"],
+		["styles.cursors{}"] = ["type", "image", "size", "color", "blink_ms", "blink_shown_ms", "blink_origin"],
 		["screen"] = ["version", "windows", "params", "tags", "statuses", "start", "options", "places", "profile", "entries", "rows", "command_rows", "flow", "intro", "result_sequence", "one_destination_for", "option_states", "macro_slots"],
 		["screen.result_sequence[]"] = ["phase", "ms"],
 		["screen.intro[]"] = ["name", "ms"],
@@ -643,7 +661,13 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					Problem(entry, "an image cursor needs 'image'");
 				}
 				string color = (p.Value.TryGetProperty("color", out JsonElement cv) ? reader.Color(cv, entry, "color", out _) : null) ?? "accent";
-				st.Cursors[p.Name] = new UiCursorStyle(type, image, Int(p.Value, "size", entry, 12, 1, 256), color, Int(p.Value, "blink_ms", entry, 0, 0, 10000));
+				string origin = Str(p.Value, "blink_origin", entry) ?? "clock";
+				if (origin is not ("clock" or "window"))
+				{
+					Problem(entry + ".blink_origin", "must be \"clock\" or \"window\"");
+				}
+				st.Cursors[p.Name] = new UiCursorStyle(type, image, Int(p.Value, "size", entry, 12, 1, 256), color, Int(p.Value, "blink_ms", entry, 0, 0, 10000),
+					Int(p.Value, "blink_shown_ms", entry, 0, 0, 10000), origin == "window");
 			}
 		}
 		if (root.TryGetProperty("timings", out JsonElement timings) && Object(timings, "timings"))

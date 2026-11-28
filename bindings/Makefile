@@ -534,6 +534,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_reveal_start_saves --assets $(BUILD)/reveal_start_assets \
 		--script $(SAMPLE_SCRIPTS)/reveal_start.txt --frames 400 > $(BUILD)/sample_reveal_start_headless.txt || (cat $(BUILD)/sample_reveal_start_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_reveal_start_headless.txt
+	# A cursor style's `blink_origin` "window": the blink timed from its window's showing, hidden first, `blink_shown_ms` shown.
+	python3 -I $(SAMPLE_SCRIPTS)/make_blink_origin_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/blink_origin_assets
+	rm -rf $(BUILD)/sample_blink_origin_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --dev --saves $(BUILD)/sample_blink_origin_saves --assets $(BUILD)/blink_origin_assets \
+		--script $(SAMPLE_SCRIPTS)/blink_origin.txt --frames 80 > $(BUILD)/sample_blink_origin_headless.txt || (cat $(BUILD)/sample_blink_origin_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_blink_origin_headless.txt
 	# Narration gathered in a window without a box over stacked still pictures, in English and Japanese.
 	python3 -I $(SAMPLE_SCRIPTS)/make_narration_data.py $(GAME)/data $(CORE)/data $(BUILD)/narration_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_narration_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/narration_assets

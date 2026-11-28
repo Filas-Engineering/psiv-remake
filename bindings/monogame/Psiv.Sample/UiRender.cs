@@ -52,6 +52,8 @@ public sealed class UiRenderer
 {
 	private readonly Dictionary<string, (bool Visible, int ChangedMs, Rectangle Rect)> _states = [];
 	private readonly Dictionary<string, int> _lastDrawn = [];
+	// When each window drawn last frame showed, for cursors that blink from their window's showing.
+	private readonly Dictionary<string, int> _shownSince = [];
 	private readonly HashSet<string> _failed = [];
 	private int _frame;
 
@@ -72,6 +74,8 @@ public sealed class UiRenderer
 	// The selected tab of the tabs element drawn last, on its surface: for a list the code opens under it.
 	public (int X, int Y, int W, int H) SelectedTab { get; private set; }
 	public List<UiDrawnElement> DrawnElements { get; } = [];
+	// The pointer elements a cursor's blink hid this frame.
+	public int BlinkHidden { get; private set; }
 	// Each frame style drawn this frame: how it drew (`generated`, `skin`, `nine_slice`, `fill`, `outline`) and how often.
 	public Dictionary<string, (string How, int Count)> FramesDrawn { get; } = [];
 
@@ -83,6 +87,7 @@ public sealed class UiRenderer
 		Drawn.Clear();
 		DrawnElements.Clear();
 		FramesDrawn.Clear();
+		BlinkHidden = 0;
 	}
 
 	// A frame style of styles.json drawn around a rectangle, as a window or a box takes it.
@@ -266,6 +271,7 @@ public sealed class UiRenderer
 		private readonly HashSet<string> _computing = [];
 		// The window whose elements draw now, for the named elements' record.
 		private string _window = "";
+		private int _windowShownMs;
 
 		public UiScreenLayout Layout => layout;
 		public IDrawSurface S => s;
@@ -314,6 +320,14 @@ public sealed class UiRenderer
 			{
 				bool visible = w.Visible is null || w.Visible.Eval(Root()).Truth;
 				string key = layout.Name + "/" + w.Name;
+				if (!visible)
+				{
+					r._shownSince.Remove(key);
+				}
+				else if (fresh || !r._shownSince.ContainsKey(key))
+				{
+					r._shownSince[key] = r.ClockMs;
+				}
 				float fade = 1f;
 				bool growing = false;
 				Rectangle rect = visible ? RectOf(w) : Rectangle.Empty;
@@ -392,6 +406,7 @@ public sealed class UiRenderer
 			int pr = w.Padding.Length == 4 ? w.Padding[2].Int(Root()) : 0, pb = w.Padding.Length == 4 ? w.Padding[3].Int(Root()) : 0;
 			var locals = new Dictionary<string, UiValue> { ["cw"] = new((long)(rect.Width - pl - pr)), ["ch"] = new((long)(rect.Height - pt - pb)) };
 			_window = w.Name;
+			_windowShownMs = r._shownSince.GetValueOrDefault(layout.Name + "/" + w.Name, r.ClockMs);
 			Elements(w.Elements, rect.X + pl, rect.Y + pt, fade, locals, ctx);
 		}
 
@@ -705,8 +720,9 @@ public sealed class UiRenderer
 		private void Pointer(UiElement e, IDrawSurface surface, int x, int y, Color color, int size)
 		{
 			UiCursorStyle? cursor = e.S("cursor") is { } name ? r.Styles.Cursors.GetValueOrDefault(name) : null;
-			if (cursor is not null && cursor.BlinkMs > 0 && r.ClockMs / cursor.BlinkMs % 2 == 1)
+			if (cursor is not null && cursor.Hidden(r.ClockMs, _windowShownMs))
 			{
+				r.BlinkHidden++;
 				return;
 			}
 			if (cursor is { Type: "image", Image: { } file } && r.Picture?.Invoke(file) is int handle and >= 0)
