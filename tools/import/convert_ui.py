@@ -85,16 +85,19 @@ class Builder:
 			out[key] = self.n(v) if isinstance(v, int) else self.e(v)
 		out["frame"] = frame
 		# Window_Draw and Battle_CreateWindow open a window from its middle, full height, two cells wider a frame, its
-		# contents once it has its width; closing runs the other way.
+		# contents once it has its width; closing runs the other way. Both work in whole cells (`cell`): the first two
+		# cells start at the cell left of the middle (Window_Draw's lea -$2(a0,d3.w), loc_FBE's (width - shown) & $FFFE),
+		# the left side moves a cell a frame until it meets the window's, and a window of an odd number of cells takes its
+		# last cell on the right.
 		# The battle's (loc_FBE, loc_FF8, EnemyGroup_ShowNames) start at two cells on their first frame and step a frame
 		# (`step_ms` 16, the sample's frame).
 		if grow and frame == "battle":
-			out["open"] = {"kind": "grow_x", "step": self.n(16), "step_ms": 16}
-			out["close"] = {"kind": "grow_x", "step": self.n(16), "step_ms": 16}
+			out["open"] = {"kind": "grow_x", "step": self.n(16), "step_ms": 16, "cell": self.n(8)}
+			out["close"] = {"kind": "grow_x", "step": self.n(16), "step_ms": 16, "cell": self.n(8)}
 		elif grow and frame == "panel":
 			ms = round(-(-(w if isinstance(w, int) else 160) // 16) * 1000 / 60)
-			out["open"] = {"kind": "grow_x", "ms": ms, "step": self.n(16)}
-			out["close"] = {"kind": "grow_x", "ms": ms, "step": self.n(16)}
+			out["open"] = {"kind": "grow_x", "ms": ms, "step": self.n(16), "cell": self.n(8)}
+			out["close"] = {"kind": "grow_x", "ms": ms, "step": self.n(16), "cell": self.n(8)}
 		out.update(extra)
 		out["elements"] = elements or []
 		return out
@@ -244,6 +247,9 @@ class Builder:
 				"slot": {"type": "image", "image": "ui/slot.png", "size": 8 * k},
 				"slot_battle": {"type": "image", "image": "ui/slot_battle.png", "size": 8 * k},
 				"slot_vehicle": {"type": "image", "image": "ui/slot_vehicle.png", "size": 8 * k},
+				"slot_vehicle_menu": {"type": "image", "image": "ui/slot_vehicle_menu.png", "size": 8 * k},
+				"red_vehicle": {"type": "image", "image": "ui/cursor_vehicle.png", "size": 8 * k, "blink_ms": blink_ms},
+				"red_vehicle_still": {"type": "image", "image": "ui/cursor_vehicle.png", "size": 8 * k},
 				"mark": {"type": "image", "image": "ui/mark.png", "size": 8 * k},
 				"command": {"type": "image", "image": "ui/battle_cursor.png", "size": 16 * k},
 			},
@@ -889,8 +895,10 @@ class Builder:
 					self.slot(16, 0),
 					self.red(16, 0, visible="selected && active"),
 					self.text("'LV'", 32, 0, visible="!empty && !damaged"),
-					# The hero's level whoever leads, as the original's slot shows.
-					{"type": "repeater", "visible": "!empty && !damaged", "items": "members", "dy": 0, "template": [self.text("level", 56, 0, visible="id == 'chaz'")]},
+					# The hero's level whoever leads, as the original's slot shows, in the bold digits (loc_595EA: ConvertToDec3Digits'
+					# d1 1, loc_6A070's $A4 set).
+					{"type": "repeater", "visible": "!empty && !damaged", "items": "members", "dy": 0, "template": [
+						{"type": "role", "role": "battle_numbers"}, self.text("level", 56, 0, visible="id == 'chaz'"), {"type": "role", "role": "menu"}]},
 					self.text("leader + '  ' + area + '  ' + play_time", 88, 0, visible=f"{wide} && !empty && !damaged", wrap=True, max_width="cw - {96}", lines=2,
 						line_height=8),
 					{"type": "text", "visible": f"{wide} && empty", "key": "ui.saves.empty", "x": self.n(32), "size": self.size, "color": "dim"},
@@ -1189,11 +1197,18 @@ class Builder:
 		letters = "(len(voice_line) - lines(voice_line) + 1)"
 		frame_ms = lambda frames: f"({frames}) * {round(100000 / 59.92)} / 100"       # noqa: E731
 		# The welcome's first box (Win_ShopMessage): the $FD that ends it reads the press from the frame its last letter's
-		# wait ends.
-		welcome_ms = frame_ms(f"{letters} * 3")
+		# wait ends. RunText starts once the shop's windows are up: a frame after the screen's first, the meseta window
+		# (Shop.$0) a Window_Draw step a frame, the portrait (Shop.$1) and the message window (Shop.$2) two steps a frame,
+		# then RunText's own frame (the captures: the first letter 21 frames after the press that opens the shop).
+		steps = lambda w: len(range(2, w // 8, 2)) + 1       # noqa: E731
+		opening = 1 + steps(mw) + -(-steps(self.rect("shop.main", "Shop.$1")[2]) // 2) + -(-steps(self.rect("shop.main", "Shop.$2")[2]) // 2) + 1
+		welcome_ms = frame_ms(f"{opening} + {letters} * 3")
 		# The box after it, the `mode` line: the $FF's frame (TextCtrlCode_Terminate), the routine's next call, then
 		# Window_Create of BUY / SELL (Shop.$3, the choices shown by `choices_ready`).
 		mode_ms = frame_ms(f"{letters} * 3 + 2")
+		# A welcome of one box (no $FD, so no `mode` line) reads no press: Win_ShopMessage's next call after its $FF creates
+		# BUY / SELL at once (loc_65FF4), so the welcome goes on by itself as the mode line would (`welcome_auto_ms`).
+		welcome_auto_ms = frame_ms(f"{opening} + {letters} * 3 + 2")
 		# Win_ShopBuyList's loc_65A60 types the question, then the $FF's frame, Window_Destroy of the equip window when it
 		# is up (Shop.$35 under Window_Render_Mode 2: its closing steps wait a frame every other one), then Window_Create
 		# grows the YES / NO (Shop.$5, Win_ShopBuyConfirm): a press during all of it does nothing, and the YES / NO reads
@@ -1208,10 +1223,16 @@ class Builder:
 		# the gift store's) is passed over: no window.
 		# It stays up while the question types (loc_65A60 runs before the Window_Destroy). BUY / SELL and the portrait stay up
 		# under it (drawn first), as the original's: Window_Destroy puts back the tiles it covered, so they show again at once.
+		# The question typed and its $FF's frame, Window_Destroy takes it down (`flow_ms`, the question's time), so it has
+		# closed before the YES / NO grows.
 		no_window = " && ".join(f"item_id != '{i}'" for i in self.no_wear_window)
-		wearing = "open && (flow_step == 'list' || flow_step == 'question') && tab == 0 && equipment" + (" && " + no_window if no_window else "")
+		typed = frame_ms(f"{letters} * 3 + 1")
+		wearing = (f"open && (flow_step == 'list' || (flow_step == 'question' && flow_ms < {typed})) && tab == 0 && equipment"
+			+ (" && " + no_window if no_window else ""))
 		wears = "tab == 0 && equipment" + (" && " + no_window if no_window else "")
 		question_ms = frame_ms(f"{letters} * 3 + 1 + ({wears} ? {(closing + 1) // 2} : 0)")
+		# Its closing steps over those frames: one step fewer than its width on the first, gone at none.
+		close_step_ms = round((closing + 1) // 2 * 1000 / 59.92) // max(1, -(-ew // 16) - 1)
 		# The keeper's screen opens with the selection sound (Interaction_ChkShop); the presses that turn the keeper's lines
 		# (the welcome, the question, loc_65A48 after the outcome) play none, the choices (BUY / SELL, the list, YES / NO) do.
 		# Win_SellItemList lists the bag a row a slot (Inventory, the slot order), in pages of 8 (Shop.$D, each page's
@@ -1221,13 +1242,14 @@ class Builder:
 			"params": {"count_format_one": "", "question_ms": question_ms, "result_ms": result_ms, "open_sound": "confirm",
 				"silent_steps": "welcome question result", "bag_order": "acquired", "page_rows": 8, "sale_result": "list",
 				"welcome_ms": welcome_ms, "mode_ms": mode_ms, "question_press": "ignore", "confirm_wait_ms": frame_ms(growing),
-				"held_hurry": 3}, "windows": [
+				"held_hurry": 3, "welcome_auto_ms": welcome_auto_ms}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.keeper(), "visible": "open && keeper >= 0"},
 			self.window("tabs", tx, ty, tw, th, visible="open && flow_step != 'welcome' && flow_step != 'farewell' && choices_ready",
 				elements=[self.options("choices", "choice_cursor", 8, 8)]),
-			self.window("equip", *self.rect("shop.buy", "Shop.$35"), visible=wearing, elements=[
+			self.window("equip", *self.rect("shop.buy", "Shop.$35"), visible=wearing, close={"kind": "grow_x", "step": self.n(16), "step_ms": close_step_ms,
+				"cell": self.n(8)}, elements=[
 				{"type": "repeater", "items": "wear_members", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
 					{"type": "pointer", "cursor": "mark", "x": 0, "y": 0, "size": self.n(8), "visible": "can_wear"},
 					self.text("name", 16, 0, max_width=48, ellipsis=False)]},
@@ -1241,7 +1263,7 @@ class Builder:
 			# Window_Draw's steps come an original frame apart (`step_ms` 17, the whole milliseconds nearest 1000 / 59.92): the
 			# YES / NO opens when the question and the equip window's closing are done, and grows as the original's.
 			{**self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("shop.buy", "Shop.$5"), visible="open && flow_step == 'confirm'"),
-				"open": {"kind": "grow_x", "step": self.n(16), "step_ms": round(1000 / 59.92)}},
+				"open": {"kind": "grow_x", "step": self.n(16), "step_ms": round(1000 / 59.92), "cell": self.n(8)}},
 			message,
 		]}
 
@@ -1623,6 +1645,8 @@ def vehicle_battle(front: dict, k: int) -> dict:
 	vehicle's weapons in the technique list's place, the first menu staying up (`command_items`)."""
 	text = json.dumps(front)
 	text = text.replace('"frame": "battle"', '"frame": "vehicle"').replace('"cursor": "slot_battle"', '"cursor": "slot_vehicle"')
+	# Battle_UpdateRedCursor's lit phase aboard is $197, the vehicle art's own box, not the red one.
+	text = text.replace('"cursor": "red"', '"cursor": "red_vehicle"').replace('"cursor": "red_still"', '"cursor": "red_vehicle_still"')
 	text = text.replace(" || (list_kind == 'command' && len(vehicle) > 0)", " || list_kind == 'options'")
 	text = text.replace("list_kind == 'skill' && uses >= 0", "(list_kind == 'skill' || list_kind == 'options') && uses >= 0")
 	data = json.loads(text)
@@ -1634,6 +1658,9 @@ def vehicle_battle(front: dict, k: int) -> dict:
 	for part in rows["template"]:
 		if part.get("visible") == "i == cursor":
 			part["visible"] = "i == (list_kind == 'options' ? list_index : cursor)"
+		# The main options' rows each start with $E196 (Battle_VehOpenMainOptions).
+		if part.get("cursor") == "slot_vehicle":
+			part["cursor"] = "slot_vehicle_menu"
 	# Its own words for the attack (ATTAC, loc_27E75E), in a window 9 cells by 7 (Battle_VehOpenMainOptions' d1, d2).
 	top["w"] = 72 * k
 	for i, part in enumerate(list(rows["template"])):

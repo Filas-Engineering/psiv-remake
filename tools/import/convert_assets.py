@@ -1093,6 +1093,9 @@ def window_palette(rom: bytes, battle: bool = False, vehicle: bool = False) -> l
 # fallen marks and the empty slot's box.
 BATTLE_ICON_ART, BATTLE_CURSOR_ART = 0x27D860, 0x27DA70
 BATTLE_USES_MARK = 0x27D760
+# A vehicle battle's window art (loc_740E: Nemesis loc_27D152 at tile $196): the main options' slot and its lit cursor,
+# then the windows' corner, top and side.
+VEHICLE_WINDOW_ART = 0x27D152
 BATTLE_ICON_TABLE = 0x771C
 BATTLE_ICONS = ("none", "attack", "technique", "skill", "item", "defend", "paralyzed", "asleep", "fallen", "empty")
 
@@ -1127,11 +1130,12 @@ def battle_icons(rom: bytes) -> dict[str, Image]:
 	return out
 
 
-def window_frame(tiles: list[bytes], rom: bytes, battle: bool = False, vehicle: bool = False) -> Image:
-	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680), palette line 2
-	(the field's shared line at $296300) or the battle's line 3, the bottom and right the same tiles flipped."""
+def window_frame(tiles, rom: bytes, battle: bool = False, vehicle: bool = False, corner: int = 0x69, top: int = 0x6A, side: int = 0x73) -> Image:
+	"""Window_Draw's border: corner $6E9, top $6EA, side $6F3 and fill $680 (Window Tiles at $680; `tiles` indexed from
+	$680), palette line 2 (the field's shared line at $296300) or the battle's line 3, the bottom and right the same
+	tiles flipped."""
 	pal = window_palette(rom, battle, vehicle)
-	layout = [[(0x69, 0, 0), (0x6A, 0, 0), (0x69, 1, 0)], [(0x73, 0, 0), (0x00, 0, 0), (0x73, 1, 0)], [(0x69, 0, 1), (0x6A, 0, 1), (0x69, 1, 1)]]
+	layout = [[(corner, 0, 0), (top, 0, 0), (corner, 1, 0)], [(side, 0, 0), (0x00, 0, 0), (side, 1, 0)], [(corner, 0, 1), (top, 0, 1), (corner, 1, 1)]]
 	img = Image(24, 24)
 	for ty, row in enumerate(layout):
 		for tx, (t, hf, vf) in enumerate(row):
@@ -1933,9 +1937,17 @@ def ui_section(rom: bytes, disasm: Path, ui_dir: Path, out: Path, game: dict, ma
 	window_frame(tiles, rom, battle=True).save(out / "ui" / "frame_battle.png")
 	window_tile(tiles, rom, 0x67, paper=True).save(out / "ui" / "slot.png")
 	window_tile(tiles, rom, 0x67, battle=True, paper=True).save(out / "ui" / "slot_battle.png")
-	# A vehicle battle's windows and option slot in the vehicles' line 3.
-	window_frame(tiles, rom, vehicle=True).save(out / "ui" / "frame_vehicle.png")
+	# A vehicle battle's windows in the vehicles' line 3: Battle_SetupWindow takes corner $198, top $199 and side $19A for
+	# a vehicle (VEHICLE_WINDOW_ART), the fill still $680; the skill list's empty slots are $6E7 (Battle_VehOpenSkills),
+	# the main options' $196 and the red cursor's lit phase $197 (Battle_VehOpenMainOptions, Battle_UpdateRedCursor).
+	import assets_enemies as enemies
+
+	vehicle_art = enemies.nem_decompress(rom[VEHICLE_WINDOW_ART:])
+	vehicle_tiles = dict(enumerate(tiles)) | {0x196 - 0x680 + i: vehicle_art[i * 64 : i * 64 + 64] for i in range(len(vehicle_art) // 64)}
+	window_frame(vehicle_tiles, rom, vehicle=True, corner=0x198 - 0x680, top=0x199 - 0x680, side=0x19A - 0x680).save(out / "ui" / "frame_vehicle.png")
 	window_tile(tiles, rom, 0x67, paper=True, vehicle=True).save(out / "ui" / "slot_vehicle.png")
+	window_tile(vehicle_tiles, rom, 0x196 - 0x680, paper=True, vehicle=True).save(out / "ui" / "slot_vehicle_menu.png")
+	window_tile(vehicle_tiles, rom, 0x197 - 0x680, paper=True, vehicle=True).save(out / "ui" / "cursor_vehicle.png")
 	mark = window_tile(tiles, rom, 0x66)
 	flipped = Image(8, 8)
 	for y in range(8):
