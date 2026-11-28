@@ -1786,6 +1786,12 @@ def motavia_backdrop_map(rom: bytes, out: Path, area_id: str, area_path: Path) -
 PANEL_FIRST = bytes.fromhex("01000007B780170A0302810000 09F37C0009DD78A1000009F39C0009DDBE".replace(" ", ""))
 
 
+# Panels whose layer palette is all white because the event fades them in from white to colors of its own: Cutscene_AeroPrism
+# draws panel $A5 (Dark Force over the sky) with Panel_Create's white line, puts loc_2B8F6E's 16 colors into
+# Palette_2_Line_4 and fades toward them (loc_58666); the picture is drawn in the colors the fade ends on.
+PANEL_PALETTES = {0xA5: 0x2B8F6E}
+
+
 def panel_table(rom: bytes):
 	"""Panel_GetData: a panel word's entry, 30 bytes in part (word >> 6) at (word & $3F): the VRAM tile its Nemesis art
 	loads at ($FFFF: none), the art, its width and height and screen cell, and two layers (plane A, plane B), each the
@@ -1861,6 +1867,7 @@ def pictures_section(rom: bytes, disasm: Path, out: Path, data: Path, events: Pa
 			plane: dict = {}
 			if layer:
 				tile, pal, pattern = layer
+				pal = PANEL_PALETTES.get(word, pal)
 				lines[(tile >> 13) & 3] = [cram(struct.unpack_from(">H", rom, pal + 2 * i)[0]) for i in range(16)]
 				for i, wd in enumerate(enemies.eni_decompress(rom, pattern, tile)[: e["w"] * e["h"]]):
 					plane[(e["x"] + i % e["w"], e["y"] + i // e["w"])] = wd
