@@ -2414,6 +2414,10 @@ class Translator:
 				st["tree"] = int(m.group(1)) if m else None
 				if not m:
 					self.note(sc, "dialogue", f"dialogue tree {d0} not known")
+				elif st.get("label") in TIMED_PANEL_LOADS and self.tree_frames.get(st["tree"]):
+					# the tree's KosDecomp holds the handler before its first action (TREE_LOAD_FRAMES)
+					sc.add("cmd", f"wait {round(self.tree_frames[st['tree']] / 60, 2)}")
+					self.stats["dialogue tree loads timed"] += 1
 				done = True
 			elif ref == "Event_AddMacro":
 				char = self.names.character(d0)
@@ -2837,6 +2841,10 @@ RYKROS_LANDING = "le_roof_room"
 # line), and Pal_FadeIn over cleared planes still takes its frames.
 TIMED_PANEL_LOADS = {"Cutscene_Ending"}
 PANEL_TILES_PER_FRAME = 15.2
+# And their DialogueTreesToRAM: KosDecomp of the tree into Dialogue_Trees, at convert_maps.LOAD_FRAMES's rate per
+# decompressed byte (Cutscene_Ending's 6630-byte tree 42: its music 6 frames after the field returns, the field's
+# place name and event check taking 2).
+TREE_LOAD_FRAMES = 0.00062
 # Event_RunDialogue4 after its lines: DMAPlane_A_VInt, the portrait's and the text's Window_Destroy and
 # Map_LoadChunks, 36 frames against the cartridge (the ending's second and third messages, from the last page's end to
 # the art and the holds after it).
@@ -3291,6 +3299,14 @@ def run_event_maps(dump_repo, rom, areas, flights=()):
 				if areas.by_map[src] not in polls[rid]:
 					polls[rid].append(areas.by_map[src])
 	return polls, updates
+
+
+def tree_load_frames(handoff):
+	"""Frames DialogueTreesToRAM spends decompressing each tree (TREE_LOAD_FRAMES a byte), by tree number."""
+	out = {}
+	for path in (handoff / "dialogue" / "decompressed").glob("DialogueTree*.bin"):
+		out[int(path.stem.removeprefix("DialogueTree"))] = path.stat().st_size * TREE_LOAD_FRAMES
+	return out
 
 
 def panel_load_frames(rom):
@@ -3780,6 +3796,7 @@ def main():
 
 	tr = Translator(asm, names, messages, events_by_index, notes, stats)
 	tr.panel_frames = panel_load_frames(args.rom)
+	tr.tree_frames = tree_load_frames(handoff)
 	tr.events_by_label = events_by_label
 	# The area a handler runs in, when only one area starts it; the map objects there that are actors (an
 	# object with a message and its talk point on its own cell, as convert_maps.py makes them).

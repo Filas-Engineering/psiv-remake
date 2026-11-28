@@ -87,9 +87,9 @@ TIMED_ACTION_TREES = {42}
 TIMED_ACTION_FRAMES = {"elsydeon_breaks": 2 * (0x13 + 1)}
 # The same trees' page breaks and portraits, measured against the cartridge (the ending's eleven pages): loc_6AF5E's
 # clear (FillTextBackground, TextBufferToPlane) leaves 3 frames between the cleared page and the next one's first
-# character, whose own frame the reveal counts; a portrait (loc_6ADE0: the old portrait window destroyed, a frame,
-# the new art's NemDecomp and its window) 3 to 5 more.
-TIMED_PAGE_FRAMES = 2
+# character, which shows as the reveal starts (convert_ui.py's `reveal_start`); a portrait (loc_6ADE0: the old portrait
+# window destroyed, a frame, the new art's NemDecomp and its window) 3 to 5 more.
+TIMED_PAGE_FRAMES = 3
 TIMED_PORTRAIT_FRAMES = 3
 # And each run's start: Event_RunDialogue4's Window_Create grows the box over 8 frames before RunText3 clears it and
 # draws, 11 frames before the first character beside the actions' own (the ending's three messages).

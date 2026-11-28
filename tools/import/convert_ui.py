@@ -277,6 +277,10 @@ class Builder:
 				# An exit fades the screen out before the map loads (PalFadeOut_ClrSpriteTbl: every color nibble down 1 a
 				# frame, black within 14 frames).
 				"map_fade_out_ms": round(14 * 1000 / 59.92),
+				# GameMode_LoadFieldMap ends on FieldRoutine_PlaceName's frame (loc_664B0, no name to show: VInt_Prepare) and
+				# FieldRoutine_Controls' RunEvents finds an arrival event the frame after; FieldRoutine_Event runs it on the
+				# third (map_hold_events "wait" holds it past the fade-in that long).
+				"map_hold_event_ms": round(2 * 1000 / 59.92),
 				# BattleObj_BattleEnd counts 120 frames after a win and 60 after the party runs, then loc_44CA plays the
 				# field's track again (Saved_Sound_Index) under the result window.
 				"victory_field_music_ms": round(120 * 1000 / 59.92),
@@ -391,6 +395,10 @@ class Builder:
 		params.update({"reveal_confirm": "hold", "reveal_hold_cps": 60})
 		# The ending's `auto` lines (RunText3): a character a frame, each page held 9 frames a character.
 		params.update({"auto_cps": 60, "auto_hold_ms_per_char": round(9 * 1000 / 59.92)})
+		# RunText draws a character and then waits (Message_Speed + 1 frames, RunText3 a frame): a page's first character
+		# is on screen the frame its text starts, as the ending's lines show (Window_Create's box and the waits before it,
+		# then the character on the next frame).
+		params["reveal_start"] = "at_once"
 		# A dialogue opens with the selection sound (the captures, INTEGRATION.md 98).
 		params["dialogue_open_sound"] = "sfx_selection"
 		# A question is part of its message: RunText types it out with its portraits and staging codes, its pages wait
