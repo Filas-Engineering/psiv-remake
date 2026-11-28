@@ -55,6 +55,10 @@ DAC = (0, 52, 87, 116, 144, 172, 206, 255)
 ID_DARKFORCE2 = 131
 ID_PD1, ID_PD2, ID_PD3 = 133, 134, 135
 ZIO_IDS = (139, 140, 152)
+# loc_343AA: the two lines BattleObj_MagBarrir's loc_34352 writes from Palette_Line_2 (Zio's opening turn); the second
+# is the line EnemyInit_Zio moves the body's rows to.
+ZIO_BODY_PALETTE = 0x343AA + 32
+ZIO_HEAD_ROWS = 8
 RAW_MAP_IDS = (ID_PD2, ID_PD3)  # loc_2F9BA / loc_2EEAA read a raw 40x15 word map
 
 # Palette-cycling objects created for the idle figure.
@@ -254,6 +258,8 @@ def _check_rom(rom: bytes) -> None:
 		raise ValueError("EnemySpriteMappingsOffs not found at $10FCE")
 	if rom[PALETTE_TABLE : PALETTE_TABLE + 4] != bytes.fromhex("00020026"):
 		raise ValueError("enemy palette table not found at $27FFA2")
+	if rom[ZIO_BODY_PALETTE : ZIO_BODY_PALETTE + 8] != bytes.fromhex("00000EEE000006AE"):
+		raise ValueError("Zio's body palette not found at $343CA")
 	for a in (0x35E50, 0x35E8A, 0x35EC4):
 		if rom[a : a + 6] != bytes.fromhex("0C0E04040002"):
 			raise ValueError(f"palette cycle data mismatch at ${a:06X}")
@@ -379,12 +385,17 @@ def _figure(rom: bytes, i: int, label: str) -> dict:
 			buf[off * 64 : off * 64 + len(chunk)] = chunk
 		return bytes(buf)
 
-	# palette lines: 0 = enemy line, 1 = battle line 3 (party palette) for Zio's body
+	# palette lines: 0 = enemy line, 1 = the line Zio's body rows move to
 	pal0 = _base_palette(rom, i)
 	party = [0] + [_w(rom, PARTY_PALETTE + 2 * k) for k in range(15)]
 	if i in ZIO_IDS:
-		line_of_row = lambda cy: 1 if cy >= 8 else 0
-		notes.append("rows 8-14 use battle palette line 3 (party palette loc_76A4): EnemyInit_Zio adds $2000 to them")
+		# EnemyInit_Zio clears the figure's top 8 rows (PlaneMapToRAM2 of tile 0 over 12x8 cells from the middle's
+		# top) and adds $2000 to the 7 rows under them (loc_25552): the next line, which Zio's opening fills from
+		# loc_343AA.
+		words = [0 if k // wc < ZIO_HEAD_ROWS else w for k, w in enumerate(words)]
+		party = [_w(rom, ZIO_BODY_PALETTE + 2 * k) for k in range(16)]
+		line_of_row = lambda cy: 1 if cy >= ZIO_HEAD_ROWS else 0
+		notes.append("top 8 rows cleared and the rest drawn in loc_343AA's second line (EnemyInit_Zio, BattleObj_MagBarrir)")
 	else:
 		line_of_row = lambda cy: 0
 
