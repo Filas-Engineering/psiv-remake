@@ -1154,13 +1154,25 @@ def ui_words(rom, charset):
 	for kind in ("weapon", "armor", "tool"):
 		if f"ui.shop.store.{kind}" in words:
 			words[f"ui.shop_kind.{kind}"] = words[f"ui.shop.store.{kind}"]
-	# The sample's keeper moments: the confirm and thanks of a purchase and of a sale, too little money, and the choice of
-	# buying or selling once more after Back from a list (Win_ShopBuyList's Cancel: loc_68354's line).
+	# The sample's keeper moments: the confirm and thanks of a purchase and of a sale, too little money, the choice of
+	# buying or selling once more after Back from a list (Win_ShopBuyList's Cancel: loc_68354's line), the sell list's
+	# question (loc_65AC2: loc_68344) and the sell list again after NO or Cancel on the offer (loc_658B2: loc_682E4).
 	for voice in ("ui.shop", "ui.shop.alt", "ui.shop.special"):
 		for moment, word in (("confirm_buy", "confirm"), ("confirm_sell", "sell_offer"), ("thanks_buy", "bought"), ("thanks_sell", "sold"),
-				("cannot_afford", "no_money"), ("farewell", "goodbye"), ("again", "anything_else")):
+				("cannot_afford", "no_money"), ("farewell", "goodbye"), ("again", "anything_else"), ("list_sell", "sell_what"),
+				("declined_sell", "sell_declined")):
 			if f"{voice}.{word}" in words:
 				words[f"{voice}.{moment}"] = words[f"{voice}.{word}"]
+	# The two special shops' own prefixes, each with its own welcome (Win_ShopMessage's loc_65F4A): the cake shop
+	# speaks the alt keeper's lines (voice 2: the tables' third entries are the alt keeper's), the gift store the
+	# special ones (voice 3).
+	for special, lines in (("cake", "ui.shop.alt"), ("gift", "ui.shop.special")):
+		for key, line in list(words.items()):
+			rest = key[len(lines) + 1:]
+			if key.startswith(lines + ".") and rest and "." not in rest and not rest.startswith("welcome"):
+				words[f"ui.shop.{special}.{rest}"] = line
+		if f"ui.shop.special.welcome_{special}" in words:
+			words[f"ui.shop.{special}.welcome"] = words[f"ui.shop.special.welcome_{special}"]
 	# The inn's moments: the price question, too little money.
 	for voice in ("ui.inn", "ui.inn.alt"):
 		for moment, word in (("confirm", "offer"), ("cannot_afford", "no_money"), ("decline", "declined")):

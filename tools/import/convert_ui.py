@@ -62,6 +62,8 @@ class Builder:
 		self.screens = spec["screens"]
 		self.panel_values = panel_values
 		self.sound_values = sound_values
+		# Converted piece ids whose browsing in the stock opens no equip window (shop_no_wear_window).
+		self.no_wear_window: list[str] = []
 
 	def n(self, v: int) -> int:
 		return v * self.k
@@ -1171,7 +1173,9 @@ class Builder:
 		bx, by, bw, _ = self.rect("shop.buy", "Shop.$7")
 		sx, sy, sw, _ = self.rect("shop.sell", "Shop.$D")
 		listed = "open && (flow_step == 'list' || flow_step == 'question' || flow_step == 'confirm' || flow_step == 'result')"
-		message = self.message_box("message", "flow_step == 'list' && len(rows) > 0 ? description : voice_line", visible="open")
+		# Win_SellItemList draws no description: the keeper's line stays (loc_65AC2: loc_68344's question, after a sale
+		# loc_68374's thanks).
+		message = self.message_box("message", "flow_step == 'list' && len(rows) > 0 && tab == 0 ? description : voice_line", visible="open")
 		# The session's shop notices (the shop opening, a trade) go to `result_text` once the layout reads it: the original
 		# shows only the keeper's lines.
 		message["elements"].append({"type": "text", "value": "result_text", "visible": "false", "size": self.size})
@@ -1182,14 +1186,19 @@ class Builder:
 		question_ms = f"(len(voice_line) + 1) * {round(3 * 1000 / 59.92)}"
 		# Win_ShopBuyList's loc_65BF2: a piece browsed in the stock (InventoryData byte $A 1 to 7) opens Shop.$35 over BUY /
 		# SELL and the portrait: the party's names three cells in, the $CEE6 mark one cell in before each who can equip it
-		# (the piece's word $8), "equip" (loc_2AE1BC) on the bottom frame row; a cancel closes it.
+		# (the piece's word $8), "equip" (loc_2AE1BC) on the bottom frame row; a cancel closes it. ItemID_AlisSword ($8A,
+		# the gift store's) is passed over: no window.
 		# It stays up while the question types (loc_65A60 runs before the Window_Destroy).
-		wearing = "open && (flow_step == 'list' || flow_step == 'question') && tab == 0 && equipment"
+		no_window = " && ".join(f"item_id != '{i}'" for i in self.no_wear_window)
+		wearing = "open && (flow_step == 'list' || flow_step == 'question') && tab == 0 && equipment" + (" && " + no_window if no_window else "")
 		# The keeper's screen opens with the selection sound (Interaction_ChkShop); the presses that turn the keeper's lines
 		# (the welcome, the question, loc_65A48 after the outcome) play none, the choices (BUY / SELL, the list, YES / NO) do.
+		# Win_SellItemList lists the bag a row a slot (Inventory, the slot order), in pages of 8 (Shop.$D, each page's
+		# window a cell right of the one before, Right and Left turning them); a sale (Win_ShopSellConfirm's YES) goes
+		# straight back to the list's first page and row with the thanks typed (loc_658A8 to loc_65AC2), no press waited.
 		return {"version": 1, "flow": ["welcome", "mode", "list", "question", "confirm", "result", "farewell"],
 			"params": {"count_format_one": "", "question_ms": question_ms, "result_ms": question_ms, "open_sound": "confirm",
-				"silent_steps": "welcome question result"}, "windows": [
+				"silent_steps": "welcome question result", "bag_order": "acquired", "page_rows": 8, "sale_result": "list"}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
 			{**self.keeper(), "visible": f"open && keeper >= 0 && !({wearing})"},
@@ -1200,7 +1209,7 @@ class Builder:
 					{"type": "pointer", "cursor": "mark", "x": 0, "y": 0, "size": self.n(8), "visible": "can_wear"},
 					self.text("name", 16, 0, max_width=48, ellipsis=False)]},
 				*self.caption("ui.items.can_equip", 8, "5")]),
-			self.window("box", f"tab == 0 ? {{{bx}}} : {{{sx}}}", f"tab == 0 ? {{{by}}} : {{{sy}}}", f"tab == 0 ? {{{bw}}} : {{{sw}}}",
+			self.window("box", f"tab == 0 ? {{{bx}}} : {{{sx}}} + {{8}} * page", f"tab == 0 ? {{{by}}} : {{{sy}}}", f"tab == 0 ? {{{bw}}} : {{{sw}}}",
 				"{16} * clamp(len(rows), 1, 8) + {8}", visible=listed, elements=[
 				{"type": "text", "visible": "len(rows) == 0 && tab == 0", "key": "ui.shop.nothing_for_sale", "x": self.n(8), "y": self.n(8), "size": self.size},
 				{"type": "text", "visible": "len(rows) == 0 && tab != 0", "key": "ui.shop.nothing_to_sell", "x": self.n(8), "y": self.n(8), "size": self.size},
@@ -1625,6 +1634,25 @@ def sound_values(audio: Path) -> dict[str, dict[str, str]]:
 		"music": {str(v["rom_id"]): v["id"] for v in sounds if v["id"] in ids["music"]}}
 
 
+def shop_no_wear_window(disasm: Path, core: Path) -> list[str]:
+	"""The converted ids of the items Win_ShopBuyList's loc_65BF2 passes over before it opens the equip window
+	(`cmpi.b #ItemID, d0` then `beq.w loc_65D10`): ItemID_AlisSword."""
+	lines = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
+	constants = (disasm / "ps4.constants.asm").read_text(errors="replace")
+	names = {int(m.group(2), 16): m.group(1) for m in re.finditer(r"^ItemID_(\w+)\s*=\s*id\([^)]*\)\s*;\s*\$([0-9A-Fa-f]+)", constants, re.M)}
+	norm = lambda name: re.sub(r"[^a-z0-9]", "", name.lower())  # noqa: E731
+	ids = {norm(e["id"]): e["id"] for e in json.loads((core / "equipment.json").read_text())["equipment"]}
+	start = lines.index("loc_65BF2:")
+	out = []
+	for a, b in zip(lines[start + 1:start + 12], lines[start + 2:start + 13]):
+		m = re.fullmatch(r"cmpi\.b\s+#\$([0-9A-Fa-f]+),\s*d0", a.split(";", 1)[0].strip())
+		if m and re.fullmatch(r"beq(\.[sw])?\s+loc_65D10", b.split(";", 1)[0].strip()):
+			name = names.get(int(m.group(1), 16), "")
+			if norm(name) in ids:
+				out.append(ids[norm(name)])
+	return out
+
+
 def unnamed_enemies(disasm: Path, core: Path) -> list[str]:
 	"""The converted ids of the enemies whose EnemyInitRoutinesOffs routine sets $FFFF4660 (the first enemy group
 	object's $20): EnemyGroup_ShowNames then opens no name window (loc_B40C). The routine is followed through its
@@ -1687,6 +1715,8 @@ def main() -> int:
 	panels_path = args.out / "pictures" / "panel_values.json"
 	panel_values = json.loads(panels_path.read_text()) if panels_path.exists() else {}
 	b = Builder(spec, args.scale, panel_values, sound_values(args.audio))
+	if args.disasm:
+		b.no_wear_window = shop_no_wear_window(args.disasm, args.core)
 	builtin = args.builtin / "ui"
 	files = {
 		"styles": b.styles(),

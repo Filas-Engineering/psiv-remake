@@ -576,11 +576,13 @@ class Rom:
 
 	def keeper(self, sid: str, kind: int, number: int) -> dict:
 		"""The keeper lines Win_ShopMessage picks: the ui.* key prefix of convert_text.py's keeper lines, and the
-		store kind word a shop's welcome names. Kind 2 is the two special shops, $1D the cake shop."""
+		store kind word a shop's welcome names. Kind 2 is the two special shops, $1D the cake shop: each greets with
+		its own line (loc_65F4A), so each has its own prefix (convert_text.py's ui.shop.cake and ui.shop.gift)."""
 		if kind == 0:
 			return {"id": sid, "lines": "ui.inn.alt" if self.data[INN_PRICES + number * 2] else "ui.inn"}
 		if kind == 2:
-			return {"id": sid, "lines": "ui.shop.special", "welcome": f"ui.shop.special.welcome_{'cake' if number == 0x1D else 'gift'}"}
+			special = "cake" if number == 0x1D else "gift"
+			return {"id": sid, "lines": f"ui.shop.{special}", "welcome": f"ui.shop.special.welcome_{special}"}
 		voice, store = self.data[SHOP_VOICES + number * 2], self.data[SHOP_VOICES + number * 2 + 1]
 		return {"id": sid, "lines": "ui.shop.alt" if voice else "ui.shop", "store": f"ui.shop.store.{SHOP_KINDS[store]}"}
 
