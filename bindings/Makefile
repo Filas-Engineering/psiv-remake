@@ -605,7 +605,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --check-assets --assets $(BUILD)/above_assets
 	@for run in scene:$(BUILD)/hall_data/game/data:2400 shop_voice:$(BUILD)/hall_data/game/data:1200 vehicle_commands:$(GAME)/data:5000 game_over:$(GAME)/data:3000 arrive_behind:$(GAME)/data:1400 \
 		battle_results:$(GAME)/data:1600 battle_cursor_kept:$(GAME)/data:1400 menu_press_cues:$(GAME)/data:1400 battle_grow_steps:$(GAME)/data:900 battle_grow_cells:$(GAME)/data:900 battle_any_item:$(BUILD)/any_item_data/game/data:1600 dump_covered:$(GAME)/data:900 battle_lone_target:$(GAME)/data:2400 battle_event_music:$(GAME)/data:3000 battle_music_loops:$(GAME)/data:3000 battle_attack_all:$(GAME)/data:2400 \
-		scene_overlay:$(BUILD)/hall_data/game/data:600; do \
+		scene_overlay:$(BUILD)/hall_data/game/data:600 field_holds:$(BUILD)/hall_data/game/data:2000 music_kept:$(GAME)/data:1400; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run_assets; \
 		cp -R $(BUILD)/scene_assets $(BUILD)/$${name}_run_assets; \

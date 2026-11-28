@@ -233,6 +233,7 @@ public sealed partial class SampleController
 
 	private void TakeNotices()
 	{
+		List<string> shown = [];
 		foreach (Notice n in _s.DrainNotices())
 		{
 			if (_battle.Active)
@@ -283,12 +284,17 @@ public sealed partial class SampleController
 			else
 			{
 				Say(n.Text);
+				if (ChestNotice(n.Key))
+				{
+					shown.Add(Shown(n.Text));
+				}
 				if (NoticeCue(n) is { } cue)
 				{
 					_audio.PlayCue(cue);
 				}
 			}
 		}
+		StartNoticeHold(shown);
 		IReadOnlyList<PresentationAction> actions = _s.PollActions();
 		if (_heldAudio.Count > 0 && !MapHoldWaits)
 		{
@@ -299,8 +305,14 @@ public sealed partial class SampleController
 		{
 			FieldView? view = _s.Field();
 			List<string> lineup = Lineup();
+			bool leading = true;
 			foreach (PresentationAction a in actions)
 			{
+				leading &= a.Type == ActionType.Sound;
+				if (HoldsForNotices(a, leading))
+				{
+					continue;
+				}
 				if (HoldsAudio(a))
 				{
 					_heldAudio.Add(a);
@@ -340,7 +352,15 @@ public sealed partial class SampleController
 			_camera = null;
 			_cameraMove = null;
 			_shake = null;
-			_scriptMusic = null;
+			if (_s.Mode == Mode.Field && !string.IsNullOrEmpty(_scriptMusic) && SceneMusicKeeps)
+			{
+				_sceneMusicKept = true;
+			}
+			else
+			{
+				_scriptMusic = null;
+				_sceneMusicKept = false;
+			}
 			_scriptAmbient = null;
 		}
 	}
@@ -404,7 +424,7 @@ public sealed partial class SampleController
 		_usingGamepad = raw.UsingGamepad;
 		_clockMs += dtMs;
 		AdvanceAnimations(dtMs);
-		for (int i = _ticker.Count - 1; i >= 0; i--)
+		for (int i = _ticker.Count - 1; i >= 0 && !NoticeHoldWaits; i--)
 		{
 			_ticker[i] = (_ticker[i].Text, _ticker[i].MsLeft - dtMs);
 			if (_ticker[i].MsLeft <= 0)
@@ -455,6 +475,14 @@ public sealed partial class SampleController
 		else if (_confirm.Question is not null)
 		{
 			_confirm.Update(input);
+		}
+		else if (_noticeHold.Count > 0)
+		{
+			// The event waits for the chest's notices to be confirmed (`chest_events`).
+			if (input.Confirm || input.Back || _s.Mode != Mode.Event)
+			{
+				ReleaseNoticeHold();
+			}
 		}
 		else if (MapHoldWaits)
 		{
@@ -710,6 +738,9 @@ public sealed partial class SampleController
 		case Screen.Dialogue when MapHoldWaits:
 			DrawField(s, art);
 			break;
+		case Screen.Dialogue when NoticeHoldWaits:
+			DrawFieldScreen(s, t, art);
+			break;
 		case Screen.Dialogue: DrawDialogue(s, t, art); break;
 		case Screen.Battle when _timeline.Current is { Kind: StepKind.Transition, Run: { } intro } && TransitionPhase(intro, _timeline.Elapsed).Phase != "reveal" && _battle.Phase == BattlePhase.Playback:
 			DrawField(s, art);
@@ -850,7 +881,7 @@ public sealed partial class SampleController
 			"prompt" => _confirm.Question ?? "none",
 			"buffer" => Screen == Screen.NameEntry ? _nameEntry.Buffer : _macroName.Buffer,
 			"cell" => Screen == Screen.NameEntry ? _nameEntry.Cell : _macroName.Cell,
-			"line" => MapHoldWaits ? "-" : _s.Line()?.Text ?? "-",
+			"line" => MapHoldWaits || NoticeHoldWaits ? "-" : _s.Line()?.Text ?? "-",
 			"speaker" => _s.Line() is { } spoken ? (spoken.SpeakerName.Length > 0 ? spoken.SpeakerName : "none") : "-",
 			"conveyors" => $"{_field.RunningConveyors}/{_field.DrawnConveyors}",
 			// The area banner's title while it shows (it follows the session's arrival announcement), `-` otherwise.

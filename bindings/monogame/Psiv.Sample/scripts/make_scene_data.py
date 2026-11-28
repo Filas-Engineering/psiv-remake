@@ -9,6 +9,8 @@ down to Wren Gallery whose exit plays the `gallery_door` sound. game.json gets `
 * The lantern's event plays a track with its own 300 ms fade, takes the pictures down and moves the camera to the hall's
   top right corner over 2 s without waiting, so it eases there after the event, on the field.
 * The bell's event resets the camera at once (no seconds) and shows the farewell picture.
+* Two chests on the hall's top row (chest_vault, chest_crate, each a tonic) whose flags start an event each by a flag
+  hook as they are opened, one line long (scripts/chest_events.txt).
 * Tidewater's stall gets the voice `voice.hall_stall`, whose lines take the keeper's parameters ({0} the shop's kind
   word, {1} the item, {2} the count, {3} the total, {4} the price of one) and have their own buying and selling
   results (`confirm_buy`, `thanks_buy`, `thanks_sell`; selling confirms with the plain `confirm`) and its own line on
@@ -33,12 +35,19 @@ AREA = {
 	"step_ms": 250,
 	"region": "coast",
 	"map": MAP,
-	"markers": {"hall_door": [16, 18], "plinth_front": [4, 3], "lantern_front": [27, 3], "bell_front": [16, 3], "hall_far": [29, 17]},
+	"markers": {"hall_door": [16, 18], "plinth_front": [4, 3], "lantern_front": [27, 3], "bell_front": [16, 3], "hall_far": [29, 17],
+		"vault_front": [8, 2], "crate_front": [11, 2]},
 	"exits": [{"at": [16, 19], "to": "wren_gallery", "marker": "gallery_door", "sound": "gallery_door"}],
 	"hooks": [
 		{"id": "hall_plinth", "at": [4, 2], "event": "hall_plinth"},
 		{"id": "hall_lantern", "at": [27, 2], "event": "hall_lantern"},
 		{"id": "hall_bell", "at": [16, 2], "event": "hall_bell"},
+		{"id": "hall_vault", "trigger": "flag", "event": "hall_vault", "require_flag": "chest.hall_vault", "block_flag": "hall.vault_seen"},
+		{"id": "hall_crate", "trigger": "flag", "event": "hall_crate", "require_flag": "chest.hall_crate", "block_flag": "hall.crate_seen"},
+	],
+	"chests": [
+		{"id": "chest_vault", "at": [8, 1], "flag": "chest.hall_vault", "items": {"tonic": 1}},
+		{"id": "chest_crate", "at": [11, 1], "flag": "chest.hall_crate", "items": {"tonic": 1}},
 	],
 }
 
@@ -72,6 +81,17 @@ event hall_bell skippable
 	picture show farewell
 end
 
+# A chest's flag starts these as the chest opens.
+event hall_vault skippable
+	set hall.vault_seen
+	narrate @hall.vault.found
+end
+
+event hall_crate skippable
+	set hall.crate_seen
+	narrate @hall.crate.found
+end
+
 # The way in, which the run takes by the developer console instead.
 event hall_way skippable
 	warp gallery_hall hall_door
@@ -102,11 +122,15 @@ STRINGS = {
 		"hall.plinth.card": "{picture:tag_card}A card is pinned over the harbor at dawn.",
 		"hall.plinth.far": "Far down the hall, the corner lies in shadow.",
 		"hall.plinth.kept": "The beacon goes up beside the dawn.",
+		"hall.vault.found": "Something stirs behind the vault.",
+		"hall.crate.found": "Something stirs behind the crate.",
 	},
 	"ja": {
 		"hall.plinth.card": "{picture:tag_card}よあけの みなとの うえに かーどが ある。",
 		"hall.plinth.far": "ろうかの おくの すみは かげの なか。",
 		"hall.plinth.kept": "のろしの えが よあけの となりに かかる。",
+		"hall.vault.found": "きんこの うしろで なにかが うごく。",
+		"hall.crate.found": "はこの うしろで なにかが うごく。",
 	},
 }
 
@@ -126,6 +150,7 @@ def main():
 	game["areas"].append("areas/gallery_hall.json")
 	game["events"].append("events/hall.ev")
 	game["party_talk_ambient"] = False
+	game["flags"] += ["hall.vault_seen", "hall.crate_seen"]
 	game_file.write_text(json.dumps(game, indent="\t", ensure_ascii=False) + "\n")
 	area_file = data / "areas" / "tidewater.json"
 	area = json.loads(area_file.read_text())

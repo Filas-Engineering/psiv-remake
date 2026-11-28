@@ -21,6 +21,11 @@ public sealed partial class SampleController
 	private readonly IAudioOut _audio;
 	// What a script set while its event runs: null when it set nothing (the area's music plays), "" when it stopped it.
 	private string? _scriptMusic;
+	// Under `scene_end_music` "keep": the script's music outlived its event, and the area's own track the field last played.
+	private bool _sceneMusicKept;
+	private string _underTrack = "";
+
+	private bool SceneMusicKeeps => Ui.ParamText("field", "scene_end_music", UiData(), "area") == "keep";
 	private string? _scriptAmbient;
 	private bool _refused;
 	// A press the screen took with no sound at all (the battle's blank attack row under `attack_unarmed` "none", a shop step's
@@ -213,22 +218,31 @@ public sealed partial class SampleController
 
 	private string KeeperParam(Screen screen, string param) => Ui.ParamText(screen == Screen.Shop ? "shop" : "inn", param, UiData(), "");
 
-	private static string AreaTrack(FieldInfo? f) => f is null ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
+	// A script's `music area none` ("-") plays nothing.
+	private static string AreaTrack(FieldInfo? f) => f is null || f.Music == "-" ? "" : f.Music.Length > 0 ? f.Music : $"{FieldRenderer.KindName(f.AreaKind).ToLowerInvariant()}_{f.AreaId}";
 
 	// The field layout's `music_loops` ("track=loop" pairs): after a battle or a load the area's track comes back as its
 	// loop, and the loop playing counts as the track playing, so an area that plays the track keeps the loop going.
 	private bool _loopNext;
 
+	// The field layout's `music_kept` ("track=kept" pairs): an area whose track is the pair's first lets the second go on
+	// when it plays already (not after a battle or a load), so walking on from an area that plays a song with its opening
+	// into one that plays the song's continuation as a track of its own keeps the song going.
 	private string FieldTrack(FieldInfo? f)
 	{
 		string area = AreaTrack(f);
 		string loop = MusicLoop(area);
-		return loop.Length > 0 && (_loopNext || _audio.Music == loop) ? loop : area;
+		if (loop.Length > 0 && (_loopNext || _audio.Music == loop))
+		{
+			return loop;
+		}
+		string kept = MusicLoop(area, "music_kept");
+		return kept.Length > 0 && !_loopNext && _audio.Music == kept ? kept : area;
 	}
 
-	private string MusicLoop(string track)
+	private string MusicLoop(string track, string param = "music_loops")
 	{
-		foreach (string pair in Ui.ParamText("field", "music_loops", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+		foreach (string pair in Ui.ParamText("field", param, UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
 		{
 			if (pair.IndexOf('=') is int eq and > 0 && pair[..eq] == track)
 			{
@@ -256,7 +270,22 @@ public sealed partial class SampleController
 		{
 			_loopNext = true;
 		}
+		// The field layout's `scene_end_music` "keep": the track an event left playing (not a stop, which gives the area's
+		// track back) goes on after it until an area whose own track is not the one the field played last, a battle, or a
+		// load; another event takes it on as its own.
+		if (_sceneMusicKept && (_s.Mode is Mode.Event or Mode.Battle or Mode.Title || AreaTrack(_s.FieldInfo()) != _underTrack))
+		{
+			_sceneMusicKept = false;
+			if (_s.Mode != Mode.Event)
+			{
+				_scriptMusic = null;
+			}
+		}
 		string music = MusicFor();
+		if (_scriptMusic is null && !_battle.Active && music.Length > 0 && _s.Mode is Mode.Field or Mode.Event)
+		{
+			_underTrack = AreaTrack(_s.FieldInfo());
+		}
 		if (music.Length == 0)
 		{
 			_audio.StopMusic(StopFadeMs);

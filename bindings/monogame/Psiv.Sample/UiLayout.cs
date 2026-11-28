@@ -725,6 +725,8 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["item_order"] = ("items_then_equipment", "equipment_then_items", "whether the Item list puts the bag's items or the worn pieces first"),
 		["lone_target"] = ("ask", "auto", "whether a command for one enemy or ally asks for its target when only one can be chosen, or takes it at once"),
 		["map_hold_events"] = ("show", "wait", "whether an event's lines and actions go on under the dark screen after an area change or wait for the hold and its fade-in"),
+		["chest_events"] = ("show", "wait", "whether an event that starts as a chest is opened goes on over the chest's notices or waits until they are confirmed"),
+		["scene_end_music"] = ("area", "keep", "whether the area's track comes back when an event ends or the event's music goes on until an area of another track or a battle"),
 		["macro_flow"] = ("reset", "remember", "whether the menus open at their first row after a macro's round or on Macro and the macro played last"),
 		["narration_press"] = ("advance", "ignore", "whether a press hurries and ends a narration line that goes on by itself, or the line plays out its reveal and hold"),
 		["navigation"] = ("tabs", "list", "whether the field menu's entries are tabs turned with Left and Right or a list chosen with Up, Down and Confirm"),
@@ -887,13 +889,13 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
 					}
 				}
-				else if (p.Name == "music_loops")
+				else if (p.Name is "music_loops" or "music_kept")
 				{
 					string? pairs = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					static bool Id(string t) => t.Length > 0 && t.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.');
 					if (pairs is null || !pairs.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(x => x.Split('=') is [string a, string b] && Id(a) && Id(b)))
 					{
-						Problem($"params.{p.Name}", "must be track=loop pairs of music ids split by spaces (lowercase letters, digits, '_' and '.')");
+						Problem($"params.{p.Name}", $"must be {(p.Name == "music_loops" ? "track=loop" : "track=kept")} pairs of music ids split by spaces (lowercase letters, digits, '_' and '.')");
 					}
 					else
 					{

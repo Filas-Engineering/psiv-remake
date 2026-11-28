@@ -332,6 +332,8 @@ public sealed partial class SampleController
 			else
 			{
 				_loopNext = true;
+				_scriptMusic = null;
+				_sceneMusicKept = false;
 				Report(_s.Load(save.Slot));
 			}
 		}

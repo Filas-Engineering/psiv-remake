@@ -2,7 +2,7 @@
 """Writes the two asset directories the scene presentation runs play, from the sample's built-in layouts in UI. SCENE
 (scripts/scene.txt, vehicle_commands.txt, game_over.txt, arrive_behind.txt, battle_results.txt, battle_cursor_kept.txt,
 dump_covered.txt, map_fade_out.txt, menu_press_cues.txt, battle_grow_steps.txt, battle_any_item.txt,
-battle_event_music.txt and battle_music_loops.txt):
+battle_event_music.txt, battle_music_loops.txt, field_holds.txt and music_kept.txt):
 
 * pictures/: the four story pictures the scene data's scripts show (harbor_dawn, storm, beacon, farewell) and one only
   the dialogue's `picture` tag shows (tag_card), each a plain generated pattern.
@@ -21,6 +21,9 @@ battle_event_music.txt and battle_music_loops.txt):
 * alt/field_behind.json: the built-in field layout with `followers_arrive` "behind".
 * alt/field_loops.json (battle_music_loops.txt): the built-in field layout with `music_loops`
   "town_tide_bells=field_bell_shore".
+* alt/field_holds.json (field_holds.txt): the built-in field layout with `chest_events` "wait" and `scene_end_music`
+  "keep".
+* alt/field_kept.json (music_kept.txt): the built-in field layout with `music_kept` "town_canal_market=town_tide_bells".
 * alt/shop_steps.json: the built-in shop layout with `steps` 1 (a quantity before the confirm); alt/shop_sell.json
   (shop_voice.txt) the same with the sell list in the order things came, a row a copy, in pages of one row, and a sale
   back on the list (`bag_order` "acquired", `stack_rows` "single", `page_rows` 1, `sale_result` "list").
@@ -124,6 +127,12 @@ def main():
 	field = json.loads((ui / "field.json").read_text())
 	field["params"] = dict(field.get("params", {}), music_loops="town_tide_bells=field_bell_shore")
 	save(out / "alt" / "field_loops.json", field)
+	field = json.loads((ui / "field.json").read_text())
+	field["params"] = dict(field.get("params", {}), chest_events="wait", scene_end_music="keep")
+	save(out / "alt" / "field_holds.json", field)
+	field = json.loads((ui / "field.json").read_text())
+	field["params"] = dict(field.get("params", {}), music_kept="town_canal_market=town_tide_bells")
+	save(out / "alt" / "field_kept.json", field)
 	shop = json.loads((ui / "shop.json").read_text())
 	shop["params"] = dict(shop.get("params", {}), steps=1)
 	save(out / "alt" / "shop_steps.json", shop)
