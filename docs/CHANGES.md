@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* layout transition field `cell` (with `step`, default 0) (sample; additive): a growing or shrinking side sits on the window's grid of cells that size, starting at the cell left of (above) its middle and stopping at the window's edge, the far side taking the rest, instead of centered; without it unchanged; `battle_grow_cells.txt`.
 * game.json `scene_camera_from_view` (default false; data key, `GameConfig::sceneCameraFromView`; game): true times a script's `camera to` or `camera reset` with a speed, while the scene camera is not held, from the center of the view the host last reported in the area (`Session::setView`) instead of the leader's cell, so a camera the host left off the leader (`field_camera_pull`) comes back over that distance and the sample eases it there; default unchanged. `aCameraNotHeldCanStartFromTheHostsView`.
 * field layout param `battle_members` (`keep` default, `line`; sample): under `line` the members a scene placed are back in the line when the field returns after a battle, as after a script's warp; `battle_members.txt` (`make_battle_members_data.py`).
 * fix (sample): a script's `picture clear` also takes down the pictures a line's dialogue tags put up, so the one picture stack is empty; before, those stayed until the event ended. `scene.txt` (`hall_wipe`).

@@ -28,7 +28,7 @@ public sealed class UiElement
 // Step: a growing window's size changes in whole multiples of this many logical pixels (0: smoothly).
 // StepMs: with Step, a growing window gains one step every this many milliseconds from one step on its first frame (and a
 // closing one loses one), `ms` then unused; 0: the size follows `ms`.
-public sealed record UiTransition(string Kind, int Ms, string From, int Step = 0, int StepMs = 0);
+public sealed record UiTransition(string Kind, int Ms, string From, int Step = 0, int StepMs = 0, int Cell = 0);
 
 public sealed class UiWindow
 {
@@ -366,7 +366,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["screen.tags{}"] = ["action", "id", "slot", "values", "default", "cases"],
 		["screen.tags{}.cases[]"] = ["value", "from", "to", "action", "id", "ids", "slot"],
 		["screen.statuses{}"] = ["color", "icon", "priority"],
-		["transition"] = ["kind", "ms", "from", "step", "step_ms"],
+		["transition"] = ["kind", "ms", "from", "step", "step_ms", "cell"],
 		["window"] = ["name", "x", "y", "w", "h", "anchor", "relative_to", "z", "frame", "opacity", "title", "padding", "visible", "open", "close", "blocks_clicks", "elements"],
 	};
 
@@ -1937,7 +1937,12 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		{
 			Problem(tEntry, "field 'step_ms' needs a 'step'");
 		}
-		return new UiTransition(kind, Int(t, "ms", tEntry, 200, 0, 10000), Str(t, "from", tEntry, Edges) ?? "bottom", step, stepMs);
+		int cell = Int(t, "cell", tEntry, 0, 0, 1024);
+		if (t.TryGetProperty("cell", out _) && step == 0)
+		{
+			Problem(tEntry, "field 'cell' needs a 'step'");
+		}
+		return new UiTransition(kind, Int(t, "ms", tEntry, 200, 0, 10000), Str(t, "from", tEntry, Edges) ?? "bottom", step, stepMs, cell);
 	}
 
 	private UiWindow? Window(JsonElement w, string entry)

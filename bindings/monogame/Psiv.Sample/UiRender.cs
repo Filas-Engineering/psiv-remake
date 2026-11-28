@@ -462,7 +462,7 @@ public sealed class UiRenderer
 					gw = tr.Kind == "grow_y" ? gw : Math.Min(rect.Width, Math.Max(tr.Step, gw / tr.Step * tr.Step));
 					gh = tr.Kind == "grow_x" ? gh : Math.Min(rect.Height, Math.Max(tr.Step, gh / tr.Step * tr.Step));
 				}
-				shown = new Rectangle(rect.X + (rect.Width - gw) / 2, rect.Y + (rect.Height - gh) / 2, gw, gh);
+				shown = new Rectangle(rect.X + Grown(rect.Width, gw, tr.Cell), rect.Y + Grown(rect.Height, gh, tr.Cell), gw, gh);
 				break;
 			case "slide":
 				int d = (int)((1f - p) * (tr.From is "left" or "right" ? rect.Width + rect.X : rect.Height + rect.Y));
@@ -475,6 +475,17 @@ public sealed class UiRenderer
 				};
 				break;
 			}
+		}
+
+		// Where a growing side starts inside its window: centered, or with `cell` on the window's grid of cells, grown
+		// from the cell left of (above) the middle and stopping at the window's edge, the far side taking the rest.
+		private static int Grown(int size, int shown, int cell)
+		{
+			if (cell <= 0)
+			{
+				return (size - shown) / 2;
+			}
+			return shown >= size ? 0 : Math.Clamp(size / 2 / cell * cell - shown / 2, 0, size - shown);
 		}
 
 		private void Frame(UiWindow w, Rectangle rect, float fade)

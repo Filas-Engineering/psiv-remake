@@ -33,6 +33,7 @@ battle_event_music.txt and battle_music_loops.txt):
   and `unnamed_enemies` "brass_warden".
 * alt/battle_front_steps.json (battle_grow_steps.txt): the built-in front layout whose command window grows sideways by
   80 pixels every 16 ms from its first frame and shrinks the same way.
+* alt/battle_front_cells.json (battle_grow_steps.txt): the same on a grid of 40-pixel cells (`cell` 40).
 
 ABOVE (scripts/above_cover.txt, on the background data copy):
 
@@ -141,6 +142,8 @@ def main():
 	command = next(w for w in layout["windows"] if w["name"] == "command")
 	command["open"] = command["close"] = {"kind": "grow_x", "ms": 1000, "step": 80, "step_ms": 16}
 	save(out / "alt" / "battle_front_steps.json", layout)
+	command["open"] = command["close"] = {"kind": "grow_x", "ms": 1000, "step": 80, "step_ms": 16, "cell": 40}
+	save(out / "alt" / "battle_front_cells.json", layout)
 	menu = json.loads((ui / "menu.json").read_text())
 	menu["params"] = dict(menu.get("params", {}), screen_cues="press")
 	save(out / "alt" / "menu_press_cues.json", menu)
