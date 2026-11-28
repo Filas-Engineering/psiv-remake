@@ -248,7 +248,7 @@ void RecordingHost::unequip_piece(const std::string& member, const std::string& 
 }
 
 void RecordingHost::set_area_music(const std::string& track) {
-	trace.push_back("music area " + (track.empty() ? std::string("default") : track));
+	trace.push_back("music area " + (track.empty() ? std::string("default") : track == kAreaMusicNone ? std::string("none") : track));
 }
 
 void RecordingHost::remove_actor(const std::string& actor, bool until_reload) {

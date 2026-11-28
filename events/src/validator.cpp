@@ -325,7 +325,7 @@ private:
 			name(NameKind::item, ins.action.subject, s.line);
 			break;
 		case Op::area_music:
-			if (!ins.name.empty()) {
+			if (!ins.name.empty() && ins.name != kAreaMusicNone) {
 				name(NameKind::audio, ins.name, s.line);
 			}
 			break;

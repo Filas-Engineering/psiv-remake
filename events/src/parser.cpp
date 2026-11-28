@@ -1178,8 +1178,10 @@ private:
 			action_options(ctx, a, s, false, true, false);
 		} else if (cmd == "music" && a.keyword("area")) {
 			s = simple(Op::area_music);
-			if (!a.keyword("default")) {
-				a.name(s.ins.name, "a track name or 'default'");
+			if (a.keyword("none")) {
+				s.ins.name = kAreaMusicNone;
+			} else if (!a.keyword("default")) {
+				a.name(s.ins.name, "a track name, 'default' or 'none'");
 			}
 		} else if (cmd == "music") {
 			s = action(ActionType::music_play);

@@ -689,6 +689,7 @@ TEST(money_equipment_and_area_music_reach_the_host_and_apply_while_skipping) {
 	music area harbor_theme
 	say guide "done"
 	music area default
+	music area none
 end
 )");
 	RecordingHost host;
@@ -699,7 +700,7 @@ end
 	CHECK(it.status() == Status::finished);
 	CHECK_EQ(host.purse, 5);
 	const std::vector<std::string> expected = {"money 30", "money -> 30", "money -25", "equip fighter gill_knife", "unequip fighter tin_cap",
-		"music area harbor_theme", "music area default"};
+		"music area harbor_theme", "music area default", "music area none"};
 	std::vector<std::string> seen;
 	for (const std::string& line : host.trace) {
 		if (line.rfind("money", 0) == 0 || line.rfind("music area", 0) == 0 || line.rfind("equip ", 0) == 0 || line.rfind("unequip ", 0) == 0) {

@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 
 using namespace game;
@@ -128,6 +130,29 @@ TEST(areaMusicFromAScriptIsSavedUntilTheAreaChanges) {
 	CHECK(s.interact().empty());
 	test::confirmLines(s);
 	CHECK_EQ(s.areaMusic(), std::string("dungeon_kiln_halls"));
+}
+
+// A script's `music area none` silences the area as a track would play there: "-" (events::kAreaMusicNone), saved, until
+// the party leaves.
+TEST(areaMusicNoneFromAScriptIsSavedUntilTheAreaChanges) {
+	std::ifstream in("data/events/cogway.ev");
+	std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	const std::string::size_type at = text.find("music area dungeon_firing_floor");
+	CHECK(at != std::string::npos);
+	text.replace(at, std::string("music area dungeon_firing_floor").size(), "music area none");
+	const GameData d = test::withScript("events/cogway.ev", text);
+	Session s(d, SessionOptions());
+	cogway(s, {10, 1}, Facing::North);
+	CHECK(s.interact().empty());
+	test::confirmLines(s);
+	CHECK_EQ(s.areaMusic(), std::string(events::kAreaMusicNone));
+	std::string saved;
+	CHECK(s.saveText(saved).empty());
+	Session loaded(d, SessionOptions());
+	CHECK(loaded.loadSaveText(saved).empty());
+	CHECK_EQ(loaded.areaMusic(), std::string("-"));
+	CHECK(loaded.devWarp("fell_moor", "town_gate").empty());
+	CHECK(loaded.areaMusic() != "-");
 }
 
 // R100: game.json's music.areas gives the area's track by the first listed flag that is set, read again as flags change in

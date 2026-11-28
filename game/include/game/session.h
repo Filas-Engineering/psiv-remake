@@ -729,7 +729,7 @@ public:
 	std::vector<ActorView> actorsHere() const;
 	// The track the area plays now: the one a script set (`music area`) until the party leaves, else aboard a vehicle
 	// its `music.vehicles` `field` track, else the first of game.json's `music.areas` entries for the area whose flag is set, else the area's own. Flags are read on each call,
-	// so a listed flag set in the area changes it at once.
+	// so a listed flag set in the area changes it at once. "-" (events::kAreaMusicNone) after `music area none`: no music.
 	std::string areaMusic() const;
 	// The battle's track, live or ended: the encounter's from game.json, else for a random battle aboard the vehicle's;
 	// empty when the data names none.

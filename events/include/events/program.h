@@ -108,7 +108,8 @@ struct Instruction {
 	// action.subject and the marker in action.target. learn: the member, with
 	// the ability in action.subject. follower: the actor, empty for none.
 	// money: the change in `number`. equip, unequip: the member, with the
-	// piece in action.subject; equip has `number` 1 for `replace`. heal: the member. area_music: the track, empty for the area's own.
+	// piece in action.subject; equip has `number` 1 for `replace`. heal: the member. area_music: the track, empty for
+	// the area's own, kAreaMusicNone for none.
 	// remove_actor: the actor, with `number` 1 for `until reload`. party_save, party_restore: the snapshot
 	// (`default` when the script names none). party_swap uses `swap` alone. spawn: the background event. actor_look: the
 	// actor, with action.subject `enemy` and action.target the enemy, action.target alone the look, or both empty for the

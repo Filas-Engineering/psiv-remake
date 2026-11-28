@@ -694,8 +694,8 @@ typedef struct psiv_field_info {
 	int32_t facing;
 	int32_t player_control;
 	int32_t grace_ms;
-	/* The area's track outside events and battles, an audio id; "" when the data names none: a script's `music area`
-	 * until the party leaves, else the first game.json `music.areas` entry for the area whose flag is set, else the
+	/* The area's track outside events and battles, an audio id; "" when the data names none, "-" after a script's
+	 * `music area none` (no music): a script's `music area` until the party leaves, else the first game.json `music.areas` entry for the area whose flag is set, else the
 	 * area's own. A listed flag set while in the area changes it, so read it again after flags may change. */
 	const char* music;
 	/* The world or region the area belongs to; "" when the data names none. */

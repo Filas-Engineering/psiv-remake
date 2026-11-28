@@ -272,6 +272,7 @@ Pictures are still images over the scene, such as the story stills of a prologue
 | `music fade <seconds> [nowait]` | `music fade 1.0` (fades out, then stops) |
 | `music area <track>` | `music area harbor_storm` (the area the party is in plays this track from now on, saved with the game, until the party leaves or a script changes it) |
 | `music area default` | goes back to the area's track (the game's: `game.json` `music.areas` by flag, else the area's own) |
+| `music area none` | the area plays no music from now on, as `music area <track>` does with a track (after a battle, for one) |
 | `ambient play <sound> [nowait]` | `ambient play harbor_gulls` (a background loop such as wind or surf) |
 | `ambient stop [nowait]` | `ambient stop` |
 | `sound <cue> [nowait]` | `sound bell_chime` |

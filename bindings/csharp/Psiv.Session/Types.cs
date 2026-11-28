@@ -211,7 +211,8 @@ public sealed record CreditsInfo(string Id, string Music, int Shown, long Elapse
 public sealed record Zone(string Id, int FromX, int FromY, int ToX, int ToY, IReadOnlyList<(string Encounter, int Weight)> Table,
 	IReadOnlyList<(int X, int Y)> Spawns);
 
-// Music is the area's track (a script's, else game.json's music.areas by flag, else the area's own), "" when the data names none. Aboard is the vehicle the party rides, "" on foot; LeaderStepMs
+// Music is the area's track (a script's, else game.json's music.areas by flag, else the area's own), "" when the data names none,
+// "-" after a script's `music area none` (no music). Aboard is the vehicle the party rides, "" on foot; LeaderStepMs
 // the leader's time per cell now, StepMs on foot, and RunStepMs the same while the run input is held (Update's running).
 // ShipPort, in a vessel, is the port the party walked aboard from. StepProgressMs: held input spent toward the next cell.
 // ConveyorStepMs and ConveyorProgressMs: the belt under the party, 0 off one. StepMask: where CanStep allows a step, 1 north,

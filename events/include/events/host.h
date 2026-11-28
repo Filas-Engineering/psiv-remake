@@ -8,6 +8,9 @@
 
 namespace events {
 
+// `music area none`: the value set_area_music gets for an area that plays no music ("-", which no track name can be).
+inline constexpr const char* kAreaMusicNone = "-";
+
 // Issued by the host, never 0. Each handle is given back exactly once:
 // through release() after the interpreter has consumed it, or through cancel().
 using Handle = std::uint64_t;
@@ -268,7 +271,8 @@ public:
 	// `heal <member>`: the member's hit points and technique points refilled; nothing else changes. Does nothing by default.
 	virtual void heal_member(const std::string& member);
 	virtual void unequip_piece(const std::string& member, const std::string& piece);
-	// The track the area the party is in plays from now on, saved with the game; empty goes back to the area's own.
+	// The track the area the party is in plays from now on, saved with the game; empty goes back to the area's own, and
+	// kAreaMusicNone (`music area none`) plays no music there.
 	virtual void set_area_music(const std::string& track);
 	// The actor is gone for good, or until the party next enters an area, saved with the game.
 	virtual void remove_actor(const std::string& actor, bool until_reload);
