@@ -72,7 +72,7 @@ Seeds 1 to 16, and 1 to 48 for a steadier rate, through the chain on feat/integr
 | `zelan_dezolis.txt` | Zelan (31,17) | 15 | 42 |
 | `dezolis_kyra.txt` | Dezolis (186,20) | 14 | 40 |
 | `kyra_df2.txt` | Dezolis (186,8) | 11 | 32 |
-| `df2_df3.txt` | Soldiers Temple (25,14) | 8 | 25 |
+| `df2_df3.txt` | Soldiers Temple (25,17) | 8 | 25 |
 | `df3_elsydeon.txt` | Inner Sanctuary (30,26) | 5 | 16 |
 | `reunion_anger.txt` | Anger Tower (28,37) | 5 | 16 |
 | `edge_ending.txt` | the staff roll | 2 | 11 |
