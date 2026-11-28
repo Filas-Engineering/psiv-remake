@@ -160,6 +160,9 @@ GAME_RULES = {
 	"followers_arrive_other": "stacked",
 	# Arriving through a building's door, the member behind the leader stands on the door's own cell (R189).
 	"followers_on_exits": True,
+	# Event_MoveCamera scrolls from where the camera stands, a camera a scene left off the leader included
+	# (Event_AlysFound's move back to Character_1), so a `camera reset` takes the cells from the view.
+	"scene_camera_from_view": True,
 	# loc_5797E: Demi and Wren regain 1 HP a step; a fallen one keeps its death bit.
 	"machine_step_heal": 1,
 	"machine_step_heal_fallen": "off",

@@ -1438,6 +1438,15 @@ class Translator:
 				# Back to the leader (Character_1's curr_x_pos and curr_y_pos, a few pixels off at most).
 				sc.add("cmd", "camera reset" + speed)
 				return
+			actor = self.slot_actor(st, on[0][0]) if d0 is None and d1 is None and on[0] and on[1] and on[0][0] == on[1][0] \
+				and (on[0][1], on[1][1]) == ("x", "y") else None
+			here = self.position(st, actor) if actor else None
+			if here and ENGINE_NEXT["camera_to"]:
+				# To another object's cell (Cutscene_ZioDefeated's Demi, Event_GetCharacter's a4 curr_x_pos and
+				# curr_y_pos, as the event placed it): the cell it stands on, the offset read with it in whole cells.
+				sc.add("cmd", ENGINE_NEXT["camera_to"].format(x=here[0] + on[0][2] // 16, y=here[1] + on[1][2] // 16) + speed)
+				self.stats["camera moves to an object's cell"] += 1
+				return
 		if ref == "Event_MoveCamera" and d0 is not None and d1 is not None:
 			cell = (d0 // 16, d1 // 16 + 1)
 			if ENGINE_NEXT["camera_to"]:
@@ -1452,6 +1461,17 @@ class Translator:
 		elif what:
 			why = ": a target computed at run time"
 		self.note(sc, kind, f"{ref}{why}")
+
+	def clear_pictures(self, sc, st, always=False):
+		"""The picture stack emptied where the original's panels are gone: when the event showed one since its last clear,
+		or `always` (the clear of everything in VRAM, which also takes what an earlier event left)."""
+		shown = False
+		for it in sc.items:
+			if it[0] == "cmd" and it[1].startswith("picture "):
+				shown = it[1].startswith("picture show ")
+		if (always and ENGINE_NEXT["picture_clear"]) or shown:
+			sc.add("cmd", ENGINE_NEXT["picture_clear"])
+			self.stats["pictures cleared with the planes"] += 1
 
 	def unnamed(self, st):
 		"""Why the object a4 points at is no actor."""
@@ -1849,6 +1869,11 @@ class Translator:
 			return
 		if op == "bset" and len(args) == 2 and "Routine_Exit_Flags" in args[1] and args[0] == "#3":
 			self.battle(sc, st)
+			return
+		if op == "clr" and args and args[0] == "(Panel_Num).w" and ENGINE_NEXT["picture_clear"]:
+			# No panel counted any more (Cutscene_Ending between its picture runs, the dialogue's own included): the next
+			# Panel_Create draws over none.
+			self.clear_pictures(sc, st, always=True)
 			return
 		if op == "clr" and args and args[0] == "(a0)" and st["a0"] and st["a0"][0] == "item":
 			self.take_give(sc, "take", st["a0"][1])
@@ -2395,6 +2420,10 @@ class Translator:
 				done = True
 			elif ref in ("InitVRAMAndCRAM", "ClearPlanes_A_B_Buf"):
 				st["blank"] = True
+				if ref == "InitVRAMAndCRAM":
+					# VRAM cleared: no panel's art is left, whichever event drew it (Cutscene_MeetingWren's after
+					# Cutscene_ZioDefeated's).
+					self.clear_pictures(sc, st, always=True)
 				done = True
 			elif ref == "Map_LoadChunks" and st.get("label") in TIMED_PANEL_LOADS:
 				# Its decompression holds the scene as a panel's load does.
@@ -2455,6 +2484,8 @@ class Translator:
 				st["palette"] = False
 				done = True
 			elif ref == "RefreshMap":
+				# The map's planes drawn again over the panels the event showed (Cutscene_ZioDefeated's last three).
+				self.clear_pictures(sc, st)
 				self.note(sc, "map", ref)
 				self.map_loaded(sc, st, i)
 				done = True

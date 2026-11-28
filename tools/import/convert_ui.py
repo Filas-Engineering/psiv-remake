@@ -478,11 +478,12 @@ class Builder:
 		# Nor has it a line of its own for a job taken or a save loaded, or a pointer whose walk can find no path:
 		# `quiet_notices`.
 		# A follower is an object that only walks toward the one ahead once it moves (FieldObj_GetAutoInput): a member an
-		# event put down stands there until the leader sets off (`scene_members`).
+		# event put down stands there until the leader sets off (`scene_members`); a battle an event starts (RunEventBattle, into
+		# FieldRoutine_Battle2) loads the map again on its end, every member back on the leader's cell (`battle_members`).
 		# The Ladea Tower's and the Air Castle's song (build_all.py SONG_KEPT_AS, SONG_LOOPS): after a battle (loc_44CA) or a
 		# load the maps play MusicID_DungeonArrange2Cont, the song without its opening (`music_loops`).
 		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "music_loops": "music.dungeon_arrange2=music.dungeon_arrange2_cont",
-			"notice_cues": "game.barrier_broken=ice_broken", "quiet_notices": "game.job.available game.loaded ui.field.no_way", "scene_members": "stay"},
+			"notice_cues": "game.barrier_broken=ice_broken", "quiet_notices": "game.job.available game.loaded ui.field.no_way", "scene_members": "stay", "battle_members": "line"},
 			"windows": [placename, toasts]}
 
 	def margin_toasts(self, x: int, y: int, w: int, h: int) -> dict:
