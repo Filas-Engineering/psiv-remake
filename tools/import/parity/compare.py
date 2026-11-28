@@ -173,7 +173,7 @@ class Side:
 			elif e["k"] == "text":
 				states.append({"f": e["f"], "lines": e["v"], "windows": wins, "area": area})
 		out = []
-		for st, nxt in zip(states, states[1:] + [None]):
+		for prev, st, nxt in zip([None] + states[:-1], states, states[1:] + [None]):
 			lines = st["lines"]
 			if not lines or self.d["marks"] and st["f"] < 0:
 				continue
@@ -183,13 +183,23 @@ class Side:
 				continue          # a scroll's leftover of the page before
 			if out and out[-1]["lines"] == lines:
 				continue
-			if len(st["windows"]) > 1 or self.mode_at(st["f"]) != "field":
+			if not self.text_windows(st["windows"]) or self.mode_at(st["f"]) != "field":
 				continue          # a menu, a shop or a battle: their text is compared at the checkpoints
-			if nxt is not None and nxt["f"] - st["f"] <= 12 and len(lines) == 1 and len(lines[0]) < 16:
-				continue          # a hyphenated line's tail as it scrolls
+			typed = prev is not None and prev["lines"] and "\n".join(lines).startswith("\n".join(prev["lines"])) and prev["lines"] != lines
+			if nxt is not None and nxt["f"] - st["f"] <= 12 and len(lines) == 1 and len(lines[0]) < 16 and not typed:
+				continue          # a hyphenated line's tail as it scrolls (a short page typed out to its end is a page however soon it goes)
 			st = dict(st, shot=shots.get(tuple(lines)), boxed=any(w[1] >= 144 and w[2] >= 200 for w in st["windows"]))
 			out.append(st)
 		return out
+
+	@staticmethod
+	def text_windows(wins) -> bool:
+		"""The windows of a line of the story: none (a picture's text), or one window with at most small ones above it that
+		hold no text (a speaker's portrait, the pictures of a scene drawn in window frames)."""
+		if len(wins) <= 1:
+			return True
+		low = max(wins, key=lambda w: (w[1], w[2]))
+		return all(w is low or (w[2] <= 64 and w[3] <= 64 and w[1] + w[3] <= low[1]) for w in wins)
 
 	def transcript(self):
 		"""Every line shown, in order; a page that scrolls repeats its last line as the next page's first."""
@@ -684,9 +694,14 @@ class Compare:
 		first = min((f for m, f in self.r.d.get("markers", {}).items() if m.startswith("step:")), default=0)
 		a = [p for p in points(self.o) if p[1] > 100 or p[0].startswith("mark")]              # not the area a state starts in
 		b = {n: t for n, t in points(self.r) if t >= self.r.t(first) or n.startswith("mark")}   # nor the remake's setup
+		seen = {}
 		for p, q in self.page_pairs:
-			a.append((f"page '{p['lines'][0][:32]}'", self.o.t(p["f"])))
-			b[f"page '{p['lines'][0][:32]}'"] = self.r.t(q["f"])
+			# a line said twice ("What?") is two sync points, each paired with its own
+			name = f"page '{p['lines'][0][:32]}'"
+			n = seen[name] = seen.get(name, 0) + 1
+			name += f" ({n})" if n > 1 else ""
+			a.append((name, self.o.t(p["f"])))
+			b[name] = self.r.t(q["f"])
 		a.sort(key=lambda x: x[1])
 		common = [(n, t, b[n]) for n, t in a if n in b]
 		rows = []
