@@ -667,17 +667,51 @@ def label_bytes(rom: bytes, disasm: Path, labels: dict[str, str], label: str) ->
 	return data, at
 
 
-def render_backdrop(rom: bytes, disasm: Path, labels: dict[str, str], row: tuple[str, str, str]) -> Image:
+def backdrop_colors(rom: bytes, disasm: Path, labels: dict[str, str], row: tuple[str, str, str]) -> list[int]:
+	"""Palette_Table_Buffer as Battle_SetupBackground leaves it: color 0 cleared, then the table's colors from line 0's
+	color 1 on (trap #1, d7 = $C), 64 words."""
+	pal_data, _ = label_bytes(rom, disasm, labels, row[2])
+	colors = [0] + [struct.unpack_from(">H", pal_data, 2 * i)[0] for i in range(len(pal_data) // 2)]
+	return (colors + [0] * 64)[:64]
+
+
+def render_backdrop(rom: bytes, disasm: Path, labels: dict[str, str], row: tuple[str, str, str], colors: list[int] | None = None) -> Image:
+	"""A BattleBGArtPtrs row, in `colors` (64 words) or the row's own palette."""
 	import assets_enemies as enemies
 
 	art, _ = label_bytes(rom, disasm, labels, row[0])
-	tiles_raw = enemies.nem_decompress(art)
-	tiles = [tiles_raw[i : i + 64] for i in range(0, len(tiles_raw) - 63, 64)]
 	words = enemies.eni_decompress((disasm / labels[row[1]]).read_bytes())
-	pal_data, _ = label_bytes(rom, disasm, labels, row[2])
-	# Palette_Table_Buffer: color 0 cleared, then 13 colors from the table into line 0 (trap #1, d7 = $C).
-	colors = [0] + [struct.unpack_from(">H", pal_data, 2 * i)[0] for i in range(len(pal_data) // 2)]
-	colors += [0] * (64 - len(colors))
+	return render_plane_b(enemies.nem_decompress(art), words, colors or backdrop_colors(rom, disasm, labels, row))
+
+
+def asm_data(disasm: Path, label: str, size: int) -> bytes:
+	"""`size` bytes of the dc.b/dc.w/dc.l lines under a label of ps4.asm."""
+	out = bytearray()
+	lines = (disasm / "ps4.asm").read_text(errors="replace").splitlines()
+	at = next(i for i, line in enumerate(lines) if line.split(";")[0].strip() == label + ":")
+	for line in lines[at + 1 :]:
+		code = line.split(";")[0].strip()
+		width = {"dc.b": 1, "dc.w": 2, "dc.l": 4}.get(code[:4])
+		if width is None or len(out) >= size:
+			break
+		for v in code[4:].split(","):
+			out += int(v.strip().replace("$", "0x"), 0).to_bytes(width, "big")
+	if len(out) < size:
+		raise ValueError(f"{label}: {len(out)} bytes, wanted {size}")
+	return bytes(out[:size])
+
+
+def rom_label(rom: bytes, disasm: Path, label: str) -> int:
+	"""The retail address of a `loc_XXXXXX` label, checked against the label's first bytes in the disassembly."""
+	at = int(label.removeprefix("loc_"), 16)
+	if rom[at : at + 16] != asm_data(disasm, label, 16):
+		raise ValueError(f"{label} is not at ${at:X} in the ROM")
+	return at
+
+
+def render_plane_b(tiles_raw: bytes, words: list[int], colors: list[int]) -> Image:
+	"""Plane B's 64-column map over art loaded at tile 0, in four palette lines, as a battle shows it."""
+	tiles = [tiles_raw[i : i + 64] for i in range(0, len(tiles_raw) - 63, 64)]
 	lines = [[cram(c) for c in colors[16 * k : 16 * k + 16]] for k in range(4)]
 	cols = 64
 	rows = (len(words) + cols - 1) // cols
@@ -1676,12 +1710,53 @@ def backdrop_section(rom: bytes, disasm: Path, out: Path, area_files: dict, extr
 		# Row 4 (Dezolis) is drawn as row 5 once Dark Force 2 is beaten.
 		if index == 4 and dark_force2 and (p := picture(5)) is not None:
 			entries.append({"flag": dark_force2, "area": area_id, "image": p})
+	bosses = boss_backdrops(rom, disasm, labels, rows, out, report)
+	ids = [e["id"] for e in enemies_core["enemies"]]
 	for enc in enemies_core["encounters"]:
-		if enc["id"].startswith("boss_"):
+		own = next((bosses[ids.index(e)] for e in enc["enemies"] if e in ids and ids.index(e) in bosses), None)
+		if own is not None:
+			entries.append({"encounter": enc["id"], "image": own})
+		elif enc["id"].startswith("boss_"):
 			n = int(enc["id"][5:])
 			if n < len(by_event) and (p := picture(by_event[n])) is not None:
 				entries.append({"encounter": enc["id"], "image": p})
 	return entries, maps
+
+
+# Enemies whose EnemyInit_ redraws the battle's backdrop over the one Battle_SetupBackground drew (the battle loads its
+# backdrop first, then the enemies: Battle_SetupEnemyData after Battle_SetupBackground).
+ZIO_ENEMIES = (139, 140, 152)
+DARK_FORCE3 = 132
+
+
+def boss_backdrops(rom: bytes, disasm: Path, labels: dict[str, str], rows: list, out: Path, report: dict) -> dict[int, str]:
+	"""Enemy index -> backdrop picture, for the enemies that bring their own.
+
+	EnemyInit_Zio loads its own plane B (Nemesis art loc_21D656 at tile 0, Enigma map loc_21E656) and its opening
+	(BattleObj_MagBarrir's loc_34352, Zio's first turn: $EE87) puts loc_3438A in line 0 and loc_343AA in lines 1-2.
+	EnemyInit_DarkForce3 keeps the event's backdrop (EventBattleBGIndexes: the beach) but puts loc_BC82 in line 0."""
+	import assets_enemies as enemies
+
+	found: dict[int, str] = {}
+	try:
+		art = rom_label(rom, disasm, "loc_21D656")
+		words = enemies.eni_decompress(rom, rom_label(rom, disasm, "loc_21E656"))
+		colors = list(struct.unpack(">48H", asm_data(disasm, "loc_3438A", 32) + asm_data(disasm, "loc_343AA", 64))) + [0] * 16
+		img = render_plane_b(enemies.nem_decompress(rom, art), words, colors)
+		path = "backdrops/zio.png"
+		img.save(out / path)
+		found.update({i: path for i in ZIO_ENEMIES})
+	except (StopIteration, ValueError) as e:
+		report["missing"].append(f"Zio's backdrop: {e}")
+	try:
+		row = rows[1]
+		colors = list(struct.unpack(">16H", asm_data(disasm, "loc_BC82", 32))) + backdrop_colors(rom, disasm, labels, row)[16:]
+		path = "backdrops/dark_force3.png"
+		render_backdrop(rom, disasm, labels, row, colors).save(out / path)
+		found[DARK_FORCE3] = path
+	except (StopIteration, ValueError, KeyError) as e:
+		report["missing"].append(f"Dark Force 3's backdrop: {e}")
+	return found
 
 
 def motavia_backdrop_map(rom: bytes, out: Path, area_id: str, area_path: Path) -> dict:
