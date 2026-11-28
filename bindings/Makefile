@@ -1054,7 +1054,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	grep -qF 'params.navigation: must be "list", "grid" or "row"' $(BUILD)/check_assets_more_flows.txt
 	rm -rf $(BUILD)/sample_more_flows_base_saves
 	$(GAME_CLI) --data $(BUILD)/more_flows_data/game/data --seed 6 --auto-battle --script $(SCRIPT) --saves $(BUILD)/sample_more_flows_base_saves > /dev/null
-	@for run in more_flows:more_flows_assets:1800 small_more_flows:small_more_flows_assets:1000; do \
+	@for run in more_flows:more_flows_assets:2200 small_more_flows:small_more_flows_assets:1000; do \
 		name=$${run%%:*}; rest=$${run#*:}; set=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run; \
 		cp -R $(BUILD)/sample_more_flows_base_saves $(BUILD)/sample_$${name}_saves; \

@@ -21,6 +21,10 @@ public sealed partial class SampleController
 	private int _shopPage;
 	// A sale back on the list (`sale_result` "list"): the list takes no press until the layout's `result_ms` has passed.
 	private bool _shopSoldHold;
+	// Time the `welcome`, `mode` or `confirm` step has shown, for the layout's `welcome_ms`, `mode_ms` and `confirm_wait_ms`.
+	private int _shopStepMs;
+	// The `mode` step came from the welcome: its choices wait for `mode_ms` (field `choices_ready`).
+	private bool _shopModeFirst;
 
 	private static readonly List<string> ShopStepsFlow = ["mode", "list", "quantity", "result"];
 
@@ -160,7 +164,9 @@ public sealed partial class SampleController
 
 	private void ShopGo(string step)
 	{
+		_shopModeFirst = step == "mode" && _shopStep == "welcome";
 		_shopStep = step;
+		_shopStepMs = 0;
 		_keeperMoment = step switch { "quantity" or "question" or "confirm" => "confirm", "farewell" => "farewell", "mode" => "mode", _ => "welcome" };
 		_shopQuestionMs = 0;
 		_shopSoldHold = false;
@@ -169,6 +175,28 @@ public sealed partial class SampleController
 			_shopResult = "";
 		}
 	}
+
+	// A hold param of the shop layout, 0 without one: an expression that may read the keeper's line as `voice_line` and the
+	// row's `tab`, `equipment` and `item_id`. `mode_ms` holds nothing while the step's line falls back to the welcome,
+	// which has had its own hold.
+	private int ShopHold(string param, ShopInfo shop, InventoryEntry? entry)
+	{
+		string line = ShopVoiceLine(shop, entry, _shopCount);
+		if (param == "mode_ms" && _probeVoice.EndsWith(".welcome", StringComparison.Ordinal))
+		{
+			return 0;
+		}
+		return Ui.Param("shop", param, UiData().Set("voice_line", line).Set("tab", _tab).Set("equipment", entry?.IsEquipment ?? false).Set("item_id", entry?.Id ?? ""), 0);
+	}
+
+	// A frame's time toward the keeper's line holds: under the layout's `held_hurry` N (default 1) N times as much while
+	// Confirm or Back is held, as an original that types faster while a button is down.
+	private int ShopTyped(int dtMs, ActionInput input) =>
+		input.Down(GameAction.Confirm) || input.Down(GameAction.Back) ? dtMs * Math.Max(1, Ui.Param("shop", "held_hurry", UiData(), 1)) : dtMs;
+
+	// The `mode` step's choices are up: not while the keeper's line that follows the welcome is held by `mode_ms`.
+	private bool ShopChoicesReady(ShopInfo? shop, InventoryEntry? entry) =>
+		_shopStep != "mode" || !_shopModeFirst || shop is null || _shopStepMs >= ShopHold("mode_ms", shop, entry);
 
 	// Leaving: the farewell step when the flow has one, else the shop closes.
 	private void ShopLeave()
@@ -236,6 +264,8 @@ public sealed partial class SampleController
 		{
 			_shopStep = ShopFlow[0];
 			_shopChoice = 0;
+			_shopStepMs = 0;
+			_shopModeFirst = false;
 		}
 		KeeperOpened(shop?.Id, "welcome");
 		if (shop is null)
@@ -246,7 +276,13 @@ public sealed partial class SampleController
 		InventoryEntry? entry = rows.Count > 0 ? rows[Math.Clamp(_list.Cursor, 0, rows.Count - 1)] : null;
 		switch (_shopStep)
 		{
+		// The welcome takes no press until the layout's `welcome_ms`.
 		case "welcome":
+			_shopStepMs += ShopTyped(dtMs, input);
+			if (_shopStepMs < ShopHold("welcome_ms", shop, entry))
+			{
+				break;
+			}
 			if (input.Back)
 			{
 				ShopLeave();
@@ -256,7 +292,13 @@ public sealed partial class SampleController
 				ShopGo(ShopStepBy("welcome", 1) ?? "list");
 			}
 			break;
+		// The choice of buying or selling takes no press until the layout's `mode_ms`.
 		case "mode":
+			_shopStepMs += ShopTyped(dtMs, input);
+			if (_shopStepMs < ShopHold("mode_ms", shop, entry))
+			{
+				break;
+			}
 			if (input.Back)
 			{
 				ShopBack("mode");
@@ -283,8 +325,8 @@ public sealed partial class SampleController
 			// A sale back on the list waits for the keeper's thanks (`result_ms`).
 			if (_shopSoldHold)
 			{
-				_shopResultMs += dtMs;
-				if (_shopResultMs < Ui.Param("shop", "result_ms", UiData().Set("voice_line", ShopVoiceLine(shop, entry, _shopCount)), 0))
+				_shopResultMs += ShopTyped(dtMs, input);
+				if (_shopResultMs < ShopHold("result_ms", shop, entry))
 				{
 					return;
 				}
@@ -341,22 +383,32 @@ public sealed partial class SampleController
 				}
 			}
 			break;
-		// The keeper's question alone: the YES/NO opens on the next Confirm, or by itself after the layout's `question_ms`.
+		// The keeper's question alone: the YES/NO opens on the next Confirm, or by itself after the layout's `question_ms`;
+		// under `question_press` "ignore" (with a `question_ms`) only by itself, Confirm and Back doing nothing meanwhile.
 		case "question":
-			_shopQuestionMs += dtMs;
+			_shopQuestionMs += ShopTyped(dtMs, input);
 			// The param may read the question as `voice_line`, so the hold can follow its length.
-			int hold = Ui.Param("shop", "question_ms", UiData().Set("voice_line", ShopVoiceLine(shop, entry, _shopCount)), 0);
-			if (input.Back)
+			int hold = ShopHold("question_ms", shop, entry);
+			bool presses = hold <= 0 || Ui.ParamText("shop", "question_press", UiData(), "advance") != "ignore";
+			if (presses && input.Back)
 			{
 				ShopBack("question");
 			}
-			else if (input.Confirm || hold > 0 && _shopQuestionMs >= hold)
+			else if (presses && input.Confirm || hold > 0 && _shopQuestionMs >= hold)
 			{
 				_shopYes = true;
 				_shopStep = "confirm";
+				_shopStepMs = 0;
 			}
 			break;
+		// The YES/NO takes no press until the layout's `confirm_wait_ms` after it opens (an original that draws the window
+		// before it reads the pad).
 		case "confirm":
+			_shopStepMs += dtMs;
+			if (_shopStepMs < ShopHold("confirm_wait_ms", shop, entry))
+			{
+				break;
+			}
 			if (input.Back || input.Confirm && !_shopYes)
 			{
 				ShopBack("confirm");
@@ -373,8 +425,8 @@ public sealed partial class SampleController
 			break;
 		// The outcome takes no Confirm or Back until the layout's `result_ms` (it may read the keeper's line as `voice_line`).
 		case "result":
-			_shopResultMs += dtMs;
-			int typing = Ui.Param("shop", "result_ms", UiData().Set("voice_line", ShopVoiceLine(shop, entry, _shopCount)), 0);
+			_shopResultMs += ShopTyped(dtMs, input);
+			int typing = ShopHold("result_ms", shop, entry);
 			if ((input.Confirm || input.Back) && _shopResultMs >= typing)
 			{
 				ShopGo("list");
@@ -436,7 +488,8 @@ public sealed partial class SampleController
 			.Set("unit_price", shop is not null && at is not null ? ShopPrice(shop, at) : 0)
 			.Set("total", shop is not null && at is not null ? ShopPrice(shop, at) * (steps ? _shopCount : 1) : 0)
 			.Set("result_text", _shopResult)
-			.Set("result_ok", _shopResultOk);
+			.Set("result_ok", _shopResultOk)
+			.Set("choices_ready", ShopChoicesReady(shop, at));
 		if (entries.Count > 0)
 		{
 			InventoryEntry selected = entries[Math.Clamp(_list.Cursor, 0, entries.Count - 1)];

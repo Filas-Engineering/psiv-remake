@@ -5,6 +5,11 @@ of BASE with layout files that use the items docs/ui-layout.md describes under "
 * inn: `flow` welcome, choice, decline, farewell: Leave shows the keeper's decline line, a stay the farewell;
 * shop: `flow` list, question, confirm, result: the keeper's question alone, then the YES/NO on the next Confirm;
   alt/shop_held.json the same with `question_ms` and `result_ms` 500 while the keeper's line has text;
+  alt/shop_typed.json with `flow` welcome, mode, list, question, confirm, result: the welcome and the choice take no
+  press for 500 ms (`welcome_ms` reading the row's `tab`, `equipment` and `item_id`, `mode_ms`; a `choices` window
+  shown by `choices_ready`), the question takes none and opens the YES/NO by itself after 500 ms (`question_ms` as
+  `lines(voice_line)` times 500, `question_press` "ignore", a held Confirm counting three
+  times, `held_hurry` 3), the YES/NO none for its first 500 ms (`confirm_wait_ms`);
 * title: an `intro` of three steps (`studio`, `story`, `logo`) and `after_defeat` "intro:logo"; the story step scrolls a
   picture of the manifest's `pictures` through an image element's `src` with `repeat`, the logo step crops a title art
   layer's frame, and the menu shows the right half of a PNG of the asset directory (`ui/more_sign.png`);
@@ -262,6 +267,15 @@ def main():
 	held["params"]["result_ms"] = "len(voice_line) > 0 ? 500 : 0"
 	save(out / "alt/shop_held.json", held)
 	save(out / "alt/shop_plain.json", dict(shop(m), flow=["list", "confirm", "result"]))
+	typed = shop(m)
+	typed["flow"] = ["welcome", "mode", "list", "question", "confirm", "result"]
+	# the holds read the row's fields and count the keeper's line's lines (one line: 500)
+	typed["params"].update(welcome_ms="tab == 0 && !equipment && item_id != '' ? 500 : 0", mode_ms=500, question_ms="lines(voice_line) * 500", question_press="ignore", confirm_wait_ms=500, held_hurry=3)
+	rh, pad = m["rh"], m["pad"]
+	typed["windows"].insert(-1, {"name": "choices", "visible": "open && flow_step == 'mode' && choices_ready", "anchor": "center", "w": "W / 2",
+		"h": f"2 * {rh} + {2 * pad}", "z": 5, "frame": "panel", "padding": [pad, pad, pad, pad], "elements": [
+		{"type": "rows", "items": "choices", "selected": "choice_cursor", "row_height": rh, "height": rh - 2}]})
+	save(out / "alt/shop_typed.json", typed)
 	save(ui / "title.json", title(m, base_title))
 	save(ui / "load_game.json", load_game(m, "grid"))
 	save(out / "alt/load_row.json", load_game(m, "row"))

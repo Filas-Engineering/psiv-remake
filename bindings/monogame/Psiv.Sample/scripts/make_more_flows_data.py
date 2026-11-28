@@ -3,6 +3,8 @@
 
 * Tidewater's inn with a keeper voice (`voice.more_inn`) whose welcome, confirm, decline and farewell lines differ, in
   both languages, so the inn's `decline` step shows its own line and the farewell another;
+* Tidewater's stall with a keeper voice (`voice.more_stall`) that has only `welcome` and `mode` lines of its own, so
+  the shop's `mode` step after the welcome has a line to hold (`mode_ms`) and every other line is the library's;
 * a test enemy (`test_bounty`, one hit point, 2400 experience) and its encounter `more_bounty` (in no zone table: the
   scripts start it with `dev battle`), so a won battle raises every member several levels and the level-ups take more
   than one page.
@@ -23,12 +25,16 @@ STRINGS = {
 		"voice.more_inn.confirm": "A bed for all of you is {0}. Will you stay?",
 		"voice.more_inn.decline": "Another night, then. The lamp stays lit.",
 		"voice.more_inn.farewell": "Rested and ready. Mind the tide.",
+		"voice.more_stall.welcome": "Welcome to the stall.",
+		"voice.more_stall.mode": "What will it be?",
 	},
 	"ja": {
 		"voice.more_inn.welcome": "ようこそ、旅の方。",
 		"voice.more_inn.confirm": "全員で{0}です。泊まりますか？",
 		"voice.more_inn.decline": "では、またの夜に。灯りはつけておきます。",
 		"voice.more_inn.farewell": "よく休めましたね。潮に気をつけて。",
+		"voice.more_stall.welcome": "屋台へようこそ。",
+		"voice.more_stall.mode": "何にしますか？",
 	},
 }
 
@@ -53,6 +59,7 @@ def main():
 	tidewater_file = data / "areas" / "tidewater.json"
 	tidewater = load(tidewater_file)
 	tidewater["rests"][0]["voice"] = "voice.more_inn"
+	tidewater["shops"][0]["voice"] = "voice.more_stall"
 	save(tidewater_file, tidewater)
 
 	for language in game_json["languages"]:
