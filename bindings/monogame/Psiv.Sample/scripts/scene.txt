@@ -90,3 +90,11 @@ wait 20
 expect state leader wren_gallery 4 3
 expect audio cue gallery_door
 expect audio fade 400
+# A script's `picture clear` takes the dialogue tag's picture as well as its own (make_scene_data.py's hall_wipe).
+dev event hall_wipe
+wait 20
+expect state pictures farewell tag_card
+press Enter
+wait 20
+expect state pictures -
+pressuntil Enter Field 200

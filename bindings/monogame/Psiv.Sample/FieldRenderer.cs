@@ -662,6 +662,14 @@ public sealed class FieldRenderer
 		return 0;
 	}
 
+	// A battle's end under the field layout's `battle_members` "line": the members a scene placed take their places in the
+	// line at once, as after a script's warp, instead of standing or walking back from where the scene left them.
+	public void LineUpMembers()
+	{
+		_members.Clear();
+		_returns.Clear();
+	}
+
 	// A new area or the title: nothing a scene did is drawn any more.
 	public void ClearScene()
 	{

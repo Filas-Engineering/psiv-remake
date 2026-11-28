@@ -731,6 +731,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["one_destination"] = ("list", "go", "whether a travel use with one place to go lists it or goes at once"),
 		["playback_confirm"] = ("hurry", "ignore", "whether Confirm during a round's playback finishes the step playing or does nothing"),
 		["prompt_pages"] = ("page", "together", "whether a choice's prompt of several pages shows its earlier pages first, the options with its last, or all in one box"),
+		["battle_members"] = ("keep", "line", "whether party members a scene placed keep their places after a battle the scene starts or are back in the line when the field returns"),
 		["scene_members"] = ("return", "stay", "whether party members a scene moved walk back into line when it ends or stand where it left them until the leader sets off"),
 		["picker_confirm"] = ("rows", "close", "whether choosing in a settings picker returns to the rows or closes the menu"),
 		["refusal"] = ("toast", "page", "whether a travel item's or technique's refusal shows as a notice or in the page it was used from"),

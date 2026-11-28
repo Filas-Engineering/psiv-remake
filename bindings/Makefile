@@ -1098,6 +1098,15 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_party_stay_saves --assets $(BUILD)/party_stay_assets \
 		--script $(SAMPLE_SCRIPTS)/party_stay.txt --frames 900 > $(BUILD)/sample_party_stay_headless.txt || { cat $(BUILD)/sample_party_stay_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_party_stay_headless.txt
+	# A scene's battle with the field layout's `battle_members` "line" on a copy of the export: back from the battle, the
+	# member the scene moved stands in the line again (make_battle_members_data.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_battle_members_data.py $(GAME)/data $(CORE)/data $(BUILD)/battle_members_data
+	rm -rf $(BUILD)/sample_battle_members_saves $(BUILD)/battle_members_assets
+	cp -R $(BUILD)/export $(BUILD)/battle_members_assets
+	python3 -I -c "import json, sys; p = sys.argv[1]; d = json.load(open(p)); d.setdefault('params', {})['battle_members'] = 'line'; json.dump(d, open(p, 'w'), indent='\t')" $(BUILD)/battle_members_assets/ui/field.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/battle_members_data/game/data --dev --saves $(BUILD)/sample_battle_members_saves --assets $(BUILD)/battle_members_assets \
+		--script $(SAMPLE_SCRIPTS)/battle_members.txt --frames 1200 > $(BUILD)/sample_battle_members_headless.txt || { cat $(BUILD)/sample_battle_members_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_battle_members_headless.txt
 	# Followers with a cell from the frame the party lands (make_arrival_data.py, a party of two, followers stacked): a
 	# Homing Shell's landing on a town's `return`, a load hook's warps with and without `followers`, a dialogue, a step,
 	# a developer's warp, a save and a load and a battle's end, the follower in the draw list after every frame; the music

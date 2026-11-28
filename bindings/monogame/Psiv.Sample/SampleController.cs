@@ -33,6 +33,8 @@ public sealed partial class SampleController
 	private int _clockMs;
 	private readonly List<(string Text, int MsLeft)> _ticker = [];
 	private Screen _lastScreen = (Screen)(-1);
+	// A battle seen since the field was last shown (`battle_members`).
+	private bool _battleSinceField;
 	// The screen an overlay (options, pause, the load list) opened over, which keeps its place for the return.
 	private Screen _beforeOverlay;
 	private bool _questOverlay;
@@ -247,6 +249,12 @@ public sealed partial class SampleController
 				// Every script action plays on screen (on a sprite, as a fade or as a label), so it stays out of the
 				// toasts and only reaches the log.
 				_log("notice: (" + n.Text + ")");
+				if (n.Text == "picture clear")
+				{
+					// A script's `picture clear` empties the one stack: the dialogue tags' pictures go with the script's.
+					_picture = "";
+					_pictureStack.Clear();
+				}
 			}
 			else if (_travelUseQuiet && n.Key is "game.used" or "game.used_ability")
 			{
@@ -299,6 +307,19 @@ public sealed partial class SampleController
 					continue;
 				}
 				Present(a, view, lineup);
+			}
+		}
+		// The field layout's `battle_members` "line": back from a battle, the members a scene placed are in the line again.
+		if (_s.Mode == Mode.Battle)
+		{
+			_battleSinceField = true;
+		}
+		else if (_battleSinceField && _s.Mode is Mode.Field or Mode.Event)
+		{
+			_battleSinceField = false;
+			if (Ui.ParamText("field", "battle_members", UiData(), "keep") == "line")
+			{
+				_field.LineUpMembers();
 			}
 		}
 		// Outside an event nothing is scripted: party members walk back into line, poses stop, panels and the scene's

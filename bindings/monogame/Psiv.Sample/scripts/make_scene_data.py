@@ -60,6 +60,13 @@ event hall_lantern skippable
 	camera to 30 1 2 nowait
 end
 
+# A script's clear while a line's tag picture is up: both stacks go.
+event hall_wipe skippable
+	narrate @hall.plinth.card
+	picture clear
+	narrate @hall.plinth.far
+end
+
 event hall_bell skippable
 	camera reset
 	picture show farewell
