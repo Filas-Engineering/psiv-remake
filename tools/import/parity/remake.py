@@ -642,7 +642,8 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 		if shot.exists():
 			snapshot["shot"] = f"shots/{mark}.remake.png"
 			rgb = screen.load(shot, "remake")
-			snapshot["text"], snapshot["windows"] = screen.text_lines(rgb), screen.windows(rgb)
+			vehicle = "_vehicle/" in st.get("windows", "")  # a vehicle battle's layouts; their windows have a fill of their own
+			snapshot["text"], snapshot["windows"] = screen.text_lines(rgb), screen.windows(rgb, vehicle=vehicle)
 		marks[mark] = snapshot
 		order.append(mark)
 	total = markers.get("end", max((e["f"] for e in events), default=0))
