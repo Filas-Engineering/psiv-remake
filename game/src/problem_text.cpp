@@ -62,6 +62,7 @@ const rules::TextTable& problemText() {
 			{"data.talk_at_interact_hooks_only", "hook '{0}': talk_at is for the interact hook of an actor without actor_at or cells"},
 			{"data.turns_actor_hooks_only", "hook '{0}': turns is for an actor's interact or touch hook"},
 			{"data.touch_from_touch_hooks_only", "hook '{0}': touch_from is for touch hooks"},
+			{"data.enter_walk_step_hooks_only", "hook '{0}': enter_only and walk_on are for step hooks"},
 			{"data.bad_bag_stacking", "bag_stacking '{0}' must be stacks or single"},
 			{"data.bad_area_arrive_notice", "arrive_notice must be true, false, an object or a list of objects with notice and optionally from"},
 			{"data.area_arrive_notice_after_default", "an arrive_notice entry after the one without from is never used"},

@@ -110,6 +110,12 @@ struct Hook {
 	// Interact hooks of an actor and touch hooks: the actor turns toward the leader as interact or a touch starts the event.
 	bool turns = false;
 	TouchFrom touchFrom = TouchFrom::Any;
+	// Step hooks (`enter_only`): fire only on a step from a cell that no step hook of the same event covers, so a floor of
+	// several hooked cells fires once as the leader walks onto it, not again on each cell of it.
+	bool enterOnly = false;
+	// Step hooks (`walk_on`): a path walk the event interrupts goes on to its goal once the event is over, as a held
+	// direction does.
+	bool walkOn = false;
 
 	bool covers(Cell cell) const;
 };

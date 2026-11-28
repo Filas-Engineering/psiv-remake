@@ -599,6 +599,11 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			if (hook.solidWhileActive && hook.trigger != HookTrigger::Interact) {
 				reader.fail(h, "data.solid_interact_hooks_only", {hook.id});
 			}
+			reader.boolean(h, "enter_only", hook.enterOnly, false);
+			reader.boolean(h, "walk_on", hook.walkOn, false);
+			if ((hook.enterOnly || hook.walkOn) && hook.trigger != HookTrigger::Step) {
+				reader.fail(h, "data.enter_walk_step_hooks_only", {hook.id});
+			}
 			reader.boolean(h, "across", hook.across, false);
 			if ((hook.across || (h.is(JsonValue::Type::Object) && h.find("cells"))) && hook.trigger != HookTrigger::Interact) {
 				reader.fail(h, "data.across_cells_interact_hooks_only", {hook.id});

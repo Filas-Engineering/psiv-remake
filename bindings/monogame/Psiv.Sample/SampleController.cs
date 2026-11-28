@@ -502,7 +502,13 @@ public sealed partial class SampleController
 	{
 		if (screen != Screen.Field)
 		{
+			QueueClickWalk(input);
+		}
+		if (screen != Screen.Field && !(_clickWalkHeld && _s.EventWalksOn))
+		{
 			_clickWalk = null;
+			_clickWalkHeld = false;
+			_clickWalkQueued = false;
 		}
 		if (_s.Mode != Mode.Event)
 		{

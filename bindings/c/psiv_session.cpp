@@ -1940,6 +1940,10 @@ int32_t psiv_event_next_output(const psiv_session* session) {
 	return session ? static_cast<int32_t>(session->session->nextEventOutput()) : PSIV_NEXT_NONE;
 }
 
+int32_t psiv_event_walks_on(const psiv_session* session) {
+	return session && session->session->eventWalksOn();
+}
+
 int32_t psiv_line_pending(const psiv_session* session) {
 	return session && session->session->linePending();
 }

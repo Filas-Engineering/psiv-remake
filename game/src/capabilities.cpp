@@ -29,7 +29,7 @@ const std::vector<rules::DataKeySet>& gameDataKeys() {
 		rules::DataKeySet("area", "return", {"area", "at", "marker", "facing", "followers"}),
 		rules::DataKeySet("area", "exits[]", {"at", "to", "marker", "fall", "require_flag", "block_flag", "closed_tile", "sound", "fires", "followers", "arrival_event", "arrival_step"}),
 		rules::DataKeySet("area", "helms[]", {"id", "at"}),
-		rules::DataKeySet("area", "hooks[]", {"id", "at", "trigger", "event", "require_flag", "block_flag", "block_until", "once", "tile", "solid", "actor_at", "across", "cells", "actor", "talk_at", "turns", "touch_from"}),
+		rules::DataKeySet("area", "hooks[]", {"id", "at", "trigger", "event", "require_flag", "block_flag", "block_until", "once", "tile", "solid", "actor_at", "across", "cells", "actor", "talk_at", "turns", "touch_from", "enter_only", "walk_on"}),
 		rules::DataKeySet("area", "platforms[]", {"id", "from", "to", "step_ms", "pause_ms", "mode", "require_flag", "block_flag"}),
 		rules::DataKeySet("area", "ports[]", {"id", "at", "marker", "flag", "ship", "block_flag", "followers"}),
 		rules::DataKeySet("area", "rests[]", {"id", "at", "cost", "keeper", "per_member", "voice", "name"}),

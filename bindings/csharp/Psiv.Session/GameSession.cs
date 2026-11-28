@@ -561,6 +561,9 @@ public sealed unsafe class GameSession : IDisposable
 	public bool CanSkip => Native.CanSkip(_handle) != 0;
 	// What the running event shows next without advancing it: a line, a choice, its end, or something else.
 	public NextOutput NextEventOutput => (NextOutput)Native.EventNextOutput(_handle);
+	// True while an event runs that a step hook with `walk_on` started: keep the walk it stopped and call WalkStep again
+	// once the field is back.
+	public bool EventWalksOn => Native.EventWalksOn(_handle) != 0;
 
 	public PsivResult Skip() => Result(Native.Skip(_handle));
 

@@ -626,6 +626,9 @@ PSIV_API psiv_status psiv_walk_to(psiv_session* session, int32_t x, int32_t y);
 /* MUTATES. One cell of the walk psiv_walk_to started; *status is a psiv_walk_status. PSIV_NOT_FOUND
  * without one. */
 PSIV_API psiv_status psiv_walk_step(psiv_session* session, int32_t* status);
+/* 1 while an event runs that a step hook with `walk_on` started (a walk's step onto that hook started it): a host keeps
+ * the walk the event stopped and calls psiv_walk_step again once the field is back, as a held direction goes on; else 0. */
+PSIV_API int32_t psiv_event_walks_on(const psiv_session* session);
 /* MUTATES. Interacts with whatever stands in the cell the leader faces: a vehicle of the party is boarded, an open
  * port shows its destinations (PSIV_MENU_PORT). Refused while the party rides a vehicle. Under game.json's interaction
  * rules it acts on what psiv_interact_target_get names, turning the leader to it first. */

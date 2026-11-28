@@ -288,6 +288,17 @@ bool hookHolds(const Hook& hook, const World& world) {
 		(hook.blockFlag.empty() || !world.flag(hook.blockFlag) || (!hook.blockUntil.empty() && world.flag(hook.blockUntil)));
 }
 
+// An `enter_only` step hook's step began on a cell that a step hook of the same event covers (a cell of the same tile for
+// a tile hook), so the leader is still on the floor that fired it.
+bool stepFromInside(const Area& area, const Hook& hook, Cell from) {
+	if (!area.inside(from)) {
+		return false;
+	}
+	return std::any_of(area.hooks.begin(), area.hooks.end(), [&](const Hook& h) {
+		return h.trigger == HookTrigger::Step && h.event == hook.event && (h.tile ? area.rows[from.y][from.x] == h.tile : h.covers(from));
+	});
+}
+
 bool rangeHolds(const FlagRange& range, const World& world) {
 	return (range.after.empty() || world.flag(range.after)) && (range.until.empty() || !world.flag(range.until));
 }
@@ -4104,9 +4115,10 @@ void Session::arrive(Cell cell, bool belt) {
 		settleField();
 		return;
 	}
-	if (const Hook* hook = a.stepHookAt(cell)) {
+	if (const Hook* hook = a.stepHookAt(cell); hook && !(hook->enterOnly && stepFromInside(a, *hook, from))) {
 		if (hookHolds(*hook, world_)) {
 			startEvent(hook->event);
+			eventWalksOn_ = hook->walkOn && mode() == Mode::Event;
 			if (mode() != Mode::Field || !backgroundEvent(hook->event)) {
 				return;
 			}
@@ -4541,6 +4553,10 @@ rules::Message Session::face(Facing direction) {
 		world_.vehicles[world_.aboard].facing = direction;
 	}
 	return {};
+}
+
+bool Session::eventWalksOn() const {
+	return eventWalksOn_ && mode() == Mode::Event;
 }
 
 PathWalk Session::beginWalk(Cell goal) const {
@@ -5655,6 +5671,7 @@ bool Session::startEvent(const std::string& event) {
 	}
 	interpreter_ = std::make_unique<events::Interpreter>(data_.program, *host_);
 	eventChangedFlag_ = false;
+	eventWalksOn_ = false;
 	if (!interpreter_->start(event)) {
 		warn("event '" + event + "' cannot start: " + interpreter_->error());
 		dropEvent();
@@ -5702,6 +5719,7 @@ void Session::endEvent() {
 }
 
 void Session::dropEvent() {
+	eventWalksOn_ = false;
 	leaderMove_.reset();
 	interpreter_.reset();
 	handles_.clear();

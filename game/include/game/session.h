@@ -728,6 +728,9 @@ public:
 	// (TooLong).
 	PathWalk beginWalk(Cell goal) const;
 	WalkStatus walkStep(PathWalk& walk);
+	// True while an event runs that a step hook with `walk_on` started: a host keeps the path walk the event interrupted
+	// and goes on with walkStep once the field is back.
+	bool eventWalksOn() const;
 	// The actors in the party's area, in game.json order, hidden ones included.
 	std::vector<ActorView> actorsHere() const;
 	// The track the area plays now: the one a script set (`music area`) until the party leaves, else aboard a vehicle
@@ -1356,6 +1359,8 @@ private:
 	events::Handle lineHandle_ = 0;
 	events::Handle choiceHandle_ = 0;
 	bool eventChangedFlag_ = false;
+	// The running event was started by a step hook with `walk_on`.
+	bool eventWalksOn_ = false;
 	// The slot a mid-event save was loaded from, until its battle is set up again.
 	std::string resumedSlot_;
 	std::string autoPlayMacro_;

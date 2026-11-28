@@ -591,6 +591,7 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_choose_back")] public static partial int ChooseBack(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_can_skip")] public static partial int CanSkip(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_event_next_output")] public static partial int EventNextOutput(SessionHandle s);
+	[LibraryImport(Library, EntryPoint = "psiv_event_walks_on")] public static partial int EventWalksOn(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_followers")] public static partial int Followers(SessionHandle s, out IntPtr list, out int count);
 	[LibraryImport(Library, EntryPoint = "psiv_skip")] public static partial int Skip(SessionHandle s);
 

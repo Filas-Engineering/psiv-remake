@@ -1286,6 +1286,7 @@ static void testBackground(void) {
 	CHECK(strcmp(stall.name_key, "place.yard_stall") == 0 && strcmp(stall.name, "Yard Stall") == 0);
 	CHECK_OK(psiv_close_menu(s));
 	CHECK(psiv_event_next_output(s) == PSIV_NEXT_NONE && psiv_event_next_output(NULL) == PSIV_NEXT_NONE);
+	CHECK(psiv_event_walks_on(s) == 0 && psiv_event_walks_on(NULL) == 0);
 	const psiv_follower_cell* followers;
 	CHECK(psiv_followers(s, NULL, &count) == PSIV_INVALID_ARGUMENT);
 	CHECK_OK(psiv_followers(s, &followers, &count));

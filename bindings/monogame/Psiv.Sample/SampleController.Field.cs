@@ -10,6 +10,12 @@ public sealed partial class SampleController
 	// session's path walk moves the leader a cell per area step, and no held direction reaches the session.
 	private (int X, int Y)? _clickWalk;
 	private int _clickWalkMs;
+	// An event a step hook with `walk_on` started stopped the walk short of its goal: it goes on, its first step at once,
+	// when the field is back.
+	private bool _clickWalkHeld;
+	// A click during such an event (a held direction would go on after it): the walk to its cell starts when the field is
+	// back.
+	private bool _clickWalkQueued;
 	// The step onto an open exit the walk ends on is drawn before the session takes it, over the area's step time, as a
 	// held direction's step is: the area changes once the leader has been seen walking onto the exit, not as it sets off.
 	private bool _exitStepDrawn;
@@ -27,8 +33,25 @@ public sealed partial class SampleController
 	// Click-to-walk through the session's WalkTo and WalkStep: a step each time the area's step time has passed, so the
 	// leader keeps its walking pace and game time runs as it does under a held direction. Any action key, or leaving the
 	// field, ends it. A click on a window the layout marks `blocks_clicks` does not walk.
+	private bool QueueClickWalk(ActionInput input)
+	{
+		if (_s.Mode == Mode.Field || !_s.EventWalksOn || input.Raw.Click is not { } click || Ui.Blocks(click.X, click.Y))
+		{
+			return false;
+		}
+		_clickWalk = CellAt(click.X, click.Y);
+		_clickActor = null;
+		_clickWalkHeld = true;
+		_clickWalkQueued = true;
+		return true;
+	}
+
 	private bool UpdateClickWalk(int dtMs, ActionInput input)
 	{
+		if (QueueClickWalk(input))
+		{
+			return true;
+		}
 		if (input.Raw.Click is { } click && !Ui.Blocks(click.X, click.Y) && _s.FieldInfo() is { PlayerControl: true } field)
 		{
 			(int x, int y) = CellAt(click.X, click.Y);
@@ -39,9 +62,27 @@ public sealed partial class SampleController
 			// The first step goes at once.
 			_clickWalkMs = field.LeaderStepMs;
 		}
+		if (_clickWalkHeld && _clickWalk is not null && input.Raw.Click is null)
+		{
+			if (_s.Mode != Mode.Field || _s.FieldInfo() is not { } back)
+			{
+				return true;
+			}
+			_clickWalkHeld = false;
+			_clickWalkMs = back.LeaderStepMs;
+			if (_clickWalkQueued && _clickWalk is { } queued)
+			{
+				_clickWalkQueued = false;
+				PsivResult started = _s.WalkTo(queued.X, queued.Y);
+				Report(started);
+				_clickWalk = started.Ok ? queued : null;
+			}
+		}
 		if (_clickWalk is null || input.Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
 		{
 			_clickWalk = null;
+			_clickWalkHeld = false;
+			_clickWalkQueued = false;
 			if (_exitStepDrawn)
 			{
 				_exitStepDrawn = false;
@@ -76,6 +117,11 @@ public sealed partial class SampleController
 					Say(T("ui.field.no_way"));
 				}
 				_clickWalk = null;
+			}
+			if (_s.Mode != Mode.Field && _clickWalk is { } on && _s.EventWalksOn && _s.FieldInfo() is { } at && (at.LeaderX, at.LeaderY) != on)
+			{
+				_clickWalkHeld = true;
+				return true;
 			}
 			if (_s.Mode != Mode.Field)
 			{

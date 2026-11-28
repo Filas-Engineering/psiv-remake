@@ -26,7 +26,7 @@ OBJECT_PROPERTIES = {
 	"exit": {"to": "string", "marker": "string", "fall": "bool", "require_flag": "string", "block_flag": "string", "closed_tile": "string", "sound": "string", "fires": "string", "followers": "string", "arrival_event": "string", "arrival_step": "string"},
 	"hook": {"trigger": "string", "event": "string", "require_flag": "string", "block_flag": "string", "block_until": "string", "once": "bool", "tile": "string", "solid": "string",
 		"actor_at": "json list", "across": "bool", "cells": "json list", "actor": "string", "talk_at": "string", "turns": "bool",
-		"touch_from": "string"},
+		"touch_from": "string", "enter_only": "bool", "walk_on": "bool"},
 	"shop": {"kind": "string", "stock": "json list", "sell_percent": "int", "require_flag": "string", "block_flag": "string", "script_only": "bool", "keeper": "string", "voice": "string", "name": "string"},
 	"rest": {"cost": "int", "script_only": "bool", "keeper": "string", "per_member": "bool", "voice": "string", "name": "string"},
 	"chest": {"flag": "string", "items": "json object", "equipment": "json object", "money": "int", "kind": "string"},
