@@ -1179,30 +1179,52 @@ class Builder:
 		# The session's shop notices (the shop opening, a trade) go to `result_text` once the layout reads it: the original
 		# shows only the keeper's lines.
 		message["elements"].append({"type": "text", "value": "result_text", "visible": "false", "size": self.size})
-		# Win_ShopBuyConfirm types the keeper's question (RunText, Message_Speed + 1 = 3 frames a character at the default
-		# setting, the line break one more) before the YES / NO comes up by itself: the sample shows the line whole, so its
-		# YES / NO waits that long.
-		# The outcome (loc_659D4's thanks and the rest) is typed the same way, and a press while it types does nothing.
-		question_ms = f"(len(voice_line) + 1) * {round(3 * 1000 / 59.92)}"
+		# The outcome (loc_659D4's thanks and the rest) is typed (RunText, Message_Speed + 1 = 3 frames a character at the
+		# default setting) and a press while it types does nothing.
+		result_ms = f"(len(voice_line) + 1) * {round(3 * 1000 / 59.92)}"
+		# The keeper's lines RunText types, in frames (`frame_ms` turns them into the sample's milliseconds): 3 a letter, a
+		# line break ($FC) none. Joypad_Held makes it 1 a letter while a button is down (`held_hurry`), and no press is read
+		# while a line types.
+		letters = "(len(voice_line) - lines(voice_line) + 1)"
+		frame_ms = lambda frames: f"({frames}) * {round(100000 / 59.92)} / 100"       # noqa: E731
+		# The welcome's first box (Win_ShopMessage): the $FD that ends it reads the press from the frame its last letter's
+		# wait ends.
+		welcome_ms = frame_ms(f"{letters} * 3")
+		# The box after it, the `mode` line: the $FF's frame (TextCtrlCode_Terminate), the routine's next call, then
+		# Window_Create of BUY / SELL (Shop.$3, the choices shown by `choices_ready`).
+		mode_ms = frame_ms(f"{letters} * 3 + 2")
+		# Win_ShopBuyList's loc_65A60 types the question, then the $FF's frame, Window_Destroy of the equip window when it
+		# is up (Shop.$35 under Window_Render_Mode 2: its closing steps wait a frame every other one), then Window_Create
+		# grows the YES / NO (Shop.$5, Win_ShopBuyConfirm): a press during all of it does nothing, and the YES / NO reads
+		# none until it has grown (two cells wider a frame from two, the pad read on the routine's first call after).
+		ex, ey, ew, eh = self.rect("shop.buy", "Shop.$35")
+		closing = len(range(ew // 8, 2, -2)) + 1
+		yx, yy, yw, yh = self.rect("shop.buy", "Shop.$5")
+		growing = len(range(2, yw // 8, 2)) + 1
 		# Win_ShopBuyList's loc_65BF2: a piece browsed in the stock (InventoryData byte $A 1 to 7) opens Shop.$35 over BUY /
 		# SELL and the portrait: the party's names three cells in, the $CEE6 mark one cell in before each who can equip it
 		# (the piece's word $8), "equip" (loc_2AE1BC) on the bottom frame row; a cancel closes it. ItemID_AlisSword ($8A,
 		# the gift store's) is passed over: no window.
-		# It stays up while the question types (loc_65A60 runs before the Window_Destroy).
+		# It stays up while the question types (loc_65A60 runs before the Window_Destroy). BUY / SELL and the portrait stay up
+		# under it (drawn first), as the original's: Window_Destroy puts back the tiles it covered, so they show again at once.
 		no_window = " && ".join(f"item_id != '{i}'" for i in self.no_wear_window)
 		wearing = "open && (flow_step == 'list' || flow_step == 'question') && tab == 0 && equipment" + (" && " + no_window if no_window else "")
+		wears = "tab == 0 && equipment" + (" && " + no_window if no_window else "")
+		question_ms = frame_ms(f"{letters} * 3 + 1 + ({wears} ? {(closing + 1) // 2} : 0)")
 		# The keeper's screen opens with the selection sound (Interaction_ChkShop); the presses that turn the keeper's lines
 		# (the welcome, the question, loc_65A48 after the outcome) play none, the choices (BUY / SELL, the list, YES / NO) do.
 		# Win_SellItemList lists the bag a row a slot (Inventory, the slot order), in pages of 8 (Shop.$D, each page's
 		# window a cell right of the one before, Right and Left turning them); a sale (Win_ShopSellConfirm's YES) goes
 		# straight back to the list's first page and row with the thanks typed (loc_658A8 to loc_65AC2), no press waited.
 		return {"version": 1, "flow": ["welcome", "mode", "list", "question", "confirm", "result", "farewell"],
-			"params": {"count_format_one": "", "question_ms": question_ms, "result_ms": question_ms, "open_sound": "confirm",
-				"silent_steps": "welcome question result", "bag_order": "acquired", "page_rows": 8, "sale_result": "list"}, "windows": [
+			"params": {"count_format_one": "", "question_ms": question_ms, "result_ms": result_ms, "open_sound": "confirm",
+				"silent_steps": "welcome question result", "bag_order": "acquired", "page_rows": 8, "sale_result": "list",
+				"welcome_ms": welcome_ms, "mode_ms": mode_ms, "question_press": "ignore", "confirm_wait_ms": frame_ms(growing),
+				"held_hurry": 3}, "windows": [
 			{"name": "backdrop", "elements": [{"type": "slot", "slot": "backdrop"}]},
 			self.window("money", mx, my, mw, mh, visible="open", elements=[self.number("money_value", 64, 8, 7), self.text("'MST'", 72, 8)]),
-			{**self.keeper(), "visible": f"open && keeper >= 0 && !({wearing})"},
-			self.window("tabs", tx, ty, tw, th, visible=f"open && flow_step != 'welcome' && flow_step != 'farewell' && !({wearing})",
+			{**self.keeper(), "visible": "open && keeper >= 0"},
+			self.window("tabs", tx, ty, tw, th, visible="open && flow_step != 'welcome' && flow_step != 'farewell' && choices_ready",
 				elements=[self.options("choices", "choice_cursor", 8, 8)]),
 			self.window("equip", *self.rect("shop.buy", "Shop.$35"), visible=wearing, elements=[
 				{"type": "repeater", "items": "wear_members", "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
@@ -1215,7 +1237,10 @@ class Builder:
 				{"type": "text", "visible": "len(rows) == 0 && tab != 0", "key": "ui.shop.nothing_to_sell", "x": self.n(8), "y": self.n(8), "size": self.size},
 				self.list_rows("rows", "list", 8, 8, bw - 16, 128, text="name", right="price", right_x=f"tab == 0 ? {{{bw - 16}}} : {{{sw - 16}}}", probe=False,
 					active="flow_step == 'list'")]),
-			self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("shop.buy", "Shop.$5"), visible="open && flow_step == 'confirm'"),
+			# Window_Draw's steps come an original frame apart (`step_ms` 17, the whole milliseconds nearest 1000 / 59.92): the
+			# YES / NO opens when the question and the equip window's closing are done, and grows as the original's.
+			{**self.yes_no("confirm", "confirm_options", "confirm_cursor", self.rect("shop.buy", "Shop.$5"), visible="open && flow_step == 'confirm'"),
+				"open": {"kind": "grow_x", "step": self.n(16), "step_ms": round(1000 / 59.92)}},
 			message,
 		]}
 

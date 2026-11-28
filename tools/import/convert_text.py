@@ -999,6 +999,11 @@ def keeper_words(rom, charset):
 			# BUY / SELL, the sample's `mode` line.
 			first, rest = words[key].split("\f", 1)
 			words[key], words[key[:-len("welcome")] + "mode"] = first, rest.replace("\f", "\n")
+		elif key.startswith("ui.shop.special.welcome_"):
+			# A special shop's welcome of two boxes (the gift store's `...around!` $FD `This is ... Termi!`): RunText waits
+			# for a press at the $FD and clears the box, so the first box alone, the second the shop's `mode` line, as above.
+			first, rest = words[key].split("\f", 1)
+			words[key], words[key + "_mode"] = first, rest.replace("\f", "\n")
 		else:
 			words[key] = words[key].replace("\f", "\n")
 	return words
@@ -1173,6 +1178,8 @@ def ui_words(rom, charset):
 				words[f"ui.shop.{special}.{rest}"] = line
 		if f"ui.shop.special.welcome_{special}" in words:
 			words[f"ui.shop.{special}.welcome"] = words[f"ui.shop.special.welcome_{special}"]
+		if f"ui.shop.special.welcome_{special}_mode" in words:
+			words[f"ui.shop.{special}.mode"] = words[f"ui.shop.special.welcome_{special}_mode"]
 	# The inn's moments: the price question, too little money.
 	for voice in ("ui.inn", "ui.inn.alt"):
 		for moment, word in (("confirm", "offer"), ("cannot_afford", "no_money"), ("decline", "declined")):

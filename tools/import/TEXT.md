@@ -217,14 +217,14 @@ TXT-006 estimates about 2,170 dialogue messages. The retranslation's `dialogue_f
 
 ## Shop and inn keepers
 
-With `--rom`, `ui.json` also holds the keepers' lines `Win_ShopMessage` prints, read from the cartridge in the dialogue charset (`KEEPER_FIRST`; `$FC` and `$FD` become new lines). The code prints a value between two strings in some lines; the key holds both parts around a parameter. Keys, for the sample's shop and inn screens:
+With `--rom`, `ui.json` also holds the keepers' lines `Win_ShopMessage` prints, read from the cartridge in the dialogue charset (`KEEPER_FIRST`; `$FC` and `$FD` become new lines, but a welcome of two boxes splits at its `$FD`). The code prints a value between two strings in some lines; the key holds both parts around a parameter. Keys, for the sample's shop and inn screens:
 
 | Prefix | Who |
 |---|---|
 | `ui.inn.*`, `ui.inn.alt.*` | The two inn voices (`loc_68112`'s first byte per inn): `welcome`, `offer` (`{0}` the price), `no_money`, `rested`, `thanks`, `declined`. `ui.inn.cost` is `offer` too |
 | `ui.shop.*`, `ui.shop.alt.*` | The two shop voices (`loc_68136`'s first byte per shop): `welcome` (`{0}` the store word), `confirm` (`{1}` the item), `bought`, `buy_declined`, `anything_else`, `bag_full`, `no_money`, `buy_more`, `sell_what`, `sell_offer` (`{1}` the item, `{3}` the price), `sold`, `sell_declined`, `nothing_to_sell`, `cannot_sell`, `goodbye`, numbered as the sample's keeper lines (`{0}` the store word, `{1}` the item, `{3}` the total); `confirm_buy` is `confirm`, `confirm_sell` `sell_offer`, `thanks_buy` `bought`, `thanks_sell` `sold`, `cannot_afford` `no_money`, `list_sell` `sell_what` (the sell list's line) and `declined_sell` `sell_declined` too, and `ui.shop_kind.weapon`, `.armor`, `.tool` are the store words |
-| `ui.shop.special.*` | The Bayamare gift store's lines (the tables' fourth entries): the same lines but `welcome`, and the two special shops' own welcomes, `welcome_cake` and `welcome_gift` |
-| `ui.shop.cake.*`, `ui.shop.gift.*` | The two special shops' prefixes (`Win_ShopMessage`'s `loc_65F4A`): the cake shop's lines are `ui.shop.alt`'s (the tables' third entries point at the alt keeper's), the gift store's `ui.shop.special`'s, each with its own `welcome` |
+| `ui.shop.special.*` | The Bayamare gift store's lines (the tables' fourth entries): the same lines but `welcome`, and the two special shops' own welcomes, `welcome_cake` and `welcome_gift` (its first box; `welcome_gift_mode` the box after the `$FD`) |
+| `ui.shop.cake.*`, `ui.shop.gift.*` | The two special shops' prefixes (`Win_ShopMessage`'s `loc_65F4A`): the cake shop's lines are `ui.shop.alt`'s (the tables' third entries point at the alt keeper's), the gift store's `ui.shop.special`'s, each with its own `welcome`; the gift store's welcome is two boxes, the second its `mode` line over BUY / SELL, as the alt shop's |
 | `ui.shop.store.weapon`, `.armor`, `.tool` | The store words the welcome names (`loc_68198`) |
 
 Which voice and store word each shop and inn uses is in the maps import's `meta/extras.json` (`keepers`: the rest point or shop id, `lines` the key prefix, `store` or `welcome`); the area format has no field for it. The cartridge's item descriptions (the shop's box under the stock list) are the battle import's `desc.*` keys.
