@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies the placeholder data with two more events: `camera_pull_warp`, a script's warp within Saltgrass to the
 lamplighter's door (small_camera_pull.txt), and `tint_pulse`, a yellow tint fading halfway up and back, then a white one over a black
-fade (tint_fade.txt).
+fade, then a white tint left up that the black fade's fade in takes away (tint_fade.txt).
 
 Usage: make_scene_extras_data.py GAME_DATA CORE_DATA OUT
 
@@ -19,8 +19,8 @@ event camera_pull_warp unskippable
 	warp saltgrass lamplighter_front
 end
 
-# A tint added over the scene, halfway up and back, then a white tint over a black fade, which the tint leaves black
-# (tint_fade.txt).
+# A tint added over the scene, halfway up and back, then a white tint over a black fade, which the tint leaves black,
+# then a white tint left standing that the fade in takes away with the black (tint_fade.txt).
 
 event tint_pulse unskippable
 	fade out 0.5 tint 255 255 0 to 0.5
@@ -31,7 +31,8 @@ event tint_pulse unskippable
 	fade out 0.5 tint 255 255 255
 	fade in 0.5 tint 255 255 255
 	wait 0.5
-	fade in 0.25
+	fade out 0.5 tint 255 255 255
+	fade in 0.5
 end
 """
 

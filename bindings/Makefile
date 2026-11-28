@@ -460,7 +460,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# A fade's tint added over the field, halfway up and back (`fade ... tint R G B to N`, make_scene_extras_data.py).
 	rm -rf $(BUILD)/sample_tint_fade_saves
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/scene_extras_data/game/data --dev --saves $(BUILD)/sample_tint_fade_saves --assets $(BUILD)/small_assets \
-		--script $(SAMPLE_SCRIPTS)/tint_fade.txt --frames 700 > $(BUILD)/sample_tint_fade_headless.txt || (cat $(BUILD)/sample_tint_fade_headless.txt; exit 1)
+		--script $(SAMPLE_SCRIPTS)/tint_fade.txt --frames 800 > $(BUILD)/sample_tint_fade_headless.txt || (cat $(BUILD)/sample_tint_fade_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_tint_fade_headless.txt
 	# Confirm and the prompt only on the faced cell (field_interact_faced), beside the shipped data's stall.
 	rm -rf $(BUILD)/sample_small_interact_faced_saves $(BUILD)/small_interact_faced_assets

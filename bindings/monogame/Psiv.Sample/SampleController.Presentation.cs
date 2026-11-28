@@ -26,7 +26,8 @@ public sealed partial class SampleController
 	private float _darkness;
 	// The last black or white fade was to or from white (`fade ... white`), so the darkness is drawn white.
 	private bool _fadeWhite;
-	// The color a tint fade (`fade ... tint R G B`) adds over the scene and the darkness, and how much of it stands.
+	// The color a tint fade (`fade ... tint R G B`) adds over the scene and the darkness, and how much of it stands until
+	// its own fade in or the next black or white fade.
 	private Color _tint;
 	private float _tintAmount;
 
@@ -360,6 +361,8 @@ public sealed partial class SampleController
 		{
 			_darkness = a.Type == ActionType.FadeOut ? 1f : 0f;
 			_fadeWhite = a.Subject == "white";
+			// A black or white fade takes a standing tint away over its time.
+			_tintAmount = 0f;
 		}
 	}
 
@@ -406,6 +409,10 @@ public sealed partial class SampleController
 			{
 				amount = (a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress) * tint.Peak;
 				color = tint.Color;
+			}
+			else if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut)
+			{
+				amount = _tintAmount * (1f - a.Progress);
 			}
 		}
 		return amount;

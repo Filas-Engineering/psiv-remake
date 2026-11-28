@@ -1,6 +1,6 @@
 # A tint fade (make_scene_extras_data.py's `tint_pulse`): yellow added over the field, rising to half over half a
 # second, held, and back to none, under the scene's (empty) dialogue layer; then a black fade, a white tint over it up
-# and back, and the black still standing until its own fade in. The probe names the darkness and the tint.
+# and back, and the black still standing; a white tint left up, which the black's fade in takes away. The probe names the darkness and the tint.
 
 cmd set text instant
 expect screen Title
@@ -17,4 +17,5 @@ waitstate 90 darkness none
 waitstate 90 darkness 1.00 under dialogue
 waitstate 40 darkness 1.00 and tint 255 255 255 1.00 under dialogue
 waitstate 60 darkness 1.00 under dialogue
-waitstate 90 darkness none
+waitstatehas 60 darkness 1.00 and tint 255 255 255 0.9
+waitstate 60 darkness none
