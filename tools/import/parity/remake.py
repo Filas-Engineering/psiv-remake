@@ -545,6 +545,29 @@ def status(lines: list[str]):
 	return out
 
 
+def banner_press(pressed: list, at: list, events: list, skip: int) -> list:
+	"""A run of presses through an announced arrival: the original's presses, one every 20 frames whatever is up, take its
+	place-name window down once it has been up 6 frames (Win_PlaceName), which ends the field's hold before the map's
+	events; the remake's (`pressuntil ... Field`) wait while its field screen holds, so pass 1 let the hold run out. One
+	press goes where the area banner is up `skip` milliseconds after the area change (game.json `arrive_hold_skip_ms`),
+	and the presses pass 1 made after the hold ran out (its event's first line) move up as many places as the press
+	saved."""
+	def last(kind, f):
+		return next((e["v"] for e in reversed(events) if e["k"] == kind and e["f"] <= f), None)
+	count = len(at) - 1
+	banner = [at[j] is not None and last("screen", at[j]) in (None, "Field") and any(w[0] == "field/banner" for w in last("win", at[j]) or [])
+		for j in range(count)]
+	first = next((j for j in range(count) if banner[j] and (at[j] - next((e["f"] for e in reversed(events) if e["k"] == "map" and e["f"] <= at[j]), at[j])) * 16 >= skip), None)
+	if first is None:
+		return pressed
+	end = next((j for j in range(first + 1, count) if at[j] is not None and last("screen", at[j]) not in (None, "Field")), first + 1)
+	padded = pressed + [False] * (count - len(pressed))
+	out = padded[:first] + [True] + padded[end:]
+	while out and not out[-1]:
+		out.pop()
+	return out
+
+
 def supported(snap: Path):
 	"""Newer samples list their script verbs and probes (`--capabilities`) and refuse the rest: trace only what is listed."""
 	global TRACE, TRACE_RE, MAPHOLD
@@ -640,12 +663,13 @@ def play(name: str, out: Path, snap: Path, window: bool, reparse: bool = False, 
 	if "end" not in markers:
 		print(f"  {sc.name}: pass 1 did not reach the end of the script", file=sys.stderr)
 	learned = {"areas": {}, "field_marks": {}, "line_marks": {}}
+	skip = json.loads((snap / "data/game_full/game.json").read_text()).get("arrive_hold_skip_ms", 0)
 	for key, count in ({} if reparse else first.loops).items():
 		at = [markers.get(f"it:{key}:{j}") for j in range(count)] + [markers.get(f"loopend:{key}")]
 		pressed = [at[j] is not None and at[j + 1] is not None and at[j + 1] - at[j] > sum(LOOP_WAIT) + 1 for j in range(count)]
 		while pressed and not pressed[-1]:
 			pressed.pop()
-		learned[key] = pressed
+		learned[key] = banner_press(pressed, at, events, skip) if skip else pressed
 	area = None
 	if reparse:
 		markers, events, shots = {}, [], {}
