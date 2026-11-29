@@ -439,9 +439,12 @@ def render_map(rom: bytes, map_id: int, vram_patch: dict | None = None, chunk_pa
 	for name, layout, stride, nrows in layers:
 		img = Image(width, height)
 		alt_bg = name == "bg" and pm.map_data_manager == 8
+		# The flag it sets makes Map_LoadChunks (loc_51AFC) set bit 13 of the first $1000 chunk words, plane A's: its
+		# tiles take the next palette line (line 0's cells line 1's colors, Kuran F2's lit floor).
+		alt_fg = name == "fg" and pm.map_data_manager == 8
 		for cx, cy, cells in iter_layout_cells(layout, stride, nrows, chunk_table):
 			for local, cell in enumerate(cells):
-				rows = rows_of(cell.tile, 0 if alt_bg else cell.palette_line, cell.h_flip, cell.v_flip)
+				rows = rows_of(cell.tile, 0 if alt_bg else cell.palette_line | 1 if alt_fg else cell.palette_line, cell.h_flip, cell.v_flip)
 				if rows is None:
 					continue
 				ox, oy = (cx * 4 + local % 4) * 8, (cy * 4 + local // 4) * 8
