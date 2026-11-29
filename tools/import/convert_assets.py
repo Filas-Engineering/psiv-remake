@@ -1660,8 +1660,13 @@ def enemy_section(rom: bytes, disasm: Path, dump: Path, out: Path, enemies_core:
 		img, _ = sheet(frames, min(len(frames), 8))
 		img.save(out / "figures" / f"enemy_{eid}.png")
 		idle = f["idle"]
-		entries.append({"id": eid, "side": "enemy", "image": f"figures/enemy_{eid}.png", "frame": [frames[0].w, frames[0].h],
-			"idle": {"frames": idle["frames"], "ms": [max(1, round(m)) for m in idle["ms"]]}})
+		entry = {"id": eid, "side": "enemy", "image": f"figures/enemy_{eid}.png", "frame": [frames[0].w, frames[0].h],
+			"idle": {"frames": idle["frames"], "ms": [max(1, round(m)) for m in idle["ms"]]}}
+		# Rows under the plane A figure's bottom (EnemyInit_ProfoundDarkness1's plane B body, rows 15-23) hang under the
+		# ground line at y 120, where the original draws them; trim_shared keeps the bottom, so the top it cut comes off.
+		if f["anchor"]["y"] < f["height"]:
+			entry["foot"] = f["anchor"]["y"] - (f["height"] - frames[0].h)
+		entries.append(entry)
 		if f.get("notes"):
 			report["notes"].append(f"enemy {eid}: {f['notes']}")
 	return entries

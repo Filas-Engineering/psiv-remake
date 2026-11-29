@@ -25,7 +25,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from sheetlib import SheetCache, converted, draw_figure  # noqa: E402
+from sheetlib import SheetCache, converted, draw_figure, refit  # noqa: E402
 
 ROOT = HERE.parents[2]
 ANIM = ROOT / "source-material/import/anim"
@@ -90,10 +90,16 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 				skipped.append(f"{key}: the art import's sheet has {frames} frames, the plan {fp['plan']['asset_frames']}: run to_schema.py again")
 				continue
 			name = f"figures/anim/{fp['side']}_{fp['view']}_{fp['id']}.png"
-			draw_figure(cache, entry, fp["plan"], out / name)
+			fitted = refit(cache, entry, fp["plan"])
+			# A body the art import draws under the ground line (convert_assets.py's `foot`: The Profound Darkness's plane
+			# B rows 15-23) stays under its poses' recorded pictures, which end at the ground line; its fall goes without.
+			under = set()
+			if "foot" in entry:
+				under = {f for pose, a in fp["animations"].items() if pose != "defeat" for f in a["frames"]}
+			draw_figure(cache, entry, fitted, out / name, under)
 			entry["image"] = name
-			entry["frame"] = fp["plan"]["frame"]
-			entry["foot"] = fp["plan"]["foot"]
+			entry["frame"] = fitted["frame"]
+			entry["foot"] = fitted["foot"]
 		entry.setdefault("animations", {}).update(fp["animations"])
 		changed += 1
 	base_path.parent.mkdir(parents=True, exist_ok=True)

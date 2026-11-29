@@ -160,8 +160,20 @@ class FigureSheet:
 		return len(self.frames) + len(self.appended)
 
 
-def draw_figure(cache: SheetCache, entry: dict, plan: dict, out_path: Path):
-	"""The figure sheet a plan describes, one row of frames per 16."""
+def refit(cache: SheetCache, entry: dict, plan: dict) -> dict:
+	"""The plan fitted round the entry's own foot row and frame: to_schema.py fitted it to the entry it read, which may
+	since have taken a `foot` (rows the art import draws under the ground line). The same plan when nothing changed."""
+	fs = FigureSheet(cache, entry, plan["cut_below"])
+	for sheet, picture in plan["append"]:
+		half, above, below = fs._extents(sheet, picture)
+		fs.half, fs.above, fs.below = max(fs.half, half), max(fs.above, above), max(fs.below, below)
+	fw, _ = fs.size
+	return {**plan, "frame": [2 * fs.half, fs.above + fs.below], "foot": fs.above, "asset_at": [fs.half - fw // 2, fs.above - fs.foot]}
+
+
+def draw_figure(cache: SheetCache, entry: dict, plan: dict, out_path: Path, under: set[int] = frozenset()):
+	"""The figure sheet a plan describes, one row of frames per 16. The appended pictures numbered in `under` stand on
+	the rows the art import's first frame draws under the ground line (a body the recordings cut below their origin)."""
 	fw, fh = entry["frame"]
 	img = cache.asset(entry["image"])
 	cols = img.width // fw
@@ -173,13 +185,16 @@ def draw_figure(cache: SheetCache, entry: dict, plan: dict, out_path: Path):
 		frame.paste(img.crop((i % cols * fw, i // cols * fh, i % cols * fw + fw, i // cols * fh + fh)), (ax, ay))
 		pictures.append(frame)
 	half, foot = width // 2, plan["foot"]
-	for sheet, picture in plan["append"]:
+	below = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+	if pictures and foot < height:
+		below.paste(pictures[0].crop((0, foot, width, height)), (0, foot))
+	for k, (sheet, picture) in enumerate(plan["append"]):
 		sh = cache.sheets[sheet]
 		ox, oy = sh["origin"]
 		cell = cache.cell(sheet, picture)
 		if plan["cut_below"]:
 			cell = cell.crop((0, 0, cell.width, oy))
-		frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+		frame = below.copy() if plan["asset_frames"] + k in under else Image.new("RGBA", (width, height), (0, 0, 0, 0))
 		frame.paste(cell, (half - ox, foot - oy), cell)
 		pictures.append(frame)
 	if plan["blank"]:
