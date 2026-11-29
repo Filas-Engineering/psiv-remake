@@ -510,7 +510,9 @@ class Builder:
 		# Nothing gives the map's song back when an event ends: only a map load whose song is not Saved_Sound_Index
 		# (GameMode_LoadFieldMap, loc_51818's cmp) or a battle's end (loc_44CA) plays it, so a scene's music goes on over the
 		# field (`scene_end_music`).
-		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "music_loops": "music.dungeon_arrange2=music.dungeon_arrange2_cont",
+		# Win_PlaceName's window goes on a press 6 frames after it opens, on the map's first visible frame 68 frames after
+		# the exit (`banner_skip_ms`, with game.json's `arrive_hold_skip_ms`).
+		return {"version": 1, "params": {"arrive_toast": 0, "map_hold_events": "wait", "banner_skip_ms": round((68 + 0x78 - 0x72) * 1000 / 59.92), "music_loops": "music.dungeon_arrange2=music.dungeon_arrange2_cont",
 			"music_kept": "music.dungeon_arrange2_cont=music.dungeon_arrange2", "chest_events": "wait", "scene_end_music": "keep",
 			"notice_cues": "game.barrier_broken=ice_broken", "quiet_notices": "game.job.available game.loaded game.rested ui.field.no_way", "scene_members": "stay", "battle_members": "line"},
 			"windows": [placename, toasts]}

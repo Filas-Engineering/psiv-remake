@@ -68,6 +68,9 @@ GAME_RULES = {
 	# Game_Mode_Routine 0 runs FieldRoutine_Controls, where RunEvents, the steps and the random battles are: counted
 	# from the exit, the map's first visible frame (68 frames, PRESENTATION_RULES) and the window's 120.
 	"arrive_hold_ms": round((68 + 0x78) * 1000 / 59.92),
+	# Win_PlaceName takes its window down early on any held button once $FFFFE200 has counted down to $72 (6 frames after
+	# FieldRoutine_PlaceName sets it to $78 on the map's first visible frame); before that a press does nothing.
+	"arrive_hold_skip_ms": round((68 + 0x78 - 0x72) * 1000 / 59.92),
 	"step_timing": "exact",
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,

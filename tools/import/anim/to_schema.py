@@ -303,6 +303,10 @@ class Converter:
 		played = {(t, name) for t, _, name in a["sounds"]}
 		critical = {(t + d, name) for t, _, name in a["sounds"] if sid.startswith("enemy.") and sid.endswith(".attack") and all((t + d, name) in played for d in (4, 8, 12))
 			and (t - 4, name) not in played for d in (4, 8, 12)}
+		# An enemy's hit sound comes from the hit check (loc_3582C, loc_3587A: SFXID_EnemyAttack1 only for a target whose
+		# Fighters_Hit_Flags entry is not $FF), so a miss plays none; and Sound_Index holds one command a frame, so on a hit
+		# it replaces a sound the action wrote earlier in that frame (King Rappy's second SFXID_Phonon), heard on a miss only.
+		hits = {t for t, _, name in a["sounds"] if sid.startswith("enemy.") and snake(name) == "sfx_enemy_attack1" and (t, name) not in critical}
 		for t, value, name in a["sounds"]:
 			if snake(name) in EVENT_SOUNDS or value in DRIVER_COMMANDS:
 				continue
@@ -310,6 +314,9 @@ class Converter:
 				seen.add((t, name))
 				if (t, name) in critical:
 					tracks.append({"type": "sound", "at": at(t), "cue": snake(name), "if": "critical"})
+					continue
+				if t in hits:
+					tracks.append({"type": "sound", "at": at(t), "cue": snake(name), "if": "!miss" if snake(name) == "sfx_enemy_attack1" else "miss"})
 					continue
 				if len(crossings) > 1 and snake(name) == "sfx_sword":
 					if t == crossings[0]:
