@@ -92,6 +92,11 @@ class Side:
 	def t(self, frame) -> float:
 		return frame * self.ms
 
+	def unmeasured(self, start, end) -> float:
+		"""Milliseconds between two frames that a step of the measurement's own took (ext_battle.py's walk into the
+		original's random battle, which the remake does not play), to leave out of the stretch's length."""
+		return sum(max(0, min(end, e["v"][1]) - max(start, e["v"][0])) for e in self.of("unmeasured")) * self.ms
+
 	def span(self, start, end):
 		return [e for e in self.events if start <= e["f"] <= end]
 
@@ -333,6 +338,12 @@ class Compare:
 				# as is a window inside one the original shows that ends on that window's frame (a YES / NO over the bottom
 				# rows of a list): its fill joins the outer window's
 				wb = [w for w in wb if not any(o != w and o in wa and nested_on_edge(w, o) for o in wb)]
+				# and a box inside a picture the sample draws over the screen (a scene's framed panels: the ending's sword
+				# and the sky of its last pictures) that it names no window for: the picture's own pixels, which the window
+				# run reads on both sides and finds the same boxes in
+				pictures = [tuple(w[1:]) for w in b.get("windows_named", []) if w[0].endswith("/picture")] if b.get("pictures", "-") != "-" else []
+				wa = [w for w in wa if w in wb or not any(w[0] >= p[0] and w[1] >= p[1] and w[0] + w[2] <= p[0] + p[2]
+					and w[1] + w[3] <= p[1] + p[3] for p in pictures)]
 			named = {tuple(w[1:]): w[0] for w in b.get("windows_named", [])}
 			# Two windows that touch read as one box of fill in the pixels (the interaction prompt over a message):
 			# such a box is taken apart by the rectangles the sample says it drew.
@@ -706,7 +717,7 @@ class Compare:
 		common = [(n, t, b[n]) for n, t in a if n in b]
 		rows = []
 		for (n0, t0, u0), (n1, t1, u1) in zip(common, common[1:]):
-			da, db = t1 - t0, u1 - u0
+			da, db = t1 - t0 - self.o.unmeasured(t0 / self.o.ms, t1 / self.o.ms), u1 - u0
 			if n0.startswith("mark title") or da < 0 or db < 0:
 				continue
 			if abs(da - db) > 1500 and (db < 0.6 * da or db > 1.6 * da):

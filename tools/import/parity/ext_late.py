@@ -39,7 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from ext_battle import MODE_BATTLE, SETTLE, SETTLE_REMAKE, WAIT_MAIN, opening, rom, until_menu  # noqa: E402
+from ext_battle import MODE_BATTLE, SETTLE, SETTLE_REMAKE, main_menu, opening, rom, until_menu  # noqa: E402
 
 EVENT_FLAGS, CHEST_FLAGS, WORLD, PARTY_SLOTS, INVENTORY, MONEY = 0xF100, 0xF120, 0xF400, 0xF40A, 0xF410, 0xF438
 CHAR_STATS, RANDOM_BATTLES, MACRO_DATA, WIN_PLANE_END = 0xF500, 0xECE7, 0xF444, 0xEC98
@@ -215,7 +215,7 @@ def o_untilbattle(run, a):
 		else:
 			e.run(1, "")
 			t += 1
-	if until_menu(e, {WAIT_MAIN}, 3000):
+	if until_menu(e, main_menu(e), 3000):
 		e.run(SETTLE, "")
 
 

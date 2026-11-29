@@ -51,6 +51,8 @@ FIGHTER_ENEMY = 0x4540                                  # Fighter_Enemy_1, four 
 FORMATION, ENEMY_STATS, EVENT_BATTLE = 0x41F0, 0x4200, 0xECFC
 MODE_FIELD, MODE_LOAD_BATTLE, MODE_BATTLE = 0x0C, 0x10, 0x14
 WAIT_MAIN, WAIT_BAR, WAIT_ENEMY, WAIT_ALLY = 2, 5, 0xC, 0xD
+# a vehicle battle's round waits in Battle_VehMainOptions (ATTACK, OPTION, RUN) instead of the party's COMD, MACR, RUN
+WAIT_VEH_MAIN = 0x34
 LISTS = {8: 0x41AE, 0x11: 0x41BA, 0x17: 0x41C4}       # tech, skill and item lists: their cursor words, one per member
 TOP = {"comd": 0, "macr": 1, "run": 2}
 BAR = {"attack": 0, "tech": 1, "skill": 2, "item": 3, "defend": 4}
@@ -89,6 +91,11 @@ def menus(e):
 	return e.r16(BATTLE_ROUTINE), e.r16(BATTLE_ROUTINE_2)
 
 
+def main_menu(e) -> set:
+	"""The state a round's first menu waits in: Battle_MainOptions, or aboard a vehicle Battle_VehMainOptions."""
+	return {WAIT_VEH_MAIN} if e.r16(VEHICLE_INDEX) else {WAIT_MAIN}
+
+
 def until_menu(e, states, limit) -> bool:
 	for _ in range(limit):
 		if e.r16(GAME_MODE) != MODE_BATTLE:
@@ -121,6 +128,7 @@ def o_samebattle(run, a):
 		# where it stands, so the effects this walk plays (a vehicle's engine sound, which the driver starts over on each
 		# step's write) are not counted.
 		e.unheard = True
+		walk = e.frames - e.frame0
 		for t in range(8000):
 			mode = e.r16(GAME_MODE)
 			# RunRandomBattles sets Game_Mode_Routine to FieldRoutine_Battle frames before the battle loads
@@ -132,6 +140,8 @@ def o_samebattle(run, a):
 			e.run(1, "LR"[(t // 24) % 2])
 		e.set_pad("")
 		e.unheard = False
+		# nor is its time: the timing check leaves these frames out of the stretch they fall in
+		e.emit("unmeasured", [walk, e.frames - e.frame0])
 	saved, loading = None, e.r16(GAME_MODE) != MODE_BATTLE
 	if group is not None and loading:
 		saved = e.r16(FIELD_MAP)
@@ -153,9 +163,10 @@ def o_samebattle(run, a):
 		run.setup(FIELD_MAP, [saved >> 8, saved & 0xFF], "formation group: Field_Map_Index put back")
 	named = name_formation(e)
 	named["step"] = next((ev["v"] for ev in reversed(e.events) if ev["k"] == "step"), None)
+	named["vehicle"] = e.r16(VEHICLE_INDEX)
 	e.emit("formation", named)
 	print(f"  formation {named['encounter']} {named.get('enemies')} (matches {named['matches'][:4]})")
-	if until_menu(e, {WAIT_MAIN}, 3000):
+	if until_menu(e, main_menu(e), 3000):
 		e.run(SETTLE, "")
 
 
@@ -219,7 +230,7 @@ def o_round(run, a):
 	e = run.emu
 	e.run(30, "")
 	if not a:
-		if until_menu(e, {WAIT_MAIN}, 4000):
+		if until_menu(e, main_menu(e), 4000):
 			e.run(SETTLE, "")
 		return
 	for _ in range(4000):
@@ -321,8 +332,9 @@ def layout(build) -> tuple[bool, str]:
 
 
 def opening(build) -> str:
-	"""What the battle menu probe shows when a round's commands open."""
-	return "[COMD]" if layout(build)[0] else "[ATTACK]"
+	"""What the battle menu probe shows when a round's commands open: a vehicle battle's layout opens on the vehicle's
+	ATTACK, OPTION, RUN (the original's Battle_VehMainOptions) whatever the party's battle layout does."""
+	return "[COMD]" if layout(build)[0] and not getattr(build, "vehicle_battle", False) else "[ATTACK]"
 
 
 def r_samebattle(build, step):
@@ -330,6 +342,7 @@ def r_samebattle(build, step):
 	encounter = (named or {}).get("encounter") or "formation_000"
 	# a `watch` before it already started the battle where the original's random battle came (remake.py's battle_in_watch)
 	start = [] if getattr(build, "started_battle", None) == step.index else [f"dev battle {encounter}"]
+	build.vehicle_battle = bool((named or {}).get("vehicle"))
 	build.lines += start + [f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
 	build.bar_last = {}
 

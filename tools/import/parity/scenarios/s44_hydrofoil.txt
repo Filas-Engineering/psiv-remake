@@ -212,5 +212,9 @@ mark sailed
 samebattle
 mark vehicle_battle
 # (no checkpoint after it: the original sails back and forth into its random battle, the remake's starts where it stands)
+# The round's commands wait as long after the vehicle's menu opens as they did when the checkpoint was taken on a
+# timeout (3000 frames from the battle's start): the original's rolls follow the frame its commands come on (the
+# remake's do not), and the fight's sounds are compared from that accepted battle.
+wait 2925
 fight
 settle
