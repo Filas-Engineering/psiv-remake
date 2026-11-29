@@ -1724,12 +1724,19 @@ def backdrop_section(rom: bytes, disasm: Path, out: Path, area_files: dict, extr
 		# Row 4 (Dezolis) is drawn as row 5 once Dark Force 2 is beaten.
 		if index == 4 and dark_force2 and (p := picture(5)) is not None:
 			entries.append({"flag": dark_force2, "area": area_id, "image": p})
+	import assets_enemies as enemies_mod
+
+	(out / PD_LOOP_FILE).unlink(missing_ok=True)
 	bosses = boss_backdrops(rom, disasm, labels, rows, out, report)
 	ids = [e["id"] for e in enemies_core["enemies"]]
 	for enc in enemies_core["encounters"]:
 		own = next((bosses[ids.index(e)] for e in enc["enemies"] if e in ids and ids.index(e) in bosses), None)
 		if own is not None:
 			entries.append({"encounter": enc["id"], "image": own})
+			if (out / PD_LOOP_FILE).exists() and own == bosses.get(enemies_mod.ID_PD1):
+				loop = json.loads((out / PD_LOOP_FILE).read_text())
+				loop["select"][f"battle:backdrop/encounter:{enc['id']}"] = loop["script"]
+				(out / PD_LOOP_FILE).write_text(json.dumps(loop, indent="\t") + "\n")
 		elif enc["id"].startswith("boss_"):
 			n = int(enc["id"][5:])
 			if n < len(by_event) and (p := picture(by_event[n])) is not None:
@@ -1770,7 +1777,78 @@ def boss_backdrops(rom: bytes, disasm: Path, labels: dict[str, str], rows: list,
 		found[DARK_FORCE3] = path
 	except (StopIteration, ValueError, KeyError) as e:
 		report["missing"].append(f"Dark Force 3's backdrop: {e}")
+	try:
+		path, loop = profound_darkness_backdrop(rom, disasm, out)
+		found[enemies.ID_PD1] = path
+		(out / PD_LOOP_FILE).write_text(json.dumps(loop, indent="\t") + "\n")
+	except (StopIteration, ValueError) as e:
+		report["missing"].append(f"The Profound Darkness's backdrop: {e}")
 	return found
+
+
+# EnemyInit_ProfoundDarkness1 loads its own plane B (Nemesis loc_22EDD6 at tile 0, Kosinski map loc_22F82C): rows 0-14 in
+# line 0 are the backdrop, rows 15-23 in line 1 its body (assets_enemies.py appends them to the figure). Its intro object
+# ($864, loc_30376) fades line 0 in toward loc_306F4's and then (loc_3057E) starts nine palette objects $2C (loc_3594E,
+# loc_257E4: a frame count, a hold per frame, the colors) on line 0's colors 3-11: loc_30600's 36 frames of 6 on colors
+# 3-8, each one frame on from the one before, and loc_3066E, loc_30694 and loc_306BA's 12 on colors 9-11. Its object
+# $868 (loc_30734) shifts plane B's lines 0-119 sideways every frame by sin8($10 + 4 * line) >> 11 ($10 one more a
+# frame): a 64-line wave of 16 pixels each way that moves one wave every 256 frames. The picture draws colors 3-11 in
+# colors of their own that the battle's backdrop loop swaps for each step's; the wave is the loop's.
+PD_LOOP_FILE = "backdrops/profound_darkness.loop.json"
+PD_CYCLED = (("loc_30600", 3, 6), ("loc_3066E", 9, 1), ("loc_30694", 10, 1), ("loc_306BA", 11, 1))
+PD_WAVE = {"amplitude": 15.5, "wavelength": 64, "period": 256, "band": 2}
+
+
+def palette_frames(rom: bytes, disasm: Path, label: str) -> tuple[list[int], list[int]]:
+	"""loc_257E4's data under a `loc_XXXXXX` label: the frames' holds and colors (a count byte, a hold byte per frame,
+	padded to a word, then the colors), checked against the label's count and holds in the disassembly."""
+	at = int(label.removeprefix("loc_"), 16)
+	count = rom[at]
+	if rom[at : at + 1 + count] != asm_data(disasm, label, 1 + count):
+		raise ValueError(f"{label} is not at ${at:X} in the ROM")
+	holds = list(rom[at + 1 : at + 1 + count])
+	first = at + 1 + count + (count % 2 == 0)
+	return holds, [struct.unpack_from(">H", rom, first + 2 * k)[0] for k in range(count)]
+
+
+def profound_darkness_backdrop(rom: bytes, disasm: Path, out: Path) -> tuple[str, dict]:
+	"""The backdrop picture and its battle:backdrop loop script (a 36-step palette cycle and the wave)."""
+	import math
+
+	import assets_enemies as enemies
+	from lzvar import kosinski_psiv
+
+	tracks = []
+	for label, first, objects in PD_CYCLED:
+		holds, colors = palette_frames(rom, disasm, label)
+		if set(holds) != {6}:
+			raise ValueError(f"{label}: holds {sorted(set(holds))}, not 6 frames each")
+		tracks += [(first + k, k, colors) for k in range(objects)]
+	length = math.lcm(*(len(c) for _, _, c in tracks))
+	steps = [{index: colors[(start + step) % len(colors)] for index, start, colors in tracks} for step in range(length)]
+	line0 = list(struct.unpack(">16H", asm_data(disasm, "loc_306F4", 32)))
+	# Each cycled color is drawn in its first step's color with the blue level changed until it is a color of its own
+	# (blue moves the luminance least), so the swap starts at about the light the picture has: no flash at its start.
+	markers: dict[int, int] = {}
+	for index, first_color in sorted(steps[0].items()):
+		taken = {cram(c) for k, c in enumerate(line0) if not 3 <= k <= 11} | {cram(c) for c in markers.values()}
+		marker = next(c for c in ((first_color & 0x0FF) | (b << 9) for b in range(8)) if cram(c) not in taken)
+		markers[index] = marker
+		line0[index] = marker
+	raw, _ = kosinski_psiv(rom, enemies.PD1_PLANEB_MAP)
+	words = list(struct.unpack(f">{len(raw) // 2}H", raw))
+	img = render_plane_b(enemies.nem_decompress(rom, enemies.PD1_PLANEB_ART), words, line0 + [0] * 48)
+	path = "backdrops/profound_darkness.png"
+	img.save(out / path)
+	hexrgb = lambda w: "#%02x%02x%02x" % cram(w)[:3]  # noqa: E731
+	palettes = [{"palette": [[hexrgb(markers[i]), hexrgb(c)] for i, c in sorted(step.items())]} for step in steps]
+	frames = math.lcm(6 * length, PD_WAVE["period"])
+	sid = "psiv.backdrop.profound_darkness"
+	loop = {"select": {}, "scripts": {sid: {"length": frames, "tracks": [
+		{"type": "backdrop", "effect": "wave", **PD_WAVE, "loop": True},
+		{"type": "color", "on": "backdrop", "mode": "cycle", "colors": palettes, "period": 6, "length": frames},
+	]}}, "script": sid}
+	return path, loop
 
 
 def motavia_backdrop_map(rom: bytes, out: Path, area_id: str, area_path: Path) -> dict:

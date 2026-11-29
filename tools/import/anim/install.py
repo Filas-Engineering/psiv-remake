@@ -115,6 +115,11 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 		sid = f"psiv.opening_intro.{enemy}"
 		doc["scripts"][sid] = {"phases": {"forward": 0, "banner": 0, "animate": frames, "effect": 0, "result": 0, "back": 0}, "tracks": []}
 		doc["select"].setdefault(f"enemy:{enemy}/enemy_waiting", sid)
+	# Backdrop loops the art import writes beside the pictures they animate (convert_assets.py: the Profound Darkness's).
+	for loop_file in sorted((out / "backdrops").glob("*.loop.json")):
+		loop = json.loads(loop_file.read_text())
+		doc["scripts"].update(loop["scripts"])
+		doc["select"].update(loop["select"])
 	(out / "battle_animation.json").write_text(json.dumps(doc, separators=(",", ":")))
 	manifest["battle_animation"] = "battle_animation.json"
 	return {"effects": len(plan["effects"]), "figures": changed, "skipped": skipped}
