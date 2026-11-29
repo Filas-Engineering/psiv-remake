@@ -947,6 +947,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 		reader.fail(json, "data.bad_arrive_notice", {arrive});
 	}
 	reader.integer(json, "arrive_hold_ms", c.arriveHoldMs, false, 0, 60000);
+	reader.integer(json, "arrive_hold_skip_ms", c.arriveHoldSkipMs, false, 0, 60000);
 	reader.boolean(json, "party_talk_ambient", c.partyTalkAmbient, false);
 	const auto arrival = [&](const char* key, FollowersArrive& out) {
 		std::string arriving;

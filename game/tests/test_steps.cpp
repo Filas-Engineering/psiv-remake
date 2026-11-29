@@ -208,6 +208,51 @@ TEST(anAnnouncedArrivalHoldsTheFieldAndItsLoadHooks) {
 	}
 }
 
+// game.json arrive_hold_skip_ms: an interact once that much of an announced arrival's hold has run ends the hold and the
+// area's load hook starts; one before it, or any without the option, leaves the hold to run out.
+TEST(anInteractEndsAnArrivalHoldOnceItsSkipTimeHasRun) {
+	for (int skip : {0, 200}) {
+		GameData d = test::withScript("events/bell_cove.ev",
+			"event path_land unskippable\n"
+			"\tsay guide \"Here.\"\n"
+			"end\n");
+		d.config.arriveHoldMs = 600;
+		d.config.arriveHoldSkipMs = skip;
+		Hook land;
+		land.id = "land";
+		land.trigger = HookTrigger::Load;
+		land.event = "path_land";
+		d.areas.at("reed_path").hooks.push_back(land);
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		const Area& town = *s.area();
+		const Exit& exit = *std::find_if(town.exits.begin(), town.exits.end(), [](const Exit& e) { return e.toArea == "reed_path"; });
+		const Facing way = exit.at.x == 0 ? Facing::West : Facing::East;
+		CHECK(s.devWarpCell("tidewater", {exit.at.x + (way == Facing::West ? 1 : -1), exit.at.y}).empty());
+		test::confirmLines(s);
+		s.update(d.config.arriveHoldMs + d.config.tickMs);
+		test::confirmLines(s);
+		s.update(town.stepMs, {true, way});
+		CHECK_EQ(s.world().area, std::string("reed_path"));
+		CHECK(s.mode() == Mode::Field);
+		CHECK(!s.canStep(Facing::East));
+		// too soon: the hold goes on
+		s.interact();
+		CHECK(s.mode() == Mode::Field);
+		int ms = 0;
+		while (ms < 300) {
+			s.update(d.config.tickMs);
+			ms += d.config.tickMs;
+		}
+		CHECK(s.mode() == Mode::Field);
+		s.interact();
+		CHECK_EQ(s.mode() == Mode::Event, skip > 0);
+	}
+}
+
 // R109: a marked counter (a '=' cell, or one the area's `counters` lists) passes interaction to what stands behind it,
 // used as if faced, and the target query reports it; a keeper standing behind one opens its shop.
 TEST(markedCountersPassInteractionAcross) {

@@ -4961,6 +4961,15 @@ rules::Message Session::interact() {
 	if (!world_.playerControl) {
 		return refusal("no_control_act");
 	}
+	if (arriveHoldMs_ > 0 && data_.config.arriveHoldSkipMs > 0) {
+		// game.json arrive_hold_skip_ms: an interact past that much of an announced arrival's hold ends it (its hooks run
+		// now); one before it is let go.
+		if (data_.config.arriveHoldMs - arriveHoldMs_ >= data_.config.arriveHoldSkipMs) {
+			arriveHoldMs_ = 0;
+			settleField();
+		}
+		return {};
+	}
 	if (!world_.aboard.empty()) {
 		return refusal("aboard", {world_.aboard});
 	}

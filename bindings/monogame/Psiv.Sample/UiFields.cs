@@ -267,7 +267,7 @@ public static class UiFields
 			["hud", "area", "status", "banner_visible", "banner_title", "banner_kind", "banner_alpha", "banner_drop", "banner_ms", "banner_left_ms", "toasts", "hint",
 				"prompt_visible", "prompt_key", "prompt_text", "prompt_x", "prompt_y", "prompt_ready"],
 			itemFields: ["text", "alpha", "box_alpha", "width"],
-			parameters: ["area_banner", "arrive_toast", "battle_members", "chest_events", "click_actor", "followers_arrive", "map_hold_events", "music_kept", "music_loops", "notice_cues", "quiet_notices",
+			parameters: ["area_banner", "arrive_toast", "banner_skip_ms", "battle_members", "chest_events", "click_actor", "followers_arrive", "map_hold_events", "music_kept", "music_loops", "notice_cues", "quiet_notices",
 				"scene_end_music", "scene_members"]),
 		["dialogue"] = new("dialogue",
 			["banner_visible", "banner_title", "banner_kind", "banner_alpha", "banner_drop", "banner_ms", "banner_left_ms", "top", "box_visible", "has_line", "speaker",

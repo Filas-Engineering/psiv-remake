@@ -124,6 +124,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `background_limit` | 4 | background events at once |
 | `arrive_notice` | `always` | when an area announces itself |
 | `arrive_hold_ms` | 0 | field time after an announced arrival during which the leader stands and the area's load and flag hooks wait (0 to 60000); the original's place-name window holds the field before the map's events run |
+| `arrive_hold_skip_ms` | 0 | once this much of that hold has run, the player's interact ends it (0 to 60000; before it an interact during the hold does nothing); 0 lets the hold run out and interact act as ever |
 | `step_timing` | `ticks` | whether step times keep their fraction |
 | `party_talk_ambient` | true | ambient party talk on arrival |
 | `cell_pixels` | 16 | pixels per cell for pixel paths and platforms |

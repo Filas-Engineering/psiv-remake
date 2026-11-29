@@ -2,6 +2,8 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* field layout param `banner_skip_ms` (default 0; sample): above 0, a Confirm in the field once the area banner has been up that many milliseconds takes it down (with `arrive_hold_skip_ms` the session's hold ends on the same press); default unchanged.
+* game.json `arrive_hold_skip_ms` (default 0; data key, `GameConfig::arriveHoldSkipMs`; game): once that much of an announced arrival's `arrive_hold_ms` hold has run, `interact` ends the hold and its hooks run; an interact before it does nothing during the hold; default unchanged. `anInteractEndsAnArrivalHoldOnceItsSkipTimeHasRun`.
 * assets `vehicle_overlays[]` `frame`, `frames`, `ms` (optional; sample; additive): an overlay may be a grid of frames played as a looping frame run from the battle's start (a cockpit's lights), like an exit marker's; the `battleoverlay` probe adds `frame N` for such an overlay; an entry without `frame` is the still picture it was. `assets_field.txt` (make_test_assets.py).
 ||||||| parent of ede103313 (feat(sample): battle animation settings.enemy_idle_menu_ms (every enemy's idle run on one clock that reads that many milliseconds as the first command menu opens, counted down through the opening before it), probe enemyidle; default unchanged)
 * battle animation `settings.enemy_idle_menu_ms` (default none), probe `enemyidle` (sample; additive): every enemy's own idle run reads this many milliseconds as the battle's first command menu opens and counts on from there, the enemies in step (no 137 ms stagger); before the menu what is left of the opening steps counts down to it, the run holding its first frame; without it unchanged. `enemy_idle.txt` (make_enemy_idle_assets.py).

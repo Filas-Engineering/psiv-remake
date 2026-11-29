@@ -278,6 +278,8 @@ public sealed class FieldRenderer
 	public string BannerTitle => _bannerTitle;
 	public AreaKind BannerKind => _bannerKind;
 	public int BannerLeftMs => _bannerLeftMs;
+	// Takes the banner down at once (the field layout's `banner_skip_ms`).
+	public void EndBanner() => _bannerLeftMs = 0;
 
 	// Whether a story flag is set, and an area's map as written, for the cells a whole-area picture shows changed.
 	public Func<string, bool> Flag { get; set; } = _ => false;

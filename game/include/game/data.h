@@ -539,6 +539,9 @@ struct GameConfig {
 	// game.json `arrive_hold_ms`: for this long of field time after an area entry that announces itself (`game.arrive`)
 	// the leader takes no step and no load or flag hook starts; 0: no hold.
 	int arriveHoldMs = 0;
+	// game.json `arrive_hold_skip_ms`: once this much of that hold has run, the player's interact ends it at once; before
+	// it, an interact during the hold does nothing. 0: the hold runs out by itself and interact acts as ever.
+	int arriveHoldSkipMs = 0;
 	// game.json `exit_fires`: what an exit without its own `fires` does.
 	ExitFires exitFires = ExitFires::FromFloor;
 	// game.json `followers_arrive`: arrivals through an exit without its own `followers`, and off a gangway.

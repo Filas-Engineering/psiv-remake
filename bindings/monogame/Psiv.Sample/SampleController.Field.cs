@@ -530,9 +530,21 @@ public sealed partial class SampleController
 		_ => "ui.prompt.rest",
 	});
 
+	// The field layout's `banner_skip_ms`: a Confirm once the banner has been up that long takes it down (the session's
+	// `arrive_hold_skip_ms` ends its hold on the same press).
+	private void SkipBanner()
+	{
+		int skip = Ui.Param("field", "banner_skip_ms", UiData(), 0);
+		if (skip > 0 && _field.BannerLeftMs > 0 && FieldRenderer.BannerMs - _field.BannerLeftMs >= skip)
+		{
+			_field.EndBanner();
+		}
+	}
+
 	// Under the `nearby` rule the session turns the leader to its target itself.
 	private void Interact(FieldView view)
 	{
+		SkipBanner();
 		InteractTarget? target = FindInteractTarget(view);
 		if (!_data.InteractNearby && target is not null && target.Facing != view.Info.Facing)
 		{
@@ -618,6 +630,7 @@ public sealed partial class SampleController
 		}
 		if (input.Confirm)
 		{
+			SkipBanner();
 			// Aboard, Confirm steps off; on foot it talks, opens, boards the vehicle ahead or opens a port.
 			Report(_s.FieldInfo() is { Aboard.Length: > 0 } ? _s.LeaveVehicle() : _s.Interact());
 		}
