@@ -916,19 +916,28 @@ class Compare:
 			self.add("battle.damage", ", ".join(r[0] for r in bad), "A fighter's hits land in another range",
 				"; ".join(f"{who}: {rng(a)}" for who, a, _ in rows), "; ".join(f"{who}: {rng(b)}" for who, _, b in rows), key="battle")
 		# rewards, battle by battle in order: the original's result window against the remake's outcome line
-		won, last = [], None
-		for e in self.o.of("text"):
+		# The original shares the total among the members standing at the end (Battle_VictoryMessage counts the slots
+		# whose status has neither dead bit and divides, rounding down): the remake's total is divided by the original's
+		# count of standing members, read from its last party numbers before the window, so a member who fell on one
+		# side only does not change what the converted enemies pay.
+		won, last, stat = [], None, {}
+		for e in self.o.events:
+			if e["k"] == "stat":
+				stat = e["v"]
+				continue
+			if e["k"] != "text":
+				continue
 			m = re.search(r"Each got (\d+) EXP.*?(\d+) meseta!", " ".join(e["v"]))
 			pair = (int(m.group(1)), int(m.group(2))) if m else None
 			if pair and pair != last:
-				won.append(pair)
+				standing = sum(1 for v in stat.values() if 0 < v.get("hp", 0) < 0xFFFF) if stat else len(names)
+				won.append((pair[0], pair[1], max(standing, 1)))
 			last = pair
 		paid = [(int(m.group(1)), int(m.group(2))) for v in fights for m in [re.search(r"(\d+) experience, (\d+) money", v)] if m]
-		size = max(len(names), 1)
-		bad = [(i + 1, a, b) for i, (a, b) in enumerate(zip(won, paid)) if a[0] != b[0] // size or a[1] != b[1]]
+		bad = [(i + 1, a, b) for i, (a, b) in enumerate(zip(won, paid)) if a[0] != b[0] // a[2] or a[1] != b[1]]
 		if bad:
-			self.add("battle.reward", "", "A battle's reward differs", "; ".join(f"battle {i}: each got {a[0]} EXP, {a[1]} meseta" for i, a, _ in bad),
-				"; ".join(f"battle {i}: {b[0]} experience for {size}, {b[1]} money" for i, _, b in bad))
+			self.add("battle.reward", "", "A battle's reward differs", "; ".join(f"battle {i}: each of {a[2]} got {a[0]} EXP, {a[1]} meseta" for i, a, _ in bad),
+				"; ".join(f"battle {i}: {b[0]} experience for {a[2]}, {b[1]} money" for i, a, b in bad))
 
 	def same_formations(self, fights) -> bool:
 		mine = [sorted(re.sub(r" [A-Z]$", "", n).lower() for n in m.group(1).split(", ")) for v in fights for m in [re.match(r"Enemies: (.*?)\.( \||$)", v)] if m]
