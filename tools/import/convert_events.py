@@ -1496,10 +1496,15 @@ class Translator:
 	def clear_pictures(self, sc, st, always=False):
 		"""The picture stack emptied where the original's panels are gone: when the event showed one since its last clear,
 		or `always` (the clear of everything in VRAM, which also takes what an earlier event left)."""
-		shown = False
+		shown = ever = False
 		for it in sc.items:
 			if it[0] == "cmd" and it[1].startswith("picture "):
 				shown = it[1].startswith("picture show ")
+				ever = ever or shown
+			elif it[0] == "label":
+				# A jump may arrive here past the clear the code before it made (Cutscene_AlysWounded's goto past the warp
+				# to Krup, with panel $74 still up).
+				shown = shown or ever
 		if (always and ENGINE_NEXT["picture_clear"]) or shown:
 			sc.add("cmd", ENGINE_NEXT["picture_clear"])
 			self.stats["pictures cleared with the planes"] += 1
