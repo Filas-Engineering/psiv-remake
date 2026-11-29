@@ -334,10 +334,10 @@ public sealed partial class SampleController
 		// A vehicle battle's overlay (a cockpit, a hull's rim) goes over the stage and its figures, under the effects and
 		// every window.
 		_probeOverlay = "-";
-		if (vehicle.Length > 0 && art.VehicleOverlay(vehicle) is int overlay)
+		if (vehicle.Length > 0 && art.VehicleOverlay(vehicle, _clockMs - _backdropStartMs) is { } overlay)
 		{
-			Picture(overlay, jolt.X, jolt.Y, s.Width, stageBottom, Color.White);
-			_probeOverlay = art.FromFile("vehicle_overlay:" + vehicle) ? vehicle : "every vehicle";
+			Picture(overlay.Image, jolt.X, jolt.Y, s.Width, stageBottom, Color.White);
+			_probeOverlay = (art.FromFile("vehicle_overlay:" + vehicle) ? vehicle : "every vehicle") + (overlay.Frame >= 0 ? $" frame {overlay.Frame}" : "");
 		}
 
 		// Where effects and numbers land: on each figure, and in the front layout on the slot of a member with none (the

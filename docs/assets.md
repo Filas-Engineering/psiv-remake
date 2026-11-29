@@ -275,7 +275,7 @@ The lookup, first match wins: the encounter's; then the first `flag` entry, in t
 "vehicle_overlays": [{"vehicle": "reed_skimmer", "image": "overlays/skimmer_rim.png"}, {"image": "overlays/any_hull.png"}]
 ```
 
-A picture over the stage in a vehicle battle (a cockpit, a hull's rim): the vehicle's own (an id of core's `party.json` vehicles), else the entry without `vehicle`, which serves every vehicle. It is stretched over the stage, 1280 pixels wide down to the status strip (front layout, 580 pixels) or the panels (side layout, 420 pixels), drawn over the backdrop and every figure and under the effects, numbers, labels' windows, the strip, the panels and the menus; transparent pixels show the stage.
+A picture over the stage in a vehicle battle (a cockpit, a hull's rim): the vehicle's own (an id of core's `party.json` vehicles), else the entry without `vehicle`, which serves every vehicle. With `frame`, `frames` and `ms` (default 100) it is a grid of frames played as a frame run from the battle's start, looping (lights that cycle): `{"vehicle": "reed_skimmer", "image": "overlays/skimmer_rim.png", "frame": [320, 180], "frames": [0, 1, 2], "ms": 66}`; the state probe `battleoverlay` names the vehicle whose overlay is drawn (`every vehicle` for the shared one, `-` for none) and adds `frame N` for an animated one. It is stretched over the stage, 1280 pixels wide down to the status strip (front layout, 580 pixels) or the panels (side layout, 420 pixels), drawn over the backdrop and every figure and under the effects, numbers, labels' windows, the strip, the panels and the menus; transparent pixels show the stage.
 
 ### effects
 

@@ -65,7 +65,7 @@ public sealed partial class Art
 	private readonly Dictionary<string, LoadedMotion> _areaMotions = [];
 	private readonly Dictionary<string, List<PaletteTrack>> _spritePalettes = [];
 	private readonly Dictionary<string, List<LoadedObject>> _objects = [];
-	private readonly Dictionary<string, int> _vehicleOverlays = [];
+	private readonly Dictionary<string, (int[] Images, FrameRun? Run)> _vehicleOverlays = [];
 	private FieldLook _fieldLook = new(true, true);
 	private readonly Dictionary<string, FieldLook> _fieldLooks = [];
 	private readonly Dictionary<int, (int W, int H)> _sizes = [];
@@ -535,7 +535,7 @@ public sealed partial class Art
 		}
 		foreach (OverlayEntry o in m.VehicleOverlays)
 		{
-			_vehicleOverlays[o.Vehicle ?? ""] = Whole(o.Path);
+			_vehicleOverlays[o.Vehicle ?? ""] = o.Grid is { } grid && o.Run is { } run ? (Cut(grid), run) : ([Whole(o.Path)], null);
 			_fromFile["vehicle_overlay" + (o.Vehicle is null ? "" : ":" + o.Vehicle)] = o.Path;
 		}
 		foreach ((ExitFires fires, (GridImage image, FrameRun run)) in m.ExitMarkers)
@@ -740,8 +740,21 @@ public sealed partial class Art
 
 	public FieldLook FieldLookOf(string area) => _fieldLooks.GetValueOrDefault(area) ?? _fieldLook;
 
-	// The overlay over a vehicle battle's stage: the vehicle's own, else the one for every vehicle.
-	public int? VehicleOverlay(string vehicle) => _vehicleOverlays.TryGetValue(vehicle, out int image) || _vehicleOverlays.TryGetValue("", out image) ? image : null;
+	// The overlay over a vehicle battle's stage: the vehicle's own, else the one for every vehicle; an animated one at its
+	// frame `elapsedMs` into the battle (looping), with that frame's number (-1 for a still picture).
+	public (int Image, int Frame)? VehicleOverlay(string vehicle, int elapsedMs)
+	{
+		if (!_vehicleOverlays.TryGetValue(vehicle, out var overlay) && !_vehicleOverlays.TryGetValue("", out overlay))
+		{
+			return null;
+		}
+		if (overlay.Run is not { } run)
+		{
+			return (overlay.Images[0], -1);
+		}
+		int frame = run.FrameAt(Math.Max(0, elapsedMs), loop: true);
+		return (overlay.Images[frame], frame);
+	}
 
 	// Where a sprite's palette track stands (null while its flags keep it off): the field sets it each frame it draws.
 	public Func<MotionWhen, long?> MotionTime { get; set; } = _ => 0;
