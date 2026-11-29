@@ -103,6 +103,11 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 	# Battle_ShowTransientWindow) count: the `banner`, `result` and `opening` steps follow the speed, the motion does not.
 	doc = json.loads((anim / "battle_animation.json").read_text())
 	doc["settings"]["speed_steps"] = ["banner", "opening", "result"]
+	# GameMode_LoadBattle makes the Enemy_Sprites objects and calls Battle_UpdateEnemySprites once; GameMode_Battle calls
+	# it every frame after the fade-in, the same 15 calls before Battle_Routine waits on the main options (measured in
+	# s21, s48, s54 and s57: 16 calls by the wait, 36 by 20 frames later). Every enemy's run starts on that first call
+	# (assets_enemies.py), so the enemies keep in step and read 15 frames as the first command menu opens.
+	doc["settings"]["enemy_idle_menu_ms"] = round(15 * 1000 / 60)
 	if "psiv.none_step" in doc["scripts"]:
 		for key, sid in OPENING_SELECT.items():
 			doc["select"].setdefault(key, sid)

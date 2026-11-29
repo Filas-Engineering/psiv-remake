@@ -349,6 +349,69 @@ def _to_rgba(index_img: bytes, lines: list[list[int]]) -> bytes:
 	return b"".join(lut[v] for v in index_img)
 
 
+def _from_first_call(frames: list[int], ms: list[int], start: int) -> tuple[list[int], list[int]]:
+	"""The idle run from the battle's first EnemySprites_Animate call on: the objects start cleared (frame 0, timer 0), so
+	that call already steps each piece to its second frame (loc_40F66: the timer goes under zero and reloads), the run's
+	time `start` (the first piece's first frame time). The run turns to begin there, a frame split where it falls."""
+	total = sum(ms)
+	if not total or not 0 < start < total:
+		return frames, ms
+	out_f, out_ms, at = [], [], 0
+	head_f, head_ms = [], []
+	for f, m in zip(frames, ms):
+		if at + m <= start:
+			head_f.append(f)
+			head_ms.append(m)
+		elif at >= start:
+			out_f.append(f)
+			out_ms.append(m)
+		else:
+			head_f.append(f)
+			head_ms.append(start - at)
+			out_f.append(f)
+			out_ms.append(at + m - start)
+		at += m
+	for f, m in zip(head_f, head_ms):
+		if out_f and out_f[-1] == f:
+			out_ms[-1] += m
+		else:
+			out_f.append(f)
+			out_ms.append(m)
+	return out_f, out_ms
+
+
+def _each_from_first_call(tracks, loop: int, state_at, frame_of_state: dict, whole: bool):
+	"""The idle run with every piece and palette object from its own first call: each track one first-frame time on, so
+	all of them stand on their second frame at time 0 (the run in which the original's first call puts them). None when the
+	loop was cut short or a state the run never showed turns up (its frames are already numbered and drawn)."""
+	if not whole:
+		return None
+	firsts = {id(tr): tr[2][0][0] for tr in tracks}
+	cuts = set([0])
+	for tr in tracks:
+		per = sum(t for t, _ in tr[2])
+		acc = 0
+		for dur, _ in tr[2]:
+			for start in range(0, loop, per):
+				cuts.add((start + acc - firsts[id(tr)]) % loop)
+			acc += dur
+	cuts = sorted(cuts) + [loop]
+
+	out_f, out_ms = [], []
+	for a, b in zip(cuts, cuts[1:]):
+		key = state_at(a, offsets={id(tr): firsts[id(tr)] for tr in tracks})
+		f = frame_of_state.get(key)
+		if f is None:
+			return None
+		ms = round(b * TICK_MS) - round(a * TICK_MS)
+		if out_f and out_f[-1] == f:
+			out_ms[-1] += ms
+		else:
+			out_f.append(f)
+			out_ms.append(ms)
+	return out_f, out_ms
+
+
 def _figure(rom: bytes, i: int, label: str) -> dict:
 	notes: list[str] = []
 	rec = GFX_TABLE + 20 * i
@@ -429,16 +492,18 @@ def _figure(rom: bytes, i: int, label: str) -> dict:
 	loop = 1
 	for p in periods:
 		loop = loop * p // math.gcd(loop, p)
-	if loop > MAX_TICKS:
+	truncated = loop > MAX_TICKS
+	if truncated:
 		notes.append(f"combined idle loop is {loop} ticks; truncated to {MAX_TICKS}")
 		loop = MAX_TICKS
 
-	def state_at(tick):
+	def state_at(tick, offsets=None):
 		tiles = [0] * len(pieces)
 		pal = list(pal0)
-		for kind, key, seq in tracks:
+		for track in tracks:
+			kind, key, seq = track
 			per = sum(t for t, _ in seq)
-			t = tick % per
+			t = (tick + (offsets or {}).get(id(track), 0)) % per
 			for dur, val in seq:
 				if t < dur:
 					break
@@ -498,6 +563,9 @@ def _figure(rom: bytes, i: int, label: str) -> dict:
 			seq_ms.append(ms)
 	if not tracks:
 		seq_ms = [0]
+	else:
+		called = _each_from_first_call(tracks, loop, state_at, frame_of_state, not truncated and n == len(cuts) - 2)
+		seq_frames, seq_ms = called or _from_first_call(seq_frames, seq_ms, round(tracks[0][2][0][0] * TICK_MS))
 	if pal_specs:
 		notes.append("idle includes palette cycling: " + ", ".join(s[3] for s in pal_specs))
 	if i == ID_DARKFORCE2:
