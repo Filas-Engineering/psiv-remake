@@ -2097,7 +2097,8 @@ class Translator:
 			placement = WARP_FOLLOWERS.get(self.names.const.num(value))
 			k = st.get("warp_item")
 			if placement and k is not None and k < len(sc.items) and sc.items[k][0] == "cmd" and sc.items[k][1].startswith("warp "):
-				sc.items[k] = ("cmd", f"{sc.items[k][1]} followers {placement}")
+				cmd, quiet = sc.items[k][1].removesuffix(" quiet"), sc.items[k][1].endswith(" quiet")
+				sc.items[k] = ("cmd", f"{cmd} followers {placement}" + (" quiet" if quiet else ""))
 				self.stats["warps with their followers placed"] += 1
 			st["warp_item"] = None
 			return
@@ -2109,7 +2110,7 @@ class Translator:
 			return
 		if "Map_Start_Y_Pos" in dst and st["warp"]:
 			st["warp"]["y"] = self.names.const.num(value)
-			self.warp(sc, st)
+			self.warp(sc, st, ln)
 			return
 		if "Current_Party_Slot" in dst:
 			self.party_slots(sc, st, src, dst, ln)
@@ -2336,7 +2337,18 @@ class Translator:
 				return self.names.const.num(self.names.const.resolve(ln.args[0])) in self.names.areas.by_map
 		return False
 
-	def warp(self, sc, st):
+	def refreshes_map(self, ln) -> bool:
+		"""Whether the handler draws the map its warp at line `ln` set with RefreshMap, before it returns or sets another."""
+		lines = self.current_lines
+		at = next((k for k, other in enumerate(lines) if other is ln), None)
+		for other in lines[at + 1:] if at is not None else []:
+			if other.op in ("jsr", "jmp") and other.args and "RefreshMap" in other.args[0]:
+				return True
+			if other.op in ("rts", "jmp") or (other.op == "move" and len(other.args) == 2 and re.search(r"\(Field_Map_Index\)", other.args[1])):
+				return False
+		return False
+
+	def warp(self, sc, st, ln=None):
 		w = st["warp"]
 		st["warp"] = {}
 		st["blank"] = False
@@ -2349,8 +2361,11 @@ class Translator:
 		st["area"] = area
 		st["pos"] = {c: self.names.areas.markers_by_name[area][marker] for c in st["lineup"] or []} if marker else {}
 		st["trail"] = []
+		# RefreshMap draws the new map inside the event, so FieldRoutine_PlaceName (run only at GameMode_LoadFieldMap's
+		# end) names nothing: Event_PiataGuardsReprimand's landing in Piata from Motavia.
+		quiet = " quiet" if self.refreshes_map(ln) else ""
 		if marker:
-			sc.add("cmd", f"warp {area} {marker}")
+			sc.add("cmd", f"warp {area} {marker}{quiet}")
 			st["warp_item"] = len(sc.items) - 1
 			st["last_warp"] = (area, marker)
 			self.stats["warp"] += 1
@@ -2364,7 +2379,7 @@ class Translator:
 			self.names.areas.markers.setdefault(area, {})[cell] = wanted
 			self.names.areas.markers_by_name.setdefault(area, {})[wanted] = cell
 			st["pos"] = {c: cell for c in st["lineup"] or []}
-			sc.add("cmd", f"warp {area} {wanted}")
+			sc.add("cmd", f"warp {area} {wanted}{quiet}")
 			st["warp_item"] = len(sc.items) - 1
 			st["last_warp"] = (area, wanted)
 			self.stats["warp"] += 1
