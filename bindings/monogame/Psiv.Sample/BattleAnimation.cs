@@ -57,6 +57,9 @@ public sealed partial class BattleAnimation
 	// The kinds of step the battle speed scales (settings.speed_steps, BattlePresentation.Steps names); null scales every
 	// step, the default.
 	public HashSet<string>? SpeedSteps { get; private set; }
+	// The enemies' idle runs in step with each other, reading this many milliseconds as the battle's first command menu
+	// opens (settings.enemy_idle_menu_ms); null keeps each figure on the controller's clock, 137 ms after the one before.
+	public int? EnemyIdleMenuMs { get; private set; }
 	// Some select key takes a `/layout:` qualifier, so every lookup tries the stage's layout first.
 	public bool LayoutKeys { get; private set; }
 	public Dictionary<string, string> Select { get; } = new(StringComparer.Ordinal);
@@ -234,6 +237,10 @@ public sealed partial class BattleAnimation
 			if (settings["speed_steps"] is JsonNode speed)
 			{
 				SpeedSteps = BattleAnimationRun.Bool(speed) == true ? null : [.. SpeedStepsOf(speed)];
+			}
+			if (settings["enemy_idle_menu_ms"] is JsonNode idleMenu)
+			{
+				EnemyIdleMenuMs = (int?)BattleAnimationRun.Num(idleMenu);
 			}
 		}
 		void Section(string name, Dictionary<string, JsonObject> into, bool count = false)

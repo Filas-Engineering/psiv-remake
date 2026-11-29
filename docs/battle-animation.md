@@ -91,7 +91,7 @@ A start (AT) is a TIME counted from the script's start, or a phase or mark name 
 | Field | What |
 | --- | --- |
 | `version` | required, 1 |
-| `settings` | `rate` (frames a second, default 60), `log_timing` (`step` or `release`, default `step`), `flash_limit`, `speed_steps` and `event_cues_off` ([Timing control](#timing-control), [Releasing results](#releasing-results)), `solo` ([The member alone](#the-member-alone)) |
+| `settings` | `rate` (frames a second, default 60), `log_timing` (`step` or `release`, default `step`), `flash_limit`, `speed_steps` and `event_cues_off` ([Timing control](#timing-control), [Releasing results](#releasing-results)), `solo` ([The member alone](#the-member-alone)), `enemy_idle_menu_ms` ([Figure states](#figure-states)) |
 | `weapon_classes` | `equipment:ID` or `category:NAME` to a weapon animation class name |
 | `placements` | `count:N` (1 to 8) or `encounter:ID` to the enemies' places, `[[x, foot], ...]` in logical pixels per formation place, or `[x, foot, "front"|"back"]` for a place in a rank (per-layout values allowed); the encounter's entry first, then the exact count, then `count:5` for five or more; a layout's `enemy_slot_N_x` still wins ([Placements](#placements)) |
 | `include` | further files, above |
@@ -540,7 +540,7 @@ The states the battle plays by itself:
 
 | State | When | Built-in (today's look) |
 | --- | --- | --- |
-| `idle` | always, looping on the controller's clock, each figure 137 ms apart; `idle:flying` first for a flying enemy in the front layout | none: the figure's `idle` run; a flying enemy in the front layout hovers `size / 5` up, bobbing 5 pixels along `sin((clock + 211 * i) / 420 ms)` ([Idle states](#idle-states)) |
+| `idle` | always, looping on the controller's clock, each figure 137 ms apart (enemies under `settings.enemy_idle_menu_ms`: together, from the first command menu, below); `idle:flying` first for a flying enemy in the front layout | none: the figure's `idle` run; a flying enemy in the front layout hovers `size / 5` up, bobbing 5 pixels along `sin((clock + 211 * i) / 420 ms)` ([Idle states](#idle-states)) |
 | `choosing` | a member choosing a command | front layout: 12 pixels forward; side: nothing |
 | `attack`, `cast`, `item`, `defend` | through `state` tracks (`$look.animation`) | `attack`: pose `attack` and a lunge of 10 pixels (front) or 16 (side) along `sine` over the phase; `cast` and `item`: their pose and a glow toward the effect's element color, amount `0.5 * sin(pi t)`; `defend`: its pose |
 | `hurt` | the `react:damage` reaction | pose `hurt`, a sideways shake `6 * sin(40 t) * (1 - t)` and a tint toward `#ff786e` at 0.7 for the first 40% |
@@ -554,6 +554,8 @@ The states the battle plays by itself:
 | `status:ID` | while the figure shows that status | none |
 
 ### Idle states
+
+`settings.enemy_idle_menu_ms` (whole milliseconds, 0 to 600000; default none) puts every enemy's own `idle` run on one clock: the run reads that many milliseconds on the frame the battle's first command menu opens and counts on from there, the enemies in step with each other (no 137 ms apart). Before the menu the opening steps still to play count down to it, the run holding its first frame until the count reaches 0. An `idle` state's own timing still wins for the figures of its scope. The probe `enemyidle` reads the milliseconds the runs read (`-` without the setting). Without it nothing changes.
 
 An `idle` state (and `idle:flying`, tried first for a flying enemy in the front layout) replaces the stage's own idle for the figures of its scope: its `pose` loops in place of the figure's `idle` run, its `motion` (`sine`, `bob`, `pulse` or `shake`) and `color` (a CT, or a `color` track's fields; a `cycle` cycles) play on the controller's clock read in script units at `settings.rate`, each figure `stagger` (TIME, default `"137ms"`) after the figure before it, and `lift` (DIST) is the hover over its place, its shadow staying on the ground (0 when left out: a flier with an idle state no longer takes the built-in hover). Battle speed does not scale it; it reloads on the next frame; a figure that is down plays none.
 

@@ -18,6 +18,8 @@ public sealed partial class SampleController
 	// The battle's looping backdrop script and the clock it started on.
 	private AnimRun? _backdropRun;
 	private int _backdropStartMs;
+	// The controller's clock as the battle's first command menu opened; -1 until it does.
+	private int _firstMenuMs = -1;
 	// A swapped backdrop that stays for the rest of the battle.
 	private int? _persistBackdrop;
 

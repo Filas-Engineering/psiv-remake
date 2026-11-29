@@ -441,6 +441,7 @@ public sealed partial class SampleController
 		_backdropRun = BattleRun("backdrop");
 		_persistBackdrop = null;
 		_backdropStartMs = _clockMs;
+		_firstMenuMs = -1;
 		string enemies = ListText(_s.Combatants().Where(c => c.Side == Side.Enemy).Select(c => c.Label));
 		BattleStep intro = Context().Step(StepKind.Intro, enemies, "intro " + enemies, []);
 		intro.Lines.Add(T("ui.battle.log.enemies", enemies));
@@ -599,6 +600,35 @@ public sealed partial class SampleController
 			IReadOnlyList<string> unreachable = _s.AlliesOutOfReach(option.Command, option.Id, all[_battle.Actor].Id);
 			_battle.Refused.UnionWith(_battle.Targets.Where(t => unreachable.Contains(all[t].Id)));
 		}
+	}
+
+	private void NoteFirstMenu()
+	{
+		if (_battle.Active && _firstMenuMs < 0 && Choosing(_battle.Phase))
+		{
+			_firstMenuMs = _clockMs;
+		}
+	}
+
+	// With settings.enemy_idle_menu_ms, the time every enemy's idle run reads: that many milliseconds as the first command
+	// menu opens, counting on from there; before it, what is left of the opening steps counts down to it, and the run
+	// holds its first frame until then. Null without the setting.
+	private int? EnemyIdleMs()
+	{
+		if (Anim.EnemyIdleMenuMs is not { } atMenu)
+		{
+			return null;
+		}
+		if (_firstMenuMs >= 0)
+		{
+			return atMenu + _clockMs - _firstMenuMs;
+		}
+		long left = _timeline.Current is { } current ? Math.Max(0, current.Length - _timeline.Elapsed) : 0;
+		foreach (BattleStep step in _timeline.Pending)
+		{
+			left += Math.Max(0, step.Length);
+		}
+		return Math.Max(0, atMenu - (int)(left / Math.Max(1, _timeline.RateMilli)));
 	}
 
 	private void UpdateBattle(int dtMs, ActionInput input)
@@ -1143,6 +1173,8 @@ public sealed partial class SampleController
 		"battlejolt" => _probeJolt,
 		// Each enemy standing, front to back: its label, x, foot row and size.
 		"enemyplaces" => _probeEnemyPlaces,
+		// The milliseconds the enemies' idle runs read under settings.enemy_idle_menu_ms, `-` without it.
+		"enemyidle" => EnemyIdleMs()?.ToString(CultureInfo.InvariantCulture) ?? "-",
 		// Each sprite instance the last frame drew: `TRACK frame N [flip] [trail]`.
 		"animsprites" => _probeSprites.Count == 0 ? "none" : string.Join(", ", _probeSprites),
 		"screenlight" => _probeLight.ToString("0.00", CultureInfo.InvariantCulture),

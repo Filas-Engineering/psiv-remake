@@ -112,6 +112,7 @@ public sealed partial class SampleController
 		// Sprites with palette tracks (the shadow, the pointer) step on the battle's clock, an entry track from the battle's
 		// start, as the field steps them on its own.
 		int clock = _clockMs, began = _backdropStartMs;
+		int? enemyIdle = EnemyIdleMs();
 		art.MotionTime = w => w.Time(clock, began, _s.Flag);
 		BattleUi b = _battle;
 		IReadOnlyList<Combatant> all = StageCombatants();
@@ -283,7 +284,7 @@ public sealed partial class SampleController
 			}
 			FrameRun run = figure.Animations.GetValueOrDefault(animation) ?? figure.Idle;
 			bool idle = run == figure.Idle;
-			int cell = fl.Frame >= 0 ? -1 : run.FrameAt(idle ? fl.IdleMs ?? _clockMs + i * 137 : fl.PoseMs < 0 ? _timeline.ElapsedMs : fl.PoseMs, loop: idle || fl.PoseLoop);
+			int cell = fl.Frame >= 0 ? -1 : run.FrameAt(idle ? fl.IdleMs ?? (enemy ? enemyIdle : null) ?? _clockMs + i * 137 : fl.PoseMs < 0 ? _timeline.ElapsedMs : fl.PoseMs, loop: idle || fl.PoseLoop);
 			int image = fl.Frame >= 0 ? figure.Images[Math.Clamp(fl.Frame, 0, figure.Images.Length - 1)] : figure.Images[cell];
 			int left = x - size / 2 + (int)MathF.Round(dx) + jolt.X + figureShift.X, top = foot - size + (int)MathF.Round(dy) + jolt.Y + figureShift.Y;
 			// In the front layout a flying enemy hovers over its place, bobbing, while its shadow stays on the ground.

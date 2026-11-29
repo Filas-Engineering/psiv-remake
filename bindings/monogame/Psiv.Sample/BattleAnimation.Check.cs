@@ -595,6 +595,7 @@ public sealed partial class BattleAnimation
 		private Dictionary<string, Check> SettingsFields() => new()
 		{
 			["rate"] = Num(1, 240), ["log_timing"] = Enum("step", "release"), ["event_cues_off"] = CuesOffProblem, ["solo"] = n => SoloProblem(n, SoloSteps),
+			["enemy_idle_menu_ms"] = Int(0, 600000),
 			["speed_steps"] = n => n is JsonValue v && v.TryGetValue(out bool all) && all || n is JsonArray a && a.All(x => Text(x) is { } k && BattlePresentation.Steps.Contains(k))
 				? null : "must be true or a list of step kinds (" + string.Join(", ", BattlePresentation.Steps) + ")",
 			["flash_limit"] = n => n is JsonValue v && v.TryGetValue(out bool b) && !b || n is JsonObject o && o.All(p => p.Key is "count" or "frames")

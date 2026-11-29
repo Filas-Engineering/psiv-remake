@@ -1300,6 +1300,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_prompt_reveal_saves --assets $(BUILD)/prompt_reveal_run \
 		--script $(SAMPLE_SCRIPTS)/prompt_reveal.txt --frames 1200 > $(BUILD)/sample_prompt_reveal_headless.txt || { cat $(BUILD)/sample_prompt_reveal_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_prompt_reveal_headless.txt
+	# The enemies' idle runs on one clock from the first command menu (make_enemy_idle_assets.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_enemy_idle_assets.py $(BUILD)/export $(BUILD)/enemy_idle_assets
+	$(SAMPLE_RUN) --check-assets --assets $(BUILD)/enemy_idle_assets
+	rm -rf $(BUILD)/sample_enemy_idle_saves
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_enemy_idle_saves --assets $(BUILD)/enemy_idle_assets --script $(SAMPLE_SCRIPTS)/enemy_idle.txt --frames 3000 \
+		> $(BUILD)/sample_enemy_idle_headless.txt || (cat $(BUILD)/sample_enemy_idle_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_enemy_idle_headless.txt
 	# Flashes by their effect (make_flash_assets.py): a stepped stage strobe past the limit is dropped, a two-step whiteout
 	# is held to a fifth under reduced flash, a slow tint is untouched.
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_assets.py $(BUILD)/export $(BUILD)/flash_assets
