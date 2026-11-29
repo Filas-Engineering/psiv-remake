@@ -3,9 +3,10 @@ resume: battle1
 dev: on
 # the battle item list is the member's equipment, then the inventory, on both sides: the Monomate is row 4 of each;
 # techniques are listed by id in the original and in learned order in the remake (Hahn: GELUN RES against RES GELUN)
-# the remake fights the original's formation with `dev battle` (a marked game) at the basement's door, not where the
-# capture's battle started; the capture's route bought a Monomate on the way (the remake is given one) and paid the
-# inn's other price (s04_inn, s05_shop)
+# the remake fights the original's formation with `dev battle` (a marked game) on the cell where the capture's battle
+# started (warped there, facing west as the original does, Xanafalgue gone as the capture's walk past him made him), so
+# the field after it shows the same place; the capture's route bought a Monomate on the way (the remake is given one)
+# and paid the inn's other price (s04_inn, s05_shop)
 ignore: notices mark.money mark.leader
 setup:
 	wait 30
@@ -106,6 +107,10 @@ setup:
 	wait 20
 	dev encounters off
 	dev give monomate
+	dev warp academy_basement 37 19
+	dev flag temp.xanafalgue on
+	cmd face west
+	wait 4
 end
 samebattle
 mark top_menu
