@@ -3507,12 +3507,20 @@ def timed_sound_loops(sc, asm, body, const):
 		sc.items[k - 1:k + 2] = timed
 
 
-# Handlers that wait in a loop for an object's routine to finish (dropped as a loop that only waits): the hold before
-# the command named. Event_PsycoWandChest waits for FieldObj_GyLaguiah to reach facing $C: its blinking in (a 20-frame
-# count, then loc_4DBE6's 97 frames and 12 single frames), the 7-frame appearance at 4 frames each, then
-# SFXID_FireBreath and the 6-frame roar at 6 frames each, before MusicID_TheBlackBlood.
-OBJECT_HOLDS = {"Event_PsycoWandChest": ("music play music.the_black_blood",
-	[f"wait {round((20 + 97 + 12 + 7 * 4) / 60, 2)}", "sound sfx_fire_breath nowait", f"wait {round(6 * 6 / 60, 2)}"])}
+# Handlers that wait in a loop for an object's routine to finish (dropped as a loop that only waits): per handler, the
+# holds before the commands named, each before the first such command at its turn. Event_PsycoWandChest: once Rune has
+# walked up, loc_6EA4E runs the objects for $3B+1 frames before SFXID_BarrierBroken; then loc_6EA88 waits for
+# FieldObj_ChestBarrier to clear itself (routine 4: its $1C count of $B frames) and loc_6EAA0 for the splinters
+# loc_6EB8A spawns (FieldObj_ChestBarrierSplinter: $27 frames each, all from the same frame), 50 frames in all as
+# measured, before DoMapUpdateLoop's $3B frames (the script's `wait 1.0`); later it waits for FieldObj_GyLaguiah to
+# reach facing $C: its blinking in (a 20-frame count, then loc_4DBE6's 97 frames and 12 single frames), the 7-frame
+# appearance at 4 frames each, then SFXID_FireBreath and the 6-frame roar at 6 frames each, before MusicID_TheBlackBlood.
+OBJECT_HOLDS = {"Event_PsycoWandChest": [
+	# (the splinters' hold first: the hold before the sound is a `wait 1.0` too)
+	("wait 1.0", [f"wait {round((0xB + 0x27) / 60, 2)}"]),
+	("sound sfx_barrier_broken nowait", [f"wait {round((0x3B + 1) / 60, 2)}"]),
+	("music play music.the_black_blood",
+		[f"wait {round((20 + 97 + 12 + 7 * 4) / 60, 2)}", "sound sfx_fire_breath nowait", f"wait {round(6 * 6 / 60, 2)}"])]}
 LAYOUT_BLINKS = {"Event_JuzaDefeated": ("loc_6FBC4", "EventFlag_JuzaDefeated")}
 
 
@@ -3908,8 +3916,7 @@ def main():
 		if lab in LAYOUT_BLINKS:
 			layout_blink(sc, asm, names, *LAYOUT_BLINKS[lab])
 		timed_sound_loops(sc, asm, tr.body(lab), const)
-		if lab in OBJECT_HOLDS:
-			before, held = OBJECT_HOLDS[lab]
+		for before, held in OBJECT_HOLDS.get(lab, []):
 			at = next(k for k, it in enumerate(sc.items) if it[:2] == ("cmd", before))
 			sc.items[at:at] = [("cmd", c) for c in held]
 		areas_of = sorted(tr.start_area_sets.get(name, ()))
