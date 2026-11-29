@@ -108,6 +108,8 @@ def press(e, key, gap=12):
 # window is still growing on that frame, the remake's probe names the menu on the frame it opens.
 SETTLE = 20
 SETTLE_REMAKE = round(SETTLE * (1000 / 59.9228) / 16)
+# o_target waits this many frames for the target cursor to come up
+TARGET_LOOK = 60
 
 
 # --- the original ---------------------------------------------------------------------------------------------------
@@ -201,7 +203,7 @@ def o_pick(run, a):
 def o_target(run, a):
 	e = run.emu
 	step = next((ev["v"] for ev in reversed(e.events) if ev["k"] == "step"), None)
-	asked = until_menu(e, {WAIT_ENEMY, WAIT_ALLY}, 60)
+	asked = until_menu(e, {WAIT_ENEMY, WAIT_ALLY}, TARGET_LOOK)
 	# no cursor with one enemy fighter standing: the command took it (loc_1684 and kin count Fighter_Enemy_1-4), and
 	# r_target presses nothing (the remake's `lone_target`); a weapon that reaches every enemy asks for no cursor either
 	lone = not asked and sum(1 for i in range(4) if e.r16(FIGHTER_ENEMY + 0x40 * i)) == 1
@@ -326,7 +328,9 @@ def opening(build) -> str:
 def r_samebattle(build, step):
 	named = next((ev["v"] for ev in (build.orig or {}).get("events", []) if ev["k"] == "formation" and ev["v"].get("step") == step.index), None)
 	encounter = (named or {}).get("encounter") or "formation_000"
-	build.lines += [f"dev battle {encounter}", f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
+	# a `watch` before it already started the battle where the original's random battle came (remake.py's battle_in_watch)
+	start = [] if getattr(build, "started_battle", None) == step.index else [f"dev battle {encounter}"]
+	build.lines += start + [f"waitstatehas 4000 battlemenu {opening(build)}", f"wait {SETTLE_REMAKE}"]
 	build.bar_last = {}
 
 
@@ -381,6 +385,9 @@ def r_target(build, step):
 	picked = step.index > 0 and build.sc.steps[step.index - 1].words[0] == "pick"
 	if any(ev["k"] == "target" and ev["v"].get("step") == step.index and (ev["v"].get("lone") or picked and not ev["v"].get("asked"))
 			for ev in (build.orig or {}).get("events", [])):
+		# o_target looked for the cursor for its TARGET_LOOK frames before it went on, the next member's commands up all
+		# along: the remake waits as long, so the stretches the timing check measures hold the same idle time
+		build.lines.append(f"wait {round(TARGET_LOOK * (1000 / 59.9228) / 16)}")
 		return
 	build.lines.append("waitstatehas 120 battlephase Target")
 	for _ in range(int(step.words[1]) if len(step.words) > 1 else 0):
