@@ -67,7 +67,7 @@ const std::vector<CommandInfo>& script_commands() {
 		{"var", {"var <name> = <integer>", "var <name> += <integer>", "var <name> -= <integer>"}, true, false},
 		{"vehicle", {"vehicle give <vehicle> <map> <marker>", "vehicle place <vehicle> <map> <marker>", "vehicle remove <vehicle>", "vehicle off"}, false, false},
 		{"wait", {"wait <seconds>"}, true, true},
-		{"warp", {"warp <map> <marker> [followers <placement>]"}, false, false},
+		{"warp", {"warp <map> <marker> [followers <placement>] [quiet]"}, false, false},
 		{"while", {"while <condition> ... end"}, true, false},
 	};
 	return commands;

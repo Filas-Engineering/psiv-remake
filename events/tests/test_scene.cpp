@@ -292,6 +292,16 @@ TEST(a_warp_carries_its_follower_placement_to_the_host) {
 	CHECK(test::has_diagnostic(d, 3, "stacked, behind, up, down, left or right"));
 }
 
+TEST(a_quiet_warp_reaches_the_host_marked_quiet) {
+	Program p = test::compile_ok("event a unskippable\n\twarp shore landing followers left quiet\n\twarp shore pier quiet\n\twarp shore pier\nend\n");
+	CHECK(p.code[0].action.quiet && p.code[1].action.quiet && !p.code[2].action.quiet);
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	test::run(it, host);
+	CHECK(with_prefix(host.trace, "action warp ") == (std::vector<std::string>{"action warp shore landing followers left quiet", "action warp shore pier quiet", "action warp shore pier"}));
+}
+
 TEST(a_choice_header_reaches_the_host_with_the_options) {
 	Program p = test::compile_ok("event a unskippable\n\tchoice \"Where to?\" header @trip.header into trip.pick\n\toption \"North\"\n\toption \"South\"\n\tend\n"
 		"\tchoice header \"Pick one\"\n\toption \"A\"\n\toption \"B\"\n\tend\nend\n");

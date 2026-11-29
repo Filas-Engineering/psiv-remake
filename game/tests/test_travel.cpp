@@ -439,6 +439,31 @@ TEST(aReturnToATownCanLandOutsideIt) {
 	CHECK(s.arrivalAnnounced());
 }
 
+// A script's `warp ... quiet` announces nothing where the area would; a plain warp still does.
+TEST(aQuietWarpAnnouncesNothing) {
+	GameData d = test::withScript("events/bell_cove.ev",
+		"event cove_quiet_warp unskippable\n"
+		"\twarp reed_path west_gate quiet\n"
+		"\tsay guide \"Quiet.\"\n"
+		"\twarp saltgrass south_gate\n"
+		"\twarp reed_path west_gate\n"
+		"\tsay guide \"Named.\"\n"
+		"end\n");
+	Session s(d, SessionOptions());
+	CHECK(s.newGame().empty());
+	test::confirmLines(s);
+	test::placeParty(s, "saltgrass", "south_gate", Facing::North);
+	s.drainOutput();
+	CHECK(s.devRunEvent("cove_quiet_warp").empty());
+	CHECK(s.world().area == "reed_path" && s.linePending());
+	CHECK(!s.arrivalAnnounced());
+	CHECK(!test::outputHas(s.drainOutput(), "game.arrive"));
+	s.confirmLine();
+	CHECK(s.world().area == "reed_path" && s.linePending());
+	CHECK(s.arrivalAnnounced());
+	s.confirmLine();
+}
+
 // A town's `return` and `arrival_followers`, a port's and a script warp's `followers` place the followers on landing;
 // each left out is game.json's followers_arrive_other.
 TEST(returnsPortsArrivalsAndWarpsPlaceTheirOwnFollowers) {

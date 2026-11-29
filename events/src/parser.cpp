@@ -1281,6 +1281,7 @@ private:
 					a.error("script.expected_found", {"stacked, behind, up, down, left or right", "name '" + s.ins.action.followers + "'"});
 				}
 			}
+			s.ins.action.quiet = a.keyword("quiet");
 		} else if (cmd == "learn") {
 			s = simple(Op::learn);
 			a.name(s.ins.name, "a party member name");

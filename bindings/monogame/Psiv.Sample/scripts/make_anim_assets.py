@@ -402,7 +402,7 @@ def more(export, out):
 		"version": 1,
 		"settings": {"rate": 60, "log_timing": "step", "flash_limit": {"count": 3, "frames": 60}, "event_cues_off": False},
 		"select": {"weapon:blade/one": "more.blade", "item:storm_rod": "more.rod", "shape:defend/character:fighter": "more.defend",
-			"shape:attack/vehicle:reed_skimmer": "more.vehicle", "battle:transition_in/vehicle": "more.intro"},
+			"shape:attack/vehicle:reed_skimmer": "more.vehicle", "battle:transition_in/vehicle": "more.intro", "battle:backdrop/vehicle": "more.ripple"},
 		"transitions": {"more.split": {"kind": "split", "axis": "vertical", "color": "#000000", "steps": 4, "cover_step_frames": 2, "reveal_step_frames": 5,
 			"speed": 12, "frames": 20}},
 		"scripts": {
@@ -429,6 +429,12 @@ def more(export, out):
 			"more.defend": {"extends": "turn.default"},
 			"more.vehicle": {"extends": "turn.default"},
 			"more.intro": {"phases": {"cover": 12, "hold": 4, "reveal": 24}, "tracks": [{"type": "transition", "transition": "more.split"}]},
+			# A vehicle battle's backdrop ripples wider than its 8-pixel margin (the bands wrap) under a 36-step palette cycle.
+			"more.ripple": {"length": 216, "tracks": [
+				{"type": "backdrop", "effect": "wave", "amplitude": 12, "wavelength": 64, "period": 216, "band": 2, "loop": True},
+				{"type": "color", "on": "backdrop", "mode": "cycle", "period": 6, "length": 216,
+					"colors": [{"palette": [["#102030", "#%02x2030" % (16 + k)]]} for k in range(36)]},
+			]},
 		},
 		"figures": {"enemy": {"states": {"defeat": {"kind": "fade", "outlast": 90}}}},
 		"numbers": {"damage": {"rise": "12px", "stack": "4px"}},

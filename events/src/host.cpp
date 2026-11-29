@@ -167,6 +167,9 @@ std::string describe(const Action& action) {
 		if (!action.followers.empty()) {
 			out += " followers " + action.followers;
 		}
+		if (action.quiet) {
+			out += " quiet";
+		}
 		break;
 	case ActionType::animate:
 		out += " " + action.subject + " " + action.target;
@@ -222,6 +225,9 @@ std::string describe(const Action& action) {
 		}
 		if (!action.followers.empty()) {
 			out += " followers " + action.followers;
+		}
+		if (action.quiet) {
+			out += " quiet";
 		}
 		break;
 	case ActionType::camera_move:

@@ -756,6 +756,7 @@ public sealed partial class SampleController
 				s.ImageEx(s.Derive(img, "silhouette", Silhouette), x, y, dw, dh, new Color((byte)(tintAdd.R * a), (byte)(tintAdd.G * a), (byte)(tintAdd.B * a), (byte)0), false);
 			}
 		}
+		bool wrapped = false;
 		void Plane(int img, Color color)
 		{
 			int x0 = shift.X - 8 + (int)MathF.Round(ox % w), y0 = shift.Y - 8 + (int)MathF.Round(oy);
@@ -771,6 +772,12 @@ public sealed partial class SampleController
 					}
 					s.Clip(0, Math.Max(0, y0 + y), s.Width, Math.Max(1, Math.Min(wv.Band, s.Height - Math.Max(0, y0 + y))));
 					Draw(img, x0 + dx, y0, w, h, color);
+					// A band shifted past the picture's margin wraps, as a scroll does, instead of uncovering the stage.
+					if (x0 + dx > 0 || x0 + dx + w < s.Width)
+					{
+						Draw(img, x0 + dx + (x0 + dx > 0 ? -w : w), y0, w, h, color);
+						wrapped = true;
+					}
 					s.Unclip();
 				}
 			}
@@ -794,6 +801,10 @@ public sealed partial class SampleController
 		if (over is { } o)
 		{
 			Plane(o.Image, tint * o.Alpha);
+		}
+		if (wrapped)
+		{
+			_probeBackdropFx += ", wave wraps";
 		}
 		return true;
 	}

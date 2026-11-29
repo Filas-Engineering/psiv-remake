@@ -129,6 +129,8 @@ struct Action {
 	// arrival; empty for the game's own rule. place_leader: `followers stay` leaves the followers where they stand (the old
 	// leader's cell becomes the first follower's), `stacked` or empty stacks them on the leader.
 	std::string followers;
+	// warp: `quiet`, the arrival names nothing (no arrive notice and no arrive hold), whatever the map's own rule.
+	bool quiet = false;
 	// show_actor, hide_actor: `target` may name a transition (`show <actor> with <animation>`), played for `seconds`.
 	// Reach the end state at once, with no transition, and report done
 	// immediately. Set when the interpreter rebuilds the screen after a skip

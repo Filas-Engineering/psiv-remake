@@ -612,7 +612,7 @@ public sealed partial class BattleAnimation
 
 		private Dictionary<string, Check> ColorTrackFields() => new()
 		{
-			["mode"] = Enum("set", "flash", "tint", "fade", "cycle", "keys"), ["to"] = Ct(), ["colors"] = L(n => n is JsonArray a && a.Count is >= 1 and <= 32 ? a.Select(CtProblem).FirstOrDefault(r => r is not null) : "must be a list of color transforms"),
+			["mode"] = Enum("set", "flash", "tint", "fade", "cycle", "keys"), ["to"] = Ct(), ["colors"] = L(n => n is JsonArray a && a.Count is >= 1 and <= 64 ? a.Select(CtProblem).FirstOrDefault(r => r is not null) : "must be a list of 1 to 64 color transforms"),
 			["period"] = Time(), ["in"] = Time(), ["hold"] = Time(), ["out"] = Time(), ["ease"] = Ease(), ["smooth"] = Bool(), ["length"] = Time(),
 			["keys"] = L(n => n is JsonArray a && a.Count is >= 1 and <= 64 && a.All(k => k is JsonArray key && key.Count == 2 && TimeProblem(key[0], true) is null && CtProblem(key[1]) is null)
 				? null : "must be a list of [time, color transform] keys"),

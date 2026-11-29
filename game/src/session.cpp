@@ -819,7 +819,9 @@ public:
 			if (const int index = action.followers.empty() ? -1 : gameEnumIndex("followers_arrive", action.followers); index >= 0) {
 				s_.walkedFollowers_ = static_cast<FollowersArrive>(index);
 			}
+			s_.arrivalQuiet_ = action.quiet;
 			s_.enterArea(action.subject, action.target);
+			s_.arrivalQuiet_ = false;
 		} else if (action.type == events::ActionType::place_leader) {
 			// Hosts see a script's `place` of the leader's member on that cell, which the world now keeps.
 			const std::optional<events::Action> placed = s_.placeLeaderAt(action);
@@ -4264,8 +4266,9 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 		}
 	}
 	const ArriveNotice rule = data_.config.arriveNotice;
-	arrivalAnnounced_ = a->announcesFrom(cameIn) && (rule == ArriveNotice::Always || (rule == ArriveNotice::Walked && arrivalWalked_));
+	arrivalAnnounced_ = !arrivalQuiet_ && a->announcesFrom(cameIn) && (rule == ArriveNotice::Always || (rule == ArriveNotice::Walked && arrivalWalked_));
 	arrivalWalked_ = false;
+	arrivalQuiet_ = false;
 	exitSound_ = pendingExitSound_;
 	pendingExitSound_.clear();
 	arrivalEvent_ = pendingArrivalEvent_;
