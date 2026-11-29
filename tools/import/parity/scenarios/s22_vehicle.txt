@@ -9,8 +9,9 @@ dev: on
 # whose square snaps to the same 58,113 (the marker 57,112 snaps to 56,113, walled in by closed exits)
 # battle.reward pairs the first battle's window with the last battle's line (the rewards of both battles agree), and
 # battle.damage cannot name the vehicle (the original's actor 1 is counted as the first member, the remake's
-# `LAND-ROVER uses` line as an enemy); the original walks until its random battle aboard, the remake starts it at once
-# (timing)
+# `LAND-ROVER uses` line as an enemy); the original's random battle aboard comes on its second step east (a roll on a
+# finished step), and the remake, with random battles off, starts the same encounter as that step ends (the `watch`
+# before `samebattle`; timing is still not compared: the original walks into its first battle on foot)
 ignore: notices mark.stats mark.items mark.money mark.party mark.leader battle.reward battle.damage timing
 setup:
 	wait 30

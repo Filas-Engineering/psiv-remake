@@ -84,6 +84,7 @@ class Build:
 		self.deferred = None       # a settle's run of presses held back past the checkpoints that follow it
 		self.spent = 0             # frames a checkpoint's screenshot took, which the original's checkpoint does not
 		self.late_status = []      # checkpoints among them that the field's status is read for once the presses are done
+		self.started_battle = None # the samebattle step whose battle a `watch` already started (the original's random battle)
 		for step in sc.steps:
 			if step.side in ("both", "remake"):
 				if self.deferred and not (step.side == "both" and step.words[0] in ("wait", "mark")):
@@ -185,6 +186,26 @@ class Build:
 		for i in ids:
 			self.lines.append(f"expect actor {i} hidden")
 
+	def battle_in_watch(self, step, name: str):
+		"""Where the original's random battle came during this `watch` (a step aboard that rolled one), when the next
+		step the remake plays after it, past waits and checkpoints, is the `samebattle` that names it: (the remake's
+		frames from the watch's start to the end of the original's last step before the battle, the encounter, that
+		samebattle's index). The remake plays with random battles off and starts the encounter there."""
+		events = (self.orig or {}).get("events", [])
+		start = next((ev["f"] for ev in events if ev["k"] == "watch" and ev["v"] == [name, "start"]), None)
+		end = next((ev["f"] for ev in events if ev["k"] == "watch" and ev["v"] == [name, "end"]), None)
+		if start is None or end is None:
+			return None
+		load = next((ev["f"] for ev in events if ev["k"] == "mode" and ev["v"] in ("load_battle", "battle") and start < ev["f"] <= end), None)
+		nxt = next((n for n in self.sc.steps[step.index + 1:] if n.side != "orig" and not (n.side == "both" and n.words[0] in ("wait", "mark"))), None)
+		if load is None or nxt is None or nxt.words[0] != "samebattle":
+			return None
+		moved = [ev["f"] for ev in events if ev["k"] == "pos" and start < ev["f"] < load]
+		named = next((ev["v"] for ev in events if ev["k"] == "formation" and ev["v"].get("step") == nxt.index), None)
+		if not moved or not named:
+			return None
+		return math.floor((moved[-1] - start) * SCALE), named.get("encounter") or "formation_000", nxt.index
+
 	def area_at(self, marker: str) -> str | None:
 		return (self.learned or {}).get("areas", {}).get(marker)
 
@@ -233,12 +254,21 @@ class Build:
 			# the original goes on once no window has been open for QUIET frames: the last of its own `o:` clears that
 			# read the rest of the scene after this one, if any
 			quiet = a[1] if len(a) > 1 else 60
+			reads_on = False
 			for nxt in self.sc.steps[step.index + 1:]:
 				if nxt.side != "orig":
+					# The original's own `until ... keys` read the rest of the scene and the `clear` after it waited for its
+					# quiet frames once the scene was over: this run of presses reads the whole scene, and that clear's
+					# wait is the only one (a wait here as well put the quiet frames in twice).
+					if reads_on and nxt.words[0] == "clear":
+						quiet = 0
 					break
 				if nxt.words[0] == "clear":
 					quiet = nxt.words[2] if len(nxt.words) > 2 else 60
-			out.append(f"wait {frames(quiet)}")
+				elif nxt.words[0] == "until" and "keys" in nxt.words:
+					reads_on = True
+			if int(quiet):
+				out.append(f"wait {frames(quiet)}")
 		elif op == "untilmap":
 			self.loop(step, self.taps_in(step.index) * 2 + 20)
 		elif op == "fight":
@@ -292,8 +322,18 @@ class Build:
 			self.marker(f"watch:{a[0]}:start")
 			area = self.area_at(f"watch:{a[0]}:start")
 			total, key = frames(a[1]), "+".join(KEYS[k] for k in a[2]) if len(a) > 2 else None
+			battle, fighting, done = self.battle_in_watch(step, a[0]), False, 0
 			for _ in range(total // 4):
-				out.append(f"hold {key} 4" if key else "wait 4")
+				if battle and not fighting and done + 4 > battle[0]:
+					# the original's random battle comes on the step that ends here: the keys go up before the next
+					# step starts, the step under way finishes, and the same encounter starts where the original's did
+					if battle[0] > done:
+						out.append(f"hold {key} {battle[0] - done}" if key else f"wait {battle[0] - done}")
+					out += ["wait 1", f"dev battle {battle[1]}"] + ([f"wait {done + 3 - battle[0]}"] if done + 3 > battle[0] else [])
+					self.started_battle, fighting = battle[2], True
+				else:
+					out.append(f"hold {key} 4" if key and not fighting else "wait 4")
+				done += 4
 				self.actors(area)
 			self.marker(f"watch:{a[0]}:end")
 		elif op in ("note", "setup"):
