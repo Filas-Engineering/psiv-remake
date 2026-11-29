@@ -41,7 +41,7 @@ dotnet run --project monogame/Psiv.Sample -- --data ../source-material/import/ga
 | `figures`, vehicles (3) | | Clear: the original shows the cockpit instead |
 | `battle_figures` | | `reference_height` 224 (1x at 320x224), no generated shadows: an enemy's shadow is part of its plane map, so its figure (ROM-drawn or recorded) carries it; 25 enemies (the worms, moles, ghosts, trees, Leviathan, De Vars, Zio) have none in the original either |
 | `vehicles` (3) | Vehicle field art | Real, per facing |
-| `vehicle_overlays` (3) | `loc_740E` cockpits | Real, 320x224 |
+| `vehicle_overlays` (3) | `loc_740E` cockpits | Real, 320x224, a frame per step of the lights' palette cycle (palette object $27 + vehicle, 4 frames a step) |
 | `backdrops` (188: 3 kinds, 2 terrains, 4 named, 151 areas, 1 flag, 27 bosses), `backdrop_maps` (1) | `BattleBGArtPtrs`, `MotaBattleBGIndexes` | Real, the screen's plane B with the shake's margin (336x232); Motavia's ground per cell, Dezolis's after Dark Force 2 |
 | `ui.frame`, `ui.battle_frame`, `ui.panel_frames`, `ui.cursor`, `ui.page_arrow` | `Window_Draw` tiles, `FieldObj_RedCursor`, the scroll arrow (`$7F6`, `$7F7`) | Real, at 1x |
 | `title_art` | Title planes B and A, `Pal_TitleScreen` | Real: background and logo (the PS title with "The end of the millennium"); traveler and creature clear (the title has none) |

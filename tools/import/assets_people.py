@@ -670,6 +670,46 @@ def _party_back(rom: bytes, disasm_dir) -> dict:
 
 # ---------------------------------------------------------------- E. vehicles
 VEHICLES = ("land_rover", "ice_digger", "hydrofoil")  # VehicleID 1, 2, 3
+# Character_Init aboard loads a palette object of type Vehicle_Index + $27 on line 3 ($60): its Battle_PaletteObjsOffs
+# routine (loc_362BC, loc_36386, loc_363FA) cycles the cockpit's lights through PaletteObj_Update.
+COCKPIT_PAL_OBJ = 0x27
+
+
+def cockpit_cycle(disasm_dir) -> dict[int, dict]:
+	"""Per VehicleID, the cockpit's palette cycle: {"slots": colour indexes of line 3, "frames": per frame the CRAM words
+	of those slots, "ticks": frames each lasts}. PaletteObj_Update holds a frame for the data's first byte's frames,
+	steps through its second byte's frames, and writes the data's word count of slots (the routine's $C table, byte
+	offsets into the line) from the words after it, a slot's frames together."""
+	lines = (pathlib.Path(disasm_dir) / "ps4.asm").read_text(errors="replace").splitlines()
+	labels = {m.group(1): i for i, ln in enumerate(lines) if (m := re.match(r"^(\w+):", ln))}
+
+	def values(label: str) -> list[int]:
+		out = []
+		for ln in lines[labels[label] + 1:]:
+			code = ln.split(";")[0].strip()
+			if not code or code == "even":
+				continue
+			m = re.match(r"dc\.([bw])\s+(.*)", code)
+			if not m:
+				break
+			out += [(m.group(1), int(v.strip().lstrip("$"), 16)) for v in m.group(2).split(",")]
+		return out
+
+	table = [re.search(r"(\w+)-Battle_PaletteObjsOffs", ln).group(1) for ln in lines[labels["Battle_PaletteObjsOffs"] + 1:]
+		if "-Battle_PaletteObjsOffs" in ln]
+	out = {}
+	for vehicle in range(1, len(VEHICLES) + 1):
+		routine = table[COCKPIT_PAL_OBJ + vehicle - 1]
+		body = lines[labels[routine] + 1:labels[routine] + 12]
+		offsets = next(re.search(r"#(\w+), \$C\(a4\)", ln).group(1) for ln in body if "$C(a4)" in ln)
+		data = next(re.search(r"#(\w+), \$8\(a4\)", ln).group(1) for ln in body if "$8(a4)" in ln)
+		words = [v for _, v in values(data)]
+		ticks, count, slots = words[0], words[1], words[2]
+		cycle = words[3:3 + slots * count]
+		offs = [v for _, v in values(offsets)][:slots]
+		out[vehicle] = {"slots": [o // 2 for o in offs], "ticks": ticks,
+			"frames": [[cycle[k * count + f] for k in range(slots)] for f in range(count)]}
+	return out
 
 
 def _crop(w: int, h: int, px: bytes) -> tuple[int, int, int, int]:
@@ -696,6 +736,7 @@ def vehicles(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.Path | None
 	"""
 	_check(rom)
 	_arts, maps = _party_field_tables(rom, disasm_dir)
+	cycles = cockpit_cycle(disasm_dir)
 	out = {}
 	for v, vid in enumerate(VEHICLES):
 		sprmaps = maps[0] + 16 * (11 + v)
@@ -721,8 +762,19 @@ def vehicles(rom: bytes, disasm_dir: pathlib.Path, dump_dir: pathlib.Path | None
 		draw_plane(cv, 0, 0, words, 40, bt, [bpal] * 4)
 		box = _crop(cv.w, cv.h, cv.px)
 		bw, bh = box[2] - box[0], box[3] - box[1]
+		# the lights' palette cycle, a frame of the picture per step, drawn on the same box
+		cycle = cycles[v + 1]
+		lit = []
+		for step in cycle["frames"]:
+			pal = list(bpal)
+			for slot, word in zip(cycle["slots"], step):
+				pal[slot] = cram_rgba(word)
+			lcv = Canvas(cv.w, cv.h)
+			draw_plane(lcv, 0, 0, words, 40, bt, [pal] * 4)
+			lit.append(_sub(lcv.w, lcv.px, box))
 		back = {
 			"width": bw, "height": bh, "frames": [_sub(cv.w, cv.px, box)],
+			"cycle": {"frames": lit, "ticks": cycle["ticks"]},
 			"poses": {p: [0] for p in ("idle", "attack", "cast", "item", "defend", "hurt", "defeat")},
 			"screen_pos": (box[0], FIGURE_TOP + box[1]),
 			"notes": (

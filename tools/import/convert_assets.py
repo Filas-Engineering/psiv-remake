@@ -1515,9 +1515,17 @@ def people_section(rom: bytes, disasm: Path, dump: Path, out: Path, data: Path, 
 			"facings": e["facings"], "ms": e.get("ms", 240)})
 		if vid not in core_vehicles:
 			continue
-		overlay = cockpit_overlay(e["back"])
+		overlay, count, ticks = cockpit_overlay(e["back"])
 		overlay.save(out / "overlays" / f"{vid}.png")
-		overlays.append({"vehicle": vid, "image": f"overlays/{vid}.png"})
+		entry = {"vehicle": vid, "image": f"overlays/{vid}.png"}
+		if count > 1:
+			# a step is 4 of the original's frames, 66.76 ms: the run goes round COCKPIT_ROUNDS times with each step's
+			# milliseconds rounded from the time since the run's start, so the lights keep the original's period over a
+			# long battle (a flat 67 ms drifts a step every 17 s)
+			steps = count * COCKPIT_ROUNDS
+			ends = [round((i + 1) * ticks * 1000 / 59.92) for i in range(steps)]
+			entry |= {"frame": list(SCREEN), "frames": [i % count for i in range(steps)], "ms": [b - a for a, b in zip([0] + ends, ends)]}
+		overlays.append(entry)
 		# In a vehicle battle the original shows the cockpit (the overlay) and no vehicle figure.
 		for view in ("back", "side"):
 			figures.append({"id": vid, "side": "party", "view": view, "image": "figures/clear.png", "idle": {"frames": [0], "ms": [400]}})
@@ -1612,13 +1620,19 @@ def keepers_section(disasm: Path, out: Path, data: Path, game: dict, extras: dic
 	report["notes"].append(f"{len(keepers)} shop and inn keepers ({len(carriers)} portraits), {len(shown_objects)} keeper figures as objects")
 
 
-def cockpit_overlay(back: dict) -> Image:
-	"""loc_740E's cockpit, a 320-wide plane A picture over the bottom of the original's screen."""
-	pic = Image(back["width"], back["height"], back["frames"][0])
+COCKPIT_ROUNDS = 10
+
+
+def cockpit_overlay(back: dict) -> tuple[Image, int, int]:
+	"""loc_740E's cockpit, a 320-wide plane A picture over the bottom of the original's screen: one screen-sized frame per
+	step of its lights' palette cycle (the palette object Character_Init starts with the battle), stacked, with the
+	count and each step's frames."""
+	cycle = back.get("cycle") or {"frames": back["frames"][:1], "ticks": 0}
 	screen_x, screen_y = back["screen_pos"]
-	out = Image(*SCREEN)
-	out.paste(pic, screen_x, screen_y)
-	return out
+	out = Image(SCREEN[0], SCREEN[1] * len(cycle["frames"]))
+	for i, frame in enumerate(cycle["frames"]):
+		out.paste(Image(back["width"], back["height"], frame), screen_x, SCREEN[1] * i + screen_y)
+	return out, len(cycle["frames"]), cycle["ticks"]
 
 
 def character_ids(game: dict, core_dir: Path) -> set[str]:
