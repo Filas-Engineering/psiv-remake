@@ -100,10 +100,7 @@ public sealed partial class SampleController
 			OpenOptions();
 			break;
 		case "controls":
-			OpenOptions();
-			_controlsPage = true;
-			_controlsOnly = true;
-			_optSub.Reset();
+			OpenControls();
 			break;
 		case "photosensitivity":
 			_extrasNotice = true;

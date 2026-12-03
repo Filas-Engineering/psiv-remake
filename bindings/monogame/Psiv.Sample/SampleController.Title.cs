@@ -132,6 +132,13 @@ public sealed partial class SampleController
 					return PsivResult.Success;
 				}));
 				break;
+			case "controls":
+				options.Add((id, T("ui.title.controls"), () =>
+				{
+					OpenControls();
+					return PsivResult.Success;
+				}));
+				break;
 			case "options":
 				options.Add((id, T("ui.title.options"), () =>
 				{
@@ -244,6 +251,11 @@ public sealed partial class SampleController
 		{
 			NewProfile = false;
 			ApplyNewProfileFlashing();
+			// A first start with no saves points to the keys, when the title lists Controls.
+			if ((_s.Saves()?.Count ?? 0) == 0 && TitleOptions().Any(o => o.Id == "controls"))
+			{
+				Say(T("ui.title.controls_notice"));
+			}
 			return;
 		}
 		if (TitleStart)
@@ -375,7 +387,15 @@ public sealed partial class SampleController
 			.Set("erase_cursor", _eraseCursor)
 			.Set("version", LibraryVersion)
 			.Set("toasts", (UiSlot)((_, _, _, _) => DrawToasts(t, 16, t.Height - 40, right: true)))
-			.Set("hint", T("ui.title.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Confirm))));
+			.Set("hint", TitleHint()));
+	}
+
+	// The keys to choose and confirm, then the Extras key and what it opens, while it has a binding.
+	private string TitleHint()
+	{
+		string hint = T("ui.title.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Confirm));
+		return _bindings.KeysOf(GameAction.Extras).Count + _bindings.ButtonsOf(GameAction.Extras).Count == 0 ? hint
+			: hint + "   " + T("ui.title.hint_extras", Hint(GameAction.Extras));
 	}
 
 	// F15: every track the data lists, once the story has been finished. Confirm plays one; back returns to the title

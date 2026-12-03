@@ -51,6 +51,15 @@ public sealed partial class SampleController
 		_optList.Reset();
 	}
 
+	// The options on their Controls page alone (`_controlsOnly`): leaving the page leaves them.
+	private void OpenControls()
+	{
+		OpenOptions();
+		_controlsPage = true;
+		_controlsOnly = true;
+		_optSub.Reset();
+	}
+
 	private static T Step<T>(T value, int by) where T : struct, Enum
 	{
 		T[] all = Enum.GetValues<T>();
@@ -356,12 +365,15 @@ public sealed partial class SampleController
 		string resetRow = T("ui.options.reset");
 		UiContext data = UiArea(x, y, w, h);
 		Ui.Draw("controls", s, t, data
-			.Set("actions", actions.Select(a => new UiContext(data)
+			.Set("actions", actions.Select((a, i) => new UiContext(data)
 					.Set("label", ActionText(a))
+					.Set("description", T("ui.action_help." + Snake(a.ToString())))
+					.Set("group", i == 0 || ControlGroup(actions[i - 1]) != ControlGroup(a) ? T("ui.controls.group." + ControlGroup(a)) : "")
 					.Set("keys", BindingsText(_bindings.KeysOf(a).Select(KeyText)))
 					.Set("buttons", BindingsText(_bindings.ButtonsOf(a).Select(ButtonText)))
 					.Set("reset", false))
-				.Append(new UiContext(data).Set("label", resetRow).Set("reset", true)).ToList())
+				.Append(new UiContext(data).Set("label", resetRow).Set("description", T("ui.options.reset_help")).Set("group", "")
+					.Set("reset", true)).ToList())
 			.Set("list", _optSub)
 			.Set("active", _optAction is null && Capturing is null)
 			.Set("picking", _optAction is not null)

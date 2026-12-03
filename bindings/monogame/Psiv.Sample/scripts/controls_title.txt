@@ -1,0 +1,52 @@
+# A new profile in normal play (--play-defaults) on the shipped data with no saves: the title says once where the keys
+# are listed, and its hint names the Extras key. The title's Controls entry, before Options, opens the Controls page
+# alone: every action by group with what it does and its keys and buttons, rebindable; Back returns to the title.
+wait 2
+expect screen Title
+expect toast New here? Controls on the title lists every key and button.
+expect state uifield.title.hint Up/Down choose   Enter confirm   C options and controls
+press Down 3
+expect state selected Controls
+press Down
+expect state selected Options
+press Up
+press Enter
+expect screen Options
+expect state page controls
+expect state selected Up
+expect state uifield.controls.actions 17
+expect state uifield.controls.actions.0.group Move
+expect state uifield.controls.actions.0.label Up
+expect state uifield.controls.actions.0.description Walk north in the field; move the cursor up in menus.
+expect state uifield.controls.actions.0.keys Up
+expect state uifield.controls.actions.0.buttons D-pad Up, Stick Up
+expect state uifield.controls.actions.1.group
+expect state uifield.controls.actions.4.group Choose
+expect state uifield.controls.actions.4.label Confirm
+expect state uifield.controls.actions.4.keys Enter, Z, Space
+expect state uifield.controls.actions.4.buttons A
+expect state uifield.controls.actions.6.group Menus
+expect state uifield.controls.actions.6.label Menu
+expect state uifield.controls.actions.6.description Open the field menu.
+expect state uifield.controls.actions.12.label Extras
+expect state uifield.controls.actions.13.group Play
+expect state uifield.controls.actions.13.label Pause
+expect state uifield.controls.actions.15.label FastForward
+expect state uifield.controls.actions.16.label Reset to defaults
+shot build/shots/controls_title.png
+
+# Still rebindable: Menu to K.
+press Down 6
+expect state selected Menu
+press Enter
+expect state selected Rebind
+press Enter
+press K
+expect binding Menu K | Start, Y
+expect state uifield.controls.actions.6.keys K
+
+# Back saves and returns to the title.
+press Escape
+expect screen Title
+expect toast Controls saved.
+expect state selected Controls

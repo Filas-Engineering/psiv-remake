@@ -14,9 +14,21 @@ public sealed partial class SampleController
 
 	public IReadOnlyList<ControlBinding> Controls() => ControlActions().Select(_bindings.Describe).ToList();
 
-	// The actions the Controls page lists: the real-time field input's own only while it is on, Extras unless the controls
-	// layout's `list_extras` is 0, System only while the system page's `system_action` is on.
-	private GameAction[] ControlActions() => [.. Enum.GetValues<GameAction>().Where(a => (_realtimeField || !Bindings.FieldActions.Contains(a))
+	// The Controls page's order, by group: moving, choosing, the menus, then what plays.
+	private static readonly (string Group, GameAction[] Actions)[] ControlGroups =
+	[
+		("move", [GameAction.Up, GameAction.Down, GameAction.Left, GameAction.Right, GameAction.Run, GameAction.RunToggle]),
+		("choose", [GameAction.Confirm, GameAction.Back, GameAction.Interact]),
+		("menus", [GameAction.Menu, GameAction.PagePrev, GameAction.PageNext, GameAction.QuestLog, GameAction.TextLog, GameAction.PartyTalk,
+			GameAction.Extras, GameAction.System]),
+		("play", [GameAction.Pause, GameAction.Skip, GameAction.FastForward]),
+	];
+
+	private static string ControlGroup(GameAction action) => ControlGroups.First(g => g.Actions.Contains(action)).Group;
+
+	// The actions the Controls page lists, in ControlGroups' order: the real-time field input's own only while it is on,
+	// Extras unless the controls layout's `list_extras` is 0, System only while the system page's `system_action` is on.
+	private GameAction[] ControlActions() => [.. ControlGroups.SelectMany(g => g.Actions).Where(a => (_realtimeField || !Bindings.FieldActions.Contains(a))
 		&& (a != GameAction.Extras || Ui.Param("controls", "list_extras", UiData(), 1) != 0) && (a != GameAction.System || SystemActionOn))];
 
 	// The menu_system layout's `system_action`: the System action opens the system page over the field.

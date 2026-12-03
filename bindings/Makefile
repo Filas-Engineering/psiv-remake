@@ -1317,12 +1317,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	@tail -n 1 $(BUILD)/sample_flash_safety_headless.txt
 	grep -q "animation: flash.strobe: flash dropped, more than 3 in 60 frames" $(BUILD)/sample_flash_safety_headless.txt
 	# The flashing level of a new profile in normal play (--play-defaults): reduced with the title's notice on the shipped
-	# data; with a data copy whose default is original, the photosensitivity notice first, Standard chosen, or kept.
+	# data; with a data copy whose default is original, the photosensitivity notice first, Standard chosen, or kept. The
+	# title's Controls entry and first-start notice on the shipped data (controls_title).
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_data.py $(GAME)/data $(CORE)/data $(BUILD)/flash_bad_data bright
 	! $(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/flash_bad_data/game/data --check-assets --assets $(BUILD)/export > $(BUILD)/check_flash_data.txt 2>&1
 	grep -q "flash_default 'bright' must be reduced, standard or original" $(BUILD)/check_flash_data.txt
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_data.py $(GAME)/data $(CORE)/data $(BUILD)/flash_data original
-	@for run in flashing_new:$(GAME)/data flashing_notice:$(BUILD)/flash_data/game/data flashing_notice_keep:$(BUILD)/flash_data/game/data; do \
+	@for run in flashing_new:$(GAME)/data controls_title:$(GAME)/data flashing_notice:$(BUILD)/flash_data/game/data flashing_notice_keep:$(BUILD)/flash_data/game/data; do \
 		name=$${run%%:*}; data=$${run#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves; \
 		$(DOTNET) run --no-build --project $(SAMPLE) -- --data $$data --play-defaults --saves $(BUILD)/sample_$${name}_saves --script $(SAMPLE_SCRIPTS)/$$name.txt \

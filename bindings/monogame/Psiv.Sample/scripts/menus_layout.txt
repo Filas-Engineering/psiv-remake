@@ -46,7 +46,7 @@ expect state page controls
 expect binding Extras C | -
 press Up 2
 wait 2
-expect state uifield.controls.actions.15.label Extras
+expect state uifield.controls.actions.12.label Extras
 shot build/shots/menus/controls_extras.png
 press Escape
 wait 2

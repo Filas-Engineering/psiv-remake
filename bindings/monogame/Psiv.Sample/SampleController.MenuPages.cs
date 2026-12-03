@@ -231,10 +231,7 @@ public sealed partial class SampleController
 		switch (rows[_sub.Cursor])
 		{
 		case "controls":
-			OpenOptions();
-			_controlsPage = true;
-			_controlsOnly = true;
-			_optSub.Reset();
+			OpenControls();
 			break;
 		case "save":
 			OpenSaveSlots();

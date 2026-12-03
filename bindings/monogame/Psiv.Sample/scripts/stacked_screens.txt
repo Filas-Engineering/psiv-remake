@@ -96,7 +96,7 @@ press Enter
 wait 2
 expect state page controls
 expect state uifield.controls.actions 17
-expect state uifield.controls.actions.15.label Extras
+expect state uifield.controls.actions.12.label Extras
 assets swap ui/controls.json alt/controls_no_extras.json
 wait 2
 expect state uifield.controls.actions 16

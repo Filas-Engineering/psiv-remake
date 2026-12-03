@@ -118,7 +118,7 @@ public static class UiFields
 	// The travel kinds a travel layout's `one_destination_for` may name, besides item and technique ids.
 	public static readonly string[] TravelKinds = ["town", "dungeon_exit"];
 
-	public static readonly string[] TitleEntries = ["retry", "new_game", "continue", "load", "sound_test", "erase", "options", "quit"];
+	public static readonly string[] TitleEntries = ["retry", "new_game", "continue", "load", "sound_test", "erase", "controls", "options", "quit"];
 
 	// The field menu's pages, which its layout's `entries` may list in any order; the built-in menu shows MenuDefault.
 	public static readonly string[] MenuPages = ["status", "items", "techniques", "skills", "abilities", "equip", "order", "macros", "combos", "quests", "codex", "log",
@@ -395,7 +395,7 @@ public static class UiFields
 			parameters: [BackdropDim, "flashing_original"]),
 		["controls"] = new("controls",
 			[.. Area, "actions", "list", "active", "picking", "action_name", "choices", "choice", "capturing", "ask"],
-			itemFields: ["label", "keys", "buttons", "reset"],
+			itemFields: ["label", "description", "group", "keys", "buttons", "reset"],
 			parameters: ["list_extras"]),
 	};
 }

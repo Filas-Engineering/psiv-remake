@@ -9,13 +9,13 @@
 
 cmd set text instant
 expect screen Title
-press Down 3
+press Down 4
 press Enter
 expect screen Options
 press Down 5
 expect statehas selected Names
 press Escape
-press Up 3
+press Up 4
 press Enter
 pressuntil Enter Field 800
 dev encounters off
