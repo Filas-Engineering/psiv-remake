@@ -273,6 +273,8 @@ class Builder:
 				"toast_fade_ms": 400,
 				"panel_transition_ms": 350,
 				"wait_unit_ms": 16,
+				# A text `{wait:N}` (convert_text.py) counts the original's frames at 59.92 Hz.
+				"wait_unit_us": round(1_000_000 / 59.92),
 				"list_repeat_delay_ms": 0,
 				"list_repeat_ms": 0,
 				# The sound driver starts a track at once: the original cuts.
@@ -570,7 +572,7 @@ class Builder:
 		# finished story as in the original.
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
-		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}]
+		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}, "controls", "options"]
 		# The first Start press skips the intro to the title picture (PRESS START BUTTON), the second opens the menu; the
 		# music plays on through the crawl and its skip and stops when Start opens the menu (`start_music`).
 		# The intro opens on the SEGA logo (GameMode_Sega), at power on and after the reset that is the original's only way
@@ -585,6 +587,8 @@ class Builder:
 				{"type": "image", "image": "logo", "x": f"(W - {self.n(320)}) / 2 + {self.n(40)}", "y": self.n(logo[1] * 8), "w": "logo_w", "h": "logo_h"}]},
 			self.window("box", x, "{104} - {8} * len(options)", w, "{16} * len(options) + {8}", visible="!start && !intro",
 				elements=[self.options("options", "cursor", 8, 8)]),
+			self.window("navigation", 8, 166, 304, 48, visible="!start && !intro", grow=False,
+				elements=[self.text("hint", 8, 8, max_width=288, wrap=True, lines=2, line_height=12)]),
 			self.intro_window(),
 			{"name": "toasts", "elements": [{"type": "slot", "slot": "toasts"}]},
 		]}
@@ -1149,17 +1153,17 @@ class Builder:
 		]}
 
 	def controls(self) -> dict:
-		# Inside the options window: the action, its keys and its buttons in three columns, a row each.
 		return {"version": 1, "windows": [
 			{"name": "page", "x": "area_x", "y": "area_y", "w": "area_w", "h": "area_h", "elements": [
-				{"type": "text", "key": "ui.options.keys", "x": self.n(112), "size": self.size, "color": "dim"},
-				{"type": "text", "key": "ui.options.gamepad", "x": self.n(200), "size": self.size, "color": "dim"},
-				{"type": "list", "items": "actions", "state": "list", "active": "active", "probe": False, "y": self.n(16), "w": "cw + " + str(self.n(8)),
-					"h": "ch - " + str(self.n(16)), "row_height": self.n(16), "row": [
+				{"type": "list", "items": "actions", "state": "list", "active": "active", "probe": False,
+					"w": "cw", "h": "ch", "row_height": self.n(76), "row": [
 					self.slot(0, 0), self.red(0, 0, visible="selected && active"),
-					self.text("label", 16, 0, max_width=88, ellipsis=False),
-					self.text("keys", 112, 0, visible="!reset", max_width=80, ellipsis=False),
-					self.text("buttons", 200, 0, visible="!reset", max_width="cw - {200}", ellipsis=False)]}]},
+					self.text("label", 16, 0),
+					self.text("description", 16, 12, max_width=248, wrap=True, lines=3, line_height=10, color="dim"),
+					{"type": "text", "key": "ui.options.keys", "visible": "!reset", "x": self.n(16), "y": self.n(44), "size": self.size, "color": "dim"},
+					self.text("keys", 88, 44, visible="!reset", max_width=176),
+					{"type": "text", "key": "ui.options.gamepad", "visible": "!reset", "x": self.n(16), "y": self.n(56), "size": self.size, "color": "dim"},
+					self.text("buttons", 88, 56, visible="!reset", max_width=176, wrap=True, lines=2, line_height=10)]}]},
 			self.window("action", "area_x + area_w - {112}", "area_y + {16}", 112, "{16} * len(choices) + {16}", visible="picking",
 				elements=[self.options("choices", "choice", 8, 8)]),
 			self.window("capture", 16, 88, 288, 48, visible="capturing", elements=[self.text("ask", 8, 8, wrap=True, max_width=272, lines=2, line_height=16)]),
@@ -1432,15 +1436,18 @@ class Builder:
 		assert params["party_slot_0_foot"] == py * k
 		# Battle_DrawCommandIcons: a member's name, labels and numbers take its status's palette line (poisoned, then
 		# paralyzed or asleep, then fallen); the command slot shows the command chosen, "?" before, or the paralyzed,
-		# asleep and fallen marks. The statuses table names the colours, so `status_color` tells the marks apart.
+		# asleep and fallen marks. The statuses table names the colours, so `status_color` tells the marks apart. The
+		# command is Battle_Command_Data's, which Battle_TechCommand (and the skill, item and attack commands) write as
+		# their list or target cursor opens: the slot shows the command row picked meanwhile (`chosen_icon`).
 		ink = "fallen ? 'fallen' : status_color != '' ? status_color : 'text'"
 		still = "status_color == 'paralyzed' || status_color == 'asleep'"
 		icon = lambda name, visible: {"type": "box", "frame": f"icon_{name}", "visible": visible, "x": self.n(icon_x), "y": self.n(name_y),  # noqa: E731
 			"w": self.n(16), "h": self.n(16)}
 		member = [
 			self.text("name", 0, name_y, max_width=32, ellipsis=False, color=ink),
-			icon("none", f"alive && command_icon < 0 && !({still}) && phase != 'ended'"),
-			{"type": "image", "visible": f"alive && command_icon >= 0 && !({still})", "image": "command_icon", "x": self.n(icon_x), "y": self.n(name_y),
+			icon("none", f"alive && command_icon < 0 && chosen_icon < 0 && !({still}) && phase != 'ended'"),
+			{"type": "image", "visible": f"alive && (command_icon >= 0 || chosen_icon >= 0) && !({still})", "image": "command_icon >= 0 ? command_icon : chosen_icon",
+				"x": self.n(icon_x), "y": self.n(name_y),
 				"w": self.n(16), "h": self.n(16)},
 			icon("paralyzed", "alive && status_color == 'paralyzed'"),
 			icon("asleep", "alive && status_color == 'asleep'"),
@@ -1469,15 +1476,21 @@ class Builder:
 		comd_rects = sorted(comd["variants"], key=lambda v: v["slot"])
 		kw, kh = comd["rect"]["px"]["w"], comd["rect"]["px"]["h"]
 		ox, oy, ow, oh = (win["battle.main_options"]["rect"]["px"][k] for k in ("x", "y", "w", "h"))
-		icons = "list_kind == 'command' && len(vehicle) == 0"
+		# The command window stays up under the list or the target cursor a command opens (Battle_OpenTechs and
+		# Battle_PickTargetEnemy leave it; Battle_CharComdSelected closes it with the list), its rows then `command_items`;
+		# its cursor goes with the list (Battle_TechCommand's clr.w (a4)) and stays still over ATTACK while a target is
+		# picked (BattleObj_ComdCursorFixed).
+		icons = "(list_kind == 'command' || chosen_command != '') && len(vehicle) == 0"
+		icon_rows = "list_kind == 'command' ? menu_items : command_items"
 		# The main options open as a window of their own each round (Battle_CreateWindow from its middle).
 		top = self.window("top", ox, oy, ow, oh, frame="battle", visible="menu_shown && list_kind == 'top'",
 			elements=[self.options("menu_items", "cursor", 8, 8, battle=True, cursor="red_battle")])
 		command_icons = self.window("command_icons", by_slot([self.n(v["rect"]["x"] * 8) for v in comd_rects]), comd_rects[0]["rect"]["y"] * 8, kw, kh,
 			frame="battle", visible=f"menu_shown && {icons}", elements=[
-			{"type": "repeater", "items": "menu_items", "count": f"min({len(COMMAND_ICONS)}, len(menu_items))", "x": self.n(8), "y": self.n(8), "layout": "row",
+			{"type": "repeater", "items": icon_rows, "count": f"min({len(COMMAND_ICONS)}, len({icon_rows}))", "x": self.n(8), "y": self.n(8), "layout": "row",
 				"dx": self.n(24), "template": [{"type": "image", "image": "icon", "visible": "usable", "w": self.n(16), "h": self.n(16)}]},
-			{"type": "pointer", "cursor": "command", "x": f"cursor * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}])
+			{"type": "pointer", "cursor": "command", "visible": "list_kind == 'command' || (list_kind == 'target' && chosen_command == 'attack')",
+				"x": f"(list_kind == 'command' ? cursor : list_index) * {self.n(24)} + {self.n(8)}", "y": self.n(20), "size": self.n(16)}])
 		# A technique, skill or item list opens in its own window by the chooser's party slot (the three share the place,
 		# four rows two cells apart, each its own width: 96, 120, 112): a technique shows its TP cost at the right, a skill
 		# its uses. The macro list stands in the main options' place, as wide as the item list.

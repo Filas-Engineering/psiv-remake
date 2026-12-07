@@ -39,6 +39,14 @@ OPENING_SELECT = {"step:opening.enemy_first": "psiv.none_step"}
 # down to 0 a frame, 8 frames, then 7 steps of 8 frames; loc_30376 (Profound Darkness's, $864): 8 steps of 8 frames,
 # then $7F frames.
 OPENING_INTROS = {"dark_force_2": 0x79 + 8 + 7 * 8, "profound_darkness": 8 * 8 + 0x7F}
+# loc_30376's wave (loc_303CA, then loc_304AA): every frame $10 goes up 2 and line k of a 64-line table takes
+# cos8($10 + 4 * k) (loc_423B0: sin8 of d0 + $40, $7F at most) as its shift; the table goes to plane A's lines 64-119 and
+# plane B's lines 120-191 (the figure's 56 rows above its ground line at 120 and the body's rows under it, each part
+# counted from its first line; plane B's last 8 lines take Chunk_Table words the routine never writes, left unshifted).
+# Full for the first 8 steps of 8 frames, then loc_304AA takes $6 (one more a frame, to $7F) off each shift's size.
+OPENING_WAVES = {"profound_darkness": {"type": "wave", "on": "actor", "at": 0, "length": 8 * 8 + 0x7F, "amplitude": 0x7F,
+	"wavelength": 256 // 4, "period": 256 // 2, "phase": (0x40 + 2) / 256, "band": 1, "decay": "linear", "hold": 8 * 8,
+	"rows": [[-(120 - 64), 0], [0, 64]]}}
 
 
 def installed(entry: dict) -> bool:
@@ -119,7 +127,8 @@ def merge(manifest: dict, out: Path, anim: Path = ANIM) -> dict:
 			doc["select"].setdefault(key, sid)
 	for enemy, frames in OPENING_INTROS.items():
 		sid = f"psiv.opening_intro.{enemy}"
-		doc["scripts"][sid] = {"phases": {"forward": 0, "banner": 0, "animate": frames, "effect": 0, "result": 0, "back": 0}, "tracks": []}
+		doc["scripts"][sid] = {"phases": {"forward": 0, "banner": 0, "animate": frames, "effect": 0, "result": 0, "back": 0},
+			"tracks": [OPENING_WAVES[enemy]] if enemy in OPENING_WAVES else []}
 		doc["select"].setdefault(f"enemy:{enemy}/enemy_waiting", sid)
 	# Backdrop loops the art import writes beside the pictures they animate (convert_assets.py: the Profound Darkness's).
 	for loop_file in sorted((out / "backdrops").glob("*.loop.json")):

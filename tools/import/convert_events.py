@@ -104,12 +104,13 @@ FADE_SECONDS = 0.25
 # Pal_IncreaseTone and loc_58666 move each channel by 2 of its $E every 4th frame (Main_Frame_Count & 3).
 WHITE_STEP_FRAMES = 4
 WHITE_STEPS = 7
-# Event_Recovery's palette pulse: loc_6D3BA raises the red and green of every colour by 2 of $E every 4th frame for 16
-# frames (4 steps, 8 of 14 levels: 146 of 255, blue left as it is) and loc_6D40A takes them back toward
-# Palette_Table_Buffer_2 the same way; a tint fade out and in.
+# Event_Recovery's palette pulse: loc_6D3BA raises the red and green of Palette_Table_Buffer's first $1F + 1 colours
+# (palette lines 0 and 1, the map's planes) by 2 of $E every 4th frame for 16 frames (4 steps, 8 of 14 levels: 146 of
+# 255, blue left as it is) and loc_6D40A takes them back toward Palette_Table_Buffer_2 the same way; a tint fade out and
+# in. The sprites' lines 2 and 3 keep their colours, so the tint is a `map` one: the people on the map are left out.
 PALETTE_TINTS = {
-	"loc_6D3BA": "fade out 0.27 tint 146 146 0",
-	"loc_6D40A": "fade in 0.27 tint 146 146 0",
+	"loc_6D3BA": "fade out 0.27 tint 146 146 0 map",
+	"loc_6D40A": "fade in 0.27 tint 146 146 0 map",
 }
 # A table-driven camera shake's repeated sound: the driver restarts it every 4th frame, which a player of whole
 # effects would stack; one play a half second stands in for it.

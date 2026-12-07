@@ -1,0 +1,17 @@
+press Enter
+press Enter
+press Enter
+wait 25
+pad DPadDown
+expect state selected Controls
+pad A
+wait 70
+expect screen Options
+pad A
+pad A
+press I
+expect binding Up I | D-pad Up, Stick Up
+pad B
+expect screen Title
+controls restart
+expect binding Up I | D-pad Up, Stick Up
