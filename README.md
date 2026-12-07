@@ -1,6 +1,10 @@
 # psiv-remake
 
-Scoping for a modern remake of Phantasy Star IV.
+A playable remake of Phantasy Star IV. This checkout contains the engine, MonoGame player, data importers, and the original-versus-remake comparison suite.
+
+The [import tools](tools/import/README.md) use a locally supplied US cartridge image and extracted data. [ExcalZ’s retranslation project](https://github.com/ExcalZ/ps4-retranslation) supplies the disassembly used for the Round 30 build and the optional English dialogue file (`work/dialogue_full.json`). The packaged game reads the converted assets at runtime.
+
+With the imported data and reference capture prerequisites in place, build the sample with `make -C bindings dotnet` and run `python3 -I tools/import/parity/gate.py --build .` using the capture Python environment. The [comparison runner](tools/import/parity/gate.py) accepts individual scenarios and a `--window` option for screenshot comparisons.
 
 - [Handover](docs/HANDOVER.md): current state, how to build and test, what matches the original and what is left
 - [Scope](docs/scope.md): what the remake is, what it is not, phases, and open questions

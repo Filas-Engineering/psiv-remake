@@ -1,0 +1,139 @@
+title: Thirty exits walked from the principal's office: the Academy's floors, the basement stairs, every Piata house and shop, twice over; the area and arrival cell after each
+resume: principal
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+o: autofight off
+goto 15 20
+settle
+step D 1
+settle
+mark e01_office_to_f1
+goto 16 19
+settle
+mark e02_f1_to_hall
+goto 30 8
+settle
+mark e03_hall_to_corridor
+goto 14 22
+settle
+mark e04_corridor_to_hall
+goto 31 20
+settle
+mark e05_hall_to_piata
+goto 22 21
+settle
+mark e06_dorm
+goto 45 32
+settle
+mark e07_dorm_to_piata
+goto 22 25
+goto 42 27
+settle
+mark e08_house1
+goto 27 40
+settle
+mark e09_house1_to_piata
+goto 46 37
+settle
+mark e10_house2
+goto 33 40
+settle
+mark e11_house2_to_piata
+goto 22 31
+settle
+mark e12_inn
+goto 41 38
+settle
+mark e13_inn_to_piata
+goto 18 39
+settle
+mark e14_shop
+goto 33 38
+settle
+mark e15_shop_to_piata
+goto 31 7
+settle
+mark e16_piata_to_hall
+goto 17 19
+settle
+mark e17_hall_to_f1
+goto 31 10
+settle
+clear 3000 120
+mark e18_f1_to_office
+goto 15 20
+settle
+step D 1
+settle
+mark e19_office_to_f1
+goto 16 19
+settle
+mark e20_f1_to_hall
+goto 30 8
+settle
+mark e21_hall_to_corridor
+goto 13 18                 # Hahn guards the basement stairs and joins
+face U
+talk 6000 200
+mark hahn_joined
+goto 18 13
+settle
+mark e22_corridor_to_basement
+goto 48 11                 # the original arrives on the stairs: off them, then on again
+goto 48 9
+settle
+mark e23_basement_to_corridor
+goto 14 22
+settle
+mark e24_corridor_to_hall
+goto 31 20
+settle
+mark e25_hall_to_piata
+goto 22 31
+settle
+mark e26_inn_three
+goto 41 38
+settle
+mark e27_inn_to_piata_three
+goto 26 41
+goto 44 41
+goto 46 37
+settle
+mark e28_house2_three
+goto 33 40
+settle
+mark e29_house2_to_piata_three
+goto 31 7
+settle
+mark e30_piata_to_hall_three
+goto 31 20
+settle
+mark e31_hall_to_piata_three

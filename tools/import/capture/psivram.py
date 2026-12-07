@@ -4,6 +4,8 @@ GAME_MODE = 0xEF00          # Game_Mode_Index: 0 Sega, 4 title, 8 load map, $C f
 FIELD_MAP = 0xEC28          # Field_Map_Index
 WINDOW_INDEX = 0xEC90       # Window_Index
 WIN_PLANE_END = 0xEC98      # Win_Saved_Plane_Maps_End: past $6040 while a field window is open
+WINDOWS_OPEN = 0xEC9A       # Windows_Opened_Num (byte): Win_Saved_Plane_Maps_End is set back to $6040 only when a window
+                            # opens with none open, so a battle that closes its windows leaves it past $6040 in the field
 CAMERA_Y, CAMERA_X = 0xEF90, 0xEF94   # Camera_Y_Pos_FG, Camera_X_Pos_FG (high word = pixels)
 WORLD = 0xF400              # World_Index: 0 Motavia, 1 Dezolis, ...
 PARTY_SLOTS = 0xF40A        # Current_Party_Slots: 5 bytes, character ids, $FF empty
@@ -29,6 +31,12 @@ def camera(e):
 
 def text_open(e):
 	return e.r16(GAME_MODE) == 0x0C and e.r16(WIN_PLANE_END) > 0x6040
+
+
+def window_up(e):
+	"""text_open with a window counted open: a walk's check (nav.goto), which a stale Win_Saved_Plane_Maps_End after a
+	battle would have press C in the field, talking to whatever the leader faces (\"nothing here\")."""
+	return text_open(e) and e.r8(WINDOWS_OPEN) > 0
 
 
 def party(e):

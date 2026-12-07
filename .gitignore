@@ -10,3 +10,5 @@ source-material/
 
 # tools/package.sh output.
 /dist/
+
+__pycache__/

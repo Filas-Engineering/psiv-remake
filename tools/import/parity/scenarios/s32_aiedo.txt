@@ -1,0 +1,58 @@
+title: Aiedo under the player's control: in through the gate, past its people, into house 7 and the supermarket, its people over 20 s at two places
+resume: principal
+dev: on
+# both games are warped here from the principal's office (the original by logged RAM writes, the remake by `dev warp`, which marks it)
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+warp_to aiedo 47 81 U
+settle
+mark arrived
+goto 47 70
+mark inside_gate
+watch people_south 1200
+goto 38 75
+settle
+mark house7
+goto 33 40
+settle
+mark house7_out
+goto 48 53
+settle
+mark supermarket
+goto 31 32
+settle
+mark supermarket_out
+goto 44 60
+mark square
+watch people_square 1200
+goto 34 49
+mark west_street

@@ -1,0 +1,275 @@
+title: The ending: The Edge's last room loaded with The Profound Darkness fought (RunEvent_Ending), the ending's first lines and pictures
+resume: principal
+dev: on
+# Late-game start from a later story point, the method of s40 to s45 (ext_late.py): the story flags, party, levels,
+# equipment, bag and money of a save the remake wrote in a chain run of tools/import/*.txt (The Edge's last room;
+# EventFlag_ProfoundDarkness added, what the battle's win leaves). The original is set by logged RAM writes from the
+# principal's office (`latestory ending`, `lateworld`, `latemember` with the ROM's level rows, `latebag`,
+# `latemoney`, then the field menu's EQUIP and STATE windows so the equipped stats are the game's own); the remake
+# walks from the title to the same office (s32's route), runs its own join events (meeting rika, alys wounded, zio
+# defeated, rune ladae tower, meeting wren, meeting hahn: lineup chaz rika rune wren hahn), sets the same flags with
+# `dev flag`, the levels with `dev level`, gives and wears the same pieces and takes back what its members joined
+# wearing. The bag is the save's items and a part of its spare pieces (the original's bag holds 40). Both are then
+# warped. The original's setup steps are played unobserved (`unobserved`), as the remake's setup is not traced.
+# Experience is not compared (the remake's `dev level` leaves none into the level, the original has the row's
+# total).
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	dev encounters off
+	dev event cut.meeting_rika
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.alys_wounded
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.zio_defeated
+	pressuntil Enter Field 20000
+	wait 20
+	dev event evt.rune_ladae_tower
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.meeting_wren
+	pressuntil Enter Field 20000
+	wait 20
+	dev event evt.meeting_hahn
+	pressuntil Enter Field 20000
+	wait 20
+	dev flag story.piata_first_time on
+	dev flag story.alys_found on
+	dev flag story.principal_meeting on
+	dev flag story.hahn_joined on
+	dev flag story.igglanova on
+	dev flag story.principal_confession on
+	dev flag story.basement_containers on
+	dev flag story.principal_suspicious on
+	dev flag story.after_igglanova on
+	dev flag story.holt_petrified on
+	dev flag story.rune_joined on
+	dev flag story.saya on
+	dev flag story.tonoe_path_open on
+	dev flag story.piata_chaz_control on
+	dev flag story.gryz_joined on
+	dev flag story.tonoe_door_open on
+	dev flag story.alshline_found on
+	dev flag story.igglanova_zema on
+	dev flag story.bio_plant_escape on
+	dev flag story.rika_joined on
+	dev flag story.dorin on
+	dev flag story.after_igglanova_zema on
+	dev flag story.juza on
+	dev flag story.zio on
+	dev flag story.machine_center on
+	dev flag story.land_rover on
+	dev flag story.demi_joined on
+	dev flag story.juza_defeated on
+	dev flag story.plate_engine on
+	dev flag story.rune_joined_again on
+	dev flag story.after_alys_death on
+	dev flag story.zio_fort_barrier on
+	dev flag story.zio_nurvus on
+	dev flag story.mota_spaceport on
+	dev flag story.after_alys_death2 on
+	dev flag story.gryz_gone on
+	dev flag story.gy_laguiah on
+	dev flag story.wren_joined on
+	dev flag story.chaos_sorcr on
+	dev flag story.canceller on
+	dev flag story.snowstorm on
+	dev flag story.landale_whereabouts on
+	dev flag story.dezo_spaceport on
+	dev flag story.dark_force1 on
+	dev flag story.tyler_grave on
+	dev flag story.raja_temple on
+	dev flag story.kuran on
+	dev flag story.near_dark_force1 on
+	dev flag story.raja_joined on
+	dev flag story.ice_digger on
+	dev flag story.reshel on
+	dev flag story.dezo_gy_laguiah on
+	dev flag story.d_elm_lars on
+	dev flag story.raja_sick on
+	dev flag story.carnivorous_trees on
+	dev flag story.inner_sanctuary on
+	dev flag story.lutz_revelation on
+	dev flag story.eclipse_torch_stolen on
+	dev flag story.air_castle_found on
+	dev flag story.xe_a_thoul on
+	dev flag story.air_castle on
+	dev flag story.kyra_joined on
+	dev flag story.climate_center on
+	dev flag story.d_elm_lars_defeated on
+	dev flag story.lashiec on
+	dev flag story.eclipse_torch on
+	dev flag story.hydrofoil on
+	dev flag story.spector on
+	dev flag story.hydrofoil2 on
+	dev flag story.dark_force2 on
+	dev flag story.snowstorm_gone on
+	dev flag story.seth_joined on
+	dev flag story.seth_conversation1 on
+	dev flag story.seth_conversation2 on
+	dev flag story.soldiers_temple on
+	dev flag story.aero_prism1 on
+	dev flag story.aero_prism2 on
+	dev flag story.dark_force3 on
+	dev flag story.dark_force3_defeated on
+	dev flag story.rykros on
+	dev flag story.le_roof on
+	dev flag story.courage_tower_top on
+	dev flag story.sa_lews on
+	dev flag story.courage_tower_chests on
+	dev flag story.de_vars on
+	dev flag story.strength_tower_chests on
+	dev flag story.le_roof_story1 on
+	dev flag story.le_roof_story2 on
+	dev flag story.elsydeon_cave on
+	dev flag story.elsydeon on
+	dev flag story.reunion on
+	dev flag story.hahn_picked on
+	dev flag story.anger_tower on
+	dev flag story.re_faze on
+	dev flag story.strength_tower_top on
+	dev flag story.alys_fight on
+	dev flag story.de_vars_defeated on
+	dev flag story.sa_lews_defeated on
+	dev flag story.anger_tower_end on
+	dev flag story.profound_darkness on
+	dev level chaz 57
+	dev level rika 61
+	dev level rune 52
+	dev level wren 53
+	dev level hahn 56
+	dev give telepipe 3
+	dev give escapipe
+	dev give rykr_ring
+	dev give aero_prism
+	dev give ice_digger
+	dev give land_rover
+	dev give hydrofoil
+	dev give elsydeon
+	equip chaz elsydeon weapon
+	dev give algo_ring
+	equip chaz algo_ring head
+	dev give rflc_mail
+	equip chaz rflc_mail body
+	dev give thundrclaw
+	equip rika thundrclaw weapon
+	dev give saber_claw
+	equip rika saber_claw left_hand
+	dev give mota_ring
+	equip rika mota_ring head
+	dev give rflc_mail
+	equip rika rflc_mail body
+	dev give silvshield
+	equip rune silvshield left_hand
+	dev give dezo_ring
+	equip rune dezo_ring head
+	dev give psy_robe
+	equip rune psy_robe body
+	dev give plsm_rifle
+	equip wren plsm_rifle weapon
+	dev give palma_ring
+	equip wren palma_ring head
+	dev give spacedarmr
+	equip wren spacedarmr body
+	dev give mahlaydggr
+	equip hahn mahlaydggr weapon
+	dev give mahlayshld
+	equip hahn mahlayshld left_hand
+	dev give mahlayring
+	equip hahn mahlayring head
+	dev give mahlaymail
+	equip hahn mahlaymail body
+	dev give crmc_mail 3
+	dev give silv_crown 2
+	dev give shadwblade 3
+	dev give wood_cane 3
+	dev give lacoslashr 2
+	dev give crmc_helm 2
+	dev give silv_mail 2
+	dev give laco_sword
+	dev give psyco_wand
+	dev give rflc_robe
+	dev give struggl_ax
+	dev give titn_armor
+	dev give whitemantl
+	dev give claw -2
+	dev give crmc_gear -1
+	dev give dagger -1
+	dev give force_cane -1
+	dev give grpt_crown -1
+	dev give grpt_suit -1
+	dev give hunt_knife -2
+	dev give lthr_band -1
+	dev give lthr_cloth -2
+	dev give lthr_helm -1
+	dev give lthrshield -1
+	dev give plsm_rifle -1
+	dev give psy_circlt -1
+	dev give psy_robe -1
+	dev give spacedarmr -1
+	dev money 351369
+	waitstate 900 toasts none
+	dev warp academy_principal_office 15 13
+	wait 4
+	cmd face south
+	wait 20
+end
+o: unobserved on
+o: latestory ending
+o: lateworld 0
+o: lateslots chaz rika rune wren hahn
+o: latemember chaz 57 elsydeon - algo_ring rflc_mail
+o: latemember rika 61 thundrclaw saber_claw mota_ring rflc_mail
+o: latemember rune 52 - silvshield dezo_ring psy_robe
+o: latemember wren 53 plsm_rifle - palma_ring spacedarmr
+o: latemember hahn 56 mahlaydggr mahlayshld mahlayring mahlaymail
+o: latebag telepipe*3 escapipe rykr_ring aero_prism ice_digger land_rover hydrofoil crmc_mail*3 silv_crown*2 shadwblade*3 wood_cane*3 lacoslashr*2 crmc_helm*2 silv_mail*2 laco_sword psyco_wand rflc_robe struggl_ax titn_armor whitemantl
+o: latemoney 351969
+o: menustats
+o: unobserved off
+warp_to the_edge_part8 30 18 U
+settle
+o: noencounters
+mark before_door
+# through the door: the last room's map load runs RunEvent_Ending. Its lines turn by themselves (`say ... auto`), so
+# nothing is pressed: the ending watched as it plays
+goto 30 17
+wait 120
+mark ending_start
+wait 600
+mark ending_lines
+wait 1200
+mark ending_elsydeon
+wait 1500
+mark ending_pictures
+wait 1500
+mark ending_later

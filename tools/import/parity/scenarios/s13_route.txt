@@ -1,0 +1,60 @@
+title: A walk through eight doors: office, Academy, Piata, inn, shop and back to the Academy; areas, arrival cells and music in order
+resume: principal
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+goto 15 20
+settle
+step D 1
+settle
+goto 16 19
+settle
+mark academy_outside
+goto 31 20
+settle
+mark piata
+goto 22 31
+settle
+mark inn
+goto 41 38
+settle
+mark piata_from_inn
+goto 18 39
+settle
+mark shop
+goto 33 38
+settle
+mark piata_from_shop
+goto 31 7
+settle
+mark academy_again
+goto 31 19
+settle
+mark academy_hall

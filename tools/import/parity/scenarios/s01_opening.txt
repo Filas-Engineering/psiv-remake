@@ -1,0 +1,21 @@
+title: New game: title, Chaz's house, out of Aiedo, the walk to Piata, the narration, the Academy
+wait 300
+tap S                      # skips the logo and the intro
+wait 150
+mark title
+tap S
+wait 60
+mark title_menu
+tap C
+wait 400
+mark first_line
+clear 4000 60
+o: wait 360
+o: clear 8000 300
+o: wait 350
+o: clear 12000 400
+o: until r16 EC28 != 0000 max 12000 keys C every 30
+o: clear 6000 300
+wait 60
+mark academy
+watch academy_idle 600

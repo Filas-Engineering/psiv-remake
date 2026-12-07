@@ -1,0 +1,57 @@
+title: Piata's south gate as a locked door: the guards' refusal before the principal's confession, then the gate passed once it is set
+resume: principal
+dev: on
+# the confession is set by a logged Event_Flags write on the original and `dev flag` on the remake (which marks it); nothing else of the basement job is
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+end
+o: autofight off
+goto 15 20
+settle
+step D 1
+settle
+goto 16 19
+settle
+goto 31 20
+settle
+mark piata
+goto 31 45
+o: goto 31 46              # up to the guards: the remake's stand a cell higher, on that cell
+settle
+face D
+talk 3000 60
+mark gate_locked
+watch guards 300
+flag_on 0C story.principal_confession
+wait 20
+goto 31 48
+settle
+mark gate_passed
