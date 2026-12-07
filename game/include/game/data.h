@@ -542,6 +542,10 @@ struct GameConfig {
 	// game.json `arrive_hold_skip_ms`: once this much of that hold has run, the player's interact ends it at once; before
 	// it, an interact during the hold does nothing. 0: the hold runs out by itself and interact acts as ever.
 	int arriveHoldSkipMs = 0;
+	// game.json `wait_carry`: a script wait that follows another wait starts with the time the one before ran past its end
+	// taken off (events::Interpreter::set_wait_carry), so a run of waits takes their total time. false: each wait runs to
+	// the end of the update it ends in.
+	bool waitCarry = false;
 	// game.json `exit_fires`: what an exit without its own `fires` does.
 	ExitFires exitFires = ExitFires::FromFloor;
 	// game.json `followers_arrive`: arrivals through an exit without its own `followers`, and off a gangway.

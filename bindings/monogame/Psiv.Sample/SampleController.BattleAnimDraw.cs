@@ -62,6 +62,8 @@ public sealed partial class SampleController
 		public float Crossfade = -1f;
 		public JsonObject? Defeat;
 		public float DefeatT;
+		// A `wave` track's rows shifted sideways, null for none.
+		public FigureWave? Wave;
 		public long DefeatLocal;
 			public string Life = "";
 			// Set by an `idle` figure state: the hover over its place and the clock its idle frames read.
@@ -471,7 +473,7 @@ public sealed partial class SampleController
 			}
 			// A hidden figure shows again when a pose track that starts after the hiding one plays on it.
 			long hiddenAt = -1, shownAt = -1;
-			foreach (AnimTrack t in run.Tracks.Where(t => t.Active(now) && t.Type is "state" or "pose" or "color" && On(run, t, i) && Holds(run, t.Def)))
+			foreach (AnimTrack t in run.Tracks.Where(t => t.Active(now) && t.Type is "state" or "pose" or "color" or "wave" && On(run, t, i) && Holds(run, t.Def)))
 			{
 				long local = now - t.Start;
 				switch (t.Type)
@@ -523,6 +525,9 @@ public sealed partial class SampleController
 					break;
 				case "color":
 					ApplyColor(fl, t.Def, t.T(now), local, t.Length, run, run.In.Look, c);
+					break;
+				case "wave":
+					fl.Wave = FigureWave.Of(t.Def, local, t.Length, run);
 					break;
 				}
 			}

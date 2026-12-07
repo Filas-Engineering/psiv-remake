@@ -747,6 +747,8 @@ public sealed partial class SampleController
 		_field.CameraPull = Layout.Styles.Param("field_camera_pull") == 1;
 		_field.Track(view, _clockMs, lineup);
 		(float X, float Y)? focus = SceneFocus(lineup) ?? (_camera is null ? null : CameraFocus(view));
+		_field.MapTint = MapTintNow();
+		_mapTintDrawn = _field.MapTint is not null;
 		_field.Draw(s, art, view, _clockMs, lineup, focus, ShakeOffset(), Layout.Styles.Param("field_cell"));
 		_s.SetFieldView(_field.CameraX, _field.CameraY, s.Width, s.Height, _field.Cell);
 		_lastFocus = focus ?? _field.PulledFocus ?? _field.Leader(lineup);

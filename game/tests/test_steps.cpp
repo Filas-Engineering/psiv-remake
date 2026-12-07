@@ -253,6 +253,30 @@ TEST(anInteractEndsAnArrivalHoldOnceItsSkipTimeHasRun) {
 	}
 }
 
+// game.json wait_carry: a script's run of waits takes their total time (63 updates of 16 ms for 0.45 + 0.25 + 0.3 s)
+// instead of each running to the end of the update it ends in (29 + 16 + 19).
+TEST(waitCarryMakesARunOfScriptWaitsTakeTheirTotalTime) {
+	for (bool carry : {false, true}) {
+		GameData d = test::withScript("events/bell_cove.ev",
+			"event pause_run unskippable\n"
+			"\twait 0.45\n"
+			"\twait 0.25\n"
+			"\twait 0.3\n"
+			"end\n");
+		d.config.waitCarry = carry;
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devRunEvent("pause_run").empty());
+		int updates = 0;
+		while (s.mode() == Mode::Event && updates < 200) {
+			s.update(16);
+			++updates;
+		}
+		CHECK_EQ(updates, carry ? 63 : 64);
+	}
+}
+
 // R109: a marked counter (a '=' cell, or one the area's `counters` lists) passes interaction to what stands behind it,
 // used as if faced, and the target query reports it; a keeper standing behind one opens its shop.
 TEST(markedCountersPassInteractionAcross) {

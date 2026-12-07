@@ -307,6 +307,9 @@ public sealed class FieldRenderer
 	// The moving platforms of the area (GameSession.Platforms), set before each Track, and the cell size their pixel places
 	// are given at (GameInfo.CellPixels).
 	public IReadOnlyList<Platform> Platforms { get; set; } = [];
+	// A color added (alpha 0) over the map's own pictures, the ground and the above picture, and not over anything standing
+	// on the map (a script's `fade ... tint ... map`); the field's own view only, not a panel's. Null for none.
+	public Color? MapTint { get; set; }
 	public int CellPixels { get; set; } = 16;
 	// The platform carrying the party by the last Track, null on foot.
 	private Platform? _ride;
@@ -1195,6 +1198,10 @@ public sealed class FieldRenderer
 			DrawRuns(s, motion, above: false, ox, oy, tile, clockMs, image => paintRuns?.Invoke(image) ?? image, runFrames);
 		}
 
+		if (record && MapTint is { } groundTint)
+		{
+			s.Fill(viewport.X, viewport.Y, viewport.Width, viewport.Height, groundTint);
+		}
 		float pulse = 0.6f + 0.4f * MathF.Sin(clockMs / 260f);
 		var exitsDrawn = new List<string>();
 		foreach (FieldExit e in view.Exits)
@@ -1677,6 +1684,10 @@ public sealed class FieldRenderer
 		{
 			above = paintAbove?.Invoke(above) ?? above;
 			s.Image(above, ox, oy, f.Width * tile, f.Height * tile, Color.White);
+			if (record && MapTint is { } aboveTint)
+			{
+				s.ImageEx(s.Derive(above, "silhouette", SampleController.Silhouette), ox, oy, f.Width * tile, f.Height * tile, aboveTint, false);
+			}
 			if (record)
 			{
 				DrawnAbove = (above, new Rectangle(ox, oy, f.Width * tile, f.Height * tile));

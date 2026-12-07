@@ -25,7 +25,7 @@ public sealed partial class BattleAnimation
 		"weapon_classes", "placements"];
 	public static readonly string[] TurnPhases = ["forward", "banner", "animate", "effect", "result", "back"];
 	public static readonly string[] BattlePhases = ["cover", "hold", "reveal"];
-	public static readonly string[] TrackTypes = ["backdrop", "call", "color", "flash", "move", "name_window", "pose", "react", "release", "shake", "sound", "sprite", "state", "transition"];
+	public static readonly string[] TrackTypes = ["backdrop", "call", "color", "flash", "move", "name_window", "pose", "react", "release", "shake", "sound", "sprite", "state", "transition", "wave"];
 	public static readonly string[] Eases = ["linear", "in", "out", "in_out", "smooth", "sine", "step"];
 	public static readonly string[] Conditions = ["hit", "miss", "critical", "weak", "resisted", "immune", "defeat", "multi", "single", "party_actor", "enemy_actor", "vehicle", "combo",
 		"escaped", "layout:front", "layout:side", "result_step", "transition_playing"];

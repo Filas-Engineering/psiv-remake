@@ -805,3 +805,32 @@ end
 	it.step(0);
 	CHECK(it.next_output() == Interpreter::NextOutput::choice);
 }
+
+// Under set_wait_carry a wait that follows a wait starts with what the one before ran past its end taken off, through
+// commands that do not wait (a flag), so the run takes its total time; a command the thread stops on between them (a
+// fade's action) ends the carry. Off, each wait runs to the end of the step it ends in.
+TEST(wait_carry_makes_a_run_of_waits_take_their_total_time) {
+	const std::string script = "event a unskippable\n\twait 0.45\n\tset f\n\twait 0.25\n\twait 0.3\nend\n";
+	Program p = test::compile_ok(script);
+	RecordingHost plain_host;
+	Interpreter plain(p, plain_host);
+	CHECK(plain.start("a"));
+	plain.step(0);
+	// 0.45 / 0.016 = 28.1, 0.25 / 0.016 = 15.6, 0.3 / 0.016 = 18.75: 29 + 16 + 19 steps.
+	CHECK_EQ(run_timed(plain, plain_host, 0.016).steps, 64);
+	RecordingHost host;
+	Interpreter carried(p, host);
+	carried.set_wait_carry(true);
+	CHECK(carried.start("a"));
+	carried.step(0);
+	// 1.0 / 0.016 = 62.5.
+	CHECK_EQ(run_timed(carried, host, 0.016).steps, 63);
+	Program faded = test::compile_ok("event a unskippable\n\twait 0.45\n\tfade out 0.016\n\twait 0.25\nend\n");
+	RecordingHost fade_host;
+	Interpreter broken(faded, fade_host);
+	broken.set_wait_carry(true);
+	CHECK(broken.start("a"));
+	broken.step(0);
+	// 29 steps, the fade's step, then the 0.25 wait in full: 16.
+	CHECK_EQ(run_timed(broken, fade_host, 0.016).steps, 29 + 1 + 16);
+}

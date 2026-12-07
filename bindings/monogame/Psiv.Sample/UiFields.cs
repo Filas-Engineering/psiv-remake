@@ -52,6 +52,8 @@ public static class UiFields
 		["toast_fade_ms"] = 400,
 		["panel_transition_ms"] = 350,
 		["wait_unit_ms"] = 16,
+		// Above 0, the unit of `{wait:N}` in microseconds in place of wait_unit_ms (a frame of a 59.92 Hz original: 16688).
+		["wait_unit_us"] = 0,
 		["list_repeat_delay_ms"] = 0,
 		["list_repeat_ms"] = 0,
 		["run_speed_percent"] = 200,
@@ -197,12 +199,12 @@ public static class UiFields
 
 	// The battle's two layouts (the presentation table's `front` and `side`) read the same fields and params.
 	private static readonly string[] BattleData = ["action_chosen", "action_command", "actor_center", "actor_left", "actor_right", "actor_slot", "auto", "banner", "banner_alpha", "banner_big",
-		"banner_cancel", "banner_plate", "command_center", "command_items", "cursor", "defeat_name", "defeat_text", "description", "description_shown", "enemy_back", "enemy_count", "enemy_groups", "escape_text", "hint", "hit_fade",
+		"banner_cancel", "banner_plate", "chosen_command", "command_center", "command_items", "cursor", "defeat_name", "defeat_text", "description", "description_shown", "enemy_back", "enemy_count", "enemy_groups", "escape_text", "hint", "hit_fade",
 		"hit_flash", "key_back", "key_confirm", "key_fast_forward", "key_text_log", "level_lines", "level_more", "level_page", "level_pages", "list_index", "list_kind", "log_lines", "log_shown", "macro_lines", "macro_steps", "macro_trouble",
 		"macro_trouble_text", "members", "menu_items", "menu_shown", "menu_title", "outcome", "page_arrow", "party", "phase", "result_confirm", "result_lines", "result_more", "result_page", "result_pages", "result_phase", "result_phase_ms", "result_step", "target_pulse",
 		"transition_playing", "vehicle"];
 
-	private static readonly string[] BattleItems = ["acting", "alive", "command", "command_icon", "cost", "count_text", "fallen", "hit", "icon", "hp", "hp_low", "icon_count", "issue", "kind", "level",
+	private static readonly string[] BattleItems = ["acting", "alive", "chosen_command", "chosen_icon", "command", "command_icon", "cost", "count_text", "fallen", "hit", "icon", "hp", "hp_low", "icon_count", "issue", "kind", "level",
 		"macro", "max_hp", "max_tp", "max_uses", "name", "newest", "next", "number", "ok", "portrait", "slot", "slot_label", "state", "state_color", "status_color", "targeted", "tp", "usable", "uses"];
 
 	// A battle item's flag per status of the game data: `status_ID`, true while the combatant shows that status.

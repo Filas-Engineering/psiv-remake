@@ -132,7 +132,7 @@ public sealed partial class SampleController
 		{
 			lineMs += 1000 / cps;
 		}
-		List<(int At, int Ms)> waits = [.. box.Page.Tags.Where(t => t.Name == "wait" && t.At >= box.Start && t.At - box.Start <= box.End)
+		List<(int At, double Ms)> waits = [.. box.Page.Tags.Where(t => t.Name == "wait" && t.At >= box.Start && t.At - box.Start <= box.End)
 			.Select(t => (t.At - box.Start, WaitMs(t.Value) ?? 0))];
 		Dictionary<string, int>? pauses = Layout.Styles.TimingTables.GetValueOrDefault("punctuation_pauses");
 		if (pauses is not { Count: > 0 } && waits.Count == 0)
@@ -140,7 +140,7 @@ public sealed partial class SampleController
 			int count = (int)Math.Min(box.End, (long)lineMs * cps / 1000);
 			return (count, count == box.End);
 		}
-		long held = 0;
+		double held = 0;
 		int w = 0;
 		for (int i = 0; i < box.End; i++)
 		{
@@ -148,7 +148,7 @@ public sealed partial class SampleController
 			{
 				held += waits[w].Ms;
 			}
-			if ((long)(lineMs - held) * cps / 1000 <= i)
+			if ((long)((lineMs - held) * cps / 1000) <= i)
 			{
 				return (i, false);
 			}
@@ -158,11 +158,14 @@ public sealed partial class SampleController
 		{
 			return (box.End, true);
 		}
-		held += waits.Skip(w).Sum(x => (long)x.Ms);
-		return (box.End, (long)(lineMs - held) * cps / 1000 >= box.End);
+		held += waits.Skip(w).Sum(x => x.Ms);
+		return (box.End, (long)((lineMs - held) * cps / 1000) >= box.End);
 	}
 
-	private int? WaitMs(string value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n * Timing("wait_unit_ms") : null;
+	// A `{wait:N}`'s milliseconds: N times wait_unit_us / 1000 when that is set, else N times wait_unit_ms.
+	private double? WaitMs(string value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n)
+		? n * (Timing("wait_unit_us") is > 0 and int us ? us / 1000.0 : Timing("wait_unit_ms"))
+		: null;
 
 	// The line split at its `{page}` tags; `problem` hears each value that cannot be shown.
 	private List<DialoguePage> Parse(string text, Action<string>? problem)

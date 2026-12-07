@@ -44,6 +44,10 @@ public:
 	// then true.
 	bool restore(const SaveState& state, std::string& error);
 	bool restarted() const { return restarted_; }
+	// With carry on, a `wait` that follows another wait, with only commands that do not wait between them, starts with the
+	// time the one before ran past its end taken off, so a run of waits takes their total time instead of each running to
+	// the end of the step it ends in. Off by default.
+	void set_wait_carry(bool on) { wait_carry_ = on; }
 	// Stops a running event where it stands: the host cancels every action still in flight, nothing more runs, and the
 	// status becomes idle. A game uses it to end a background event (FORMAT.md, "Background events").
 	void cancel();
@@ -77,6 +81,8 @@ private:
 		int pc = -1;
 		WaitKind wait = WaitKind::none;
 		double timer = 0;
+		// What the last timer ran past its end (0 or less), for the next wait under set_wait_carry.
+		double carry = 0;
 		Handle handle = 0;
 		bool alive = true;
 	};
@@ -136,6 +142,7 @@ private:
 	std::map<std::string, std::int64_t> local_initial_;
 	std::map<std::string, std::int64_t> locals_;
 	std::string start_world_;
+	bool wait_carry_ = false;
 	bool restarted_ = false;
 	long budget_ = 0;
 	// The state words of the choice presented last, kept with it once answered.

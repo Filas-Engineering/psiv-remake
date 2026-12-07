@@ -703,6 +703,15 @@ public sealed partial class BattleAnimation
 					["to"] = Ct(), ["loop"] = Bool(), ["persist"] = Bool(), ["ease"] = Ease(),
 				});
 				break;
+			case "wave":
+				Add(new()
+				{
+					["on"] = Subject(), ["amplitude"] = Num(0, 512), ["wavelength"] = Num(2, 4000), ["period"] = Time(), ["phase"] = Num(0, 1), ["band"] = Int(1, 32),
+					["decay"] = Enum("linear", "none"), ["hold"] = Time(), ["length"] = Time(),
+					["rows"] = n => n is JsonArray a && a.Count is >= 1 and <= 16 && a.All(r => r is JsonArray pair && pair.Count == 2 && Number(pair[0]) is double lo && Number(pair[1]) is double hi
+						&& lo < hi && lo >= -4096 && hi <= 4096) ? null : "must be a list of 1 to 16 [from, to] rows from the ground line, from above to",
+				});
+				break;
 			case "sound":
 				Add(new() { ["cue"] = L(n => Text(n) is { Length: > 0 } ? null : "must be a cue id"), ["per"] = Enum("once", "action", "each", "target", "release"), ["spawn"] = Subject() });
 				break;
