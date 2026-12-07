@@ -533,8 +533,11 @@ def map_job(job: tuple) -> dict:
 	except Exception as e:  # a map the decoders cannot read keeps the kind's tileset
 		return {"area": area_id, "error": f"{type(e).__name__}: {e}"}
 	full.save(Path(out_dir) / "maps" / f"{area_id}.png")
+	above_path = Path(out_dir) / "maps" / f"{area_id}_above.png"
 	if any(above.px[3::4]):
-		above.save(Path(out_dir) / "maps" / f"{area_id}_above.png")
+		above.save(above_path)
+	else:
+		above_path.unlink(missing_ok=True)
 	result = build_tileset(full, grid, special)
 	result["area"] = area_id
 	result["size"] = [full.w, full.h]
