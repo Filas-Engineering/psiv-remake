@@ -72,9 +72,6 @@ GAME_RULES = {
 	# FieldRoutine_PlaceName sets it to $78 on the map's first visible frame); before that a press does nothing.
 	"arrive_hold_skip_ms": round((68 + 0x78 - 0x72) * 1000 / 59.92),
 	"step_timing": "exact",
-	# The scripts' waits count the original's frames, rounded to a hundredth of a second (convert_events.py): a run of
-	# them (Cutscene_Ending's picture holds) takes their total, not each one rounded up to the remake's next frame.
-	"wait_carry": True,
 	# The Talk messages play only from the TALK command (TalkOption_DialogueIDs).
 	"party_talk_ambient": False,
 	# Every battle outside events is RunRandomBattles' roll; a member who leaves keeps what it wears.

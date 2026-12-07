@@ -273,8 +273,6 @@ class Builder:
 				"toast_fade_ms": 400,
 				"panel_transition_ms": 350,
 				"wait_unit_ms": 16,
-				# A text `{wait:N}` (convert_text.py) counts the original's frames at 59.92 Hz.
-				"wait_unit_us": round(1_000_000 / 59.92),
 				"list_repeat_delay_ms": 0,
 				"list_repeat_ms": 0,
 				# The sound driver starts a track at once: the original cuts.
