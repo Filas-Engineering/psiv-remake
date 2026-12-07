@@ -58,15 +58,15 @@ A skippable event can be called from an unskippable one. If the player skips whi
 
 | Command | Example |
 | --- | --- |
-| `say <speaker> <text> [as <portrait>]` | `say guide "Mind the gap." as smiling` |
-| `narrate <text>` | `narrate "The tide is coming in."` |
+| `say <speaker> <text> [as <portrait>] [auto]` | `say guide "Mind the gap." as smiling` |
+| `narrate <text> [auto]` | `narrate "The tide is coming in."` |
 
 ```
 say traveler @harbor.traveler_thanks
 narrate @harbor.fog_rolls_in
 ```
 
-Each line waits until the player confirms it.
+Each line waits until the player confirms it. With `auto` the line goes on by itself: the host reveals and holds it for its own timed lengths, with no press, page arrow or open cue (`Line::auto_advance`), as a credits or ending sequence does. Scripts without it keep their fingerprint.
 
 ## Choices
 
@@ -185,11 +185,15 @@ Labels belong to their event. A loop that never waits is stopped with a runtime 
 
 | Command | Example |
 | --- | --- |
-| `move <actor> [via <marker>...] to <marker> [speed <n>] [pathfind] [nowait]` | `move traveler to pier_end speed 1.5` |
+| `move <actor> [via <marker>...] to <marker or actor> [speed <n>] [pathfind] [nowait]` | `move traveler to pier_end speed 1.5`, `move traveler to guide` |
 | `move <actor> [via <marker>...] to <x> <y> <z> [speed <n>] [pathfind] [nowait]` | `move vendor via stall_counter to 4 0 -2.5 nowait` |
-| `place <actor> <marker> [facing <direction>] [nowait]` | `place keeper stall_counter facing south` |
+| `move <actor> [via <marker>...] to <marker or actor> by <x> <y> <z> [speed <n>] [pathfind] [nowait]` | `move traveler to guide by 1 0 0` |
+| `move <actor> by <x> <y> <z> [speed <n>] [pathfind] [nowait]` | `move guide by 0 0 -2` |
+| `move <actor> [via <marker>...] to <marker or actor> [by <x> <y> <z>] with x\|z <n> [with x\|z <n>] [speed <n>] [pathfind] [nowait]` | `move gull to traveler with z 4` |
+| `move <actor> ahead <n> [speed <n>] [pathfind] [nowait]` | `move guide ahead -1` |
+| `place <actor> <marker or actor> [facing <direction>] [nowait]` | `place keeper stall_counter facing south` |
 | `place <actor> <x> <y> <z> [facing <direction>] [nowait]` | `place vendor 4 0 -2.5` |
-| `place leader at <actor> [facing <direction>\|facing same]` | `place leader at drifter facing same` |
+| `place leader at <actor> [facing <direction>\|facing same] [followers stay\|stacked]` | `place leader at drifter facing same followers stay` |
 | `face <actor> <actor, marker or direction> [nowait]` | `face guide traveler`, `face guide west` |
 | `anim <actor> <animation> [loop] [nowait]` | `anim keeper bow loop`, `anim vendor dissolve` |
 | `show <actor> [with <animation>] [nowait]` | `show traveler`, `show traveler with fade_in` |
@@ -200,14 +204,17 @@ Labels belong to their event. A loop that never waits is stopped with a runtime 
 | `look <actor> default` | `look keeper default` |
 
 - `move` walks to each `via` marker in turn, then to the target. `pathfind` asks the game to find its own way around what stands in the way; without it each leg is straight, as the game defines it.
+- The target of `move` and `place` may name an actor instead of a marker (a marker of that name wins): the actor goes to the cell that actor stands on when the action starts, a party member's being the game's business (`../game` takes the leader's, as for `face`). With a registry the name is a listed `marker` or `actor`. Scripts without the form keep their fingerprint.
+- `by <x> <y> <z>` shifts where the move ends, as a position would be read (`../game` takes x and z, rounded, as cells; under its game.json `sub_cell_moves` it keeps the fractions of a shift): `to <marker or actor> by` ends that far from the marker or from the actor's cell when the move starts, and `move <actor> by` that far from where the actor itself stands when it starts. What a party member's own place is, is the game's business. A skip or a restore puts the actor where its moves end, once: after a target, the target and every shift since; with none, after a skip the shifts skipped, after a restore nothing more (the game has its place). Scripts without the form keep their fingerprint.
+- `with x <n>` and `with z <n>` put a move's goal on that x or z, the target (and its `by` shift) giving the other: `move gull to traveler with z 4` ends on the traveler's x on z 4, wherever the traveler stands when the move starts. `move <actor> ahead <n>` goes n cells along the way the actor faces when the move starts, back for a negative n (`../game` takes a party member's as the leader's). The game works both out as the move starts; a skip or a restore does not rebuild them, so the actor keeps the place the game has for it. Scripts without the forms keep their fingerprint.
 - `place` puts the actor there at once, with no walk, facing `facing` if given (`north`, `east`, `south` or `west`), otherwise as it faced.
-- `place leader at` puts the party leader on the cell the named actor stands on now, for good: game state, like `warp`, so it applies while skipping and is not allowed inside `together` or `race` or in a background event. `facing` turns the leader that way, `facing same` the way the actor faces; left out, the leader keeps its facing. It is how a member who joins and leads takes the place of the actor that stood for it (`party add drifter`, `party order drifter`, `hide drifter`, `place leader at drifter facing same`); the actor stays where it is, so hide or remove it. What the game does when the actor is not in the area, or the party rides a vehicle, is its own business (`../game` warns and changes nothing). With a registry the actor is a listed `actor`. A line `place leader at <name>` always reads this way; an actor named `leader` is still placed on a marker named `at` when nothing, `facing` or `nowait` follows it. Scripts without the form keep their fingerprint.
+- `place leader at` puts the party leader on the cell the named actor stands on now, for good (`followers stay` leaves the followers where they stand, the old leader's cell becoming the first follower's; `stacked` or nothing stacks them on the leader): game state, like `warp`, so it applies while skipping and is not allowed inside `together` or `race` or in a background event. `facing` turns the leader that way, `facing same` the way the actor faces; left out, the leader keeps its facing. It is how a member who joins and leads takes the place of the actor that stood for it (`party add drifter`, `party order drifter`, `hide drifter`, `place leader at drifter facing same`); the actor stays where it is, so hide or remove it. What the game does when the actor is not in the area, or the party rides a vehicle, is its own business (`../game` warns and changes nothing). With a registry the actor is a listed `actor`. A line `place leader at <name>` always reads this way; an actor named `leader` is still placed on a marker named `at` when nothing, `facing` or `nowait` follows it. Scripts without the form keep their fingerprint.
 - A direction (`north`, `east`, `south`, `west`) after `face` always means the direction, so an actor or marker with such a name cannot be faced by name.
 - `remove` takes the actor out of the game: gone for good, or `until reload`, until the party next enters an area. It changes the game at once, like `give`, applies while skipping and is not allowed inside `together` or `race`. It is also the way to despawn an actor; there is no other command for it.
 - `move ... via` is the multi-point path: the actor walks to each `via` marker in turn, then to the target.
 - `show ... with` and `hide ... with` play the animation as the transition: the action lasts as long as an `anim` of it would, and a standard animation must leave the actor the same way (`show ... with fade_in`; `hide ... with fade_out`, `dissolve` or `blink_out`; `hop` and `shake` fit either). A hide with one of the hiding standard animations is rebuilt after a skip or a restore as that animation, as an `anim` of it is. With a registry, a name that is not standard must be on an `animation` line.
 - `look` changes how the game draws the actor: with an enemy's field figure (with a registry, a listed `enemy`), with a look the game names (not listed), or with its own figure again (`default`). It is game state, like `give`: it applies at once, applies while skipping, is saved with the game, and is not allowed inside `together` or `race`. A look cannot be named `enemy` or `default`.
-- A game may reserve actor names for things that are not actors; `../game` addresses a visible field enemy as `enemy.<zone>.<n>` (`../game/README.md`, "Actors").
+- A game may reserve actor names for things that are not actors; `../game` addresses a visible field enemy as `enemy.<zone>.<n>` and a party member by place as `party.<n>` (`../game/README.md`, "Actors").
 
 ### Standard animations
 
@@ -237,12 +244,16 @@ Live panels are comic-style frames, each showing what a named camera sees in the
 | `camera move <camera> <seconds> [nowait]` | `camera move pier_follow 2.0` |
 | `camera to <marker> [seconds] [nowait]` | `camera to pier_end 1.5` |
 | `camera to <x> <y> [seconds] [nowait]` | `camera to 4 7` |
+| `camera to <x> <y> speed <cells a second> [nowait]` | `camera to 4 7 speed 3.75` |
+| `camera to leader <y> [seconds \| speed <cells a second>] [nowait]` | `camera to leader 22 speed 3.75` |
 | `camera reset [seconds] [nowait]` | `camera reset 0.5` |
-| `fade out [seconds] [nowait]` | `fade out 1.0` (default 0.5) |
-| `fade in [seconds] [nowait]` | `fade in 1.5` |
+| `camera reset speed <cells a second> [nowait]` | `camera reset speed 7.5` |
+| `fade out [seconds] [white \| tint <r> <g> <b> [to <amount>] [map]] [nowait]` | `fade out 1.0` (default 0.5; `white`: to white instead of black), `fade out 0.25 tint 255 255 0 to 0.5` |
+| `fade in [seconds] [white \| tint <r> <g> <b> [to <amount>] [map]] [nowait]` | `fade in 1.5`, `fade in 0.1 white` (`white`: from white), `fade in 0.25 tint 255 255 0 to 0.5` |
 | `shake <seconds> [strength <n>] [nowait]` | `shake 0.8 strength 0.4` (default strength 1) |
 
-- `camera to` moves the scene camera, the view of the live scene outside panels, to a marker of the map the party is on or to a cell (two whole numbers of 0 or more, column then row) over `seconds`, or at once without them; it stays there after the event until a `camera reset`, which takes it back to the party leader over `seconds`, or until the party enters an area. A `camera cut` or `camera move` to a named camera and a `camera to` or `camera reset` replace one another: the last one is what a skip or a restore rebuilds.
+- `fade ... tint <r> <g> <b>` adds the color (red, green and blue, 0 to 255 each) to the scene instead of covering it: each channel rises by the color's times the fade's progress, up to full, so `tint 255 255 0` turns the screen toward yellow and leaves its blue as it was. A tint stands on its own: it goes over whatever black or white the other fades left (a white tint over a black screen flashes it white and back to black) and neither changes nor ends them; the next black or white fade takes a tint left standing away over its time (a white tint and then `fade in` go from white to the scene). A tint hides nothing, so a skip or a restore does not rebuild it, and a save keeps the screen of the fades before it. `to <amount>` (above 0, at most 1; default 1) is how far a tint goes: `fade out` from none to that amount, `fade in` from that amount to none. `map` (after the amount) puts the tint over the map's own pictures only (the ground and what is drawn over the people as part of the map): the people, objects and vehicles standing on it keep their colors; the action's subject is then `tint R G B map`.
+- `camera to` moves the scene camera, the view of the live scene outside panels, to a marker of the map the party is on or to a cell (two numbers of 0 or more, column then row; a fraction, `camera to 4.5 7`, is a place between cells, which `../game` rounds to a cell, halves up, or keeps under its game.json `sub_cell_moves`) over `seconds`, or at once without them; it stays there after the event until a `camera reset`, which takes it back to the party leader over `seconds`, or until the party enters an area. A `camera cut` or `camera move` to a named camera and a `camera to` or `camera reset` replace one another: the last one is what a skip or a restore rebuilds. With `speed` in place of `seconds` (a marker works too), the move takes as long as the game measures: the cells between where the camera stands (the cell it holds, else the party leader) and its goal, columns and rows added, at that many cells a second; this tool times such a move as no time. `camera to leader <y>` aims at the column the party leader stands on when the move starts (the cell `camera reset` goes back to) and row `y`.
 
 ## Story pictures
 
@@ -259,10 +270,11 @@ Pictures are still images over the scene, such as the story stills of a prologue
 | Command | Example |
 | --- | --- |
 | `music play <track> [fade <ms>\|cut] [nowait]` | `music play tide_theme`, `music play tide_theme fade 1200`, `music play storm cut` (`fade`: the change of track fades over that many milliseconds, 1 to 60000; `cut`: it changes at once; neither: the game's rule) |
-| `music stop [nowait]` | `music stop` |
+| `music stop [cut] [nowait]` | `music stop`, `music stop cut` (`cut`: the music stops at once; without it, the game's stop rule) |
 | `music fade <seconds> [nowait]` | `music fade 1.0` (fades out, then stops) |
 | `music area <track>` | `music area harbor_storm` (the area the party is in plays this track from now on, saved with the game, until the party leaves or a script changes it) |
 | `music area default` | goes back to the area's track (the game's: `game.json` `music.areas` by flag, else the area's own) |
+| `music area none` | the area plays no music from now on, as `music area <track>` does with a track (after a battle, for one) |
 | `ambient play <sound> [nowait]` | `ambient play harbor_gulls` (a background loop such as wind or surf) |
 | `ambient stop [nowait]` | `ambient stop` |
 | `sound <cue> [nowait]` | `sound bell_chime` |
@@ -338,21 +350,23 @@ end
 | --- | --- |
 | `give <item> [count]` | `give lantern_oil 2` |
 | `take <item> [count]` | `take coin_pouch` |
-| `party add <member> [silent]` | `party add guide` (`silent`: no notice that the member joined) |
+| `party add <member> [silent] [macro]` | `party add guide` (`silent`: no notice that the member joined; `macro`: the game gives the member its steps in the macros, [`../game`](../game/README.md) an attack step at the end of each macro with steps and none of its own; scripts without it keep their fingerprint) |
 | `party remove <member> [silent]` | `party remove guide` (`silent`: no notice that the member left) |
 | `party order <member> <member> ...` | `party order warden guide` (the named lineup members lead the lineup in that order; the others follow in their own order; no notice) |
 | `party save [<name>]` | `party save before_split` (a snapshot of who is in the lineup and the reserve, each in order; without a name, `default`) |
 | `party restore [<name>]` | `party restore before_split` (puts that lineup and reserve back; without a name, `default`) |
 | `party swap <slot\|member> <member> [equipment keep\|bag] [silent]` | `party swap 2 drifter` or `party swap guide drifter equipment bag silent` (the member in lineup slot 2, 1 being the leader, or the named lineup member goes to the reserve and `drifter` takes that slot; `silent`: no notice) |
-| `warp <map> <marker> [followers <placement>]` | `warp lighthouse_base door_inside` (`followers stacked`, `behind`, `up`, `down`, `left` or `right`: where the game stands the followers on arrival; left out, the game's own rule) |
+| `warp <map> <marker> [followers <placement>] [quiet]` | `warp lighthouse_base door_inside` (`followers stacked`, `behind`, `up`, `down`, `left` or `right`: where the game stands the followers on arrival; left out, the game's own rule; `quiet`: the arrival names nothing, whatever the map's own rule for announcing an arrival) |
 | `vehicle give <vehicle> <map> <marker>` | `vehicle give skiff harbor pier_end` (the party now has it, standing there) |
 | `vehicle place <vehicle> <map> <marker>` | `vehicle place skiff harbor pier_end` (moves a vehicle the party has) |
 | `vehicle remove <vehicle>` | `vehicle remove skiff` (the party no longer has it) |
+| `vehicle off` | `vehicle off` (the party gets off the vehicle it rides, which stays where it stands; on foot, nothing happens) |
 | `learn <member> <ability>` | `learn guide ward_song` (the member learns a technique or skill for good) |
 | `follower <actor>` | `follower peddler` (walks with the party without joining it); `follower none` ends it |
-| `money give <amount>` | `money give 30` (at least 1) |
-| `money take <amount>` | `money take 20` (the game keeps money at 0 or more) |
-| `equip <member> <piece>` | `equip guide brass_dagger` (puts the piece on from the bag, by the game's equipment rules) |
+| `money give <amount> [silent]` | `money give 30` (at least 1; `silent`: no notice) |
+| `money take <amount> [silent]` | `money take 20` (the game keeps money at 0 or more) |
+| `equip <member> <piece> [replace] [silent]` | `equip guide brass_dagger` (puts the piece on from the bag, by the game's equipment rules); `equip guide oak_staff replace` (puts the piece on from nowhere, and what was worn where it goes is gone, not bagged); `silent`: no notice |
+| `heal <member>` | `heal guide` (the member's hit points and technique points refilled, nothing else) |
 | `unequip <member> <piece>` | `unequip guide brass_dagger` (takes the worn piece off, back to the bag) |
 | `register town <map>` | `register town saltgrass` (the town joins the places the party may return to, as if visited) |
 | `unregister town <map>` | `unregister town saltgrass` (the town leaves that list until the party enters it again) |

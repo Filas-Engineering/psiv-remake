@@ -41,6 +41,13 @@ public sealed partial class SampleController
 	private void UpdateStatus(ActionInput input)
 	{
 		List<Member> lineup = LineupMembers();
+		if (_pickMember is null && Alone)
+		{
+			_pickMember = lineup[0].Id;
+			_statusPage = 0;
+			_sub.Reset();
+			return;
+		}
 		if (_pickMember is null)
 		{
 			_list.Move(input, lineup.Count);
@@ -68,6 +75,12 @@ public sealed partial class SampleController
 				Report(_s.UseAbility(_pickMember, _pickAction, lineup[_third.Cursor].Id));
 				_pickAction = null;
 			}
+			return;
+		}
+		if (input.Back && Alone)
+		{
+			_pickMember = null;
+			LeaveAlonePage();
 			return;
 		}
 		if (input.Back)
@@ -135,37 +148,59 @@ public sealed partial class SampleController
 			string number = total.ToString(CultureInfo.InvariantCulture);
 			return new StatRow(label, number + (sum != 0 && withBonus ? $" ({Signed(sum)})" : ""), number, sum != 0 ? Signed(sum) : "");
 		}
-		left.Add(new StatRow(T("ui.status.stats"), ""));
-		left.Add(Stat(T("ui.stat.strength"), m.Strength, b => b.Strength));
-		left.Add(Stat(T("ui.stat.mental"), m.Mental, b => b.Mental));
-		left.Add(Stat(T("ui.stat.agility"), m.Agility, b => b.Agility));
-		left.Add(Stat(T("ui.stat.dexterity"), m.Dexterity, b => b.Dexterity));
-		left.Add(Stat(T("ui.stat.defense"), m.Defense, b => b.Defense));
-		left.Add(Stat(T("ui.stat.critical"), d.Critical, b => b.Critical));
-		left.Add(Stat(T("ui.stat.evasion"), d.Evasion, b => b.Evasion));
-		if (_s.GameInfo().MagicDefense)
+		// The menu_status layout's `stats_shown`: the stat rows alone, in its order (space-separated stat ids), without the
+		// heading, the element, affinities and resistances.
+		string[] picked = Ui.ParamText("menu_status", "stats_shown", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		foreach (string key in picked)
 		{
-			left.Add(Stat(T("ui.stat.magic_defense"), d.MagicDefense, b => b.MagicDefense));
+			left.Add(key switch
+			{
+				"strength" => Stat(T("ui.stat.strength"), m.Strength, b => b.Strength),
+				"mental" => Stat(T("ui.stat.mental"), m.Mental, b => b.Mental),
+				"agility" => Stat(T("ui.stat.agility"), m.Agility, b => b.Agility),
+				"dexterity" => Stat(T("ui.stat.dexterity"), m.Dexterity, b => b.Dexterity),
+				"attack" => Stat(T("ui.stat.attack"), d.Attack, b => b.Attack),
+				"defense" => Stat(T("ui.stat.defense"), m.Defense, b => b.Defense),
+				"critical" => Stat(T("ui.stat.critical"), d.Critical, b => b.Critical),
+				"evasion" => Stat(T("ui.stat.evasion"), d.Evasion, b => b.Evasion),
+				"magic_defense" => Stat(T("ui.stat.magic_defense"), d.MagicDefense, b => b.MagicDefense),
+				_ => new StatRow(key, "-"),
+			});
 		}
-		left.Add(new StatRow(T("ui.status.attack_element"), ElementText(d.AttackElement)));
-		left.Add(new StatRow(T("ui.status.affinities"), ""));
-		if (d.AffinityList is not { Count: > 0 })
+		if (picked.Length == 0)
 		{
-			left.Add(new StatRow(T("ui.status.none"), "-"));
-		}
-		int divisor = _s.GameInfo().AffinityDivisor;
-		foreach (Affinity a in d.AffinityList ?? [])
-		{
-			left.Add(new StatRow(a.Name, $"{a.Percent * 100 / Math.Max(1, divisor)}%"));
-		}
-		left.Add(new StatRow(T("ui.status.resistances"), ""));
-		if (d.StatusResists.Count == 0)
-		{
-			left.Add(new StatRow(T("ui.status.none"), "-"));
-		}
-		foreach (StatusResist r in d.StatusResists)
-		{
-			left.Add(new StatRow(r.Name, $"{r.Percent}%"));
+			left.Add(new StatRow(T("ui.status.stats"), ""));
+			left.Add(Stat(T("ui.stat.strength"), m.Strength, b => b.Strength));
+			left.Add(Stat(T("ui.stat.mental"), m.Mental, b => b.Mental));
+			left.Add(Stat(T("ui.stat.agility"), m.Agility, b => b.Agility));
+			left.Add(Stat(T("ui.stat.dexterity"), m.Dexterity, b => b.Dexterity));
+			left.Add(Stat(T("ui.stat.defense"), m.Defense, b => b.Defense));
+			left.Add(Stat(T("ui.stat.critical"), d.Critical, b => b.Critical));
+			left.Add(Stat(T("ui.stat.evasion"), d.Evasion, b => b.Evasion));
+			if (_s.GameInfo().MagicDefense)
+			{
+				left.Add(Stat(T("ui.stat.magic_defense"), d.MagicDefense, b => b.MagicDefense));
+			}
+			left.Add(new StatRow(T("ui.status.attack_element"), ElementText(d.AttackElement)));
+			left.Add(new StatRow(T("ui.status.affinities"), ""));
+			if (d.AffinityList is not { Count: > 0 })
+			{
+				left.Add(new StatRow(T("ui.status.none"), "-"));
+			}
+			int divisor = _s.GameInfo().AffinityDivisor;
+			foreach (Affinity a in d.AffinityList ?? [])
+			{
+				left.Add(new StatRow(a.Name, $"{a.Percent * 100 / Math.Max(1, divisor)}%"));
+			}
+			left.Add(new StatRow(T("ui.status.resistances"), ""));
+			if (d.StatusResists.Count == 0)
+			{
+				left.Add(new StatRow(T("ui.status.none"), "-"));
+			}
+			foreach (StatusResist r in d.StatusResists)
+			{
+				left.Add(new StatRow(r.Name, $"{r.Percent}%"));
+			}
 		}
 		right.Add(new StatRow(T("ui.status.equipment"), ""));
 		foreach (int slot in EquipPositions.Select(p => (int)p))

@@ -55,6 +55,12 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `critical_bonus` | `quarter` | the critical bonus formula (`low_byte` the original's byte rule) |
 | `immune_min_damage`, `damage_wraparound`, `stat_wraparound` | false, false, none | the original's floors and 8-bit wraparounds |
 | `escape_party_first_round` | false | escape always works in a round the party opens |
+| `run_phase`, `escape_forbidden_rating` | `turn`, `refuse` | escape once for the party before the round (`party`); a rating of 240 or more fails instead of refusing |
+| `combo_roll`, `combo_fallen_enemy` | `average`, `passes` | combination effect rolls with the summed stat; a fallen enemy between parts ends the combination |
+| `cured_loses_turn` | false | a member woken or cured during a round still loses that turn |
+| `defend_rolls` | false | Defend also guards status, stat-down and instant-defeat rolls |
+| `dual_wield`, `unarmed_affinity` | `first`, none | both hands' elements and weapon effects count; the affinity of a hit with no weapon |
+| `unarmed_attack` | `hit` | `none`: a member with no weapon in either hand set to attack does nothing that turn |
 | `target_weights` | none | weights of enemies' random target picks by slot |
 | `instant_defeat_kinds` | none | creature kinds instant defeat reaches |
 | `ambush_opening` | `party_first` | who acts first when the party ambushes |
@@ -65,7 +71,10 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `field_poison_every`, `field_poison_status` | 0 (off), `poison` | hit points poison takes per field steps |
 | `field_paralysis` | off | paralysis wearing off by field steps (`from`, `chance`, `by`, `everywhere`) |
 | `consume_when_no_effect` | false | whether an item that changed nothing is used up |
+| `battle_any_item` | false | whether the battle's Item command takes every worn or bag piece and every item, one with nothing to do in battle used to no effect (a consumable item used up) |
 | `item_no_reach` | `refuse` | whether such an item, used on an ally its effects cannot reach, is spent with no effect (`consume`) instead of refused |
+| `field_ability_no_reach` | `refuse` | whether a field technique or skill used on an ally its effects cannot reach is paid for with no effect (`spend`, message `field.no_effect`) instead of refused |
+| `field_living_target` | `any` | whether out of battle a revive with `living_target` takes a living ally only when its effects restore the full maximum (`full`), so one that would set fewer hit points cannot lower a standing member's |
 
 `game.json` (game; [game/README.md](../game/README.md#gamejson)):
 
@@ -73,6 +82,15 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | --- | --- | --- |
 | `item_cap`, `money_cap` | 99, 999999 | how many of an item, and how much money, the party holds |
 | `bag_slots`, `bag_stacking` | 0 (no limit), `stacks` | the bag's slots and whether each item is a slot |
+| `bag_counts_equipment` | false | unworn pieces take bag slots as items do; taking one off needs a free slot, putting on one that sends two back needs room for the second |
+| `join_macro_steps` | false | a member a script adds to the lineup gets an attack step at the end of every macro that has steps and none of its own; one a script takes out (or swaps out) loses its steps in every macro |
+| `leave_macro_steps` | false | a member a script takes out of the lineup (or swaps out) loses its steps in every macro, as under `join_macro_steps`, while a join adds steps only where the script says `party add <member> macro` |
+| `rest_heals` | `roster` | who a rest heals: every member who has joined, or `lineup` (the party only) |
+| `bag_full_choice` | false | a chest of one thing, or a battle's drop, that the full bag has no room for waits (`Session::pendingFind`) for a swap with a bag thing, a use on a member, or leaving it (the chest stays shut, the drop is lost) |
+| `field_use_summary` | false | an item, technique or skill used in the field reports its outcome in one notice (`game.field_use.healed`, `healed_full`, `healed_all`, `revived`, else the first status taken off) instead of one per member |
+| `restart_on_load` | false | a load counts the area's grace steps and the field steps from 0 and stands the followers on the leader, as entering the area does |
+| `actors_return_home` | false | entering another area stands every actor a script moved, turned or placed at its home in the area entered, facing its home way (one with no home there stands nowhere until its own area is entered again); what a script showed, hid, removed for good or dressed it in stays; a load restores the saved places |
+| `dungeon_exit_fallback` | true | a dungeon area without `dungeon_exit` leads back to where the party went in; false: it has no way out |
 | `tick_ms` | 50 | the field's tick: every step lands on one |
 | `grace_ms` | 3000 | visible enemies' grace after a battle or an area entry |
 | `round_ms` | 4000 | play time per battle round |
@@ -82,11 +100,32 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `leave_equipment` | `keep` | what a member leaving the party does with its equipment |
 | `random_encounters_everywhere` | false | every area in random encounter mode |
 | `grace_after_battle` | false | zones' grace steps start again after each battle |
+| `restart_after_battle` | false | a battle's end counts the field steps (field poison and paralysis) from 0 and stands the followers on the leader |
+| `event_battles_stack_trail` | none | encounters whose battle, when a script starts it, stacks the followers on the leader under `restart_after_battle` even with `event_battle_keeps_trail` (an event battle that reloads the map without its keep-in-place switch) |
+| `scene_leader_moves` | false | a script's move or place of the leader's member also moves the party leader once the event ends, the cells walked becoming the trail; for an original whose scenes walk the leader's own sprite |
+| `event_battle_keeps_trail` | false | under `restart_after_battle`, a battle a script starts leaves the followers where they stood; the original reloads the map after an event battle without placing the members again |
+| `field_steps_aboard` | true | whether steps aboard a vehicle count toward field poison and paralysis and heal machine members |
+| `belt_steps` | true | whether a cell a conveyor carries the party counts as a step (grace, battle roll, field status, machine heal) |
+| `vehicle_step_cells` | 1 | aboard, only every Nth cell (1 to 4) counts as a step toward the grace and as a battle roll; the original's vehicles cross a two-cell chunk a step |
+| `vehicle_menu` | true | whether the field menu opens aboard a vehicle; false refuses it (the original's menu button steps off) |
+| `vehicle_exit_floor` | false | true: the party steps off only from a vehicle standing on plain floor, not on water or soft ground |
+| `vehicle_call_off_exits` | false | true: a vehicle is not called onto an exit (the party's cell, or the square `vehicle_body` takes); the original refuses a call where a cell of the chunk is a map change |
+| `scene_camera_from_view` | false | true: a scene camera move with a speed (`camera to`, `camera reset`) while the camera is not held takes the cells from the center of the host's view, not the leader's cell; the original scrolls its camera from where it stands |
+| `sub_cell_moves` | false | true: a script's `move ... by` keeps the fraction of a cell of its offsets, the actor standing that far off its cell until a move to a marker, position or actor, or a place; and a `camera to` between cells (`camera to 30.5 12`) keeps its fraction; the original's scenes nudge figures by a few pixels and aim the camera at half cells |
+| `vehicle_body` | 1 | aboard, the vehicle collides as a square of N by N cells (1 to 4) reaching east and north of the party's cell, snapped onto that grid on boarding; a step of `vehicle_step_cells` is checked as it starts, at the square it ends on; the original's vehicles collide as a 2 by 2 chunk |
+| `vehicle_body_order` | none | terrain names, lowest first: the square stands on the highest of them among its cells (the original takes the highest collision code); empty: every cell must be crossed |
+| `interact_after_step` | false | interact during the leader's unfinished step waits until the step ends |
+| `actors_avoid_party` | false | wanderers and patrols keep off the followers' cells and the cell the leader is stepping into |
+| `actor_steps_first` | false | wanderers and patrols take their next cell as the step starts and walk it before pausing |
+| `actors_move_in_view` | left out | wanderers and patrols move only inside the host's view (`psiv_field_set_view`) widened by this many pixels at `cell_pixels`, and stand still outside it |
 | `interact`, `interact_across` | `faced`, false | what interact reaches |
 | `run_speed_percent` | none (no running) | running speed |
 | `vehicle_opening` | `roll` | how battles aboard open |
 | `background_limit` | 4 | background events at once |
 | `arrive_notice` | `always` | when an area announces itself |
+| `arrive_hold_ms` | 0 | field time after an announced arrival during which the leader stands and the area's load and flag hooks wait (0 to 60000); the original's place-name window holds the field before the map's events run |
+| `arrive_hold_skip_ms` | 0 | once this much of that hold has run, the player's interact ends it (0 to 60000; before it an interact during the hold does nothing); 0 lets the hold run out and interact act as ever |
+| `wait_carry` | false | true: a script `wait` that follows another wait starts with the time the one before ran past its end taken off, so a run of waits (a cutscene timed in frames) takes their total time; false: each wait runs to the end of the update it ends in |
 | `step_timing` | `ticks` | whether step times keep their fraction |
 | `party_talk_ambient` | true | ambient party talk on arrival |
 | `cell_pixels` | 16 | pixels per cell for pixel paths and platforms |
@@ -96,7 +135,7 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `start_towns` | none | towns the party may return to from the new game on, as if visited |
 | `talk_at` | `point` | whether an actor's talk point answers on its own cell or on the cell the actor stands on (`actor`) |
 
-Per file: an area's `step_ms` (250), `encounter_mode` (`visible`) and its zones' `visible` values (the ENC-012/013 defaults) and `random` `min_steps`/`max_steps` (12/24), `step_distance`, `grace_steps`, `step_chance`; `presentation.flash_default` (`reduced`) and `flash_original`, `presentation.music.fade_ms` (the host's own); `party.json` characters' growth, `experience_table` and `level_stats` (the level cap is 99); `difficulties.json` presets; items.json `discardable` (true: the game's discard may throw any item away; mark story items false); `presentation.options` `text_speed` and `battle_speed` (the built-in four levels each: set the levels the original offers, their number, order, names and values, and the default); an area chest's `kind` (none: name what each container is, a chest, a box, when the original tells them apart) with `presentation.chest_opened_notice` (false: whether opening says it opened before what it held) and the `game.chest_opened` and `game.chest_opened.<kind>` text keys.
+Per file: an area's `step_ms` (250), `encounter_mode` (`visible`) and its zones' `visible` values (the ENC-012/013 defaults) and `random` `min_steps`/`max_steps` (12/24), `step_distance`, `grace_steps`, `step_chance`; `presentation.flash_default` (`reduced`) and `flash_original`, `presentation.music.fade_ms` (the host's own); `party.json` characters' growth, `experience_table` and `level_stats` (the level cap is 99); `difficulties.json` presets; items.json and equipment.json `discardable` (true: the game's discard may throw any item or piece away; mark story items false); an area's `town_travel` (true: mark where the original refuses town travel) and `saving` (true: mark where the original refuses the menu's save); zone `random` `grace_near_exits` (true: say whether a step beside an exit counts toward the grace); `presentation.options` `text_speed` and `battle_speed` (the built-in four levels each: set the levels the original offers, their number, order, names and values, and the default); an area chest's `kind` (none: name what each container is, a chest, a box, when the original tells them apart) with `presentation.chest_opened_notice` (false: whether opening says it opened before what it held) and the `game.chest_opened` and `game.chest_opened.<kind>` text keys.
 
 ## Core battle data
 
@@ -176,7 +215,7 @@ Background events and wanderers (each optional; [game/README.md](../game/README.
 
 Later this round (each optional, today's behavior the default; [core/README.md](../core/README.md)): a `heal` power and an item's `elemental_damage` power may be 0, as may a piece's `use_power`, and base `strength`, `mental`, `agility` and `dexterity` (characters, `level_stats`, enemies, vehicles) may be 0; hit points stay at least 1 (core/README.md, "Zero powers and stats", lists every clamp left). `rules.json` `auto_policy` (`power`, the default, or `expected`: automatic choices weigh each attack by its expected effect, instant defeats against vulnerable foes included) and an ability's `auto` (`prefer`, `avoid` or `never`) steer auto-battle, a vehicle's own choice and the automatic macro fallback. An effect roll that names `user_stat: "strength"` reads plain strength, without the weapons' `stats.attack`; only `user_stat: "attack"` adds it. A data macro step's `member` may be a vehicle id (its skills, `attack` or `escape`; no member target), used only in battles aboard that vehicle.
 
-Scene presentation (each optional, today's behavior the default; [game/README.md](../game/README.md#story-pictures-and-the-scene-camera) and [events/FORMAT.md](../events/FORMAT.md#story-pictures)): `game.json` `presentation.pictures` (the story pictures scripts may name with `picture show`, `picture hide [name]` and `picture clear`; when listed, an unknown name is an error at its script line) and `presentation.music.fade_ms` (0 to 60000, the fade of area tracks and of `music play` without its own `fade <ms>` or `cut`); an area exit's `sound` (an id of `presentation.audio`, else `data.exit_sound_not_audio` at the exit's line; `tools/maps` carries it as an exit property); the script commands `camera to <marker>|<x> <y> [seconds]` and `camera reset [seconds]`.
+Scene presentation (each optional, today's behavior the default; [game/README.md](../game/README.md#story-pictures-and-the-scene-camera) and [events/FORMAT.md](../events/FORMAT.md#story-pictures)): `game.json` `presentation.pictures` (the story pictures scripts may name with `picture show`, `picture hide [name]` and `picture clear`; when listed, an unknown name is an error at its script line) and `presentation.music.fade_ms` (0 to 60000, the fade of area tracks and of `music play` without its own `fade <ms>` or `cut`); an area exit's `sound` (an id of `presentation.audio`, else `data.exit_sound_not_audio` at the exit's line; `tools/maps` carries it as an exit property); an area exit's `arrival_step` (a direction the leader walks a cell on arriving through it, then the followers onto it) and `arrival_event` (an event that starts once the party has arrived through that exit, after the new area's load hooks; else `data.exit_runs_unknown_event`); the script commands `camera to <marker>|<x> <y> [seconds]` and `camera reset [seconds]`.
 
 ### The round before's options
 

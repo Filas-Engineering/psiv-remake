@@ -123,24 +123,31 @@ public sealed class BattleTimeline
 		_done = 0;
 	}
 
-	// The steps that started, in order. `speedPercent` is the battle speed (100, 150, 200, 300): the clock moves by the
-	// frame's milliseconds times the speed in whole clock units, the remainder carried, so it never rounds.
-	public List<BattleStep> Advance(int dtMs, int speedPercent)
+	// The steps that started, in order. `speedPercent` gives the battle speed for the current step (100, 150, 200, 300):
+	// the clock moves by the frame's milliseconds times the speed in whole clock units, the remainder carried, so it never
+	// rounds; a step that ends within the frame passes the rest on at its own speed.
+	public List<BattleStep> Advance(int dtMs, Func<BattleStep, int> speedPercent)
 	{
 		var started = new List<BattleStep>();
 		if (Current is null && !Next(started))
 		{
 			return started;
 		}
-		long units = (long)dtMs * speedPercent * RateMilli + _carry;
+		int speed = speedPercent(Current!);
+		long units = (long)dtMs * speed * RateMilli + _carry;
 		Elapsed += units / 100;
 		_carry = units % 100;
 		while (Current is not null && Elapsed >= Current.Length)
 		{
 			_done += Current.Length;
-			Elapsed -= Current.Length;
+			long over = Elapsed - Current.Length;
 			Current = null;
-			Next(started);
+			if (Next(started))
+			{
+				int next = speedPercent(Current!);
+				Elapsed = over * next / speed;
+				speed = next;
+			}
 		}
 		return started;
 	}

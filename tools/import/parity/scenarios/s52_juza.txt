@@ -1,0 +1,133 @@
+title: Zio's Fort, Juza's room with the mid party: Juza talked to, his lines and battle, a round of attacks, the rest of the battle, the stairs that open after it, up them to the next floor
+resume: principal
+dev: on
+# Mid-game start (the method of s40 to s51, ext_late.py): the original is set by logged RAM writes from the principal's
+# office (`latestory zio_fort`: the late save's story flags up to the story point; `lateworld`, `lateslots`, `latemember`
+# with the ROM's level rows and each member wearing what the remake's member joins wearing (core party.json; Rune what evt.rune_ladae_tower equips), `latebag`,
+# `latemoney`, then the field menu's EQUIP and STATE windows so the equipped stats are the game's own); the remake walks
+# from the title to the same office (s32's route), runs its own join events (meeting hahn, dorin, meeting rika: lineup alys chaz hahn gryz rika; Hahn's join brings his 100 meseta), sets the
+# same flags with `dev flag`, the levels with `dev level`, and is given the same items and money. Both are then warped.
+# The original's setup steps are played unobserved (`unobserved`), as the remake's setup is not traced.
+# Experience is not compared (the remake's `dev level` leaves none into the level, the original has the row's total).
+ignore: notices
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	dev encounters off
+	dev event evt.meeting_hahn
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.dorin
+	pressuntil Enter Field 20000
+	wait 20
+	dev event cut.meeting_rika
+	pressuntil Enter Field 20000
+	wait 20
+	dev flag story.piata_first_time on
+	dev flag story.alys_found on
+	dev flag story.principal_meeting on
+	dev flag story.hahn_joined on
+	dev flag story.igglanova on
+	dev flag story.principal_confession on
+	dev flag story.basement_containers on
+	dev flag story.principal_suspicious on
+	dev flag story.after_igglanova on
+	dev flag story.holt_petrified on
+	dev flag story.rune_joined on
+	dev flag story.saya on
+	dev flag story.tonoe_path_open on
+	dev flag story.piata_chaz_control on
+	dev flag story.gryz_joined on
+	dev flag story.tonoe_door_open on
+	dev flag story.alshline_found on
+	dev flag story.igglanova_zema on
+	dev flag story.bio_plant_escape on
+	dev flag story.rika_joined on
+	dev flag story.dorin on
+	dev flag story.after_igglanova_zema on
+	dev level alys 30
+	dev level chaz 30
+	dev level hahn 30
+	dev level gryz 30
+	dev level rika 30
+	dev give monomate 4
+	dev give dimate 3
+	dev give antidote 2
+	dev give telepipe
+	dev money 4900
+	waitstate 900 toasts none
+	dev warp academy_principal_office 15 13
+	wait 4
+	cmd face south
+	wait 20
+end
+o: unobserved on
+o: latestory zio_fort
+o: lateworld 0
+o: lateslots alys chaz hahn gryz rika
+o: latemember alys 30 boomerang - lthr_crown lthr_cloth
+o: latemember chaz 30 hunt_knife hunt_knife lthr_helm lthr_cloth
+o: latemember hahn 30 dagger lthrshield lthr_band lthr_cloth
+o: latemember gryz 30 titn_axe - titn_helm titn_mail
+o: latemember rika 30 claw claw grpt_crown grpt_suit
+o: latebag monomate*4 dimate*3 antidote*2 telepipe
+o: latemoney 5500
+o: menustats
+o: unobserved off
+warp_to zio_fort_juza_room 32 22 U
+settle
+o: noencounters
+mark juza_room
+goto 32 20
+face U
+tap C
+untilbattle read
+mark juza_start
+top comd
+bar attack
+target
+bar attack
+target
+bar attack
+target
+bar attack
+target
+bar attack
+target
+round
+mark after_round
+fight
+settle
+# RunEvent_JuzaDefeated: the door's sound and the stairs (a flag event of the map, no line)
+wait 120
+mark stairs
+goto 25 19
+settle
+o: noencounters
+mark fort_f3

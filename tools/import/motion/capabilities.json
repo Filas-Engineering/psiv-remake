@@ -1,0 +1,114 @@
+{
+	"engine_docs": "docs/assets.md \"Motion\" at engine 3e92e63e (library 0.22.0) and Psiv.Sample --capabilities: maps.areas[] palettes (targets incl. layers and actors, people, indexes, delay incl. {min, max}, random step lengths, flag lists), animated, layers (name, align, above, bands in lines), idle; game/README.md (actors' wander, patrol, path; area platforms). Written by hand.",
+	"features": [
+		{
+			"feature": "palette_cycle",
+			"status": "now",
+			"today": "`maps.areas[].palettes`: each routine's track per flag case (a first-match list, `flag` / `unless_flag`), steps in 60 Hz `ticks`, `clock` global or entry; an entry track's `delay` is 0-7 frames (`{\"min\", \"max\"}`) where the routine waits for a frame count multiple of 8, a fixed one where its first write comes frames after entry.",
+			"request": null
+		},
+		{
+			"feature": "palette_set_on_load",
+			"status": "now",
+			"today": "Unconditional data manager writes are drawn into the pictures; flag-gated ones are one-step tracks with `flag` / `unless_flag`.",
+			"request": null
+		},
+		{
+			"feature": "palette_flash",
+			"status": "now",
+			"today": "The Rykros crystals' hold is a `{\"min\": 1, \"max\": 256}` step, drawn from the session's seed (not the original's RNG).",
+			"request": null
+		},
+		{
+			"feature": "tile_stream",
+			"status": "partial",
+			"today": "Frame runs over the cells the streamed art changes, 0 1 2 2 1 0 at 8 ticks; the two temporary flags that stop it (an `unless_flag` list) are not in the game data yet, so it always runs.",
+			"request": null
+		},
+		{
+			"feature": "scroll_rate",
+			"status": "partial",
+			"today": "Plane B as a `back` layer at the routine's `scroll`, recolored by the area's tracks. Per map the converter keeps the `align` (ground or origin) whose offset is the same at the most ways in. The Zio fort tunnels (the BG camera snapped to 0 or 128 by where the party arrives) and the waves' vertical offset still differ between ways in.",
+			"request": "R-M17"
+		},
+		{
+			"feature": "scroll_bands",
+			"status": "now",
+			"today": "Layer `bands` in screen `lines`, as the original's cell-row scroll.",
+			"request": null
+		},
+		{
+			"feature": "line_wave",
+			"status": "now",
+			"today": "Layer `wave` over lines, the final tower's maps included now that tracks recolor layers.",
+			"request": null
+		},
+		{
+			"feature": "scroll_layer_with_cycled_colors",
+			"status": "now",
+			"today": "Tracks name `layers` in `targets`: every scrolling map draws plane B as a layer.",
+			"request": null
+		},
+		{
+			"feature": "conveyor",
+			"status": "now",
+			"today": "Area `conveyors` (convert_maps.py) for the motion; `maps.areas[].animated` runs per belt chunk for the original's chunk frames (one per terminal flag state), with `field.areas.AREA.conveyors` false.",
+			"request": null
+		},
+		{
+			"feature": "moving_platform",
+			"status": "now",
+			"today": "Area `platforms` (convert_maps.py, from motion.json).",
+			"request": null
+		},
+		{
+			"feature": "npc_random_walk",
+			"status": "now",
+			"today": "Actor `wander` with `stand_percent` and `axis` (convert_maps.py, from motion.json).",
+			"request": null
+		},
+		{
+			"feature": "npc_course",
+			"status": "now",
+			"today": "Actor `patrol` (convert_maps.py, from motion.json).",
+			"request": null
+		},
+		{
+			"feature": "npc_fixed_facing",
+			"status": "now",
+			"today": "An actor's `facing`; the talk event's `face`.",
+			"request": null
+		},
+		{
+			"feature": "object_idle_animation",
+			"status": "partial",
+			"today": "`maps.areas[].idle` loops for the object actors whose routine animates them in place (fires, fireplaces, torches), their placed facing's frames on the entry clock; one frame list for every facing (these objects do not turn).",
+			"request": null
+		},
+		{
+			"feature": "sprite_palette_by_area",
+			"status": "now",
+			"today": "Tracks on palette line 3 have a copy by `indexes` (line x 16 + color) on the object actors' sheets, written as indexed PNGs.",
+			"request": null
+		},
+		{
+			"feature": "weather",
+			"status": "covered_by_palette",
+			"today": "The field's weather is palette work (the Dezolis snowstorm cycles line 1 colors 3-6, 8 frames a step); the overworld sea is a palette cycle too, not a scroll.",
+			"request": null
+		},
+		{
+			"feature": "plane_b_priority",
+			"status": "now",
+			"today": "Plane B's high-priority tiles are a second layer with `above: true`.",
+			"request": null
+		}
+	],
+	"requests": [
+		{
+			"id": "R-M17",
+			"title": "A layer's offset by the way in",
+			"text": "Layer `at_by_marker`: `{MARKER: [x, y]}` (markers of the area), the offset used when the party arrives on that marker (by an exit, a warp or a load), `at` for any other; with `align` as now. Covers a plane B whose camera a data manager snaps by where the party arrives."
+		}
+	]
+}

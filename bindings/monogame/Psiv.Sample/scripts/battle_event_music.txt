@@ -1,0 +1,30 @@
+# An event's battle and the battle layout's `event_battle_music` and `unnamed_enemies`: the bell cove's warden scene
+# plays its own music and starts the warden battle, whose encounter names a track. By default the battle goes on with
+# the scene's music and names both enemies; with make_scene_assets.py's alt/battle_front_event.json ("encounter",
+# "brass_warden") the battle plays the encounter's track, the warden is left out of the enemy groups, and after the
+# battle the scene's music does not come back.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev event cove_bell
+pressuntil Enter Battle 600
+waitstate 600 battlephase Command
+expect state music brass_alarm
+expect state enemygroups Brass Warden, Bog Wisp
+dev win
+waitstate 1200 battlephase Ended
+pressuntil Enter Field 1200
+
+assets swap ui/battle_front.json alt/battle_front_event.json
+dev event cove_bell
+pressuntil Enter Battle 600
+waitstate 600 battlephase Command
+expect state music battle_brass_warden
+expect state enemygroups Bog Wisp
+dev win
+waitstate 1200 battlephase Ended
+expect state music victory_bright_sail
+pressuntil Enter Dialogue 1200
+expect state music town_tide_bells

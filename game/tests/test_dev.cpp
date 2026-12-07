@@ -81,6 +81,9 @@ TEST(theFirstDevCommandMarksTheGameOnce) {
 	CHECK_EQ(fighter->hp, rules::memberStats(test::data().db, *fighter).maxHp);
 	CHECK(s.devVehicle("reed_skimmer", "reed_path", "skimmer_front").empty());
 	CHECK(s.world().vehicles.count("reed_skimmer"));
+	CHECK(s.devVehicleCell("reed_skimmer", "reed_path", {3, 4}).empty());
+	CHECK(s.world().vehicles.at("reed_skimmer").cell == (Cell{3, 4}));
+	CHECK_EQ(s.devVehicleCell("reed_skimmer", "reed_path", {-1, 4}).key, std::string("game.refuse.dev_bad_cell"));
 	CHECK(s.devSetFlag("tidewater.met_guide", true).empty());
 	CHECK(s.world().flag("tidewater.met_guide"));
 	CHECK(s.devSetFlag("tidewater.met_guide", false).empty());
@@ -135,6 +138,31 @@ TEST(aMarkedGameWritesNoClearRecordAndStopsPacing) {
 	CHECK(s.world().flag(test::data().config.clearFlag));
 	CHECK(hasKey(s.drainOutput(), "game.clear_not_recorded"));
 	CHECK(!std::filesystem::exists(s.store()->clearRecordPath()));
+}
+
+TEST(devExperienceToLeavesTheLevelAndTheNextWinLevelsUpThroughIt) {
+	Session s(test::data(), SessionOptions());
+	test::placeParty(s, "reed_path", "west_gate", Facing::East);
+	CHECK_EQ(s.devExperienceTo("medic", 5).key, std::string("game.refuse.dev_unknown_member"));
+	CHECK_EQ(s.devExperienceTo("fighter", 100).key, std::string("game.refuse.dev_bad_level"));
+	rules::PartyMember* fighter = s.world().member("fighter");
+	const int level = fighter->level;
+	const rules::CharacterDef& character = *test::data().db.character("fighter");
+	int needed = 0;
+	for (int at = level; at < level + 3; ++at) {
+		needed += rules::experienceToNextLevel(character, at);
+	}
+	CHECK(s.devExperienceTo("fighter", level + 3).empty());
+	CHECK(s.devMarked());
+	CHECK_EQ(fighter->level, level);
+	CHECK_EQ(fighter->experience, needed);
+	// A level the member has reached already leaves the experience as it is.
+	CHECK(s.devExperienceTo("fighter", level).empty());
+	CHECK_EQ(fighter->experience, needed);
+	CHECK(s.devBattle("training").empty());
+	CHECK(s.devEndBattle(true).empty());
+	CHECK(s.mode() == Mode::Field);
+	CHECK(s.world().member("fighter")->level >= level + 3);
 }
 
 TEST(devEndBattleLosesAndEncountersCanBeTurnedOff) {

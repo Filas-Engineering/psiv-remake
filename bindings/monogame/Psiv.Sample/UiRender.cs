@@ -52,6 +52,8 @@ public sealed class UiRenderer
 {
 	private readonly Dictionary<string, (bool Visible, int ChangedMs, Rectangle Rect)> _states = [];
 	private readonly Dictionary<string, int> _lastDrawn = [];
+	// When each window drawn last frame showed, for cursors that blink from their window's showing.
+	private readonly Dictionary<string, int> _shownSince = [];
 	private readonly HashSet<string> _failed = [];
 	private int _frame;
 
@@ -72,6 +74,8 @@ public sealed class UiRenderer
 	// The selected tab of the tabs element drawn last, on its surface: for a list the code opens under it.
 	public (int X, int Y, int W, int H) SelectedTab { get; private set; }
 	public List<UiDrawnElement> DrawnElements { get; } = [];
+	// The pointer elements a cursor's blink hid this frame.
+	public int BlinkHidden { get; private set; }
 	// Each frame style drawn this frame: how it drew (`generated`, `skin`, `nine_slice`, `fill`, `outline`) and how often.
 	public Dictionary<string, (string How, int Count)> FramesDrawn { get; } = [];
 
@@ -83,6 +87,7 @@ public sealed class UiRenderer
 		Drawn.Clear();
 		DrawnElements.Clear();
 		FramesDrawn.Clear();
+		BlinkHidden = 0;
 	}
 
 	// A frame style of styles.json drawn around a rectangle, as a window or a box takes it.
@@ -266,6 +271,7 @@ public sealed class UiRenderer
 		private readonly HashSet<string> _computing = [];
 		// The window whose elements draw now, for the named elements' record.
 		private string _window = "";
+		private int _windowShownMs;
 
 		public UiScreenLayout Layout => layout;
 		public IDrawSurface S => s;
@@ -314,6 +320,14 @@ public sealed class UiRenderer
 			{
 				bool visible = w.Visible is null || w.Visible.Eval(Root()).Truth;
 				string key = layout.Name + "/" + w.Name;
+				if (!visible)
+				{
+					r._shownSince.Remove(key);
+				}
+				else if (fresh || !r._shownSince.ContainsKey(key))
+				{
+					r._shownSince[key] = r.ClockMs;
+				}
 				float fade = 1f;
 				bool growing = false;
 				Rectangle rect = visible ? RectOf(w) : Rectangle.Empty;
@@ -336,6 +350,17 @@ public sealed class UiRenderer
 					UiTransition? tr = visible ? w.Open : w.Close;
 					int ms = tr is null ? 0 : tr.Ms * 100 / Math.Max(1, r.TimeScale);
 					float p = ms <= 0 || tr!.Kind == "none" ? 1f : Math.Clamp((r.ClockMs - state.ChangedMs) / (float)ms, 0f, 1f);
+					// A grow by steps in time: one step on the first frame and one more every `step_ms`; closing, one fewer
+					// than the full size on the first frame and gone at none.
+					int steps = 0;
+					if (tr is { Step: > 0, StepMs: > 0 } && tr.Kind.StartsWith("grow", StringComparison.Ordinal))
+					{
+						Rectangle full = visible ? rect : state.Rect;
+						int size = tr.Kind == "grow_x" ? full.Width : tr.Kind == "grow_y" ? full.Height : Math.Max(full.Width, full.Height);
+						int all = Math.Max(1, (size + tr.Step - 1) / tr.Step), passed = (r.ClockMs - state.ChangedMs) / Math.Max(1, tr.StepMs * 100 / Math.Max(1, r.TimeScale));
+						steps = visible ? 1 + passed : all - 1 - passed;
+						p = visible ? (steps >= all ? 1f : 0f) : (steps <= 0 ? 1f : 0f);
+					}
 					if (!visible)
 					{
 						if (p >= 1f || tr is null || tr.Kind == "none")
@@ -343,7 +368,7 @@ public sealed class UiRenderer
 							continue;
 						}
 						// A closing window goes the way it came; its content shows while the frame has its full size.
-						Transform(tr, 1f - p, state.Rect, out Rectangle closing, out float closingFade);
+						Transform(tr, 1f - p, state.Rect, out Rectangle closing, out float closingFade, steps);
 						Frame(w, closing, closingFade);
 						if (!tr.Kind.StartsWith("grow", StringComparison.Ordinal))
 						{
@@ -353,7 +378,7 @@ public sealed class UiRenderer
 					}
 					if (p < 1f && tr is not null)
 					{
-						Transform(tr, p, rect, out rect, out fade);
+						Transform(tr, p, rect, out rect, out fade, steps);
 						growing = tr.Kind.StartsWith("grow", StringComparison.Ordinal);
 					}
 				}
@@ -381,6 +406,7 @@ public sealed class UiRenderer
 			int pr = w.Padding.Length == 4 ? w.Padding[2].Int(Root()) : 0, pb = w.Padding.Length == 4 ? w.Padding[3].Int(Root()) : 0;
 			var locals = new Dictionary<string, UiValue> { ["cw"] = new((long)(rect.Width - pl - pr)), ["ch"] = new((long)(rect.Height - pt - pb)) };
 			_window = w.Name;
+			_windowShownMs = r._shownSince.GetValueOrDefault(layout.Name + "/" + w.Name, r.ClockMs);
 			Elements(w.Elements, rect.X + pl, rect.Y + pt, fade, locals, ctx);
 		}
 
@@ -429,7 +455,7 @@ public sealed class UiRenderer
 			return null;
 		}
 
-		private static void Transform(UiTransition tr, float p, Rectangle rect, out Rectangle shown, out float fade)
+		private static void Transform(UiTransition tr, float p, Rectangle rect, out Rectangle shown, out float fade, int steps = 0)
 		{
 			fade = 1f;
 			shown = rect;
@@ -440,13 +466,18 @@ public sealed class UiRenderer
 				break;
 			case "grow" or "grow_x" or "grow_y":
 				int gw = tr.Kind == "grow_y" ? rect.Width : Math.Max(1, (int)(rect.Width * p)), gh = tr.Kind == "grow_x" ? rect.Height : Math.Max(1, (int)(rect.Height * p));
-				if (tr.Step > 0)
+				if (steps > 0)
+				{
+					gw = tr.Kind == "grow_y" ? gw : Math.Min(rect.Width, steps * tr.Step);
+					gh = tr.Kind == "grow_x" ? gh : Math.Min(rect.Height, steps * tr.Step);
+				}
+				else if (tr.Step > 0)
 				{
 					// Whole steps only, at least one, the full size never past.
 					gw = tr.Kind == "grow_y" ? gw : Math.Min(rect.Width, Math.Max(tr.Step, gw / tr.Step * tr.Step));
 					gh = tr.Kind == "grow_x" ? gh : Math.Min(rect.Height, Math.Max(tr.Step, gh / tr.Step * tr.Step));
 				}
-				shown = new Rectangle(rect.X + (rect.Width - gw) / 2, rect.Y + (rect.Height - gh) / 2, gw, gh);
+				shown = new Rectangle(rect.X + Grown(rect.Width, gw, tr.Cell), rect.Y + Grown(rect.Height, gh, tr.Cell), gw, gh);
 				break;
 			case "slide":
 				int d = (int)((1f - p) * (tr.From is "left" or "right" ? rect.Width + rect.X : rect.Height + rect.Y));
@@ -459,6 +490,17 @@ public sealed class UiRenderer
 				};
 				break;
 			}
+		}
+
+		// Where a growing side starts inside its window: centered, or with `cell` on the window's grid of cells, grown
+		// from the cell left of (above) the middle and stopping at the window's edge, the far side taking the rest.
+		private static int Grown(int size, int shown, int cell)
+		{
+			if (cell <= 0)
+			{
+				return (size - shown) / 2;
+			}
+			return shown >= size ? 0 : Math.Clamp(size / 2 / cell * cell - shown / 2, 0, size - shown);
 		}
 
 		private void Frame(UiWindow w, Rectangle rect, float fade)
@@ -678,8 +720,9 @@ public sealed class UiRenderer
 		private void Pointer(UiElement e, IDrawSurface surface, int x, int y, Color color, int size)
 		{
 			UiCursorStyle? cursor = e.S("cursor") is { } name ? r.Styles.Cursors.GetValueOrDefault(name) : null;
-			if (cursor is not null && cursor.BlinkMs > 0 && r.ClockMs / cursor.BlinkMs % 2 == 1)
+			if (cursor is not null && cursor.Hidden(r.ClockMs, _windowShownMs))
 			{
+				r.BlinkHidden++;
 				return;
 			}
 			if (cursor is { Type: "image", Image: { } file } && r.Picture?.Invoke(file) is int handle and >= 0)

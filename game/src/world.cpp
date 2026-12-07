@@ -206,6 +206,7 @@ bool sameWorld(const World& a, const World& b, std::string* diff) {
 	if (a.partySnapshots != b.partySnapshots) return differs("partySnapshots");
 	if (a.items != b.items) return differs("items");
 	if (a.equipmentBag != b.equipmentBag) return differs("equipmentBag");
+	if (a.bagOrder != b.bagOrder) return differs("bagOrder");
 	if (a.money != b.money) return differs("money");
 	if (!sameList(a.macros, b.macros, sameMacro)) return differs("macros");
 	if (a.autoMacro != b.autoMacro) return differs("autoMacro");
@@ -225,7 +226,8 @@ bool sameWorld(const World& a, const World& b, std::string* diff) {
 				p.second.animationTotalMs == q.second.animationTotalMs && p.second.removed == q.second.removed &&
 				p.second.lookEnemy == q.second.lookEnemy && p.second.look == q.second.look && p.second.wanderProgress == q.second.wanderProgress &&
 				p.second.wanderPauseMs == q.second.wanderPauseMs && p.second.patrolStep == q.second.patrolStep &&
-				p.second.patrolWalked == q.second.patrolWalked && p.second.pathTick == q.second.pathTick;
+				p.second.patrolWalked == q.second.patrolWalked && p.second.pathTick == q.second.pathTick &&
+				p.second.nudgeX == q.second.nudgeX && p.second.nudgeY == q.second.nudgeY;
 		});
 	};
 	if (!sameActors(a.actors, b.actors)) return differs("actors");

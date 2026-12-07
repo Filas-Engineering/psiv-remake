@@ -1,0 +1,28 @@
+# An arrival event held past the fade-in (make_arrival_hold_data.py's copy, make_arrival_hold_assets.py's set with
+# alt/styles_event_delay.json, with --dev): under the field's `map_hold_events` "wait" and the styles timing
+# `map_hold_event_ms` 100 the Homing Shell's landing event waits through the hold (300 ms), its fade-in (250 ms) and 100 ms
+# more, the field shown with no line, before its line starts.
+
+cmd set text instant
+expect screen Title
+pressuntil Enter Field 400
+wait 2
+dev encounters off
+press M
+press Right
+wait 3
+expect state tab Items
+press Enter
+wait 4
+expect screen Travel
+press Enter
+wait 2
+expect state leader arrival_field 3 4
+expect state line -
+waitstate 60 maphold 0
+expect state line -
+wait 4
+expect state line -
+expect state pagetext -
+waitstate 4 line A word while the line stands still.
+expect state pagetext A word while the line stands still.

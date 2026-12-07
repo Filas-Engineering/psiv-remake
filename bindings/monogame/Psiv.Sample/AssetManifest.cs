@@ -256,7 +256,8 @@ public sealed record FieldLook(bool WallShadows, bool WaterFoam, bool Conveyors 
 // the belt runs, its first frame while it stands still.
 public sealed record ConveyorOverlay(GridImage Image, Dictionary<Direction, int[]> Facings, int Ms);
 
-public sealed record OverlayEntry(string? Vehicle, string Path);
+// Grid and Run: a picture cut into frames played from the battle's start, looping (a cockpit's lights); null: one still picture.
+public sealed record OverlayEntry(string? Vehicle, string Path, GridImage? Grid = null, FrameRun? Run = null);
 
 // Motion: whether the animation's generated motion (a hop, a startled mark, strokes beside the head) plays over the frames.
 public sealed record PoseEntry(Dictionary<Direction, int[]> Frames, int[] Ms, bool Motion);
@@ -343,7 +344,7 @@ public sealed class AssetManifest
 		["effects[]"] = ["id", "image", "frame", "scale", "frames", "ms", "palette"],
 		["ui_layout"] = ["enabled"],
 		["battle_figures"] = ["reference_height", "shadows"],
-		["vehicle_overlays[]"] = ["vehicle", "image"],
+		["vehicle_overlays[]"] = ["vehicle", "image", "frame", "frames", "ms"],
 		["portraits{}"] = ["image", "expressions"],
 		["backdrop_maps[]"] = ["area", "image", "colors", "regions"],
 		["backdrop_maps[].regions{}"] = ["rect", "backdrop"],
@@ -1038,7 +1039,15 @@ public sealed class AssetManifest
 				{
 					Problem(entry, $"unknown vehicle '{vehicle}': not a vehicle in the game data");
 				}
-				if (Picture(e, "image", entry) is { } file && m.Problems.Count == before)
+				if (e.TryGetProperty("frame", out _))
+				{
+					GridImage? image = Grid(e, entry, 1);
+					if (Run(e, entry, image, 100, inline: true) is { } run && image is not null && m.Problems.Count == before)
+					{
+						m.VehicleOverlays.Add(new OverlayEntry(vehicle, image.Path, image, run));
+					}
+				}
+				else if (Picture(e, "image", entry) is { } file && m.Problems.Count == before)
 				{
 					m.VehicleOverlays.Add(new OverlayEntry(vehicle, file));
 				}

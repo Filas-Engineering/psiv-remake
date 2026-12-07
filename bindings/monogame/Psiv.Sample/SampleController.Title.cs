@@ -21,23 +21,28 @@ public sealed partial class SampleController
 
 	private bool TitleStart => Layout.Screen("title").Start && !_titleStarted && !_introPlaying;
 
-	// The title layout's `intro` plays: on the first title since the program started, and after a defeat under
-	// `after_defeat` "intro" or "intro:STEP". `_introMs` counts from its start.
+	// The title layout's `intro` plays: on the first title since the program started, after a defeat under
+	// `after_defeat` "intro" or "intro:STEP", and after any other return under `after_quit` likewise. `_introMs` counts
+	// from its start.
 	private bool _introPlaying;
 	private int _introMs;
 	private bool _titleBooted;
 	// The intro played on this title and ended or was skipped: the title param `intro_end_music` then says what plays.
 	private bool _introLeft;
+	// The intro was left by a press (skipped), not by playing to its end: `intro_skip_music` then says what plays.
+	private bool _introSkipped;
 	// The title has decided how it opens since it came up.
 	private bool _titleEntered;
 
 	// How the title opens each time it comes up: after a defeat as the `after_defeat` param says (the menu, the start state,
-	// the intro), else the intro on boot, else the start state as before.
+	// the intro), after any other return (a quit, the credits' end) as `after_quit` says, else the intro on boot, else the
+	// start state as before.
 	private void EnterTitle()
 	{
 		_titleEntered = true;
 		UiScreenLayout layout = Layout.Screen("title");
-		string after = _s.WorldInfo().GameOver ? Ui.ParamText("title", "after_defeat", UiData(), "") : "";
+		string after = _s.WorldInfo().GameOver ? Ui.ParamText("title", "after_defeat", UiData(), "")
+			: _titleBooted ? Ui.ParamText("title", "after_quit", UiData(), "") : "";
 		_introPlaying = layout.Intro is not null && (after.StartsWith("intro", StringComparison.Ordinal) || after == "" && !_titleBooted);
 		// `intro:STEP` starts the intro at that step.
 		_introMs = after.StartsWith("intro:", StringComparison.Ordinal) && layout.Intro is { } steps
@@ -45,6 +50,7 @@ public sealed partial class SampleController
 		_titleStarted = after == "menu";
 		_titleBooted = true;
 		_introLeft = false;
+		_introSkipped = false;
 	}
 
 	// The intro's step now: its index, and the milliseconds into it; past the last step, null.
@@ -94,7 +100,11 @@ public sealed partial class SampleController
 				}));
 				break;
 			case "continue":
-				options.Add((id, T("ui.title.continue"), _s.ContinueGame));
+				options.Add((id, T("ui.title.continue"), () =>
+				{
+					_loopNext = true;
+					return _s.ContinueGame();
+				}));
 				break;
 			// The session says whether a load is accepted from here (refused away from the title by the spec's table).
 			case "load" when _s.CanLoad:
@@ -119,6 +129,13 @@ public sealed partial class SampleController
 				{
 					_erasing = true;
 					_eraseCursor = 0;
+					return PsivResult.Success;
+				}));
+				break;
+			case "controls":
+				options.Add((id, T("ui.title.controls"), () =>
+				{
+					OpenControls();
 					return PsivResult.Success;
 				}));
 				break;
@@ -204,10 +221,24 @@ public sealed partial class SampleController
 		if (_introPlaying)
 		{
 			_introMs += dtMs;
-			if (AnyPress(input.Raw) || IntroAt() is null)
+			bool pressed = AnyPress(input.Raw);
+			// A press during the step the title's `intro_logo_step` names skips only that step; the intro goes on.
+			if (pressed && IntroAt() is { } at && Layout.Screen("title").Intro![at.Index].Name == Ui.ParamText("title", "intro_logo_step", UiData(), ""))
+			{
+				_introMs += Layout.Screen("title").Intro![at.Index].Ms - at.Ms;
+				pressed = false;
+			}
+			if (pressed || IntroAt() is null)
 			{
 				_introPlaying = false;
 				_introLeft = true;
+				_introSkipped = pressed;
+				// `intro_skip_to` "menu": a key that skips the intro opens the menu at once, past the press-start state.
+				if (pressed && Ui.ParamText("title", "intro_skip_to", UiData(), "start") == "menu")
+				{
+					_titleStarted = true;
+					_cursor = 0;
+				}
 			}
 			return;
 		}
@@ -220,6 +251,11 @@ public sealed partial class SampleController
 		{
 			NewProfile = false;
 			ApplyNewProfileFlashing();
+			// A first start with no saves points to the keys, when the title lists Controls.
+			if ((_s.Saves()?.Count ?? 0) == 0 && TitleOptions().Any(o => o.Id == "controls"))
+			{
+				Say(T("ui.title.controls_notice"));
+			}
 			return;
 		}
 		if (TitleStart)
@@ -351,7 +387,15 @@ public sealed partial class SampleController
 			.Set("erase_cursor", _eraseCursor)
 			.Set("version", LibraryVersion)
 			.Set("toasts", (UiSlot)((_, _, _, _) => DrawToasts(t, 16, t.Height - 40, right: true)))
-			.Set("hint", T("ui.title.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Confirm))));
+			.Set("hint", TitleHint()));
+	}
+
+	// The keys to choose and confirm, then the Extras key and what it opens, while it has a binding.
+	private string TitleHint()
+	{
+		string hint = T("ui.title.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Confirm));
+		return _bindings.KeysOf(GameAction.Extras).Count + _bindings.ButtonsOf(GameAction.Extras).Count == 0 ? hint
+			: hint + "   " + T("ui.title.hint_extras", Hint(GameAction.Extras));
 	}
 
 	// F15: every track the data lists, once the story has been finished. Confirm plays one; back returns to the title

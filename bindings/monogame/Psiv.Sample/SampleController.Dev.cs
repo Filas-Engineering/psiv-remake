@@ -38,7 +38,8 @@ public sealed partial class SampleController
 	private static readonly string[] Help =
 	[
 		"warp AREA MARKER | warp AREA X Y      flag NAME on|off      give ID [COUNT]      money AMOUNT",
-		"level MEMBER LEVEL      rest      battle ENCOUNTER      win | lose      combo RECIPE      vehicle ID AREA MARKER",
+		"level MEMBER LEVEL      experience MEMBER LEVEL      rest      battle ENCOUNTER      win | lose",
+		"combo RECIPE      vehicle ID AREA MARKER",
 		"encounters on|off      event ID      list KIND      reload      clear",
 		"overlay NAME [on|off] | overlay all|none   (collision hooks zones actors camera fps event)",
 		"speed 0.25|0.5|1|2|4|8      pause | resume | step [N]",
@@ -343,6 +344,8 @@ public sealed partial class SampleController
 			return Result(_s.DevMoney(amount), T("ui.dev.money", _s.WorldInfo().Money));
 		case "level" when w.Length == 3 && Number(w[2], out int level):
 			return Result(_s.DevSetLevel(w[1], level), T("ui.dev.level", w[1], level));
+		case "experience" when w.Length == 3 && Number(w[2], out int toLevel):
+			return Result(_s.DevExperienceTo(w[1], toLevel), T("ui.dev.experience", w[1], toLevel));
 		case "rest" when w.Length == 1:
 			return Result(_s.DevRest(), T("ui.dev.rested"));
 		case "combo" when w.Length == 2:
@@ -371,6 +374,8 @@ public sealed partial class SampleController
 			return Result(ended, T(w[0] == "win" ? "ui.dev.won" : "ui.dev.lost"));
 		case "vehicle" when w.Length == 4:
 			return Result(_s.DevVehicle(w[1], w[2], w[3]), T("ui.dev.vehicle", w[1], $"{w[2]} {w[3]}"));
+		case "vehicle" when w.Length == 5 && int.TryParse(w[3], out int vx) && int.TryParse(w[4], out int vy):
+			return Result(_s.DevVehicleCell(w[1], w[2], vx, vy), T("ui.dev.vehicle", w[1], $"{w[2]} {vx} {vy}"));
 		case "encounters" when w.Length == 2 && OnOff(w[1], out bool encountersOn):
 			return Result(_s.DevEncounters(encountersOn), T("ui.dev.encounters", T(encountersOn ? "ui.dev.on" : "ui.dev.off")));
 		case "event" when w.Length == 2:

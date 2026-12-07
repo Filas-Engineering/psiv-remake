@@ -62,6 +62,33 @@ TEST(discardThrowsAwayWhatTheDataAllows) {
 	CHECK_EQ(s.discard("tin_cap", 1).key, std::string("game.refuse.discard_not_held"));
 }
 
+// equipment.json `discardable: false` keeps a piece from the discard as it does an item.
+TEST(aPieceTheDataKeepsCannotBeDiscarded) {
+	GameData data = test::data();
+	data.db.equipment.at("tin_cap").discardable = false;
+	Session s(data, SessionOptions());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	s.world().equipmentBag = {{"tin_cap", 1}, {"grip_bands", 1}};
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.discard("tin_cap", 1).key, std::string("game.refuse.not_discardable"));
+	CHECK_EQ(s.world().equipmentBag.at("tin_cap"), 1);
+	CHECK(s.discard("grip_bands", 1).empty());
+}
+
+// The equip comparison carries the attack stat before and after, a weapon's strength included.
+TEST(theEquipComparisonCarriesTheAttackStat) {
+	Session s(test::data(), SessionOptions());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	s.world().equipmentBag = {{"kelp_cleaver", 1}};
+	const std::optional<EquipPreview> p = s.equipPreview("fighter", "kelp_cleaver");
+	CHECK(p.has_value());
+	if (p) {
+		const std::optional<MemberDetail> d = s.memberDetail("fighter");
+		CHECK(d && p->before.attack == d->attack);
+		CHECK_EQ(p->after.attack - p->before.attack, 12 - 4);
+	}
+}
+
 // The allies a one-ally item or ability cannot reach, in the field and in a battle: a tonic and the medic's mend never
 // reach the fallen scout, a revive reaches nobody standing.
 TEST(alliesOutOfReachAreTheOnesTheSessionWouldRefuse) {
@@ -135,6 +162,85 @@ TEST(aFieldReviveOfZeroAndHealEndsAtTheHeal) {
 			CHECK_EQ(healed, 30);
 		}
 	}
+}
+
+// game.json field_use_summary: one notice for a field use: several members healed, one brought to its maximum, one
+// raised, a revival.
+TEST(aFieldUseCanReportItsOutcomeInOneNotice) {
+	GameData data = test::data();
+	data.config.fieldUseSummary = true;
+	data.db.items["wide_tonic"] = data.db.items.at("tonic");
+	data.db.items.at("wide_tonic").id = "wide_tonic";
+	data.db.items.at("wide_tonic").targeting = rules::Targeting::AllAllies;
+	auto notices = [](Session& s) {
+		std::vector<std::string> out;
+		for (const Output& o : s.drainOutput()) {
+			out.push_back(o.message.key + (o.message.params.empty() ? "" : " " + o.message.params[0]));
+		}
+		return out;
+	};
+	Session s(data, SessionOptions());
+	test::placeParty(s, "reed_path", "west_gate", Facing::East);
+	setParty(s, {"medic", "scout"}, 20);
+	const int most = rules::memberStats(s.data().db, *s.world().member("scout")).maxHp;
+	s.world().items = {{"tonic", 2}, {"wide_tonic", 1}, {"second_wind", 1}};
+	CHECK(s.openMenu().empty());
+	s.drainOutput();
+	s.world().member("scout")->hp = 1;
+	CHECK(s.useItem("tonic", "scout").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used tonic", "game.field_use.healed scout"}));
+	s.world().member("scout")->hp = most - 1;
+	CHECK(s.useItem("tonic", "scout").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used tonic", "game.field_use.healed_full scout"}));
+	s.world().member("scout")->hp = 1;
+	s.world().member("medic")->hp = 1;
+	CHECK(s.useItem("wide_tonic", "").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used wide_tonic", "game.field_use.healed_all"}));
+	s.world().member("scout")->hp = 0;
+	CHECK(s.useItem("second_wind", "scout").empty());
+	CHECK(notices(s) == (std::vector<std::string>{"game.used second_wind", "game.field_use.revived scout"}));
+}
+
+// field_use_summary with the kind and status lines the tables may add: a heal that reached only the living beside a
+// machine member, a status taken off, and an item spent on a member of a kind it cannot reach.
+TEST(aFieldUseTakesTheKindAndStatusLinesTheTablesHave) {
+	GameData data = test::data();
+	data.config.fieldUseSummary = true;
+	data.db.battleRules.itemNoReachConsumes = true;
+	data.db.battleRules.consumeWhenNoEffect = true;
+	data.db.items["wide_tonic"] = data.db.items.at("tonic");
+	data.db.items.at("wide_tonic").id = "wide_tonic";
+	data.db.items.at("wide_tonic").targeting = rules::Targeting::AllAllies;
+	for (LanguageTables& language : data.languages) {
+		language.text["game.field_use.healed_all.living"] = "The living recovered.";
+		language.text["game.field_use.cured.poison"] = "Poison gone.";
+		language.text["game.no_effect_used.machine"] = "{0} does nothing for machines.";
+	}
+	auto keys = [](Session& s) {
+		std::vector<std::string> out;
+		for (const Output& o : s.drainOutput()) {
+			out.push_back(o.message.key);
+		}
+		return out;
+	};
+	Session s(data, SessionOptions());
+	test::placeParty(s, "reed_path", "west_gate", Facing::East);
+	setParty(s, {"medic", "scout", "cogwright"}, 20);
+	s.world().items = {{"wide_tonic", 1}, {"clear_gel", 1}, {"tonic", 1}};
+	CHECK(s.openMenu().empty());
+	s.drainOutput();
+	for (const char* id : {"medic", "scout", "cogwright"}) {
+		s.world().member(id)->hp = 1;
+	}
+	CHECK(s.useItem("wide_tonic", "").empty());
+	CHECK(keys(s) == (std::vector<std::string>{"game.used", "game.field_use.healed_all.living"}));
+	rules::ActiveStatus poison;
+	poison.id = "poison";
+	s.world().member("scout")->statuses.push_back(poison);
+	CHECK(s.useItem("clear_gel", "scout").empty());
+	CHECK(keys(s) == (std::vector<std::string>{"game.used", "game.field_use.cured.poison"}));
+	CHECK_EQ(s.useItem("tonic", "cogwright").key, std::string("game.no_effect_used.machine"));
+	CHECK(!s.world().items.count("tonic"));
 }
 
 // A field skill with an `attack_stat` heals with that stat from the field menu, as in battle, not with the user's mental:
@@ -311,4 +417,23 @@ TEST(anItemWithNoEffectSaysWhetherItWasKeptOrUsedUp) {
 		runner.execute("round");
 		CHECK(out.str().find(consume ? "  Tonic has no effect and is used up.\n" : "  Tonic has no effect and is kept.\n") != std::string::npos);
 	}
+}
+
+// An area marked `saving: false` refuses the field menu's save before the slot is looked at, so any slot name asks.
+TEST(anAreaCanRefuseTheMenuSave) {
+	GameData data = test::data();
+	data.areas.at("tidewater").saving = false;
+	SessionOptions options;
+	options.saveDirectory = test::freshDirectory("save_here");
+	Session s(data, options);
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.saveManual("manual_1").key, std::string("game.refuse.save_here"));
+	CHECK_EQ(s.saveManual("").key, std::string("game.refuse.save_here"));
+	const std::vector<SaveSummary> list = s.store()->list();
+	CHECK(std::none_of(list.begin(), list.end(), [](const SaveSummary& x) { return x.slot == "manual_1"; }));
+	Session open(test::data(), options);
+	test::placeParty(open, "tidewater", "start", Facing::East);
+	CHECK(open.openMenu().empty());
+	CHECK(open.saveManual("manual_1").empty());
 }

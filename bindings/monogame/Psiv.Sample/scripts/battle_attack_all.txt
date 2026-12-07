@@ -1,0 +1,25 @@
+# Attack with a weapon whose own attack reaches every enemy (the Arc Disc's Disc Throw) has no target step: Confirm on
+# Attack sets the command and the next member's commands open, where a one-enemy attack still asks for its target.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev event reed_path_scout
+pressuntil Enter Field 400
+dev give arc_disc 1
+press M
+cmd equip scout arc_disc
+press Escape
+expect screen Field
+dev battle training
+waitstate 600 battlephase Command
+# The fighter's Copper Blade aims at one enemy.
+press Enter
+waitstate 60 battlephase Target
+press Enter
+waitstate 60 battlephase Command
+# The scout's Arc Disc does not: the round plays.
+press Enter
+waitstate 60 battlephase Playback
+waitstatehas 600 battlelog Scout uses

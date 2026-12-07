@@ -247,7 +247,7 @@ public sealed partial class SampleController
 		string? id = Anim.Find(key) ?? key;
 		for (int guard = 0; guard < 64; guard++)
 		{
-			foreach (BattleStep started in _timeline.Current is null ? _timeline.Advance(0, 100) : [])
+			foreach (BattleStep started in _timeline.Current is null ? _timeline.Advance(0, _ => 100) : [])
 			{
 				PlayStep(started, quiet: true);
 			}

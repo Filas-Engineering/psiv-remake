@@ -202,6 +202,8 @@ private:
 	Attacker abilityAttacker(int actor, const AbilityDef& ability, CommandKind kind) const;
 	// The target's affinity for an elemental hit, Defend included.
 	int elementAffinity(const Combatant& target, const Element& element) const;
+	// The target's affinity for an effect roll's element, Defend included only with rules.json `defend_rolls`.
+	int rollAffinity(const Combatant& target, const Element& element) const;
 	const StatusDef* statusWith(int actor, StatusAction action) const;
 	bool countsAsDown(int index) const;
 	void drawDrops();
@@ -212,6 +214,8 @@ private:
 	std::vector<int> freeSlotsBeside(int actor) const;
 	const EquipmentDef* wornPiece(int actor, const std::string& id) const;
 	const EquipmentDef* bagPiece(int actor, const std::string& id) const;
+	bool idleItem(int actor, const std::string& id) const;
+	void useIdleItem(int actor, const Command& command, std::vector<Event>& out);
 	void leaveBattle(int target, int actor, bool pays, std::vector<Event>& out);
 	void split(int target, const EnemyDef& def, int count, std::vector<Event>& out);
 	void useWornPiece(int actor, const Command& command, const EquipmentDef& piece, bool fromBag, std::vector<Event>& out);
@@ -288,6 +292,8 @@ private:
 	int vehicleIndex_ = -1;
 	Outcome outcome_ = Outcome::Ongoing;
 	int round_ = 0;
+	// rules.json `run_phase: party`: the party's escape failed this round, so no member acts in it.
+	bool partySitsOut_ = false;
 	int partyCount_ = 0;
 	// Combatants the battle started with; enemies that join later come after them.
 	int startingCount_ = 0;

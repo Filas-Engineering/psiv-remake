@@ -595,6 +595,9 @@ public sealed partial class BattleAnimation
 		private Dictionary<string, Check> SettingsFields() => new()
 		{
 			["rate"] = Num(1, 240), ["log_timing"] = Enum("step", "release"), ["event_cues_off"] = CuesOffProblem, ["solo"] = n => SoloProblem(n, SoloSteps),
+			["enemy_idle_menu_ms"] = Int(0, 600000),
+			["speed_steps"] = n => n is JsonValue v && v.TryGetValue(out bool all) && all || n is JsonArray a && a.All(x => Text(x) is { } k && BattlePresentation.Steps.Contains(k))
+				? null : "must be true or a list of step kinds (" + string.Join(", ", BattlePresentation.Steps) + ")",
 			["flash_limit"] = n => n is JsonValue v && v.TryGetValue(out bool b) && !b || n is JsonObject o && o.All(p => p.Key is "count" or "frames")
 				&& Int(1, 60)(o["count"] ?? 3) is null && Int(1, 3600)(o["frames"] ?? 60) is null ? null : "must be false or {count: 1 to 60, frames: 1 to 3600}",
 		};
@@ -609,7 +612,7 @@ public sealed partial class BattleAnimation
 
 		private Dictionary<string, Check> ColorTrackFields() => new()
 		{
-			["mode"] = Enum("set", "flash", "tint", "fade", "cycle", "keys"), ["to"] = Ct(), ["colors"] = L(n => n is JsonArray a && a.Count is >= 1 and <= 32 ? a.Select(CtProblem).FirstOrDefault(r => r is not null) : "must be a list of color transforms"),
+			["mode"] = Enum("set", "flash", "tint", "fade", "cycle", "keys"), ["to"] = Ct(), ["colors"] = L(n => n is JsonArray a && a.Count is >= 1 and <= 64 ? a.Select(CtProblem).FirstOrDefault(r => r is not null) : "must be a list of 1 to 64 color transforms"),
 			["period"] = Time(), ["in"] = Time(), ["hold"] = Time(), ["out"] = Time(), ["ease"] = Ease(), ["smooth"] = Bool(), ["length"] = Time(),
 			["keys"] = L(n => n is JsonArray a && a.Count is >= 1 and <= 64 && a.All(k => k is JsonArray key && key.Count == 2 && TimeProblem(key[0], true) is null && CtProblem(key[1]) is null)
 				? null : "must be a list of [time, color transform] keys"),
@@ -698,6 +701,15 @@ public sealed partial class BattleAnimation
 						&& File.Exists(Path.Combine(ctx.Directory, file)) && file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? null : "missing file: a PNG in the asset directory",
 					["key"] = n => Text(n) is { } k && ctx.BackdropKeys.Contains(k) ? null : "unknown backdrop key: kind:field, area:ID, encounter:ID, terrain:water, generated ...",
 					["to"] = Ct(), ["loop"] = Bool(), ["persist"] = Bool(), ["ease"] = Ease(),
+				});
+				break;
+			case "wave":
+				Add(new()
+				{
+					["on"] = Subject(), ["amplitude"] = Num(0, 512), ["wavelength"] = Num(2, 4000), ["period"] = Time(), ["phase"] = Num(0, 1), ["band"] = Int(1, 32),
+					["decay"] = Enum("linear", "none"), ["hold"] = Time(), ["length"] = Time(),
+					["rows"] = n => n is JsonArray a && a.Count is >= 1 and <= 16 && a.All(r => r is JsonArray pair && pair.Count == 2 && Number(pair[0]) is double lo && Number(pair[1]) is double hi
+						&& lo < hi && lo >= -4096 && hi <= 4096) ? null : "must be a list of 1 to 16 [from, to] rows from the ground line, from above to",
 				});
 				break;
 			case "sound":
@@ -1054,7 +1066,7 @@ public sealed partial class BattleAnimation
 			{
 			case "default" when hv.Length == 1:
 				return Qualifiers(parts[1..], turnQualifiers);
-			case "turn" when value == "escape":
+			case "turn" when value is "escape" or "escape.failed":
 				return Qualifiers(parts[1..], turnQualifiers);
 			case "item" when ctx.Data.PieceUses.ContainsKey(value) || ctx.Data.EquipmentCategories.ContainsKey(value):
 				return Qualifiers(parts[1..], "character", "weapon", "count", "encounter");
@@ -1119,7 +1131,7 @@ public sealed partial class BattleAnimation
 			case "status":
 				return !ctx.Data.Statuses.Contains(value) ? $"unknown status '{value}': not in the game data" : parts.Length == 2 && parts[1] is "idle" or "tick" ? null : "status:ID/idle or status:ID/tick";
 			}
-			return $"unknown key '{key}': default, turn:escape, ability:, item:, combo:, weapon:, shape:, enemy:, encounter:, step:, change:, react:, battle: or status:";
+			return $"unknown key '{key}': default, turn:escape, turn:escape.failed, ability:, item:, combo:, weapon:, shape:, enemy:, encounter:, step:, change:, react:, battle: or status:";
 		}
 
 		private string? ScopeProblem(string scope)

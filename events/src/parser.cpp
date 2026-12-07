@@ -878,9 +878,11 @@ private:
 			if (a.keyword("as")) {
 				a.name(s.ins.dialogue.portrait, "a portrait name after 'as'");
 			}
+			s.ins.dialogue.auto_advance = a.keyword("auto");
 		} else if (cmd == "narrate") {
 			s = simple(Op::say);
 			a.text(s.ins.dialogue.text, text_what);
+			s.ins.dialogue.auto_advance = a.keyword("auto");
 		} else if (cmd == "set" || cmd == "clear") {
 			s = simple(cmd == "set" ? Op::set_flag : Op::clear_flag);
 			a.name(s.ins.name, "a flag name");
@@ -956,6 +958,9 @@ private:
 				}
 				a.name(s.ins.name, "a party member name");
 				s.ins.number = a.keyword("silent") ? 1 : 0;
+				if (s.ins.op == Op::party_add && a.keyword("macro")) {
+					s.ins.number += 2;
+				}
 			}
 		} else if (cmd == "lock" || cmd == "unlock") {
 			s = simple(cmd == "lock" ? Op::lock_player : Op::unlock_player);
@@ -986,10 +991,20 @@ private:
 					a.error("script.expected_found", {"north, east, south, west or same", "name '" + s.ins.action.facing + "'"});
 				}
 			}
+			if (a.keyword("followers")) {
+				if (a.name(s.ins.action.followers, "stay or stacked") && s.ins.action.followers != "stay" && s.ins.action.followers != "stacked") {
+					a.error("script.expected_found", {"stay or stacked", "name '" + s.ins.action.followers + "'"});
+				}
+			}
 		} else if (cmd == "move" || cmd == "place") {
 			s = action(cmd == "move" ? ActionType::move : ActionType::place_actor);
 			a.name(s.ins.action.subject, "an actor name");
-			if (cmd == "move" && a.keyword("via")) {
+			if (cmd == "move" && a.keyword("by")) {
+				s.ins.action.has_offset = true;
+			} else if (cmd == "move" && a.keyword("ahead")) {
+				s.ins.action.has_ahead = true;
+				a.number(s.ins.action.ahead, "a number of cells");
+			} else if (cmd == "move" && a.keyword("via")) {
 				do {
 					std::string marker;
 					if (a.name(marker, "a marker name")) {
@@ -999,13 +1014,29 @@ private:
 			} else if (cmd == "move") {
 				a.expect_keyword("to");
 			}
-			if (a.next_is_number()) {
+			if (s.ins.action.has_offset || s.ins.action.has_ahead) {
+				// `move <actor> by <x> <y> <z>` and `move <actor> ahead <n>`: from where the actor stands.
+			} else if (a.next_is_number()) {
 				s.ins.action.has_position = true;
 				a.number(s.ins.action.position.x, "an x coordinate");
 				a.number(s.ins.action.position.y, "a y coordinate");
 				a.number(s.ins.action.position.z, "a z coordinate");
-			} else {
-				a.name(s.ins.action.target, "a marker name or x y z coordinates");
+			} else if (a.name(s.ins.action.target, "a marker name or x y z coordinates") && cmd == "move") {
+				s.ins.action.has_offset = a.keyword("by");
+			}
+			if (s.ins.action.has_offset) {
+				a.number(s.ins.action.offset.x, "an x offset");
+				a.number(s.ins.action.offset.y, "a y offset");
+				a.number(s.ins.action.offset.z, "a z offset");
+			}
+			// `with x <n>`, `with z <n>`: a goal from a marker or an actor, on that x or z.
+			while (cmd == "move" && !s.ins.action.target.empty() && !a.failed() && a.keyword("with")) {
+				std::string axis;
+				if (a.name(axis, "x or z") && axis != "x" && axis != "z") {
+					a.error("script.expected_found", {"x or z", "name '" + axis + "'"});
+				}
+				(axis == "z" ? s.ins.action.has_fixed_z : s.ins.action.has_fixed_x) = true;
+				a.number(axis == "z" ? s.ins.action.fixed_z : s.ins.action.fixed_x, "a coordinate");
 			}
 			if (cmd == "place" && a.keyword("facing")) {
 				if (a.name(s.ins.action.facing, "north, east, south or west") && !is_direction(s.ins.action.facing)) {
@@ -1099,11 +1130,18 @@ private:
 				a.number(s.ins.action.seconds, "a blend time in seconds");
 			} else if (a.keyword("to")) {
 				s.ins.action.type = ActionType::camera_to;
-				if (a.next_is_number()) {
+				if (a.keyword("leader")) {
+					// The party leader's column and a row: `target` names the leader, `position.x` stays 0.
 					s.ins.action.has_position = true;
+					s.ins.action.target = "leader";
+					if (a.number(s.ins.action.position.y, "a cell's y") && s.ins.action.position.y < 0) {
+						a.error("script.camera_cell", {});
+					}
+				} else if (a.next_is_number()) {
+					s.ins.action.has_position = true;
+					// A cell, or a place between cells (`camera to 4.5 7`), which a game may keep (game.json sub_cell_moves).
 					if (a.number(s.ins.action.position.x, "a cell's x") && a.number(s.ins.action.position.y, "a cell's y") &&
-						(s.ins.action.position.x != std::floor(s.ins.action.position.x) || s.ins.action.position.y != std::floor(s.ins.action.position.y) ||
-							s.ins.action.position.x < 0 || s.ins.action.position.y < 0)) {
+						(s.ins.action.position.x < 0 || s.ins.action.position.y < 0)) {
 						a.error("script.camera_cell", {});
 					}
 				} else {
@@ -1120,7 +1158,11 @@ private:
 			} else {
 				a.expected("'cut', 'move', 'to' or 'reset'");
 			}
-			action_options(ctx, a, s, false, false, false);
+			const bool moves = s.ins.action.type == ActionType::camera_to || s.ins.action.type == ActionType::camera_reset;
+			action_options(ctx, a, s, moves, false, false);
+			if (moves && s.ins.action.speed < 0) {
+				a.error("script.speed_cannot_negative", {});
+			}
 		} else if (cmd == "fade") {
 			s = action(ActionType::fade_out);
 			if (a.keyword("in")) {
@@ -1132,6 +1174,29 @@ private:
 			if (a.next_is_number()) {
 				a.number(s.ins.action.seconds, "a duration in seconds");
 			}
+			if (a.keyword("white")) {
+				s.ins.action.subject = "white";
+			} else if (a.keyword("tint")) {
+				// Red, green and blue, 0 to 255 each.
+				std::string tint = "tint";
+				for (int c = 0; c < 3 && !a.failed(); ++c) {
+					std::int64_t v = 0;
+					if (a.integer(v, "a color as red, green and blue from 0 to 255") && (v < 0 || v > 255)) {
+						a.error("script.tint_channel", {});
+					}
+					tint += " " + std::to_string(v);
+				}
+				s.ins.action.subject = tint;
+			}
+			if (s.ins.action.subject.rfind("tint ", 0) == 0 && a.keyword("to")) {
+				if (a.number(s.ins.action.strength, "an amount above 0, at most 1") && (s.ins.action.strength <= 0 || s.ins.action.strength > 1)) {
+					a.error("script.fade_amount", {});
+				}
+			}
+			// `map`: the tint goes over the map's own pictures only, what stands on the map left as it is.
+			if (s.ins.action.subject.rfind("tint ", 0) == 0 && a.keyword("map")) {
+				s.ins.action.subject += " map";
+			}
 			action_options(ctx, a, s, false, false, false);
 		} else if (cmd == "shake") {
 			s = action(ActionType::shake);
@@ -1140,8 +1205,10 @@ private:
 			action_options(ctx, a, s, false, true, false);
 		} else if (cmd == "music" && a.keyword("area")) {
 			s = simple(Op::area_music);
-			if (!a.keyword("default")) {
-				a.name(s.ins.name, "a track name or 'default'");
+			if (a.keyword("none")) {
+				s.ins.name = kAreaMusicNone;
+			} else if (!a.keyword("default")) {
+				a.name(s.ins.name, "a track name, 'default' or 'none'");
 			}
 		} else if (cmd == "music") {
 			s = action(ActionType::music_play);
@@ -1158,6 +1225,9 @@ private:
 				}
 			} else if (a.keyword("stop")) {
 				s.ins.action.type = ActionType::music_stop;
+				if (a.keyword("cut")) {
+					s.ins.action.fade_ms = 0;
+				}
 			} else if (a.keyword("fade")) {
 				s.ins.action.type = ActionType::music_fade;
 				a.number(s.ins.action.seconds, "a fade time in seconds");
@@ -1215,6 +1285,7 @@ private:
 					a.error("script.expected_found", {"stacked, behind, up, down, left or right", "name '" + s.ins.action.followers + "'"});
 				}
 			}
+			s.ins.action.quiet = a.keyword("quiet");
 		} else if (cmd == "learn") {
 			s = simple(Op::learn);
 			a.name(s.ins.name, "a party member name");
@@ -1229,10 +1300,18 @@ private:
 			} else if (take) {
 				s.ins.number = -s.ins.number;
 			}
+			s.ins.silent = a.keyword("silent");
 		} else if (cmd == "equip" || cmd == "unequip") {
 			s = simple(cmd == "equip" ? Op::equip : Op::unequip);
 			a.name(s.ins.name, "a party member name");
 			a.name(s.ins.action.subject, "an equipment name");
+			if (s.ins.op == Op::equip) {
+				s.ins.number = a.keyword("replace") ? 1 : 0;
+				s.ins.silent = a.keyword("silent");
+			}
+		} else if (cmd == "heal") {
+			s = simple(Op::heal);
+			a.name(s.ins.name, "a party member name");
 		} else if (cmd == "follower") {
 			s = simple(Op::follower);
 			if (!a.keyword("none")) {
@@ -1244,11 +1323,15 @@ private:
 				s.ins.op = Op::vehicle_place;
 			} else if (a.keyword("remove")) {
 				s.ins.op = Op::vehicle_remove;
+			} else if (a.keyword("off")) {
+				s.ins.op = Op::vehicle_off;
 			} else if (!a.keyword("give")) {
-				a.expected("'give', 'place' or 'remove'");
+				a.expected("'give', 'place', 'remove' or 'off'");
 			}
-			a.name(s.ins.name, "a vehicle name");
-			if (s.ins.op != Op::vehicle_remove) {
+			if (s.ins.op != Op::vehicle_off) {
+				a.name(s.ins.name, "a vehicle name");
+			}
+			if (s.ins.op != Op::vehicle_remove && s.ins.op != Op::vehicle_off) {
 				a.name(s.ins.action.subject, "a map name");
 				a.name(s.ins.action.target, "a marker name");
 			}

@@ -23,7 +23,8 @@
 		"step:round": "step.banner",
 		"step:roundend": "step.roundend",
 		"step:sync": "step.sync",
-		"turn:escape": "turn.escape"
+		"turn:escape": "turn.escape",
+		"turn:escape.failed": "turn.escape"
 	},
 	"scripts": {
 		"battle.none": {"phases": {"cover": 0, "hold": 0, "reveal": 0}, "tracks": []},

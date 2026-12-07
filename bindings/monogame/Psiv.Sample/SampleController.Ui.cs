@@ -21,18 +21,27 @@ public sealed partial class SampleController
 	// The notices' boxes the code drew this frame through the screens' `toasts` slots.
 	private readonly List<Rectangle> _toastBoxes = [];
 
-	private UiRenderer Ui => _uiRenderer ??= new UiRenderer
+	// On the layout set now, so a param read before the first frame is drawn is the asset directory's.
+	private UiRenderer Ui
 	{
-		Text = T,
-		Px = Px,
-		Role = UseTextRole,
-		Log = _log,
-		ProbeSelected = (selected, top) =>
+		get
 		{
-			_probeSelected = selected;
-			_probeTop = top;
-		},
-	};
+			_uiRenderer ??= new UiRenderer
+			{
+				Text = T,
+				Px = Px,
+				Role = UseTextRole,
+				Log = _log,
+				ProbeSelected = (selected, top) =>
+				{
+					_probeSelected = selected;
+					_probeTop = top;
+				},
+			};
+			_uiRenderer.Set = Layout;
+			return _uiRenderer;
+		}
+	}
 
 	public UiLayoutSet Layout => _assets?.Layout ?? UiLayoutSet.Defaults;
 
@@ -55,7 +64,7 @@ public sealed partial class SampleController
 		UiRenderer ui = Ui;
 		ui.Set = Layout;
 		ui.ClockMs = _clockMs;
-		ui.TimeScale = _battle.Active ? SpeedPercent() : 100;
+		ui.TimeScale = _battle.Active && Anim.SpeedSteps is null ? SpeedPercent() : 100;
 		ui.SliceImage = (file, border, scale) => _art?.LayoutSlice(file, border, scale);
 		ui.Picture = file => _art?.LayoutPicture(file) ?? -1;
 		ui.NamedImage = name => _art?.UiImage(name, _clockMs) ?? -1;

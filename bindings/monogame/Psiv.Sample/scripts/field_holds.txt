@@ -1,0 +1,60 @@
+# The field layout's `chest_events` and `scene_end_music` on the hall data copy (make_scene_data.py: two chests whose
+# flags start a one-line event each, and the lantern's event, which plays field_marsh_reeds) with make_scene_assets.py's
+# SCENE copy. By default the vault's event takes over as the chest opens and the lantern's track gives way to the area's
+# when its event ends. With alt/field_holds.json ("wait", "keep") the crate's notices stand on the field and its event
+# waits for Confirm, and the lantern's track goes on after its event until the party is in an area of another track.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev encounters off
+dev warp gallery_hall vault_front
+wait 10
+press Up
+press Enter
+wait 4
+expect screen Dialogue
+expect statehas line behind the vault
+press Enter
+wait 10
+expect screen Field
+dev warp gallery_hall lantern_front
+wait 20
+press Up
+press Enter
+wait 200
+expect screen Field
+waitstate 120 music town_gallery_hall
+wait 300
+assets swap ui/field.json alt/field_holds.json
+dev warp gallery_hall crate_front
+wait 20
+press Up
+press Enter
+wait 4
+expect screen Dialogue
+expect state line -
+expect statehas toasts Tonic
+wait 300
+expect state line -
+expect statehas toasts Tonic
+press Enter
+wait 4
+expect statehas line behind the crate
+expect notoast Tonic
+press Enter
+wait 10
+expect screen Field
+dev warp gallery_hall lantern_front
+wait 20
+press Up
+press Enter
+wait 200
+expect screen Field
+wait 120
+expect state music field_marsh_reeds
+dev warp wren_gallery gallery_door
+wait 120
+expect state leader wren_gallery 4 3
+expect statenot music field_marsh_reeds

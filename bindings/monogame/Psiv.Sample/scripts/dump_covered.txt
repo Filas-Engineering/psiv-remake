@@ -1,0 +1,13 @@
+# `dump` leaves out the text a later window hides (make_scene_assets.py's alt/battle_front_cover.json: an empty window
+# over the command window and the enemies' labels): the command rows are drawn (`battlemenu`) but not dumped, the strip
+# below the cover is; the Makefile reads the dump.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/battle_front.json alt/battle_front_cover.json
+dev battle training
+waitstate 600 battlephase Command
+expect statehas battlemenu [Attack]
+dump

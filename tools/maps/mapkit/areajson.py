@@ -2,20 +2,20 @@
 
 import json
 
-TOP_FIELDS = ["id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "arrival_followers", "arrival_from", "arrival_not_from", "dungeon_exit", "return",
-	"arrive_notice", "field_status", "field_poison", "field_paralysis", "name", "map", "markers", "exits", "hooks", "shops", "rests",
+TOP_FIELDS = ["id", "kind", "encounter_mode", "step_ms", "music", "region", "arrival", "arrival_followers", "arrival_from", "arrival_not_from", "dungeon_exit", "return", "town_travel", "saving",
+	"load_hold_ms", "arrive_notice", "field_status", "field_poison", "field_paralysis", "name", "map", "markers", "exits", "hooks", "shops", "rests",
 	"chests", "ports", "zones", "helms", "gangway", "changes", "conveyors", "counters", "platforms"]
 LIST_FIELDS = ["exits", "hooks", "shops", "rests", "chests", "ports", "zones", "helms", "gangway", "changes", "conveyors"]
 ENTRY_FIELDS = {
-	"exits": ["at", "to", "marker", "fall", "require_flag", "block_flag", "closed_tile", "sound", "fires", "followers"],
-	"hooks": ["id", "at", "trigger", "event", "require_flag", "block_flag", "once", "tile", "solid", "actor_at", "across", "cells", "actor", "talk_at", "turns", "touch_from"],
+	"exits": ["at", "to", "marker", "fall", "require_flag", "block_flag", "closed_tile", "sound", "fires", "followers", "arrival_event", "arrival_step"],
+	"hooks": ["id", "at", "trigger", "event", "require_flag", "block_flag", "block_until", "once", "tile", "solid", "actor_at", "across", "cells", "actor", "talk_at", "turns", "touch_from", "enter_only", "walk_on"],
 	"shops": ["id", "at", "kind", "stock", "sell_percent", "require_flag", "block_flag", "keeper", "voice", "name"],
 	"rests": ["id", "at", "cost", "keeper", "per_member", "voice", "name"],
 	"chests": ["id", "at", "flag", "items", "equipment", "money", "kind"],
 	"ports": ["id", "at", "marker", "flag", "ship", "block_flag", "followers"],
 	"zones": ["id", "from", "to", "table", "visible", "random"],
 	"helms": ["id", "at"],
-	"changes": ["flag", "tile", "cells"],
+	"changes": ["flag", "block_flag", "tile", "cells"],
 	"conveyors": ["cells", "direction", "step_ms", "require_flag", "block_flag"],
 }
 DUNGEON_EXIT_FIELDS = ["area", "at", "marker", "facing"]
@@ -23,7 +23,7 @@ RETURN_FIELDS = ["area", "at", "marker", "facing", "followers"]
 STOCK_FIELDS = ["id", "require_flag", "block_flag"]
 TABLE_FIELDS = ["encounter", "weight"]
 VISIBLE_FIELDS = ["spawns", "cap", "detection_radius", "leash_radius", "chase_speed_percent", "chase_ms", "wander_speed_percent", "wander_percent"]
-RANDOM_FIELDS = ["min_steps", "max_steps", "step_distance", "grace_steps", "step_chance", "vehicle_step_chance", "safe_near_exits", "grace_after_battle"]
+RANDOM_FIELDS = ["min_steps", "max_steps", "step_distance", "grace_steps", "step_chance", "vehicle_step_chance", "safe_near_exits", "grace_after_battle", "grace_near_exits"]
 CELL_CHARACTERS = {".": "floor", "#": "wall", "~": "water", ":": "soft", "%": "barrier", "=": "counter"}
 
 

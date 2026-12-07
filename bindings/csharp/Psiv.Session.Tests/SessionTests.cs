@@ -213,6 +213,7 @@ public class NativeLayoutTests
 		Same<PsivShopInfo>("psiv_shop_info");
 		Same<PsivWorldInfo>("psiv_world_info");
 		Same<PsivProblem>("psiv_problem");
+		Same<PsivLevelStep>("psiv_level_step");
 		Same<PsivLevelUp>("psiv_level_up");
 		Same<PsivBattleResult>("psiv_battle_result");
 		Same<PsivAutoRound>("psiv_auto_round");
@@ -734,6 +735,7 @@ public class SessionTests
 		IReadOnlyList<PresentationAction> actions = s.PollActions();
 		Assert.Equal(new[] { 800, 0 }, actions.Where(a => a.Type == ActionType.MusicPlay).Select(a => a.FadeMs));
 		Assert.Equal(2, actions.Count(a => a.Type == ActionType.CameraTo));
+		Assert.All(actions, a => Assert.False(a.HasOffset));
 		s.Update(500);
 		Assert.Equal(1000, s.SceneCamera().Ms);
 		FieldInfo info = s.FieldInfo()!;
@@ -1108,6 +1110,11 @@ public class SessionTests
 		Assert.Equal(["tonic", "copper_blade", "tin_cap"], s.Inventory(ItemSort.Count).Select(i => i.Id));
 		Assert.Equal([false, true, true], s.Inventory(ItemSort.Kind).Select(i => i.IsEquipment));
 		Assert.Equal("count", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Count));
+		Assert.Equal(["tonic", "copper_blade", "tin_cap"], s.Inventory(ItemSort.Acquired).Select(i => i.Id));
+		Assert.Equal("acquired", GameSession.NameOf(NameKind.ItemSort, (int)ItemSort.Acquired));
+		Assert.Null(s.PendingFind());
+		Assert.Equal("game.refuse.no_find", s.FindLeave().Error?.Key);
+		Assert.Equal("game.refuse.no_find", s.FindUseBag("tonic").Error?.Key);
 	}
 
 	[Fact]

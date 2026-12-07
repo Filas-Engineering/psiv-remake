@@ -1,0 +1,1363 @@
+# Continues tools/import/zio_fort.txt at Ladea Tower: Rune joins on F2, Gy-Laguiah guards the Psyco-Wand on
+# F5, Alys dies at Krup, the Land Rover over the sand to Zio's Fort, the Psyco-Wand breaks the barrier, Nurvus
+# down to B4, Zio, Demi stays in Nurvus and Gryz goes home. Rune joins wearing his Ladea gear.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt > RUN.txt
+#
+# Gy-Laguiah is fought with the field menu's macros and the battle commands (`autobattle random` leaves the event
+# battle to the script), and so is the Nurvus Zio, whom the Psyco-Wand turns into Zio 2. Before Gy-Laguiah the party
+# levels in the tower's first hall with Rune (nights at Krup), then climbs with attacks and Rune's Gra (an auto macro)
+# so the techniques are left for him. Dimates between walks on Ladea's floors and in Nurvus, Monomates and Telepipes
+# from Krup's item shop with each night there, Demi's Medic Pw and Rune's Rever before the bosses, and the last night
+# before Zio at Kadary, whose item shop sells Dimates.
+# The Land Rover to Aiedo: the battle drops sold first (the bag counts pieces), Escapipes, Telepipes and Dimates, a
+# night at the supermarket's inn, then ceramic mail for Chaz, Gryz and Rika (fire 50 against Gy-Laguiah's Firebreath)
+# and ceramic helms for Chaz and Gryz with what the money allows, the replaced pieces sold; then back over the sand to Ladea.
+walk 47 81
+walk 47 82
+menu
+item land_rover
+walk 37 59
+walk 48 53
+walk 42 24
+face north
+talk
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crmc_knife
+sell crbn_suit
+sell crbn_suit
+sell crbn_suit
+sell crbnshield
+sell crbnshield
+sell lthr_cloth
+sell lthr_cloth
+sell lthr_cloth
+sell lthr_band
+sell lthr_crown
+sell lthr_helm
+sell lthrshield
+sell hunt_knife
+sell hunt_knife
+sell dagger
+sell boomerang
+sell claw
+sell claw
+sell titn_axe
+sell titn_sword
+sell wood_cane
+buy escapipe 2
+buy telepipe 5
+buy telepipe 4
+leave
+walk 39 24
+face north
+talk
+buy dimate 5
+leave
+walk 50 32
+face north
+talk
+rest
+close
+walk 31 32
+walk 46 35
+walk 39 34
+face north
+talk
+buy crmc_mail
+buy crmc_mail
+leave
+menu
+equip chaz crmc_mail
+equip gryz crmc_mail
+close
+face north
+talk
+sell titn_mail
+sell titn_mail
+buy crmc_mail
+leave
+menu
+equip rika crmc_mail
+close
+face north
+talk
+sell grpt_suit
+buy crmc_helm
+buy crmc_helm
+leave
+menu
+equip chaz crmc_helm
+equip gryz crmc_helm
+close
+face north
+talk
+sell titn_helm
+sell titn_helm
+leave
+walk 39 40
+walk 13 14
+walk 38 61
+menu
+item land_rover
+walk 206 139
+status
+walk 46 48
+walk 56 62
+menu
+item dimate chaz
+item dimate gryz
+item dimate rika
+item dimate rune
+close
+walk 60 61
+menu
+item dimate chaz
+item dimate gryz
+item dimate rika
+item dimate rune
+close
+menu
+close
+status
+# Rounds of battles in the tower's first hall with Rune, each ended with the Telepipe to Krup and a night at its
+# inn, then the Land Rover back to the tower.
+menu
+travel dungeon_exit escapipe
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 206 139
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 30 45
+walk 66 56
+walk 47 82
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 206 139
+menu
+macro create ladea
+macro option ladea policy expected
+macro step ladea 0 chaz attack
+macro step ladea 1 rika attack
+macro step ladea 2 gryz attack
+macro step ladea 3 demi attack
+macro step ladea 4 rune ability gra
+macro option ladea on_trouble recover
+macro option ladea recover_who all
+macro option ladea unnamed attack
+close
+autobattle on ladea recover expected
+walk 46 48
+walk 56 62
+walk 60 61
+status
+walk 46 38
+menu
+item dimate chaz
+item dimate gryz
+item dimate rika
+item dimate rune
+close
+walk 64 50
+menu
+item dimate chaz
+item dimate gryz
+item dimate rika
+item dimate rune
+close
+walk 30 44
+menu
+item dimate chaz
+item dimate gryz
+item dimate rika
+item dimate rune
+close
+# Before the Psyco-Wand's room: Gires and Dimates on whoever the floors hurt.
+walk 30 31
+menu
+tech demi medic_pw
+tech rune rever chaz
+tech rune rever gryz
+tech rune rever rika
+tech rika gires chaz
+tech rika gires gryz
+tech rika gires rune
+tech rika gires rika
+item dimate chaz
+item dimate gryz
+item dimate demi
+item dimate rika
+# Gy-Laguiah (weak to water and anti-evil, Firebreath halved by the ceramic mail): Barrier, Deban and War Cry
+# in the first round, then Githu (Tsu before Chaz learns it), Giwat, Gires on whoever is hurt most, and attacks.
+macro create gy
+macro option gy policy expected
+macro step gy 0 demi ability barrier
+macro step gy 1 rika ability deban
+macro step gy 2 gryz ability war_cry
+macro step gy 3 chaz ability tsu e0
+macro step gy 3 chaz ability githu e0
+macro create gy2
+macro option gy2 policy expected
+macro step gy2 0 demi attack e0
+macro step gy2 1 rika ability gires
+macro step gy2 2 gryz attack e0
+macro step gy2 3 chaz ability tsu e0
+macro step gy2 3 chaz ability githu e0
+macro step gy 4 rune ability giwat e0
+macro step gy2 4 rune ability giwat e0
+close
+status
+autobattle on expected
+autobattle random expected
+walk 30 28
+macro gy
+round
+fight gy2
+autobattle on expected
+status
+walk 30 25
+face north
+talk
+menu
+close
+status
+# Call the Land Rover outside Krup and drive over the sand to Zio's Fort.
+walk 11 11
+walk 109 154
+menu
+item land_rover
+walk 56 94
+status
+# The invisible barrier: the Psyco-Wand breaks it.
+walk 47 56
+face north
+talk
+status
+menu
+macro delete gy
+macro delete gy2
+macro delete ladea
+close
+walk 47 49
+# Rounds of battles with the centaurs of Nurvus's first hall, each ended with the Telepipe to Krup and a night at
+# its inn, then the Land Rover back to Zio's Fort.
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+walk 31 27
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 20 26
+walk 42 26
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 47
+walk 30 47
+walk 30 48
+walk 32 34
+walk 46 72
+menu
+travel town krup telepipe
+walk 108 153
+walk 38 43
+walk 23 36
+face north
+talk
+rest
+close
+walk 24 42
+walk 40 29
+walk 31 34
+face north
+talk
+buy telepipe
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 31 40
+walk 38 56
+walk 109 154
+menu
+item land_rover
+walk 56 94
+walk 47 49
+# Nurvus, down to B4 and Zio, with attacks and Rune's Gigra (his bare hands do next to nothing); a night at Kadary comes before Zio.
+menu
+macro create nurvus
+macro option nurvus policy expected
+macro step nurvus 0 chaz attack
+macro step nurvus 1 rika attack
+macro step nurvus 2 rune ability gigra
+macro step nurvus 3 gryz attack
+macro step nurvus 4 demi attack
+macro option nurvus on_trouble recover
+macro option nurvus recover_who all
+macro option nurvus unnamed attack
+close
+autobattle on nurvus recover expected
+walk 31 27
+walk 44 19
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 31 14
+face north
+talk
+walk 31 13
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 23 12
+face north
+talk
+walk 23 11
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 15 68
+face north
+talk
+walk 15 67
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 28 73
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 48 32
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+# Out of Nurvus with the Escapipe and to Kadary with the Telepipe for Dimates and a night at the inn, then over
+# the sand to Zio's Fort and down to B1 again.
+menu
+travel dungeon_exit escapipe
+status
+menu
+travel town kadary telepipe
+walk 49 83
+walk 22 45
+walk 31 34
+face north
+talk
+sell telepipe 7
+sell shadwblade
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy cure_paral 3
+buy antidote 3
+leave
+walk 31 40
+walk 44 45
+walk 30 38
+face west
+talk
+rest
+close
+menu
+equip rune psyco_wand
+macro step nurvus 2 rune attack
+close
+walk 33 44
+walk 37 52
+walk 56 94
+walk 47 49
+walk 31 27
+walk 44 19
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 31 14
+face north
+talk
+walk 31 13
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 23 12
+face north
+talk
+walk 23 11
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 15 68
+face north
+talk
+walk 15 67
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 28 73
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 48 32
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 71 12
+face north
+talk
+walk 71 11
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 78 12
+face north
+talk
+walk 78 11
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 30 36
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 76 80
+face north
+talk
+walk 76 79
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+walk 17 27
+menu
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate gryz
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate gryz
+close
+status
+# Zio: the Psyco-Wand from the bag strips his barrier and turns him into Zio 2 (BattleObj_PsycoWand) while Demi's
+# Barrier raises the magic defense his Hewn and Corrsion meet and Gryz cries; then Githu (anti-evil), Gifoi, Gires
+# and Demi's Dimates on whoever is hurt most, and attacks. Rune wears the wand from Kadary down (it hits harder than his
+# cane, so he attacks on the way and keeps his technique points for Zio) and uses it in the first macro.
+menu
+macro create zio
+macro option zio policy expected
+macro step zio 0 rune ability gifoi e0
+macro step zio 1 rika ability gires
+macro step zio 2 gryz attack e0
+macro step zio 3 demi item dimate
+macro step zio 4 chaz ability githu e0
+macro create zio1
+macro option zio1 policy expected
+macro step zio1 0 demi ability barrier
+macro step zio1 1 rika ability gires
+macro step zio1 2 gryz ability war_cry
+macro step zio1 3 rune piece psyco_wand
+macro step zio1 4 chaz ability githu e0
+close
+autobattle on expected
+walk 30 34
+menu
+tech rune rever chaz
+item cure_paral chaz
+item cure_paral gryz
+item cure_paral rika
+item cure_paral rune
+item antidote chaz
+item antidote gryz
+item antidote rika
+item antidote rune
+tech rune rever gryz
+tech rune rever rika
+item dimate chaz
+item dimate gryz
+item dimate rune
+item dimate rika
+item dimate demi
+item dimate chaz
+item dimate gryz
+item dimate rika
+tech demi medic_pw
+close
+autobattle random expected
+walk 30 31
+macro zio1
+round
+fight zio
+autobattle on expected
+menu
+macro delete nurvus
+macro delete zio
+macro delete zio1
+equip rune wood_cane
+close
+status
+quests

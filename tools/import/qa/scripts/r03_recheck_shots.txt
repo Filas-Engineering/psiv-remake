@@ -1,0 +1,7 @@
+# Recheck shots on the later snapshot (run with -w -n -L, then -L -S a for the second half through dev warps).
+expect screen Title
+wait 60
+shot shots/r03_00_title.png
+press Enter
+wait 45
+shot shots/r03_01_first_line.png

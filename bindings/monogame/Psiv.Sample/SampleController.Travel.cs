@@ -243,6 +243,7 @@ public sealed partial class SampleController
 			.Set("phase", _travelPhase.Length > 0 ? _travelPhase : "list")
 			.Set("message", _travelPhase.Length > 0 ? _travelMessage : "")
 			.Set("message_ms", _travelMessageMs)
+			.Set("listed", _travelPhase == "leave" && !_travelAtOnce)
 			.Set("hint", T(port ? "ui.travel.hint_port" : "ui.travel.hint", Hint(GameAction.Confirm), Hint(GameAction.Back)))
 			.Set("toasts", (UiSlot)((x, y, _, _) => DrawToasts(s, x, y, right: true))));
 	}

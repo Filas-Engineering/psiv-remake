@@ -1,0 +1,32 @@
+# The title's intro at boot and after a quit (make_arrival_hold_assets.py's alt/title_boot.json as the title): the logo
+# step is silent for its first 200 ms (`intro_music_ms`), then the title's track plays; a quit to the title plays the
+# intro again from the silent logo (`after_quit` "intro"), and a press during the logo skips only that step.
+
+cmd set text instant
+expect screen Title
+wait 1
+expect state uifield.title.intro_step logo
+expect state music -
+wait 14
+expect state uifield.title.intro_step logo
+expect state music title_harbor_dawn
+press Enter
+wait 1
+expect state uifield.title.intro_step crawl
+press Enter
+wait 1
+expect state uifield.title.intro false
+press Enter
+pressuntil Enter Field 400
+wait 2
+cmd title
+wait 2
+expect screen Title
+expect state uifield.title.intro true
+expect state uifield.title.intro_step logo
+expect state music -
+wait 14
+expect state music title_harbor_dawn
+press Enter
+wait 1
+expect state uifield.title.intro_step crawl

@@ -8,6 +8,9 @@
 
 namespace events {
 
+// `music area none`: the value set_area_music gets for an area that plays no music ("-", which no track name can be).
+inline constexpr const char* kAreaMusicNone = "-";
+
 // Issued by the host, never 0. Each handle is given back exactly once:
 // through release() after the interpreter has consumed it, or through cancel().
 using Handle = std::uint64_t;
@@ -23,6 +26,8 @@ struct Line {
 	std::string speaker;
 	Text text;
 	std::string portrait;
+	// `auto`: the line goes on by itself after the host's own timed reveal and hold, with no press, page arrow or open cue.
+	bool auto_advance = false;
 };
 
 struct ChoiceRequest {
@@ -97,16 +102,35 @@ struct Action {
 	// around what stands in the way.
 	std::vector<std::string> waypoints;
 	bool pathfind = false;
+	// move, place_actor with has_offset: the goal is shifted by `offset` (x, y, z, as a position). With no target and no
+	// position (`move <actor> by <x> <y> <z>`), the goal is the actor's own place when the action starts, shifted.
+	bool has_offset = false;
+	Vec3 offset;
+	// move to a marker or an actor: `with x <n>` and `with z <n>` put the goal on that x or z, whatever the target's (and
+	// its shift) gives there: has_fixed_x with fixed_x, has_fixed_z with fixed_z.
+	bool has_fixed_x = false;
+	double fixed_x = 0;
+	bool has_fixed_z = false;
+	double fixed_z = 0;
+	// move: `move <actor> ahead <n>`: n cells along the way the actor faces when the move starts (back for a negative n),
+	// worked out by the game. No target, position or offset.
+	bool has_ahead = false;
+	double ahead = 0;
 	// place_actor: north, east, south or west, or empty to keep the actor's facing. place_leader: the same for the leader,
 	// whose actor is `subject`, or `same` for that actor's facing.
 	std::string facing;
 	// camera_to: the scene camera's goal, a marker in `target` or a cell (x column, y row) in `position` with has_position,
-	// reached over `seconds` (0 cuts). camera_reset: back on the party leader over `seconds`.
+	// reached over `seconds` (0 cuts). camera_reset: back on the party leader over `seconds`. Either may give `speed`
+	// instead (cells a second, above 0): the game times the move by the cells between where the camera stands and its
+	// goal, columns and rows added.
 	// music_play: `fade <ms>` (above 0) or `cut` (0); -1 when the script gives neither and the game's own rule holds.
 	int fade_ms = -1;
 	// warp: `followers <placement>` (stacked, behind, up, down, left or right), where the game stands the followers on
-	// arrival; empty for the game's own rule.
+	// arrival; empty for the game's own rule. place_leader: `followers stay` leaves the followers where they stand (the old
+	// leader's cell becomes the first follower's), `stacked` or empty stacks them on the leader.
 	std::string followers;
+	// warp: `quiet`, the arrival names nothing (no arrive notice and no arrive hold), whatever the map's own rule.
+	bool quiet = false;
 	// show_actor, hide_actor: `target` may name a transition (`show <actor> with <animation>`), played for `seconds`.
 	// Reach the end state at once, with no transition, and report done
 	// immediately. Set when the interpreter rebuilds the screen after a skip
@@ -219,6 +243,8 @@ public:
 	virtual void give_vehicle(const std::string& vehicle, const std::string& map, const std::string& marker);
 	virtual void place_vehicle(const std::string& vehicle, const std::string& map, const std::string& marker);
 	virtual void remove_vehicle(const std::string& vehicle);
+	// `vehicle off`: the party gets off the vehicle it rides, which stays where it stands; nothing when on foot.
+	virtual void leave_vehicle();
 	virtual bool has_vehicle(const std::string& vehicle);
 	virtual bool aboard_vehicle(const std::string& vehicle);
 	// For the `party` and `item` tests: whether the member is in the active party, and how many of the item the party
@@ -237,8 +263,18 @@ public:
 	virtual void change_money(std::int64_t delta);
 	// The member puts the piece on from the bag, or takes it off, by the game's equipment rules.
 	virtual void equip_piece(const std::string& member, const std::string& piece);
+	// `money ... silent` and `equip ... silent`: as change_money and equip_piece, without the game's notice. The defaults
+	// call those.
+	virtual void change_money_silently(std::int64_t delta);
+	virtual void equip_piece_silently(const std::string& member, const std::string& piece);
+	// `equip <member> <piece> replace [silent]`: the piece is put on from nowhere (not taken from the bag), and what the
+	// member wore where it goes is gone, not put in the bag. The default calls equip_piece or equip_piece_silently.
+	virtual void replace_piece(const std::string& member, const std::string& piece, bool silent);
+	// `heal <member>`: the member's hit points and technique points refilled; nothing else changes. Does nothing by default.
+	virtual void heal_member(const std::string& member);
 	virtual void unequip_piece(const std::string& member, const std::string& piece);
-	// The track the area the party is in plays from now on, saved with the game; empty goes back to the area's own.
+	// The track the area the party is in plays from now on, saved with the game; empty goes back to the area's own, and
+	// kAreaMusicNone (`music area none`) plays no music there.
 	virtual void set_area_music(const std::string& track);
 	// The actor is gone for good, or until the party next enters an area, saved with the game.
 	virtual void remove_actor(const std::string& actor, bool until_reload);
@@ -253,6 +289,9 @@ public:
 	// without the notice that the member joined or left. The defaults call those.
 	virtual void add_party_member_silently(const std::string& member);
 	virtual void remove_party_member_silently(const std::string& member);
+	// `party add <member> ... macro`, after the member is added: the game gives it its steps in the macros. The default
+	// does nothing.
+	virtual void add_macro_steps(const std::string& member);
 	// `party order`: the named lineup members lead the lineup in that order and the others follow in their own order,
 	// with no notice. Returns false, which stops the script with a runtime error, when a name is not in the lineup;
 	// the default changes nothing and accepts only names in_party knows.

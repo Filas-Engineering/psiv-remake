@@ -1,0 +1,3261 @@
+# Continues tools/import/dezolis_kyra.txt after Kyra joins at the carnivorous forest: the Esper Mansion's guards
+# and the inner sanctuary, where Rune is revealed as Lutz; the Gumbious Temple, where the Xe-A-Thouls steal the
+# Eclipse Torch; the Landale finds the Air Castle. Rounds of battles on the Air Castle's F1 Part9 recovery floor,
+# then the Xe-A-Thouls with macros (Barrier, Deban, single-target techniques only: a group hit makes all three cast
+# Thndrblast); out with an Escapipe to the castle's entrance and back up for the inner castle with attacks (Kyra's
+# Gigra for the Dimensworms), the fake chest's Spector and Lashiec with macros; the Eclipse Torch back at Gumbious,
+# reflect mail, thunder claws and Dimates from Meese, rounds of battles in Garuberk Tower's first hall with nights at
+# Meese, the climb through its two eyeballs with attacks and Rune's Gigra (an auto macro) and heals between walks, and the second Dark
+# Force with macros (Barrier, Deban, Telele, Nathu, Nawat, Flare, Gisar, Medice). Kyra leaves.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
+#       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt tools/import/kyra_df2.txt > RUN.txt
+#
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice with the `expected` policy, which every
+# `autobattle` call and macro of the scripts names, so N-Spher and X-Burst go where they pay.
+# The Ice Digger to the Esper Mansion; the guards let Kyra and Rune pass.
+autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
+item ice_digger
+walk 170 74
+disembark
+walk 211 70
+menu
+item ice_digger
+walk 224 57
+disembark
+walk 230 54
+autobattle on expected
+status
+walk 33 35
+walk 27 25
+status
+walk 48 19
+face east
+talk
+status
+quests
+# The inner sanctuary: Lutz's revelation.
+walk 48 19
+walk 48 20
+walk 32 43
+walk 31 32
+status
+quests
+# Out to Dezolis, the Telepipe to Meese (the drives' LW-Addmers are the deadliest battles of the chapter) for a night
+# at its inn with Escapipes and Dimates, and the Gumbious Temple, where the torch is stolen.
+walk 30 39
+walk 31 40
+walk 31 15
+walk 66 56
+walk 47 66
+walk 29 40
+menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+# Thunder claws for Rika from the weapon counter before the Air Castle.
+walk 22 31
+walk 25 28
+face north
+talk
+buy thundrclaw 2
+leave
+menu
+equip rika thundrclaw
+equip rika thundrclaw
+close
+walk 23 40
+# A townsperson wanders in front of the item shop's door: more tries after waits (inside, walks across the shop). The
+# old pieces sold first, so the bag has room for the Dimates.
+walk 28 26
+walk 28 23
+wait 2000
+walk 28 23
+wait 3000
+walk 28 26
+walk 28 23
+wait 5000
+walk 28 26
+walk 28 23
+walk 35 32
+face north
+talk
+sell crmc_helm
+sell crmc_mail
+sell crmc_mail
+sell crmc_sword
+sell crmc_knife
+sell force_cane
+sell grpt_crown
+sell grpt_suit
+sell lasr_claw
+sell psy_robe
+sell silv_rod
+sell shadwblade
+sell silv_mail
+sell silv_mail
+sell silvshield
+sell silv_crown
+sell silv_helm
+sell laco_mail
+sell circlet
+sell saber_claw
+sell saber_claw
+sell lasr_claw
+buy escapipe 2
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+buy dimate 5
+leave
+walk 35 40
+walk 28 50
+autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
+item ice_digger
+walk 170 74
+disembark
+walk 166 85
+menu
+item ice_digger
+walk 154 89
+disembark
+walk 127 69
+autobattle on expected
+walk 31 31
+walk 37 59
+status
+walk 39 23
+face north
+talk
+status
+quests
+# The Telepipe to the Dezolis spaceport, which finds the Air Castle; its recovery floor, then the Landale there.
+walk 19 47
+walk 47 66
+walk 31 40
+menu
+travel town dezo_spaceport telepipe
+walk 26 38
+status
+quests
+# Rounds of battles on the snowfield outside the spaceport, each ended on its recovery floor, before the Air Castle.
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+status
+walk 30 20
+face north
+talk
+destinations port
+travel port air_castle_ship
+# An auto macro for the castle's Dimensworms (gravity and anti-evil reach them).
+menu
+macro create air
+macro option air policy expected
+macro step air 0 chaz ability githu
+macro step air 1 rune ability gigra
+macro step air 2 kyra ability gra
+macro option air on_trouble recover
+macro option air recover_who all
+macro option air unnamed attack
+close
+autobattle on expected
+status
+# The hall's door to F1 Part9 stays walled until the Xe-A-Thouls (their illusions and blocks share story.xe_a_thoul),
+# so F1 Part9 is reached as in the original, through the castle's rooms to Part6's door at (63,93), with Rever and heals on the way.
+walk 64 37
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 31 28
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 61 43
+menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 32 11
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 100 73
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 44 23
+menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 33 44
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 112 97
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 34 52
+menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 81 23
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+# Halfway round the hall.
+walk 43 34
+menu
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech wren recover_2 wren
+close
+walk 31 67
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 22 17
+menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 21 18
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 25 47
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 19 43
+menu
+tech rune rever chaz
+tech chaz rever rune
+tech rune rever rika
+tech rune rever kyra
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 33 54
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 63 93
+menu
+tech rika gisar
+tech wren recover_2 wren
+close
+walk 31 29
+# Rounds of battles in F1 Part9, each ended on its recovery floor.
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+walk 27 30
+walk 36 30
+walk 31 29
+status
+autobattle on air recover expected
+walk 31 22
+walk 63 77
+walk 20 20
+walk 27 24
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 40 75
+walk 36 28
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 77 54
+walk 31 40
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item trimate chaz
+item trimate rika
+item trimate rune
+item trimate kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+# Before the Xe-A-Thouls' room: Rever and Dimates on whoever the floors left down or hurt, then macros.
+menu
+macro create xe1
+macro option xe1 policy expected
+macro step xe1 0 wren ability barrier_2
+macro step xe1 1 rika ability deban
+macro step xe1 2 chaz ability githu e0
+macro step xe1 3 rune ability nafoi e0
+macro step xe1 4 kyra ability medice
+macro create xe2
+macro option xe2 policy expected
+macro step xe2 0 wren ability flare e0
+macro step xe2 1 rika ability gisar
+macro step xe2 2 chaz ability githu e0
+macro step xe2 3 rune ability nafoi e0
+macro step xe2 4 kyra ability medice
+close
+status
+autobattle on expected
+walk 64 53
+menu
+close
+status
+dev rest  # SCAFFOLD: balance
+autobattle random expected
+walk 32 19
+macro xe1
+round
+fight xe2
+autobattle on expected
+status
+walk 31 19
+# The room's recovery floor; out with an Escapipe to the Dezolis spaceport, its recovery floor and the Landale
+# back; the recovery floor of F1 Part9, then through the inner castle with attacks (Rune's Gigra for the
+# Dimensworms), Dimates and Rever between walks.
+menu
+macro delete xe1
+macro delete xe2
+macro create inner
+macro option inner policy expected
+macro step inner 0 chaz attack
+macro step inner 1 rika attack
+macro step inner 2 rune ability gigra
+macro step inner 3 wren attack
+macro step inner 4 kyra attack
+macro option inner on_trouble recover
+macro option inner recover_who all
+macro option inner unnamed attack
+close
+menu
+travel dungeon_exit escapipe
+walk 63 37
+walk 31 28
+walk 48 39
+walk 31 29
+autobattle on inner recover expected
+walk 31 22
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 63 77
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 32 26
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 31 31
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 42 37
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 43 27
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 45 17
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 42 37
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 21 35
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 20 16
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 21 29
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 20 39
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 18 11
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever wren
+tech chaz rever wren
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+item monomate chaz
+item monomate rika
+item monomate rune
+item monomate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 31 25
+menu
+close
+# The fake chest's Spector, then Lashiec: Barrier, Deban, Efess, Nathu and Kyra's Telele first, then Flare, Nathu, Nafoi,
+# Gisar and Kyra's Nafoi (Lashiec is weak to fire).
+autobattle on expected
+menu
+macro delete inner
+macro create lash1
+macro option lash1 policy expected
+macro step lash1 0 wren ability barrier_2
+macro step lash1 1 rika ability deban
+macro step lash1 2 rune ability efess
+macro step lash1 3 chaz ability githu e0
+macro step lash1 3 chaz ability nathu e0
+macro step lash1 4 kyra ability telele
+macro create lash2
+macro option lash2 policy expected
+macro step lash2 0 wren ability flare e0
+macro step lash2 1 rika ability gisar
+macro step lash2 2 rune ability nafoi e0
+macro step lash2 3 chaz ability githu e0
+macro step lash2 3 chaz ability nathu e0
+macro step lash2 4 kyra ability nafoi e0
+close
+status
+dev rest  # SCAFFOLD: balance
+autobattle random expected
+walk 30 28
+face north
+talk
+fight lash2
+macro lash1
+round
+fight lash2
+autobattle on expected
+menu
+macro delete lash1
+macro delete lash2
+close
+status
+# The Telepipe back to Meese for a night at the inn, then on foot to the carnivorous forest with the Eclipse Torch and Garuberk
+# Tower.
+walk 19 47
+walk 47 66
+walk 31 40
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+menu
+macro create tower
+macro option tower policy expected
+macro step tower 0 chaz attack
+macro step tower 1 rika attack
+macro step tower 2 rune ability gigra
+macro step tower 3 wren attack
+macro step tower 4 kyra attack
+macro option tower on_trouble recover
+macro option tower recover_who all
+macro option tower unnamed attack
+close
+walk 31 40
+# Reflect mail for Chaz and Rika from Meese's armor counter (no shield for Chaz: his Laconian sword takes both hands);
+# Rika's thunder claws came before the Air Castle.
+walk 22 31
+walk 31 34
+face east
+talk
+buy rflc_mail 2
+leave
+menu
+equip chaz rflc_mail
+equip rika rflc_mail
+close
+walk 23 40
+# The old pieces sold, then ten Telepipes (a round each) and Dimates from the item shop for Garuberk Tower (the shop with Moon Dews stays closed until the second Dark Force).
+# The wandering townsperson: more tries at the door as before.
+walk 28 26
+walk 28 23
+wait 2000
+walk 28 23
+wait 3000
+walk 28 26
+walk 28 23
+wait 5000
+walk 28 26
+walk 28 23
+walk 35 32
+face north
+talk
+sell crmc_helm
+sell crmc_mail
+sell crmc_mail
+sell crmc_sword
+sell crmc_knife
+sell force_cane
+sell grpt_crown
+sell grpt_suit
+sell lasr_claw
+sell psy_robe
+sell silv_rod
+sell shadwblade
+sell silv_mail
+sell silv_mail
+sell silvshield
+sell silv_crown
+sell silv_helm
+sell laco_mail
+sell circlet
+buy telepipe 5
+buy telepipe 5
+buy telepipe 4
+buy dimate 5
+buy dimate 5
+buy dimate 5
+leave
+walk 35 40
+# Rounds of battles in the tower's first hall, each ended with the Telepipe to Meese and a night at its inn.
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 32 45
+walk 22 33
+walk 30 50
+menu
+travel town meese telepipe
+walk 147 52
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+walk 184 14
+walk 186 7
+autobattle on tower recover expected
+status
+walk 34 20
+face north
+talk
+walk 34 19
+walk 20 29
+face south
+talk
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 62 46
+face north
+talk
+walk 62 45
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 46 40
+face north
+talk
+walk 46 39
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 22 54
+face north
+talk
+walk 22 53
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 26 46
+face north
+talk
+walk 26 45
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 70 36
+face north
+talk
+walk 70 35
+walk 56 33
+face south
+talk
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 62 26
+face north
+talk
+walk 62 25
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 70 48
+face north
+talk
+walk 70 47
+menu
+tech rune rever chaz
+tech chaz rever chaz
+tech rune rever rika
+tech chaz rever rika
+tech rune rever rune
+tech chaz rever rune
+tech rune rever kyra
+tech chaz rever kyra
+item dimate chaz
+item dimate rika
+item dimate rune
+item dimate kyra
+tech wren recover_2 wren
+tech rika gisar
+tech kyra gires chaz
+tech kyra gires rika
+tech kyra gires rune
+tech kyra gires kyra
+close
+walk 52 16
+face north
+talk
+walk 52 15
+walk 50 24
+face north
+talk
+walk 50 23
+status
+# The second Dark Force on the tower's top: Rever, Dimates and status cures first, then Barrier, Deban,
+# Telele (his strength down) and Nawat and Nathu, then Flare, Nawat, Nathu, Gisar and Kyra's Medice.
+walk 33 18
+menu
+close
+menu
+macro create df2a
+macro option df2a policy expected
+macro step df2a 0 wren ability barrier_2
+macro step df2a 1 rika ability deban
+macro step df2a 2 rune ability nawat e0
+macro step df2a 3 kyra ability telele
+macro step df2a 4 chaz ability nathu e0
+macro create df2b
+macro option df2b policy expected
+macro step df2b 0 wren ability flare e0
+macro step df2b 1 rika ability gisar
+macro step df2b 2 rune ability nawat e0
+macro step df2b 3 kyra ability medice
+macro step df2b 4 chaz ability githu e0
+macro step df2b 4 chaz ability nathu e0
+close
+status
+autobattle on expected
+dev rest  # SCAFFOLD: balance
+autobattle random expected
+walk 33 16
+macro df2a
+round
+macro df2a
+round
+fight df2b
+autobattle on expected
+menu
+macro delete air
+macro delete tower
+macro delete df2a
+macro delete df2b
+close
+status
+quests

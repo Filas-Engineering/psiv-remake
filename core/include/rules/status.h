@@ -29,6 +29,8 @@ struct StatusDef {
 	std::vector<Stat> statsToOne;
 	// Statuses that receiving this one removes.
 	std::vector<std::string> removes;
+	// Statuses whose holder this one cannot be applied to (`blocked_by`), with no roll.
+	std::vector<std::string> blockedBy;
 	// Rounds before it wears off; 0 lasts until cured or, unless it persists, until the battle ends.
 	int duration = 0;
 	// Replaces duration on an enemy when nonzero.

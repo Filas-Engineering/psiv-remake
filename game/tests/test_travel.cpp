@@ -184,6 +184,30 @@ end
 	CHECK(s.world().flag("travel.isles_open"));
 }
 
+// `vehicle off` sets the party down on the vehicle's cell and leaves the vehicle parked there; on foot it does nothing.
+TEST(aScriptCanTakeThePartyOffItsVehicle) {
+	const GameData d = test::withScript("events/flats.ev", R"(event flats_mooring unskippable
+	vehicle give reed_skimmer brine_flats mooring
+end
+event flats_beacon unskippable
+	vehicle off
+end
+)");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "brine_flats", "post_front", Facing::East);
+	CHECK(s.interact().empty());
+	test::placeParty(s, "brine_flats", "beacon_front", Facing::East);
+	s.world().vehicles["reed_skimmer"].cell = {21, 4};
+	s.world().aboard = "reed_skimmer";
+	s.world().position = {21, 4};
+	CHECK(s.devRunEvent("flats_beacon").empty());
+	CHECK(s.world().aboard.empty());
+	CHECK(s.world().position == (Cell{21, 4}));
+	CHECK(s.world().vehicles.at("reed_skimmer").area == "brine_flats" && s.world().vehicles.at("reed_skimmer").cell == (Cell{21, 4}));
+	CHECK(s.devRunEvent("flats_beacon").empty());
+	CHECK(s.world().aboard.empty());
+}
+
 TEST(vehicleStateRoundTripsThroughSavesAboardAndOnFoot) {
 	Session s(test::data(), SessionOptions());
 	moored(s);
@@ -349,6 +373,44 @@ TEST(aDungeonsOwnWayOutWinsOverWhereThePartyWentIn) {
 	CHECK(s.world().area == "tidewater" && s.world().position == (Cell{4, 4}) && s.world().facing == Facing::West);
 }
 
+// A dungeon's `dungeon_exit` may lead into another dungeon area; game.json dungeon_exit_fallback false leaves a dungeon
+// without one no way out; an area's `town_travel` false refuses town travel there.
+TEST(theWaysOutCanFollowTheDataAlone) {
+	GameData d = test::data();
+	DungeonExitTarget way;
+	way.area = "kiln_lower";
+	way.marker = "up_stair";
+	d.areas.at("kiln_upper").dungeonExit = way;
+	d.config.dungeonExitFallback = false;
+	d.areas.at("tidewater").townTravel = false;
+	Session s(d, SessionOptions());
+	test::placeParty(s, "saltgrass", "east_gate", Facing::East);
+	s.world().items["waymark_chalk"] = 2;
+	s.world().items["homing_shell"] = 1;
+	CHECK(s.walk(Facing::East).empty());
+	test::fightToTheEnd(s);
+	test::confirmLines(s);
+	CHECK_EQ(s.world().area, std::string("kiln_upper"));
+	if (s.mode() == Mode::Event) {
+		s.skip();
+		test::confirmLines(s);
+	}
+	CHECK(s.openMenu().empty());
+	CHECK(s.travel(TravelKind::DungeonExit, "", "", "waymark_chalk").empty());
+	CHECK_EQ(s.world().area, std::string("kiln_lower"));
+	CHECK(s.travelDestinations(TravelKind::DungeonExit).empty());
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.travel(TravelKind::DungeonExit, "", "", "waymark_chalk").key, std::string("game.refuse.no_way_out"));
+	CHECK(s.closeMenu().empty());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	s.world().visitedAreas.insert("saltgrass");
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.travel(TravelKind::Town, "saltgrass", "", "homing_shell").key, std::string("game.refuse.no_travel_here"));
+	const std::string area = "{\"id\": \"a\", \"kind\": \"town\", \"town_travel\": false, \"map\": [\"...\"], \"markers\": {\"m\": [0, 0]}}";
+	const rules::Result<Area> parsed = parseArea("a.json", area);
+	CHECK(parsed.ok() && !parsed.value->townTravel);
+}
+
 // A town's `return` lands outside it: listed by the town, it puts the party on the destination with its facing, and the
 // arrival counts as coming from the town.
 TEST(aReturnToATownCanLandOutsideIt) {
@@ -375,6 +437,31 @@ TEST(aReturnToATownCanLandOutsideIt) {
 	CHECK(s.devWarp("saltgrass", "south_gate").empty());
 	CHECK(s.devWarp("reed_path", "west_gate").empty());
 	CHECK(s.arrivalAnnounced());
+}
+
+// A script's `warp ... quiet` announces nothing where the area would; a plain warp still does.
+TEST(aQuietWarpAnnouncesNothing) {
+	GameData d = test::withScript("events/bell_cove.ev",
+		"event cove_quiet_warp unskippable\n"
+		"\twarp reed_path west_gate quiet\n"
+		"\tsay guide \"Quiet.\"\n"
+		"\twarp saltgrass south_gate\n"
+		"\twarp reed_path west_gate\n"
+		"\tsay guide \"Named.\"\n"
+		"end\n");
+	Session s(d, SessionOptions());
+	CHECK(s.newGame().empty());
+	test::confirmLines(s);
+	test::placeParty(s, "saltgrass", "south_gate", Facing::North);
+	s.drainOutput();
+	CHECK(s.devRunEvent("cove_quiet_warp").empty());
+	CHECK(s.world().area == "reed_path" && s.linePending());
+	CHECK(!s.arrivalAnnounced());
+	CHECK(!test::outputHas(s.drainOutput(), "game.arrive"));
+	s.confirmLine();
+	CHECK(s.world().area == "reed_path" && s.linePending());
+	CHECK(s.arrivalAnnounced());
+	s.confirmLine();
 }
 
 // A town's `return` and `arrival_followers`, a port's and a script warp's `followers` place the followers on landing;

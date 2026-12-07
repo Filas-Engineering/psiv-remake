@@ -4,7 +4,13 @@ of BASE with layout files that use the items docs/ui-layout.md describes under "
 
 * inn: `flow` welcome, choice, decline, farewell: Leave shows the keeper's decline line, a stay the farewell;
 * shop: `flow` list, question, confirm, result: the keeper's question alone, then the YES/NO on the next Confirm;
-  alt/shop_held.json the same with `question_ms` 500;
+  alt/shop_held.json the same with `question_ms` and `result_ms` 500 while the keeper's line has text;
+  alt/shop_typed.json with `flow` welcome, mode, list, question, confirm, result: the welcome and the choice take no
+  press for 500 ms (`welcome_ms` reading the row's `tab`, `equipment` and `item_id`, `mode_ms`; a `choices` window
+  shown by `choices_ready`), the question takes none and opens the YES/NO by itself after 500 ms (`question_ms` as
+  `lines(voice_line)` times 500, `question_press` "ignore", a held Confirm counting three
+  times, `held_hurry` 3), the YES/NO none for its first 500 ms (`confirm_wait_ms`); a keeper with no `mode` line of its
+  own goes on from the welcome by itself after 500 ms (`welcome_auto_ms`);
 * title: an `intro` of three steps (`studio`, `story`, `logo`) and `after_defeat` "intro:logo"; the story step scrolls a
   picture of the manifest's `pictures` through an image element's `src` with `repeat`, the logo step crops a title art
   layer's frame, and the menu shows the right half of a PNG of the asset directory (`ui/more_sign.png`);
@@ -15,7 +21,8 @@ of BASE with layout files that use the items docs/ui-layout.md describes under "
   (`one_destination` "go") but a town use lists even its one town and the way out goes at once (`one_destination_for`);
   alt/travel_id.json the Homing Shell going at once by its id;
 * battle_front: a `result_sequence` whose level-ups go two lines a page (`level_page_lines` 2) in a window of a fixed
-  size, the page count and, while more follows, the UI skin's page arrow cropped by `src`;
+  size, the page count and, while more follows, the UI skin's page arrow cropped by `src`; alt/battle_front_steps.json
+  the same with the level-ups a level at a time (`level_lines` "steps", `level_advance_sound` "level");
 * battle_front_vehicle (not with --small): the vehicle's rows attack, weapons (a grouped row) and escape, the weapons
   in a window of their own beside the command window, which keeps the first menu;
 * broken copies' files under alt/: title_broken.json (`after_defeat` naming no intro step), shop_broken.json (a question
@@ -256,15 +263,31 @@ def main():
 	save(ui / "inn.json", inn(m))
 	save(ui / "shop.json", shop(m))
 	held = shop(m)
-	held["params"]["question_ms"] = 500
+	# read through the question's own text, so the hold shows the param sees `voice_line`
+	held["params"]["question_ms"] = "len(voice_line) > 0 ? 500 : 0"
+	held["params"]["result_ms"] = "len(voice_line) > 0 ? 500 : 0"
 	save(out / "alt/shop_held.json", held)
 	save(out / "alt/shop_plain.json", dict(shop(m), flow=["list", "confirm", "result"]))
+	typed = shop(m)
+	typed["flow"] = ["welcome", "mode", "list", "question", "confirm", "result"]
+	# the holds read the row's fields and count the keeper's line's lines (one line: 500)
+	typed["params"].update(welcome_ms="tab == 0 && !equipment && item_id != '' ? 500 : 0", welcome_auto_ms=500, mode_ms=500, question_ms="lines(voice_line) * 500", question_press="ignore", confirm_wait_ms=500, held_hurry=3)
+	rh, pad = m["rh"], m["pad"]
+	typed["windows"].insert(-1, {"name": "choices", "visible": "open && flow_step == 'mode' && choices_ready", "anchor": "center", "w": "W / 2",
+		"h": f"2 * {rh} + {2 * pad}", "z": 5, "frame": "panel", "padding": [pad, pad, pad, pad], "elements": [
+		{"type": "rows", "items": "choices", "selected": "choice_cursor", "row_height": rh, "height": rh - 2}]})
+	save(out / "alt/shop_typed.json", typed)
 	save(ui / "title.json", title(m, base_title))
 	save(ui / "load_game.json", load_game(m, "grid"))
 	save(out / "alt/load_row.json", load_game(m, "row"))
 	save(ui / "travel.json", travel(base_travel, {"town": "list", "dungeon_exit": "go"}))
 	save(out / "alt/travel_id.json", travel(base_travel, {"town": "list", "dungeon_exit": "go", "homing_shell": "go"}))
 	save(ui / "battle_front.json", battle(m, base_battle))
+	# alt/battle_front_steps.json: the level-ups a level at a time (`level_lines` "steps"), the advance sound only on a
+	# level's page (`level_advance_sound` "level").
+	steps = battle(m, base_battle)
+	steps["params"].update(level_lines="steps", level_advance_sound="level", result_advance_sound="confirm")
+	save(out / "alt/battle_front_steps.json", steps)
 	if not small:
 		save(ui / "battle_front_vehicle.json", vehicle_battle(load(built_in / "battle_front.json")))
 	broken_title = title(m, base_title)

@@ -1,0 +1,138 @@
+title: A random battle in the basement: the command windows, a round of DEFEND, the technique list, then RUN
+resume: battle1
+dev: on
+# the capture's route bought a Monomate on the way and paid the inn's other price (s04_inn, s05_shop)
+ignore: notices mark.items mark.money
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 7
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 30 8
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 13 18
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 18 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	dev encounters off
+end
+samebattle
+mark top_menu
+tap C
+wait 30
+mark command_bar
+tap R 1
+tap C
+wait 30
+mark tech_list
+tap B
+wait 30
+tap L 1
+wait 10
+tap R 4
+tap C
+wait 20
+tap R 4
+tap C
+wait 20
+tap R 4
+tap C
+wait 500
+o: wait 1
+r: waitstatehas 4000 battlemenu COMD
+r: wait 20
+mark after_defend_round
+tap D 2
+wait 10
+mark run_cursor
+tap C
+wait 400
+mark after_run
+fight
+settle

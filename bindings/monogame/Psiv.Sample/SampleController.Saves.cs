@@ -65,7 +65,9 @@ public sealed partial class SampleController
 			.Set("level", save is { Damaged: false, Party: [string lead, ..] } && lead.Split(':') is [_, string lv] && int.TryParse(lv, CultureInfo.InvariantCulture, out int n) ? n : 0)
 			.Set("written", written)
 			.Set("newest", save is { Newest: true })
-			.Set("write_time", save?.WriteTime ?? 0);
+			.Set("write_time", save?.WriteTime ?? 0)
+			.Set("members", SlotMembers(save, _art))
+			.Set("member_count", save is { Damaged: false } ? save.Party.Count : 0);
 	}
 
 	// The field menu's Save page: with the save_slots layout's `system_menu`, a system menu first: save (then the slots) or
@@ -77,6 +79,24 @@ public sealed partial class SampleController
 	private bool SystemMenuOn => Ui.Param("save_slots", "system_menu", UiData(), 0) != 0;
 
 	private bool SaveAtTop => !SystemMenuOn || _saveMode is null;
+
+	// The slot list opens on the newest manual save's slot; an area that refuses the menu's save (the session checks it before
+	// the slot, so an empty slot name asks) shows its refusal instead.
+	private void OpenSaveSlots()
+	{
+		if (_s.SaveManual("").Error is { Key: "game.refuse.save_here" } refused)
+		{
+			Report(new PsivResult(refused));
+			return;
+		}
+		_saveMode = "save";
+		_list.Reset();
+		List<string> slots = ManualSlots();
+		if (_s.Saves()?.Where(v => !v.Autosave && slots.Contains(v.Slot)).OrderByDescending(v => v.WriteTime).ThenByDescending(v => v.Sequence).FirstOrDefault() is { } last)
+		{
+			_list.Cursor = slots.IndexOf(last.Slot);
+		}
+	}
 
 	private void UpdateSavePage(ActionInput input)
 	{
@@ -94,6 +114,10 @@ public sealed partial class SampleController
 			if (input.Confirm && SystemMenu[_systemCursor] == "quit")
 			{
 				_confirm.Ask(T("ui.pause.quit_confirm"), () => Report(_s.QuitToTitle()));
+			}
+			else if (input.Confirm && SystemMenu[_systemCursor] == "save")
+			{
+				OpenSaveSlots();
 			}
 			else if (input.Confirm)
 			{
@@ -168,8 +192,14 @@ public sealed partial class SampleController
 		{
 			if (input.Confirm || input.Back)
 			{
+				// Flow step `close`: a save that worked closes the whole menu once its notice is dismissed.
+				bool close = _saveOk && SaveFlow.Contains("close");
 				_saveStep = "";
 				_saveMessage = "";
+				if (close)
+				{
+					Report(_s.CloseMenu());
+				}
 			}
 			return true;
 		}
@@ -301,6 +331,9 @@ public sealed partial class SampleController
 			}
 			else
 			{
+				_loopNext = true;
+				_scriptMusic = null;
+				_sceneMusicKept = false;
 				Report(_s.Load(save.Slot));
 			}
 		}
@@ -350,30 +383,30 @@ public sealed partial class SampleController
 		for (int i = 0; i < slots.Count; i++)
 		{
 			SaveSummary? save = saves.FirstOrDefault(v => v.Slot == slots[i]);
-			List<UiContext> members = save is { Damaged: false } ? [.. save.Party.Select(p => p.Split(':')).Select((p, k) =>
-			{
-				SaveMember? points = save.Members?.ElementAtOrDefault(k) is { } m && m.Id == p[0] ? m : null;
-				return new UiContext()
-					.Set("id", p[0])
-					.Set("name", _s.DisplayName(p[0]))
-					.Set("level", p.Length > 1 && int.TryParse(p[1], CultureInfo.InvariantCulture, out int level) ? level : 0)
-					.Set("portrait", art.Portrait("", p[0]))
-					.Set("sprite", art.PersonFrame(p[0], Direction.South, 0))
-					.Set("hp", Known(points?.Hp))
-					.Set("hp_max", Known(points?.MaxHp))
-					.Set("tp", Known(points?.Tp))
-					.Set("tp_max", Known(points?.MaxTp))
-					.Set("statuses", string.Join(" ", (points?.Statuses ?? []).Select(_s.DisplayName)));
-			})] : [];
 			blocks.Add(SlotRow(data, slots[i], i, saves)
 				.Set("money", save is { Damaged: false } ? Known(save.Money) : "")
 				.Set("autosave", save is { Autosave: true })
-				.Set("members", members)
-				.Set("member_count", members.Count)
 				.Set("selected", i == _list.Cursor));
 		}
 		return blocks;
 	}
+
+	// A slot's party as members (id, name, level, portrait, standing sprite, points and statuses), empty for a missing or damaged save.
+	private List<UiContext> SlotMembers(SaveSummary? save, Art? art) => save is { Damaged: false } ? [.. save.Party.Select(p => p.Split(':')).Select((p, k) =>
+	{
+		SaveMember? points = save.Members?.ElementAtOrDefault(k) is { } m && m.Id == p[0] ? m : null;
+		return new UiContext()
+			.Set("id", p[0])
+			.Set("name", _s.DisplayName(p[0]))
+			.Set("level", p.Length > 1 && int.TryParse(p[1], CultureInfo.InvariantCulture, out int level) ? level : 0)
+			.Set("portrait", art?.Portrait("", p[0]))
+			.Set("sprite", art?.PersonFrame(p[0], Direction.South, 0))
+			.Set("hp", Known(points?.Hp))
+			.Set("hp_max", Known(points?.MaxHp))
+			.Set("tp", Known(points?.Tp))
+			.Set("tp_max", Known(points?.MaxTp))
+			.Set("statuses", string.Join(" ", (points?.Statuses ?? []).Select(_s.DisplayName)));
+	})] : [];
 
 	// A save from before save schema 16 has no money or points (-1): "", so a layout's text shows nothing.
 	private static object Known(int? value) => value is int v and >= 0 ? v : "";

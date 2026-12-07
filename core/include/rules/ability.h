@@ -19,6 +19,8 @@ struct Effect {
 	Stat stat = Stat::Strength;
 	// ModifyStat: raises the stat rather than lowering it.
 	bool raises = false;
+	// ModifyStat (`stacks`): moves the stat from its current battle value, so each use adds up, in place of from its base.
+	bool stacks = false;
 	TravelTarget travel = TravelTarget::Town;
 	// The kinds of target the effect works on; empty works on every kind.
 	std::vector<CreatureKind> kinds = {};
@@ -73,6 +75,9 @@ struct AbilityDef {
 	std::vector<Effect> effects;
 	// Usable on party members outside battle.
 	bool field = false;
+	// Offered in battle (`battle`, default true): false keeps a party member's ability out of its battle abilities, so
+	// the battle lists, macros and automatic choices never see it; its field use stays.
+	bool battle = true;
 	// A combination component names an ability or a family; any ability of that family fills it (B3).
 	std::string family = {};
 	// The user's stat the ability attacks, heals and rolls with, and moves stats by; unset uses mental for techniques

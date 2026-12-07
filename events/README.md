@@ -114,7 +114,7 @@ Handles. `start_action`, `show_line`, `present_choice`, `start_battle`, `open_sh
 | panel_clear | | | | all panels gone |
 | camera_cut | camera | | | immediately |
 | camera_move | camera | | `seconds` | blend finished |
-| fade_in, fade_out | | | `seconds` | fade finished |
+| fade_in, fade_out | `white` for a white fade, `tint R G B` for a color added over the scene, `tint R G B map` for one over the map's own pictures only (`strength`: how far it goes, 0 for all the way), else empty (black) | | `seconds` | fade finished |
 | shake | | | `seconds`, `strength` | shake finished |
 | music_play | track | | | playback started |
 | music_stop | | | | stopped |
@@ -133,7 +133,7 @@ Handles. `start_action`, `show_line`, `present_choice`, `start_battle`, `open_sh
 - `spawn_event(event)` (`spawn`) asks the game to start that background event beside the field; the game decides when it runs and what stops it. `set_actor_look(actor, enemy, look)` (`look`) is synchronous game state: draw the actor with that enemy's field figure, a look the game names, or (both empty) its own figure again. Both default to nothing.
 - `save_party(snapshot)`, `restore_party(snapshot)` and `swap_party_member(PartySwap)` (`party save`, `party restore`, `party swap`) are synchronous and game state. `restore_party` returns false when no snapshot has that name, and the interpreter then stops the event with a runtime error at the command's file and line, while skipping too. The defaults keep no snapshot (so every restore fails) and swap nobody. A game that keeps snapshots saves them with the rest of its state and includes them in `snapshot_world`.
 - The standard animations (`standard_animations()`, `standard_animation(name)`: `fade_in`, `fade_out`, `dissolve`, `blink_out`, `hop`, `shake`, each with its default seconds and `AnimationEnd`) reach `start_action` as an `animate` like any other; draw them. The interpreter treats `fade_in` as a show and `fade_out`, `dissolve` and `blink_out` as a hide for what it rebuilds, and the rebuild plays a hiding one with `instant` set in place of a `hide`.
-- `money()` and `change_money(delta)` (the `money` test and `money give|take`), `equip_piece(member, piece)` and `unequip_piece(member, piece)`, and `set_area_music(track)` (`music area`; empty for `default`) are synchronous too, with defaults that hold no money and do nothing. A game that keeps them saves them with the rest of its state.
+- `money()` and `change_money(delta)` (the `money` test and `money give|take`), `equip_piece(member, piece)` and `unequip_piece(member, piece)`, `change_money_silently(delta)` and `equip_piece_silently(member, piece)` (`silent`; the defaults call the noisy ones), `replace_piece(member, piece, silent)` (`equip ... replace`; the default equips), `heal_member(member)` (`heal`; does nothing by default), and `set_area_music(track)` (`music area`; empty for `default`) are synchronous too, with defaults that hold no money and do nothing. A game that keeps them saves them with the rest of its state.
 - `snapshot_world()` returns the game state (flags, variables, items, party, player control and anything else the game saves) as an opaque string. The interpreter calls it when `start()` begins an event and keeps the result in `SaveState::start_world`. `restore_world(snapshot)` puts such a string back and returns false if it cannot. The interpreter calls it only when restoring a save made with different scripts (see the save contract).
 - Line text may contain name tokens, `{name:<id>}`, `{name_upper:<id>}` and `{name_lower:<id>}`. Render them with `render_names(text, glossary, name_set_for(show_shipped_setting, text_language))` from `glossary.h` when the line is shown, so the "show shipped names" setting applies at once (TXT-016) and only to English (TXT-017). Resolve `@string.id` text with `resolve_text` from `strings.h` first.
 - Line text may also contain control tags: `{page}`, `{wait:N}`, `{portrait:ID}`, `{var:ID}` and any other `{word}` or `{word:value}`. The interpreter passes them through untouched; the host acts on them as `FORMAT.md` ("Control tags") describes. `find_control_tags` lists them.
@@ -190,7 +190,25 @@ Every CLI command is a library call, so a build pipeline can run them without th
 
 ## Changes a host must make
 
-Newest: `place leader at <actor>` ([FORMAT.md](FORMAT.md), "Actors").
+Newest: `say ... auto`, `narrate ... auto` and `music stop cut` ([FORMAT.md](FORMAT.md), "Dialogue", "Audio").
+
+- `host.h`: `Line::auto_advance`, true for a line the script marks `auto`: the host reveals and holds it for its own timed lengths and finishes it with no press, page arrow or open cue. `describe` ends such a line with ` auto`. A host that ignores the flag shows the line as any other.
+- `host.h`: `Action::fade_ms` is 0 on a `music_stop` the script marks `cut` (the music stops at once), else -1 as before. `describe` prints `music stop cut`.
+- No code layout or save text version change; scripts without them keep their fingerprint.
+
+Before that: `vehicle off` ([FORMAT.md](FORMAT.md), "Game state").
+
+- `program.h`: `Op::vehicle_off` (appended, name `vehicle off`), no operands. A `switch` over `Op` needs the new case.
+- `host.h`: the virtual `Host::leave_vehicle()`, synchronous game state like `remove_vehicle`, which does nothing by default; it applies while skipping. `RecordingHost` logs `vehicle off`.
+- No code layout or save text version change; scripts without it keep their fingerprint.
+
+Newest: `move ... by` ([FORMAT.md](FORMAT.md), "Actors").
+
+- `host.h`: `Action::has_offset` and `Action::offset` on a `move` (and on a rebuilt `place_actor`): the goal shifted by the offset, with no target and no position from the subject's own place when it starts. `describe(Action)` adds ` by <x> <y> <z>`, leaving out ` to` when there is no target.
+- `save_state.h`: `ActorState::has_offset`, `offset` (the shift after the last target, or with none every shift since the event first moved the actor); `kSaveTextVersion` 8, the text form version 8 only while an actor holds a shift. The rebuild after a skip issues the target with the shift (a position takes it in) or, with no target, `move <actor> by` the shifts skipped; after a restore it issues nothing for an actor with no target.
+- No new op or code layout; scripts without it keep their fingerprint.
+
+Before that: `place leader at <actor>` ([FORMAT.md](FORMAT.md), "Actors").
 
 - `host.h`: `ActionType::place_leader` (appended after `camera_reset`, name `place leader`): `subject` the actor, `facing` a direction, `same` (the actor's facing) or empty (keep the leader's). A `switch` over `ActionType` needs the new case. It is game state like `warp`: `presentation_only` is false for it, it reaches the host also while skipping (`instant` set then), it is not recorded in `SaveState::presentation` and is never rebuilt. `describe(Action)` gives `place leader at <actor> [facing <word>]`; `parse_action_type` reads `place_leader`.
 - The compiler refuses it inside `together`, `race` and background events (`script.allowed_inside_only_actor_camera`, `script.background_not_allowed`, naming `place leader`). No new op, code layout or save text version; scripts without it keep their fingerprint.
@@ -205,7 +223,7 @@ Before that: a choice that stays on screen and option states ([FORMAT.md](FORMAT
 - `program.h`: `Op::choice_clear` (appended, name `choice clear`). A `switch` over `Op` needs the new case. `OptionState` (`word`, `has_condition`, `condition`) and `Instruction::option_states`, one per option or empty when no option has a state.
 - `host.h`: `ChoiceRequest::keep` and `ChoiceRequest::states` (each option's state word, "" for none, evaluated as the choice is presented; empty when no option has one). `describe(ChoiceRequest)` adds ` keep` after the header and ` state <word>` after an option that has one.
 - `interpreter.h`: `Interpreter::kept_choice(picked, states)`: the last answered `choice ... keep` of the running event, nullptr when none or after `choice clear` or the event's end.
-- `save_state.h`: `PresentationState::kept_choice` (the instruction, -1 for none), `kept_picked`, `kept_states`; `kSaveTextVersion` 6, the text form version 6 only when a state holds a kept choice, so every other state is written as before; versions 3 to 5 still load.
+- `save_state.h`: `PresentationState::kept_choice` (the instruction, -1 for none), `kept_picked`, `kept_states`; `kSaveTextVersion` 7 (version 7 only while a white fade stands, `PresentationState::fade_white`), the text form version 6 only when a state holds a kept choice, so every other state is written as before; versions 3 to 5 still load.
 - Scripts that use none of the new syntax keep their fingerprint and code.
 
 Before that: a warp's follower placement ([FORMAT.md](FORMAT.md), "Game state").
@@ -223,7 +241,7 @@ Before that: towns registered by story and choice headers ([FORMAT.md](FORMAT.md
 Latest: story pictures, the scene camera and music fades ([FORMAT.md](FORMAT.md), "Story pictures", "Camera, panels and the screen" and "Audio").
 
 - `program.h`: `Op::picture` (appended, name `picture`): `Instruction::name` the picture (empty for a hide of the top one), `number` 0 show, 1 hide, 2 clear. A `switch` over `Op` needs the new case.
-- `host.h`: `ActionType::camera_to` and `ActionType::camera_reset` (appended, names `camera to`, `camera reset`, timing names `camera_to`, `camera_reset`): a `camera to` carries a marker in `target`, or a cell in `position.x` (column) and `position.y` (row) with `has_position`, and `seconds` (0 cuts); a reset carries `seconds`. `Action::fade_ms` on `music_play`: the script's `fade <ms>`, 0 for `cut`, -1 for neither. The virtual `Host::show_picture(picture)`, `hide_picture(picture)` (empty: the top one) and `clear_pictures()`, synchronous game state like `set_area_music`, which do nothing by default; they apply while skipping. `describe(Action)` writes `camera to <marker>` or `camera to <x> <y>`, `camera reset`, each with the seconds when above 0, and `music play <track> fade <ms>` or `cut`.
+- `host.h`: `ActionType::camera_to` and `ActionType::camera_reset` (appended, names `camera to`, `camera reset`, timing names `camera_to`, `camera_reset`): a `camera to` carries a marker in `target`, or a cell in `position.x` (column) and `position.y` (row) with `has_position` (with `target` `leader`, `camera to leader <y>`: the leader's column, `position.x` 0), and `seconds` (0 cuts); a reset carries `seconds`. `Action::fade_ms` on `music_play`: the script's `fade <ms>`, 0 for `cut`, -1 for neither. The virtual `Host::show_picture(picture)`, `hide_picture(picture)` (empty: the top one) and `clear_pictures()`, synchronous game state like `set_area_music`, which do nothing by default; they apply while skipping. `describe(Action)` writes `camera to <marker>` or `camera to <x> <y>`, `camera reset`, each with the seconds when above 0, and `music play <track> fade <ms>` or `cut`.
 - `registry.h`: `NameKind::picture` (appended, file keyword `picture`); `picture show` and a named `picture hide` must name a listed one only when the registry lists at least one.
 - `save_state.h`: `PresentationState::camera_to`, `camera_reset`, `camera_marker`, `camera_has_position`, `camera_position`: the last `camera to` or `camera reset` since the last cut or move (which clears `camera`), rebuilt as one instant action; a warp clears them as it clears `camera`. The text form is version 5 only when a state holds one of them.
 - `RecordingHost` logs `picture show <name>`, `picture hide [<name>]` and `picture clear`.

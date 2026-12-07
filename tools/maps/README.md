@@ -44,6 +44,9 @@ Every problem in a map is printed as `MAP.tmj: text`, all of them in one run, an
 | `arrival_from`, `arrival_not_from` | string holding a JSON list | `arrival_from`, `arrival_not_from` (the areas entering from which registers the town, or does not: `["reed_path"]`) |
 | `dungeon_exit` | string holding a JSON object | `dungeon_exit` (a dungeon's way out: `{"area": "saltgrass", "marker": "east_gate", "facing": "west"}`, or `at` `[x, y]` in place of `marker`) |
 | `return` | string holding a JSON object | `return` (where a return to the town lands: `{"area": "reed_path", "marker": "west_gate", "facing": "east", "followers": "behind"}`, or `at` `[x, y]` in place of `marker`) |
+| `town_travel` | bool | `town_travel` (false: town travel is refused in the area) |
+| `saving` | bool | `saving` (false: the field menu's save is refused in the area) |
+| `load_hold_ms` | int | `load_hold_ms` (the black hold after entering the area, in place of `game.json`'s `map_load_hold_ms`) |
 | `arrive_notice` | bool, or string holding a JSON list or object | `arrive_notice` (false: entering the area announces nothing; `[{"from": ["reed_path"], "notice": false}, {"notice": true}]` by where the party came from) |
 | `field_status`, `field_poison`, `field_paralysis` | bool | the same keys (field poison and paralysis by steps here) |
 | `counters` | string holding a JSON list | `counters` (cells marked as counters besides the `=` tiles: `[[4, 2], [5, 2]]`) |
@@ -62,7 +65,7 @@ An object layer. Each object's class (Tiled's Class field, `type` in older versi
 | --- | --- | --- | --- |
 | `marker` | the marker name, unique | none | `markers[name]: [x, y]` |
 | `exit` | ignored | `to` (string), `marker` (string), optional `fall` (bool), `require_flag`, `block_flag`, `closed_tile`, `sound`, `fires`, `followers` (strings) | `exits[]: {at, to, marker, fall, require_flag, block_flag, closed_tile, sound, fires, followers}` |
-| `hook` | the hook id | `event` (string), optional `trigger`, `require_flag`, `block_flag` (strings), `actor_at` (JSON list `[x, y]`, the cell its actor stands on), `across` (bool), `cells` (JSON list of `[x, y]`, further cells it covers), `actor` (string, a `touch` hook's actor; such a hook has no cell, like `load` and `flag`), `talk_at`, `touch_from` (strings), `turns` (bool) | `hooks[]` |
+| `hook` | the hook id | `event` (string), optional `trigger`, `require_flag`, `block_flag` (strings), `actor_at` (JSON list `[x, y]`, the cell its actor stands on), `across` (bool), `cells` (JSON list of `[x, y]`, further cells it covers), `actor` (string, a `touch` hook's actor; such a hook has no cell, like `load` and `flag`), `talk_at`, `touch_from` (strings), `enter_only`, `walk_on` (bools), `turns` (bool) | `hooks[]` |
 | `shop` | the shop id | `stock` (JSON list), optional `kind`, `require_flag`, `block_flag` (strings), `sell_percent` (int), `script_only` (bool), `keeper` (string, the actor who keeps it), `voice` (string, the keeper's text key prefix), `name` (string, a text key) | `shops[]` |
 | `rest` | the rest point id | optional `cost` (int), `script_only` (bool), `keeper` (string), `per_member` (bool), `voice`, `name` (strings) | `rests[]` |
 | `chest` | the chest id | `flag` (string), optional `items` and `equipment` (JSON objects), `money` (int), `kind` (string) | `chests[]` |

@@ -168,6 +168,7 @@ public sealed partial class SampleController
 		_talkArea = (x, y, w, h);
 		UiContext data = UiArea(x, y, w, h)
 			.Set("options", new List<string> { T("ui.menu.party_talk") })
+			.Set("talk_label", T(MenuLabel("party_talk")))
 			.Set("talking", false)
 			.Set("talk", new List<UiContext>());
 		if (_talkSpeakers is { } speakers)

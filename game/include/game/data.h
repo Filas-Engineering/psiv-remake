@@ -126,12 +126,14 @@ struct MusicNames {
 };
 
 // A vehicle's field sounds (game.json `presentation.sounds.vehicles`): `move` every step while it moves, or every
-// `move_ms` of moving when above 0, and `board` and `leave`.
+// `move_ms` of moving when above 0, and `board` and `leave`. `move_restart` tells the host that each `move` sound cuts
+// the one before it and that the sound stops once the vehicle stands (a host hint; the session plays them alike).
 struct VehicleSounds {
 	std::string move;
 	int moveMs = 0;
 	std::string board;
 	std::string leave;
+	bool moveRestart = false;
 };
 
 // game.json `presentation.sounds`: audio ids the session plays as instant `sound` actions in the field.
@@ -301,6 +303,9 @@ struct ActorDef {
 	// whatever a script showed.
 	std::string requireFlag;
 	std::string blockFlag;
+	// `flags_on_entry`: requireFlag and blockFlag are read as the party enters an area (and as a game starts or loads),
+	// so a flag set or cleared while the party stays shows or hides the actor only once the party enters an area again.
+	bool flagsOnEntry = false;
 	int line = 0;
 	// Walks about its home by itself; needs a home.
 	std::optional<ActorWander> wander = std::nullopt;
@@ -361,6 +366,9 @@ enum class InteractReach { Faced, Nearby };
 // game.json `machine_step_heal_fallen`; the order is the word set's.
 enum class MachineFallenHeal { Off, Heal, Stand };
 
+// game.json `rest_heals`: who a rest heals, every member who has joined or the lineup only; the order is the word set's.
+enum class RestHeals { Roster, Lineup };
+
 struct GameConfig {
 	std::string title;
 	std::string coreData;
@@ -417,9 +425,34 @@ struct GameConfig {
 	// game.json `autosave` (default true) and `autosave_slots` above 0: no autosave is written otherwise (FLOW-050 departs).
 	bool autosave = true;
 	// game.json `bag_slots`: how many slots the item bag has, 0 for no limit; `bag_stacking` `single` makes each item a slot
-	// of its own, `stacks` (default) one slot per item id. Equipment pieces take none.
+	// of its own, `stacks` (default) one slot per item id. Equipment pieces take none unless `bag_counts_equipment`.
 	int bagSlots = 0;
 	bool bagSingle = false;
+	// game.json `bag_counts_equipment`: unworn pieces take slots of `bag_slots` as items do; taking a piece off needs a free
+	// slot, and putting one on that sends two back needs room for the second.
+	bool bagCountsEquipment = false;
+	// game.json `join_macro_steps`: a member a script adds to the lineup gets an attack step at the end of every macro that
+	// has steps and none of its own, and one a script takes out of the lineup loses its steps in every macro.
+	bool joinMacroSteps = false;
+	// game.json `leave_macro_steps`: a member a script takes out loses its steps in every macro.
+	bool leaveMacroSteps = false;
+	RestHeals restHeals = RestHeals::Roster;
+	// game.json `field_use_summary`: an item, technique or skill used in the field reports its outcome in one notice
+	// (`game.field_use.*`) instead of one per member it reached.
+	bool fieldUseSummary = false;
+	// game.json `bag_full_choice`: a chest of one thing or a battle's drop that the bag has no room for waits as a
+	// PendingFind for a swap, a use or leaving it, instead of the chest staying shut or the drop being lost.
+	bool bagFullChoice = false;
+	// game.json `actors_return_home`: entering another area puts every actor a script moved, turned or placed back at its
+	// home in the area entered, facing its home way (an actor with no home there stands nowhere until its own area is entered
+	// again); what a script showed, hid, removed for good or dressed it in stays.
+	bool actorsReturnHome = false;
+	// game.json `restart_on_load`: a load counts the area's grace steps and the field steps from 0 and stands the followers on
+	// the leader, as entering the area does.
+	bool restartOnLoad = false;
+	// game.json `dungeon_exit_fallback`: a dungeon area without `dungeon_exit` leads back to where the party went in; false:
+	// it has no way out.
+	bool dungeonExitFallback = true;
 	std::vector<Boss> bosses;
 	std::vector<FieldVehicle> vehicles;
 	// Hit points a machine member regains with each step the party takes in the field (P6).
@@ -435,21 +468,91 @@ struct GameConfig {
 	bool randomEncountersEverywhere = false;
 	// Every zone's grace steps start again after every battle, as a zone's grace_after_battle does.
 	bool graceAfterBattle = false;
+	// game.json `restart_after_battle`: a battle's end restarts the field steps (field poison and paralysis count from 0)
+	// and stands the followers on the leader, as entering the area does.
+	bool restartAfterBattle = false;
+	// game.json `field_steps_aboard`: false: a step aboard a vehicle counts toward no field poison or paralysis and heals
+	// no machine member.
+	bool fieldStepsAboard = true;
+	// game.json `belt_steps`: false: a cell a conveyor carries the party counts as no step (no grace step, battle roll,
+	// field status or machine heal).
+	bool beltSteps = true;
+	// game.json `vehicle_step_cells`: aboard, only every Nth cell the vehicle crosses counts as a step toward the grace
+	// and as a battle roll (1 to 4). The original's vehicles move a whole 2-cell chunk a step.
+	int vehicleStepCells = 1;
+	// game.json `vehicle_menu`: false: the field menu does not open aboard (the original's menu button steps off instead).
+	bool vehicleMenu = true;
+	// game.json `vehicle_exit_floor`: true: the party steps off only from a vehicle that stands on plain floor, not on
+	// water, soft ground or a broken barrier's terrain it still crosses.
+	bool vehicleExitFloor = false;
+	// game.json `vehicle_call_off_exits`: true: a vehicle is not called from the item list onto an exit: the party's cell,
+	// or under `vehicle_body` the square the vehicle would take, holds none.
+	bool vehicleCallOffExits = false;
+	// game.json `scene_camera_from_view`: true: a script's `camera to` or `camera reset` with a speed, while the scene
+	// camera is not held, is timed from the center of the view the host last reported in this area (setView) instead of
+	// the leader's cell, so a camera the host left off the leader comes back over that distance.
+	bool sceneCameraFromView = false;
+	// game.json `sub_cell_moves`: true: a script's `move ... by` keeps the fraction of a cell of its x and z offsets: an
+	// actor stands that far off its cell (ActorPlace::nudgeX, nudgeY) until a move to a marker, position or actor, or a
+	// place, puts it on a cell again. False rounds each offset to whole cells.
+	bool subCellMoves = false;
+	// game.json `event_battle_keeps_trail`: true: under `restart_after_battle` a battle a script started leaves the
+	// followers where they stood (field steps still count from 0).
+	bool eventBattleKeepsTrail = false;
+	// game.json `event_battles_stack_trail`: encounters whose battle, when a script starts it, stacks the followers on the
+	// leader under `restart_after_battle` even with `event_battle_keeps_trail` (as a battle the player meets does).
+	std::vector<std::string> eventBattlesStackTrail;
+	// game.json `scene_leader_moves`: true: a script's `move` or `place` of the leader's member (its id or `party.1`) in
+	// the field also moves the party leader there, for good once the event ends: the leader stands on the last goal
+	// facing its last step (a place's facing), and the cells each move walks go on the trail, so the followers stand
+	// behind it along the way (a place stacks them). False leaves those moves to the front end.
+	bool sceneLeaderMoves = false;
+	// game.json `vehicle_body`: aboard, the vehicle is a square of N by N cells (1 to 4) whose south-west corner is the
+	// party's cell; boarding, a call from the item list too, moves it onto the square of the N-cell grid that holds its cell. A step enters only where the whole square fits, and a step of `vehicle_step_cells` cells is checked
+	// once, as it starts, at the square it ends on.
+	int vehicleBody = 1;
+	// game.json `vehicle_body_order`: terrain characters, lowest first. The square stands on the highest of them among its
+	// cells and fits when the vehicle crosses that one; a cell of an unlisted terrain must be crossed on its own. Empty:
+	// every cell must be crossed.
+	std::string vehicleBodyOrder;
 	InteractReach interactReach = InteractReach::Faced;
 	// Every point is used across a counter, as a hook with `across` is.
 	bool interactAcross = false;
+	// game.json `interact_after_step`: interact during the leader's unfinished step waits until the step ends, then acts
+	// from where the leader stands; a refusal then comes as a notice.
+	bool interactAfterStep = false;
+	// game.json `actors_avoid_party`: a wandering or patrolling actor steps neither onto a follower's cell nor onto the
+	// cell the leader is stepping into.
+	bool actorsAvoidParty = false;
+	// game.json `actor_steps_first`: a wandering or patrolling actor takes its next cell as its step starts and walks it
+	// for the step's time before its pause, instead of taking the cell once that time has passed.
+	bool actorStepsFirst = false;
+	// game.json `actors_move_in_view`: a wandering or patrolling actor moves only while its cell is inside the view the host
+	// last reported (Session::setView) in the party's area, widened by this many pixels at `cell_pixels` on each side; it
+	// holds still, its pause and progress too, while outside. -1 (left out): every actor moves wherever it is.
+	int actorsMoveInView = -1;
 	// The leader's speed on foot while running against walking: 200 crosses a cell in half the step time. 0: no running.
 	int runSpeedPercent = 0;
 	VehicleOpening vehicleOpening = VehicleOpening::Roll;
 	// game.json `arrive_notice` (R107).
 	ArriveNotice arriveNotice = ArriveNotice::Always;
+	// game.json `arrive_hold_ms`: for this long of field time after an area entry that announces itself (`game.arrive`)
+	// the leader takes no step and no load or flag hook starts; 0: no hold.
+	int arriveHoldMs = 0;
+	// game.json `arrive_hold_skip_ms`: once this much of that hold has run, the player's interact ends it at once; before
+	// it, an interact during the hold does nothing. 0: the hold runs out by itself and interact acts as ever.
+	int arriveHoldSkipMs = 0;
+	// game.json `wait_carry`: a script wait that follows another wait starts with the time the one before ran past its end
+	// taken off (events::Interpreter::set_wait_carry), so a run of waits takes their total time. false: each wait runs to
+	// the end of the update it ends in.
+	bool waitCarry = false;
 	// game.json `exit_fires`: what an exit without its own `fires` does.
 	ExitFires exitFires = ExitFires::FromFloor;
 	// game.json `followers_arrive`: arrivals through an exit without its own `followers`, and off a gangway.
 	FollowersArrive followersArrive = FollowersArrive::Stacked;
 	// game.json `followers_arrive_other`: every other area entry (a script's or developer's warp, travel, boarding a ship,
 	// the new game) whose warp, `return`, port or `arrival_followers` sets none. A load restores the saved trail and a
-	// battle's end keeps it.
+	// battle's end keeps it unless `restart_after_battle`.
 	FollowersArrive followersArriveOther = FollowersArrive::Stacked;
 	// game.json `followers_on_exits`: the arrival line may place followers on exit cells, which fire only on the
 	// leader's own step; false ends it at the first exit cell.
@@ -539,6 +642,10 @@ std::string registryText(const events::Registry& registry);
 // visible enemies still in the field, in the order they spawned. The registry lists one per place of each zone's cap.
 std::string visibleEnemyActor(const std::string& zone, int n);
 bool parseVisibleEnemyActor(const std::string& actor, std::string& zone, int& n);
+// The reserved actor name a script addresses a party member by place, `party.<n>`: the lineup's n-th member (1 the
+// leader) when the action starts, whoever that is. The registry lists one per place of the largest lineup.
+std::string partySlotActor(int n);
+bool parsePartySlotActor(const std::string& actor, int& n);
 // The game's own string IDs in the events format, for `event_cli check --used`.
 std::string gameStringsText(const events::GameStrings& strings);
 

@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 23
+#define PSIV_ABI_VERSION 29
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -213,7 +213,8 @@ typedef enum psiv_camera_target { PSIV_CAMERA_NONE, PSIV_CAMERA_MARKER, PSIV_CAM
 /* Orders for psiv_inventory_sorted. The bag has no order of its own, so sorting changes nothing in the game or its
  * saves. KIND: field items, battle-only items, then pieces by slot; NAME: display name; COUNT: most held first. Ties go
  * to the display name, then the id. */
-typedef enum psiv_item_sort { PSIV_SORT_ID, PSIV_SORT_KIND, PSIV_SORT_NAME, PSIV_SORT_COUNT } psiv_item_sort;
+/* PSIV_SORT_ACQUIRED: the order things came into the bag, one entry a slot (each copy under bag_stacking single). */
+typedef enum psiv_item_sort { PSIV_SORT_ID, PSIV_SORT_KIND, PSIV_SORT_NAME, PSIV_SORT_COUNT, PSIV_SORT_ACQUIRED } psiv_item_sort;
 /* Cell flags in psiv_field_grid. The low two bits are the terrain. */
 /* A cell's terrain (masked by PSIV_CELL_TERRAIN_MASK) and flags. Soft ground is crossed by a vehicle only; a barrier is a
  * wall (PSIV_CELL_WALL | PSIV_CELL_BARRIER) that a vehicle can break through. */
@@ -322,6 +323,10 @@ typedef struct psiv_game_info {
 	 * load holds too. */
 	int32_t map_load_hold_ms;
 	int32_t map_load_hold_on_load;
+	/* game.json sub_cell_moves: 1 when a script's `move ... by` keeps the fractions of a cell of its offsets. The session
+	 * does so for its actors (psiv_actor's nudge_x and nudge_y); a host that works out party members' moves itself
+	 * (psiv_action's offset) keeps them too instead of rounding to cells. */
+	int32_t sub_cell_moves;
 } psiv_game_info;
 
 PSIV_API psiv_status psiv_game_info_get(psiv_session* session, psiv_game_info* out);
@@ -599,6 +604,10 @@ typedef struct psiv_field_input {
 
 /* MUTATES. psiv_update with the whole field input: a NULL input holds nothing and does not run. */
 PSIV_API psiv_status psiv_update_input(psiv_session* session, int32_t dt_ms, const psiv_field_input* input);
+/* MUTATES. The part of the party's area the host shows: the top-left corner `x`, `y` and the `width` and `height`, in the
+ * host's pixels, `cell` of them a cell (a width, height or cell of 0 or less forgets the view). Under game.json
+ * actors_move_in_view the wanderers and patrols outside it stand still. It counts for the area the party is in now. */
+PSIV_API psiv_status psiv_field_set_view(psiv_session* session, int32_t x, int32_t y, int32_t width, int32_t height, int32_t cell);
 /* 1 when a step in `direction` (a psiv_direction) would move the leader now: the field under player control, no belt
  * carrying the party, and a cell it can enter with no visible enemy on it (bumping one starts its battle instead). 0
  * otherwise, also for a NULL session or a direction out of range. */
@@ -617,6 +626,9 @@ PSIV_API psiv_status psiv_walk_to(psiv_session* session, int32_t x, int32_t y);
 /* MUTATES. One cell of the walk psiv_walk_to started; *status is a psiv_walk_status. PSIV_NOT_FOUND
  * without one. */
 PSIV_API psiv_status psiv_walk_step(psiv_session* session, int32_t* status);
+/* 1 while an event runs that a step hook with `walk_on` started (a walk's step onto that hook started it): a host keeps
+ * the walk the event stopped and calls psiv_walk_step again once the field is back, as a held direction goes on; else 0. */
+PSIV_API int32_t psiv_event_walks_on(const psiv_session* session);
 /* MUTATES. Interacts with whatever stands in the cell the leader faces: a vehicle of the party is boarded, an open
  * port shows its destinations (PSIV_MENU_PORT). Refused while the party rides a vehicle. Under game.json's interaction
  * rules it acts on what psiv_interact_target_get names, turning the leader to it first. */
@@ -685,8 +697,8 @@ typedef struct psiv_field_info {
 	int32_t facing;
 	int32_t player_control;
 	int32_t grace_ms;
-	/* The area's track outside events and battles, an audio id; "" when the data names none: a script's `music area`
-	 * until the party leaves, else the first game.json `music.areas` entry for the area whose flag is set, else the
+	/* The area's track outside events and battles, an audio id; "" when the data names none, "-" after a script's
+	 * `music area none` (no music): a script's `music area` until the party leaves, else the first game.json `music.areas` entry for the area whose flag is set, else the
 	 * area's own. A listed flag set while in the area changes it, so read it again after flags may change. */
 	const char* music;
 	/* The world or region the area belongs to; "" when the data names none. */
@@ -734,6 +746,9 @@ typedef struct psiv_field_info {
 	/* The text key area_name comes from: the area's `name` variant for where the party came from and the flags, else
 	 * "area.<id>". */
 	const char* area_name_key;
+	/* The black hold after entering this area: the area's load_hold_ms, else psiv_game_info.map_load_hold_ms. A host
+	 * that holds the screen dark after an area change holds it this long. */
+	int32_t load_hold_ms;
 } psiv_field_info;
 
 typedef struct psiv_enemy {
@@ -878,6 +893,10 @@ typedef struct psiv_actor {
 	int32_t path_y;
 	int32_t footprint_w;
 	int32_t footprint_h;
+	/* Under game.json sub_cell_moves, how far it stands off its cell (x, y), in 256ths of a cell, east and south positive:
+	 * draw it at (x + nudge_x / 256, y + nudge_y / 256). 0 otherwise. */
+	int32_t nudge_x;
+	int32_t nudge_y;
 } psiv_actor;
 
 /* A cell of a route. */
@@ -984,6 +1003,9 @@ typedef struct psiv_line {
 	const char* portrait;
 	/* "Speaker: text", or the text for narration: what the terminal shows. */
 	const char* display;
+	/* 1 for the script's `auto`: the line goes on by itself after the front end's own timed reveal and hold, with no
+	 * press, page arrow or open cue; psiv_line_confirm ends it as for any line. */
+	int32_t auto_advance;
 } psiv_line;
 
 typedef struct psiv_choice {
@@ -1068,8 +1090,16 @@ typedef struct psiv_action {
 	int32_t route_count;
 	const psiv_route_cell* route;
 	/* PSIV_ACTION_MUSIC_PLAY: how long the change of track fades, in milliseconds: the script's `fade <ms>`, 0 for its
-	 * `cut`, else game.json's presentation.music.fade_ms; -1 when neither gives one and the host's own rule holds. */
+	 * `cut`, else game.json's presentation.music.fade_ms; -1 when neither gives one and the host's own rule holds.
+	 * PSIV_ACTION_MUSIC_STOP: 0 for the script's `cut` (the music stops at once), else -1 (the host's stop rule). */
 	int32_t fade_ms;
+	/* A move or place with has_offset: the goal is the target (with no target and no position, the subject's own cell
+	 * when the action starts) shifted by offset_x, offset_y, offset_z, as a position. A party member's is the host's to
+	 * work out; `route` has it for the game's actors. */
+	int32_t has_offset;
+	double offset_x;
+	double offset_y;
+	double offset_z;
 } psiv_action;
 
 typedef void (*psiv_action_callback)(void* user, const psiv_action* action);
@@ -1205,12 +1235,27 @@ PSIV_API psiv_status psiv_battle_info_get(psiv_session* session, psiv_battle_inf
 /* The live combatants during the battle; after it, the final combatants of the ended battle. */
 PSIV_API psiv_status psiv_battle_combatants(psiv_session* session, const psiv_combatant** out, int32_t* count);
 
+/* One level of a level-up: the level reached, what its level stats added over the level before, the abilities learned at it. */
+typedef struct psiv_level_step {
+	int32_t level;
+	int32_t max_hp;
+	int32_t max_tp;
+	int32_t strength;
+	int32_t mental;
+	int32_t agility;
+	int32_t dexterity;
+	int32_t learned_count;
+	const char* const* learned;
+} psiv_level_step;
 typedef struct psiv_level_up {
 	const char* member;
 	const char* name;
 	int32_t level;
 	int32_t learned_count;
 	const char* const* learned;
+	/* Each level gained, in order. */
+	int32_t step_count;
+	const psiv_level_step* steps;
 } psiv_level_up;
 /* What an ended battle paid out. Experience, money and drops are 0 and empty unless the party won or
  * reached a scripted end. */
@@ -1483,6 +1528,9 @@ typedef struct psiv_stat_bonus {
 	int32_t evasion;
 	/* Used only when psiv_game_info's magic_defense is set. */
 	int32_t magic_defense;
+	/* The attack stat basic attacks hit with: in a total, strength plus the pieces' stats.attack; in a piece's bonus,
+	 * what it adds to it (its strength and its stats.attack); in base stats, the strength. */
+	int32_t attack;
 } psiv_stat_bonus;
 
 typedef struct psiv_affinity {
@@ -1659,7 +1707,7 @@ typedef struct psiv_inventory_entry {
 	const char* calls_vehicle;
 	/* Equipment: 2 for a weapon that needs both hands, otherwise 1. Items: 0. */
 	int32_t hands;
-	/* 1 when psiv_discard may throw it away: every piece, and items unless their data says discardable false. */
+	/* 1 when psiv_discard may throw it away: an item or piece unless its data says discardable false. */
 	int32_t discardable;
 } psiv_inventory_entry;
 
@@ -1707,9 +1755,34 @@ PSIV_API psiv_status psiv_close_menu(psiv_session* session);
 PSIV_API psiv_status psiv_buy(psiv_session* session, const char* id, int32_t count); /* MUTATES */
 PSIV_API psiv_status psiv_sell(psiv_session* session, const char* id, int32_t count); /* MUTATES */
 /* MUTATES. From the field menu, throws count of an item or an unworn piece away (notice "game.discarded"). PSIV_REFUSED
- * with game.refuse.discard_menu_only, discard_one (count below 1), not_discardable (an item whose data says discardable
- * false) or discard_not_held (more than the bag holds). */
+ * with game.refuse.discard_menu_only, discard_one (count below 1), not_discardable (an item or piece whose data says
+ * discardable false) or discard_not_held (more than the bag holds). */
 PSIV_API psiv_status psiv_discard(psiv_session* session, const char* id, int32_t count);
+
+/* Under game.json bag_full_choice: a thing found that the full bag had no room for (Session::pendingFind). */
+typedef struct psiv_pending_find {
+	const char* id;
+	/* 1 for an equipment piece, which psiv_find_use refuses. */
+	int32_t equipment;
+	/* The chest's flag, set once the find is taken or used; "" for a battle's drop. */
+	const char* chest_flag;
+	/* The thing as psiv_inventory lists it, with a count of 1: its name, field use, targeting and travel. */
+	psiv_inventory_entry entry;
+} psiv_pending_find;
+
+/* PSIV_NOT_FOUND when nothing waits. */
+PSIV_API psiv_status psiv_pending_find_get(psiv_session* session, psiv_pending_find* out);
+/* MUTATES. Throws one bag_thing away (refused as psiv_discard refuses) and takes the find in its place. PSIV_REFUSED with
+ * game.refuse.no_find when nothing waits. */
+PSIV_API psiv_status psiv_find_swap(psiv_session* session, const char* bag_thing);
+/* MUTATES. Uses the find, an item, on member (NULL/"" for none) as psiv_use_item would, without its taking a slot;
+ * game.refuse.find_not_usable for a piece. */
+PSIV_API psiv_status psiv_find_use(psiv_session* session, const char* member);
+/* MUTATES. Leaves the find: a chest stays shut, a drop is lost (notice game.drop_left). */
+PSIV_API psiv_status psiv_find_leave(psiv_session* session);
+/* MUTATES. Uses bag_item on member (NULL/"" for none) as psiv_find_use uses the find, then takes the find when that left
+ * room for it (notice game.found); otherwise the find keeps waiting. */
+PSIV_API psiv_status psiv_find_use_bag(psiv_session* session, const char* bag_item, const char* member);
 PSIV_API psiv_status psiv_rest(psiv_session* session); /* MUTATES */
 /* MUTATES. Field use from the menu. member is a character id of the active party, or NULL/"" for everyone. */
 PSIV_API psiv_status psiv_use_item(psiv_session* session, const char* item, const char* member);
@@ -1792,6 +1865,10 @@ typedef struct psiv_scene_camera {
 	int32_t y;
 	int32_t ms;
 	int32_t total_ms;
+	/* Under game.json sub_cell_moves, how far past x, y the camera centers, in 256ths of a cell (east and south positive):
+	 * a `camera to` between cells. 0 otherwise. */
+	int32_t nudge_x;
+	int32_t nudge_y;
 } psiv_scene_camera;
 PSIV_API psiv_status psiv_scene_camera_get(psiv_session* session, psiv_scene_camera* out);
 /* The entries in order. PSIV_NOT_FOUND while no credits play. */
@@ -1897,6 +1974,9 @@ PSIV_API psiv_status psiv_dev_money(psiv_session* session, int32_t amount);
 PSIV_API psiv_status psiv_dev_rest(psiv_session* session);
 /* MUTATES. Sets a roster member's level (1 to 99) with no experience into it and refills it as a rest does, reviving it. */
 PSIV_API psiv_status psiv_dev_set_level(psiv_session* session, const char* member, int32_t level);
+/* MUTATES. Gives a roster member, at its level, the experience from it to `level` (1 to 99; none when the member is there
+ * already), so the next experience it earns levels it up through them. */
+PSIV_API psiv_status psiv_dev_experience_to(psiv_session* session, const char* member, int32_t level);
 /* MUTATES. From the field, a battle with the encounter as a random battle (a vehicle battle while riding). */
 PSIV_API psiv_status psiv_dev_battle(psiv_session* session, const char* encounter);
 /* MUTATES. Ends the live battle: every enemy (victory 1) or every party combatant (0) falls, then one round resolves and
@@ -1910,6 +1990,8 @@ PSIV_API psiv_status psiv_dev_end_battle(psiv_session* session, int32_t victory,
 PSIV_API psiv_status psiv_dev_combo(psiv_session* session, const char* recipe);
 /* MUTATES. From the field, gives the party a vehicle with field rules, or moves one it has, to a marker of a field area. */
 PSIV_API psiv_status psiv_dev_vehicle(psiv_session* session, const char* vehicle, const char* area, const char* marker);
+/* MUTATES. psiv_dev_vehicle at a cell of the area (game.refuse.dev_bad_cell outside it). */
+PSIV_API psiv_status psiv_dev_vehicle_cell(psiv_session* session, const char* vehicle, const char* area, int32_t x, int32_t y);
 /* MUTATES. Turns random battles, battles aboard and visible enemies' battles off (0) or on for this session; not saved. */
 PSIV_API psiv_status psiv_dev_encounters(psiv_session* session, int32_t on);
 /* MUTATES. From the field, runs an event as a hook would. */

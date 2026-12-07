@@ -84,6 +84,7 @@ public:
 	void give_vehicle(const std::string& vehicle, const std::string& map, const std::string& marker) override;
 	void place_vehicle(const std::string& vehicle, const std::string& map, const std::string& marker) override;
 	void remove_vehicle(const std::string& vehicle) override;
+	void leave_vehicle() override;
 	bool has_vehicle(const std::string& vehicle) override;
 	bool in_party(const std::string& member) override;
 	int item_count(const std::string& item) override;
@@ -92,6 +93,10 @@ public:
 	std::int64_t money() override;
 	void change_money(std::int64_t delta) override;
 	void equip_piece(const std::string& member, const std::string& piece) override;
+	void change_money_silently(std::int64_t delta) override;
+	void equip_piece_silently(const std::string& member, const std::string& piece) override;
+	void replace_piece(const std::string& member, const std::string& piece, bool silent) override;
+	void heal_member(const std::string& member) override;
 	void unequip_piece(const std::string& member, const std::string& piece) override;
 	void set_area_music(const std::string& track) override;
 	void remove_actor(const std::string& actor, bool until_reload) override;
@@ -100,6 +105,7 @@ public:
 	// The replaced member leaves `party`; `member` takes its place unless it is already in the party.
 	void swap_party_member(const PartySwap& swap) override;
 	void add_party_member_silently(const std::string& member) override;
+	void add_macro_steps(const std::string& member) override;
 	void remove_party_member_silently(const std::string& member) override;
 	bool order_party(const std::vector<std::string>& members) override;
 	// Logged as `spawn <event>` and kept in `spawned`, in order; nothing runs.

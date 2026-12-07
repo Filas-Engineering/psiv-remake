@@ -581,3 +581,35 @@ TEST(anActorsFlagsHideIt) {
 	s.world().flags.erase("yard.trader_here");
 	CHECK(!trader().visible);
 }
+
+// game.json actors' `flags_on_entry`: the flags are read as the party enters the area, so a flag set while it stays
+// shows or hides the actor only once the party enters again.
+TEST(anActorsFlagsCanBeReadOnEntryOnly) {
+	GameData d = test::backgroundData();
+	for (ActorDef& a : d.config.actorDefs) {
+		if (a.id == "yard_trader") {
+			a.requireFlag = "yard.trader_here";
+			a.blockFlag = "yard.trader_gone";
+			a.flagsOnEntry = true;
+		}
+	}
+	Session s(d, SessionOptions());
+	inYard(s);
+	const auto shown = [&] {
+		for (const ActorView& a : s.actorsHere()) {
+			if (a.id == "yard_trader") {
+				return a.visible;
+			}
+		}
+		return false;
+	};
+	CHECK(!shown());
+	s.world().flags["yard.trader_here"] = true;
+	CHECK(!shown());
+	CHECK(s.devWarp("wren_yard", "yard_gate").empty());
+	CHECK(shown());
+	s.world().flags["yard.trader_gone"] = true;
+	CHECK(shown());
+	CHECK(s.devWarp("wren_yard", "yard_gate").empty());
+	CHECK(!shown());
+}

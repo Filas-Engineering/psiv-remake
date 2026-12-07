@@ -176,7 +176,8 @@ public sealed unsafe class GameSession : IDisposable
 		return new GameInfo(Native.Str(i.Title), Native.Str(i.GameBuild), i.RulesVersion, i.TickMs, i.RoundMs, i.ManualSlots, i.AutosaveSlots, i.ItemCap,
 			i.MoneyCap, Native.Strs(i.Languages, i.LanguageCount), Native.Str(i.TitleMusic), Native.Str(i.VictoryMusic), Native.Str(i.DefeatMusic),
 			i.MagicDefense != 0, i.AffinityDivisor, (FlashLevel)i.FlashDefault, i.FlashOriginal != 0, i.PartyTalkAmbient != 0, i.MusicFadeMs, i.CellPixels,
-			i.Autosave != 0, i.BagSlots, i.BagSingle != 0, i.MapLoadHoldMs, i.MapLoadHoldOnLoad != 0);
+			i.Autosave != 0, i.BagSlots, i.BagSingle != 0, i.MapLoadHoldMs, i.MapLoadHoldOnLoad != 0,
+			i.SubCellMoves != 0);
 	}
 
 	public Profile Profile()
@@ -354,6 +355,9 @@ public sealed unsafe class GameSession : IDisposable
 	public void Update(int dtMs, Direction held = Direction.None) => Must(Native.Update(_handle, dtMs, (int)held));
 	// With the run input: the leader runs on foot while it is held (walks with the profile's AlwaysRun) when game.json
 	// gives run_speed_percent.
+	// The part of the area the host shows, in its pixels, `cell` of them a cell; game.json actors_move_in_view holds the
+	// wanderers and patrols outside it.
+	public void SetFieldView(int x, int y, int width, int height, int cell) => Must(Native.FieldSetView(_handle, x, y, width, height, cell));
 	public void Update(int dtMs, Direction held, bool running) => Must(Native.UpdateInput(_handle, dtMs, new PsivFieldInput { Direction = (int)held, Running = running ? 1 : 0 }));
 	// Whether a step that way would move the leader now (player control, no belt, a cell it can enter, no enemy on it).
 	public bool CanStep(Direction direction) => Native.CanStep(_handle, (int)direction) != 0;
@@ -444,7 +448,7 @@ public sealed unsafe class GameSession : IDisposable
 			f.LeaderX, f.LeaderY, (Direction)f.Facing, f.PlayerControl != 0, f.GraceMs, Native.Str(f.Music), Native.Str(f.Region), Native.Str(f.Aboard), f.LeaderStepMs,
 			Native.Str(f.ShipPort), f.RunStepMs, f.StepProgressMs, f.ConveyorStepMs, f.ConveyorProgressMs, f.StepMask,
 			f.AnnounceArrival != 0, f.LeaderStepUs, f.RunStepUs, f.StepProgressUs, f.ConveyorStepUs, f.ConveyorProgressUs, Native.Str(f.ExitSound), f.NextTickUs,
-			f.StepLandsInUs, f.RunStepLandsInUs, Native.Str(f.RidingPlatform), Native.Str(f.AreaNameKey));
+			f.StepLandsInUs, f.RunStepLandsInUs, Native.Str(f.RidingPlatform), Native.Str(f.AreaNameKey), f.LoadHoldMs);
 	}
 
 	public IReadOnlyList<string> FieldRows()
@@ -495,7 +499,7 @@ public sealed unsafe class GameSession : IDisposable
 		{
 			actors.Add(new FieldActor(Native.Str(a.Id), Native.Str(a.Name), a.X, a.Y, (Direction)a.Facing, a.Visible != 0, a.Scripted != 0, a.Solid != 0,
 				(ActorVanish)a.Vanish, Native.Str(a.Animation), a.AnimationMs, a.AnimationTotalMs, (ActorRemoval)a.Removal, Native.Str(a.SpriteEnemy), Native.Str(a.Look),
-				a.Wanders != 0, a.Patrols != 0, a.OnPath != 0, a.HomeX, a.HomeY, a.PathX, a.PathY, a.FootprintW, a.FootprintH));
+				a.Wanders != 0, a.Patrols != 0, a.OnPath != 0, a.HomeX, a.HomeY, a.PathX, a.PathY, a.FootprintW, a.FootprintH, a.NudgeX, a.NudgeY));
 		}
 		return new FieldView(info, grid, enemies, markers, exits, points, actors, FieldVehicles());
 	}
@@ -530,7 +534,10 @@ public sealed unsafe class GameSession : IDisposable
 		{
 			return null;
 		}
-		return new Line(Native.Str(l.SpeakerId), Native.Str(l.SpeakerName), Native.Str(l.TextId), Native.Str(l.Text), Native.Str(l.Portrait), Native.Str(l.Display));
+		return new Line(Native.Str(l.SpeakerId), Native.Str(l.SpeakerName), Native.Str(l.TextId), Native.Str(l.Text), Native.Str(l.Portrait), Native.Str(l.Display))
+		{
+			AutoAdvance = l.AutoAdvance != 0,
+		};
 	}
 
 	public PsivResult ConfirmLine() => Result(Native.LineConfirm(_handle));
@@ -554,6 +561,9 @@ public sealed unsafe class GameSession : IDisposable
 	public bool CanSkip => Native.CanSkip(_handle) != 0;
 	// What the running event shows next without advancing it: a line, a choice, its end, or something else.
 	public NextOutput NextEventOutput => (NextOutput)Native.EventNextOutput(_handle);
+	// True while an event runs that a step hook with `walk_on` started: keep the walk it stopped and call WalkStep again
+	// once the field is back.
+	public bool EventWalksOn => Native.EventWalksOn(_handle) != 0;
 
 	public PsivResult Skip() => Result(Native.Skip(_handle));
 
@@ -568,7 +578,7 @@ public sealed unsafe class GameSession : IDisposable
 		}
 		return new(a.Handle, (ActionPhase)a.Phase, (ActionType)a.Type, Native.Str(a.Subject), Native.Str(a.Target), Native.Str(a.Slot), a.HasPosition != 0, a.X, a.Y, a.Z,
 			a.Seconds, a.Speed, a.Strength, a.Loop != 0, a.Instant != 0, Native.Str(a.Description), a.Duration, new ValueList<string>(Native.Strs(a.Waypoints, a.WaypointCount)),
-			a.Pathfind != 0, Native.Str(a.Facing), new ValueList<RouteCell>(route), a.FadeMs);
+			a.Pathfind != 0, Native.Str(a.Facing), new ValueList<RouteCell>(route), a.FadeMs, a.HasOffset != 0, a.OffsetX, a.OffsetY, a.OffsetZ);
 	}
 
 	public IReadOnlyList<Camera> Cameras()
@@ -780,7 +790,12 @@ public sealed unsafe class GameSession : IDisposable
 		var ups = new List<LevelUp>(r.LevelUpCount);
 		foreach (PsivLevelUp u in Native.Span<PsivLevelUp>(r.LevelUps, r.LevelUpCount))
 		{
-			ups.Add(new LevelUp(Native.Str(u.Member), Native.Str(u.Name), u.Level, Native.Strs(u.Learned, u.LearnedCount)));
+			var steps = new List<LevelStep>(u.StepCount);
+			foreach (PsivLevelStep st in Native.Span<PsivLevelStep>(u.Steps, u.StepCount))
+			{
+				steps.Add(new LevelStep(st.Level, st.MaxHp, st.MaxTp, st.Strength, st.Mental, st.Agility, st.Dexterity, Native.Strs(st.Learned, st.LearnedCount)));
+			}
+			ups.Add(new LevelUp(Native.Str(u.Member), Native.Str(u.Name), u.Level, Native.Strs(u.Learned, u.LearnedCount), steps));
 		}
 		return new BattleResult(Native.Str(r.Encounter), (BattleSource)r.Source, (Outcome)r.Outcome, r.GameOver != 0, r.Experience, r.Money, drops, ups);
 	}
@@ -910,7 +925,7 @@ public sealed unsafe class GameSession : IDisposable
 			profile, d.Attack, ToBonus(d.BaseStats), d.ExperienceForLevel, d.TotalExperience, (CreatureKind)d.CreatureKind, d.Vulnerable != 0);
 	}
 
-	private static StatBonus ToBonus(in PsivStatBonus b) => new(b.MaxHp, b.MaxTp, b.Strength, b.Mental, b.Agility, b.Dexterity, b.Defense, b.Critical, b.Evasion, b.MagicDefense);
+	private static StatBonus ToBonus(in PsivStatBonus b) => new(b.MaxHp, b.MaxTp, b.Strength, b.Mental, b.Agility, b.Dexterity, b.Defense, b.Critical, b.Evasion, b.MagicDefense, b.Attack);
 
 	private static IReadOnlyList<StatusResist> Resists(IntPtr p, int count)
 	{
@@ -992,6 +1007,20 @@ public sealed unsafe class GameSession : IDisposable
 	public PsivResult Buy(string id, int count = 1) => Result(Native.Buy(_handle, id, count));
 	public PsivResult Sell(string id, int count = 1) => Result(Native.Sell(_handle, id, count));
 	public PsivResult Discard(string id, int count = 1) => Result(Native.Discard(_handle, id, count));
+
+	// Under game.json bag_full_choice: a thing found that the full bag had no room for, or null; answered with FindSwap (a
+	// bag thing thrown away in its place), FindUse (spent on a member) or FindLeave.
+	public PendingFind? PendingFind() => Read(Native.PendingFindGet(_handle, out PsivPendingFind f))
+		? new PendingFind(Native.Str(f.Id), f.Equipment != 0, Native.Str(f.ChestFlag), ToEntry(f.Entry)) : null;
+
+	public PsivResult FindSwap(string bagThing) => Result(Native.FindSwap(_handle, bagThing));
+
+	public PsivResult FindUse(string? member = null) => Result(Native.FindUse(_handle, member));
+
+	public PsivResult FindLeave() => Result(Native.FindLeave(_handle));
+
+	// A bag item used on a member as FindUse uses the find; the find is taken when that left room for it.
+	public PsivResult FindUseBag(string bagItem, string? member = null) => Result(Native.FindUseBag(_handle, bagItem, member));
 	public PsivResult Rest() => Result(Native.Rest(_handle));
 	public PsivResult UseItem(string item, string? member = null) => Result(Native.UseItem(_handle, item, member));
 	public PsivResult UseAbility(string user, string ability, string? member = null) => Result(Native.UseAbility(_handle, user, ability, member));
@@ -1141,8 +1170,10 @@ public sealed unsafe class GameSession : IDisposable
 	public PsivResult DevRest() => Result(Native.DevRest(_handle));
 	public PsivResult DevCombo(string recipe) => Result(Native.DevCombo(_handle, recipe));
 	public PsivResult DevSetLevel(string member, int level) => Result(Native.DevSetLevel(_handle, member, level));
+	public PsivResult DevExperienceTo(string member, int level) => Result(Native.DevExperienceTo(_handle, member, level));
 	public PsivResult DevBattle(string encounter) => Result(Native.DevBattle(_handle, encounter));
 	public PsivResult DevVehicle(string vehicle, string area, string marker) => Result(Native.DevVehicle(_handle, vehicle, area, marker));
+	public PsivResult DevVehicleCell(string vehicle, string area, int x, int y) => Result(Native.DevVehicleCell(_handle, vehicle, area, x, y));
 	public PsivResult DevEncounters(bool on) => Result(Native.DevEncounters(_handle, on ? 1 : 0));
 	public PsivResult DevRunEvent(string ev) => Result(Native.DevRunEvent(_handle, ev));
 	public void DevMark() => Must(Native.DevMark(_handle));
@@ -1220,7 +1251,7 @@ public sealed unsafe class GameSession : IDisposable
 	public SceneCamera SceneCamera()
 	{
 		Must(Native.SceneCameraGet(_handle, out PsivSceneCamera c));
-		return new SceneCamera(c.Held != 0, c.X, c.Y, c.Ms, c.TotalMs);
+		return new SceneCamera(c.Held != 0, c.X, c.Y, c.Ms, c.TotalMs, c.NudgeX, c.NudgeY);
 	}
 
 	// Null while no credits play.

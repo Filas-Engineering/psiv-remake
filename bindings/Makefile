@@ -312,6 +312,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_actors_saves --script $(SAMPLE_ACTORS_SCRIPT) --frames 1300 --frame-digests $(BUILD)/digests_actors.txt > $(BUILD)/sample_actors_headless.txt \
 		|| (cat $(BUILD)/sample_actors_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_actors_headless.txt
+	# A scene's hide and show of a party member (make_member_hide_data.py over the placeholder data): not drawn between.
+	python3 -I $(SAMPLE_SCRIPTS)/make_member_hide_data.py $(GAME)/data $(CORE)/data $(BUILD)/member_hide_data
+	rm -rf $(BUILD)/sample_member_hide_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/member_hide_data/game/data --saves $(BUILD)/sample_member_hide_saves \
+		--script $(SAMPLE_SCRIPTS)/member_hide.txt --frames 900 > $(BUILD)/sample_member_hide_headless.txt || { cat $(BUILD)/sample_member_hide_headless.txt; exit 1; }
+	@tail -n 1 $(BUILD)/sample_member_hide_headless.txt
 	rm -rf $(BUILD)/sample_party_saves
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_party_saves --script $(SAMPLE_PARTY_SCRIPT) --frames 1100 > $(BUILD)/sample_party_headless.txt \
 		|| (cat $(BUILD)/sample_party_headless.txt; exit 1)
@@ -442,6 +448,32 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(call small_run,small_field,1100)
 	$(call small_run,small_menus,700)
 	$(call small_run,small_battle,1100)
+	# The camera that moves only when the leader passes the view's center (field_camera_pull), on Saltgrass, with a
+	# script's warp within the area (make_scene_extras_data.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_scene_extras_data.py $(GAME)/data $(CORE)/data $(BUILD)/scene_extras_data
+	rm -rf $(BUILD)/sample_small_camera_pull_saves $(BUILD)/small_camera_pull_assets
+	cp -R $(BUILD)/small_assets $(BUILD)/small_camera_pull_assets
+	cp $(BUILD)/small_camera_pull_assets/alt/styles_pull.json $(BUILD)/small_camera_pull_assets/ui/styles.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/scene_extras_data/game/data --dev --saves $(BUILD)/sample_small_camera_pull_saves --assets $(BUILD)/small_camera_pull_assets --script $(SAMPLE_SCRIPTS)/small_camera_pull.txt \
+		--frames 800 > $(BUILD)/sample_small_camera_pull_headless.txt || (cat $(BUILD)/sample_small_camera_pull_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_small_camera_pull_headless.txt
+	# A fade's tint added over the field, halfway up and back (`fade ... tint R G B to N`, make_scene_extras_data.py).
+	rm -rf $(BUILD)/sample_tint_fade_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/scene_extras_data/game/data --dev --saves $(BUILD)/sample_tint_fade_saves --assets $(BUILD)/small_assets \
+		--script $(SAMPLE_SCRIPTS)/tint_fade.txt --frames 800 > $(BUILD)/sample_tint_fade_headless.txt || (cat $(BUILD)/sample_tint_fade_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_tint_fade_headless.txt
+	# A `map` tint over the map's own pictures, the people on it left as they are (`fade ... tint R G B map`).
+	rm -rf $(BUILD)/sample_tint_map_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/scene_extras_data/game/data --dev --saves $(BUILD)/sample_tint_map_saves --assets $(BUILD)/small_assets \
+		--script $(SAMPLE_SCRIPTS)/tint_map.txt --frames 800 > $(BUILD)/sample_tint_map_headless.txt || (cat $(BUILD)/sample_tint_map_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_tint_map_headless.txt
+	# Confirm and the prompt only on the faced cell (field_interact_faced), beside the shipped data's stall.
+	rm -rf $(BUILD)/sample_small_interact_faced_saves $(BUILD)/small_interact_faced_assets
+	cp -R $(BUILD)/small_assets $(BUILD)/small_interact_faced_assets
+	cp $(BUILD)/small_interact_faced_assets/alt/styles_faced.json $(BUILD)/small_interact_faced_assets/ui/styles.json
+	$(SAMPLE_RUN) --saves $(BUILD)/sample_small_interact_faced_saves --assets $(BUILD)/small_interact_faced_assets --script $(SAMPLE_SCRIPTS)/small_interact_faced.txt \
+		--frames 400 > $(BUILD)/sample_small_interact_faced_headless.txt || (cat $(BUILD)/sample_small_interact_faced_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_small_interact_faced_headless.txt
 	# The example battle animation set (make_anim_assets.py: every track type on the placeholder abilities and figures) on
 	# the front data copy with --dev, on a copy of its directory since the run swaps in the 59.92 Hz file; then over the
 	# 640x480 and 320x224 layout sets.
@@ -450,7 +482,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	rm -rf $(BUILD)/sample_battle_anim_saves $(BUILD)/battle_anim_assets
 	cp -R $(BUILD)/anim_assets $(BUILD)/battle_anim_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/front_data/game/data --dev --saves $(BUILD)/sample_battle_anim_saves --assets $(BUILD)/battle_anim_assets \
-		--script $(SAMPLE_SCRIPTS)/battle_anim.txt --frames 6000 > $(BUILD)/sample_battle_anim_headless.txt || (cat $(BUILD)/sample_battle_anim_headless.txt; exit 1)
+		--script $(SAMPLE_SCRIPTS)/battle_anim.txt --frames 7500 > $(BUILD)/sample_battle_anim_headless.txt || (cat $(BUILD)/sample_battle_anim_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_battle_anim_headless.txt
 	@for set in layout_assets small_assets; do \
 		rm -rf $(BUILD)/sample_anim_$${set}_saves; \
@@ -508,6 +540,24 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	python3 -I $(SAMPLE_SCRIPTS)/make_tag_data.py $(GAME)/data $(CORE)/data $(BUILD)/tag_data
 	$(call tag_run,dialogue_tags,)
 	$(call tag_run,dialogue_tags_ja,--language ja --strict-text)
+	# `reveal_start` "at_once": a line's first character on the frame its reveal starts.
+	python3 -I $(SAMPLE_SCRIPTS)/make_reveal_start_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/reveal_start_assets
+	rm -rf $(BUILD)/sample_reveal_start_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_reveal_start_saves --assets $(BUILD)/reveal_start_assets \
+		--script $(SAMPLE_SCRIPTS)/reveal_start.txt --frames 400 > $(BUILD)/sample_reveal_start_headless.txt || (cat $(BUILD)/sample_reveal_start_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_reveal_start_headless.txt
+	# The timing `wait_unit_us`: a {wait:N} in microseconds in place of wait_unit_ms.
+	python3 -I $(SAMPLE_SCRIPTS)/make_wait_unit_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/wait_unit_assets
+	rm -rf $(BUILD)/sample_wait_unit_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_wait_unit_saves --assets $(BUILD)/wait_unit_assets \
+		--script $(SAMPLE_SCRIPTS)/wait_unit.txt --frames 400 > $(BUILD)/sample_wait_unit_headless.txt || (cat $(BUILD)/sample_wait_unit_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_wait_unit_headless.txt
+	# A cursor style's `blink_origin` "window": the blink timed from its window's showing, hidden first, `blink_shown_ms` shown.
+	python3 -I $(SAMPLE_SCRIPTS)/make_blink_origin_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/blink_origin_assets
+	rm -rf $(BUILD)/sample_blink_origin_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --dev --saves $(BUILD)/sample_blink_origin_saves --assets $(BUILD)/blink_origin_assets \
+		--script $(SAMPLE_SCRIPTS)/blink_origin.txt --frames 80 > $(BUILD)/sample_blink_origin_headless.txt || (cat $(BUILD)/sample_blink_origin_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_blink_origin_headless.txt
 	# Narration gathered in a window without a box over stacked still pictures, in English and Japanese.
 	python3 -I $(SAMPLE_SCRIPTS)/make_narration_data.py $(GAME)/data $(CORE)/data $(BUILD)/narration_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_narration_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/narration_assets
@@ -515,6 +565,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(call narration_run,narration,)
 	$(call narration_run,narration_ja,--language ja --strict-text)
 	$(call narration_run,narration_auto,)
+	$(call narration_run,narration_press,)
 	# Every newer data shape the library accepts (object flags, pictures, music fade and area lists, field status, name
 	# lists, counters, exit sounds and closing flags, wanderers, patrols, paths, platforms) read with no data problem.
 	python3 -I $(SAMPLE_SCRIPTS)/make_shapes_data.py $(MOTION_DATA)/../.. $(BUILD)/shapes_data
@@ -579,10 +630,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# on its own copy of the scene assets (they swap files in); the above picture over everything on the background data.
 	python3 -I $(SAMPLE_SCRIPTS)/make_scene_data.py $(SCENE_DATA)/../.. $(BUILD)/hall_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_scene_assets.py monogame/Psiv.Sample/ui $(BUILD)/scene_assets $(BUILD)/above_assets
+	python3 -I $(SAMPLE_SCRIPTS)/make_any_item_data.py $(GAME)/data $(CORE)/data $(BUILD)/any_item_data
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/hall_data/game/data --check-assets --assets $(BUILD)/scene_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --check-assets --assets $(BUILD)/above_assets
 	@for run in scene:$(BUILD)/hall_data/game/data:2400 shop_voice:$(BUILD)/hall_data/game/data:1200 vehicle_commands:$(GAME)/data:5000 game_over:$(GAME)/data:3000 arrive_behind:$(GAME)/data:1400 \
-		scene_overlay:$(BUILD)/hall_data/game/data:600; do \
+		battle_results:$(GAME)/data:1600 battle_cursor_kept:$(GAME)/data:1400 menu_press_cues:$(GAME)/data:1400 battle_grow_steps:$(GAME)/data:900 battle_grow_cells:$(GAME)/data:900 battle_any_item:$(BUILD)/any_item_data/game/data:1600 dump_covered:$(GAME)/data:900 battle_lone_target:$(GAME)/data:2400 battle_event_music:$(GAME)/data:3000 battle_music_loops:$(GAME)/data:3000 battle_attack_all:$(GAME)/data:2400 \
+		scene_overlay:$(BUILD)/hall_data/game/data:600 field_holds:$(BUILD)/hall_data/game/data:2000 music_kept:$(GAME)/data:1400; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run_assets; \
 		cp -R $(BUILD)/scene_assets $(BUILD)/$${name}_run_assets; \
@@ -590,6 +643,8 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 			--script $(SAMPLE_SCRIPTS)/$$name.txt --frames $$frames > $(BUILD)/sample_$${name}_headless.txt || { cat $(BUILD)/sample_$${name}_headless.txt; exit 1; }; \
 		tail -n 1 $(BUILD)/sample_$${name}_headless.txt; \
 	done
+	grep -q '] | Test Fighter$$' $(BUILD)/sample_dump_covered_headless.txt
+	! grep -q '] | Attack$$' $(BUILD)/sample_dump_covered_headless.txt
 	rm -rf $(BUILD)/sample_above_cover_saves
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BACKGROUND_DATA) --dev --saves $(BUILD)/sample_above_cover_saves --assets $(BUILD)/above_assets \
 		--script $(SAMPLE_SCRIPTS)/above_cover.txt --frames 1400 > $(BUILD)/sample_above_cover_headless.txt || (cat $(BUILD)/sample_above_cover_headless.txt; exit 1)
@@ -683,7 +738,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# override directory, since the run swaps files there, with --dev for the battles.
 	rm -rf $(BUILD)/sample_assets_battle_saves $(BUILD)/battle_assets
 	cp -R $(BUILD)/test_assets $(BUILD)/battle_assets
-	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_assets_battle_saves --assets $(BUILD)/battle_assets --script $(SAMPLE_SCRIPTS)/assets_battle.txt --frames 5000 \
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_assets_battle_saves --assets $(BUILD)/battle_assets --script $(SAMPLE_SCRIPTS)/assets_battle.txt --frames 7000 \
 		> $(BUILD)/sample_assets_battle_headless.txt || (cat $(BUILD)/sample_assets_battle_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_assets_battle_headless.txt
 	# The bitmap fonts in English and Japanese, on a copy of the font directory, since the run swaps a metrics file.
@@ -712,7 +767,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	cp -R $(BUILD)/test_assets $(BUILD)/pictures_assets
 	cp $(BUILD)/pictures_assets/alt/assets_more.json $(BUILD)/pictures_assets/assets.json
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_dialogue_pictures_saves \
-		--assets $(BUILD)/pictures_assets --script $(SAMPLE_SCRIPTS)/dialogue_pictures.txt --frames 1200 > $(BUILD)/sample_dialogue_pictures_headless.txt \
+		--assets $(BUILD)/pictures_assets --script $(SAMPLE_SCRIPTS)/dialogue_pictures.txt --frames 1600 > $(BUILD)/sample_dialogue_pictures_headless.txt \
 		|| (cat $(BUILD)/sample_dialogue_pictures_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_dialogue_pictures_headless.txt
 	# The layout items (make_items_assets.py): battle fields, command axis and top-level step, result pages, the title's
@@ -781,7 +836,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	rm -rf $(BUILD)/sample_layout_choices_saves $(BUILD)/choices_run
 	cp -R $(BUILD)/choices_assets $(BUILD)/choices_run
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/front_data/game/data --dev --saves $(BUILD)/sample_layout_choices_saves --assets $(BUILD)/choices_run \
-		--script $(SAMPLE_SCRIPTS)/layout_choices.txt --frames 1800 > $(BUILD)/sample_layout_choices_headless.txt || (cat $(BUILD)/sample_layout_choices_headless.txt; exit 1)
+		--script $(SAMPLE_SCRIPTS)/layout_choices.txt --frames 2400 > $(BUILD)/sample_layout_choices_headless.txt || (cat $(BUILD)/sample_layout_choices_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_layout_choices_headless.txt
 	# The library state of the last rules passes (make_library_data.py, make_library_assets.py): followers drawn from the
 	# session's trail under game.json's followers_arrive, the exits' rule on a 2x2 block of exits with keys and clicks in
@@ -792,6 +847,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_moving_data --moving
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_bag_data --bag
+	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_find_data --find
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_data.py $(GAME)/data $(CORE)/data $(BUILD)/library_noauto_data --no-autosave
 	python3 -I $(SAMPLE_SCRIPTS)/make_library_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/library_assets
 	$(SAMPLE_RUN) --check-assets --assets $(BUILD)/library_assets
@@ -809,7 +865,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 		> $(BUILD)/field_status_cli.txt
 	grep -qF "Saved to manual_2." $(BUILD)/field_status_cli.txt
 	@for run in library_followers:library_data:400:saves field_status:library_data:600:saves library_autosave:library_noauto_data:1000:saves \
-		exit_block:library_data:1500:- library_shop:library_bag_data:1500:- moving_talk:library_moving_data:600:saves; do \
+		exit_block:library_data:1500:- library_shop:library_bag_data:1500:- library_find:library_find_data:1200:- moving_talk:library_moving_data:600:saves; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; rest=$${rest#*:}; frames=$${rest%%:*}; saves=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves; \
 		if [ $$saves = saves ]; then cp -R $(BUILD)/sample_library_saves $(BUILD)/sample_$${name}_saves; fi; \
@@ -1028,7 +1084,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	grep -qF 'params.navigation: must be "list", "grid" or "row"' $(BUILD)/check_assets_more_flows.txt
 	rm -rf $(BUILD)/sample_more_flows_base_saves
 	$(GAME_CLI) --data $(BUILD)/more_flows_data/game/data --seed 6 --auto-battle --script $(SCRIPT) --saves $(BUILD)/sample_more_flows_base_saves > /dev/null
-	@for run in more_flows:more_flows_assets:1800 small_more_flows:small_more_flows_assets:1000; do \
+	@for run in more_flows:more_flows_assets:2200 small_more_flows:small_more_flows_assets:1000; do \
 		name=$${run%%:*}; rest=$${run#*:}; set=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves $(BUILD)/$${name}_run; \
 		cp -R $(BUILD)/sample_more_flows_base_saves $(BUILD)/sample_$${name}_saves; \
@@ -1037,6 +1093,14 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 			--script $(SAMPLE_SCRIPTS)/$$name.txt --frames $$frames > $(BUILD)/sample_$${name}_headless.txt || { cat $(BUILD)/sample_$${name}_headless.txt; exit 1; }; \
 		tail -n 1 $(BUILD)/sample_$${name}_headless.txt; \
 	done
+	# The level-ups a level at a time, the advance sound only on a level's page (alt/battle_front_steps.json: level_steps).
+	rm -rf $(BUILD)/sample_level_steps_saves $(BUILD)/level_steps_run
+	cp -R $(BUILD)/sample_more_flows_base_saves $(BUILD)/sample_level_steps_saves
+	cp -R $(BUILD)/more_flows_assets $(BUILD)/level_steps_run
+	cp $(BUILD)/level_steps_run/alt/battle_front_steps.json $(BUILD)/level_steps_run/ui/battle_front.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/more_flows_data/game/data --dev --saves $(BUILD)/sample_level_steps_saves --assets $(BUILD)/level_steps_run \
+		--script $(SAMPLE_SCRIPTS)/level_steps.txt --frames 900 > $(BUILD)/sample_level_steps_headless.txt || { cat $(BUILD)/sample_level_steps_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_level_steps_headless.txt
 	# The late layout flows (make_late_flows_data.py, make_late_flows_assets.py, over the second flows' copies), from saves
 	# of the scripted playthrough on that data with one rewritten as save schema 15 (make_old_save.py): the Load screen's money and
 	# points (none for the old save) and its hints by navigation, travel over the Items page kept with its actions window,
@@ -1056,6 +1120,23 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/late_flows_data/game/data --dev --saves $(BUILD)/sample_late_flows_saves --assets $(BUILD)/late_flows_run \
 		--script $(SAMPLE_SCRIPTS)/late_flows.txt --frames 2400 > $(BUILD)/sample_late_flows_headless.txt || { cat $(BUILD)/sample_late_flows_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_late_flows_headless.txt
+	# The board's scene with the field layout's `scene_members` "stay" on a copy of the export: the members stand where the
+	# scene left them until the leader sets off.
+	rm -rf $(BUILD)/sample_party_stay_saves $(BUILD)/party_stay_assets
+	cp -R $(BUILD)/export $(BUILD)/party_stay_assets
+	python3 -I -c "import json, sys; p = sys.argv[1]; d = json.load(open(p)); d.setdefault('params', {})['scene_members'] = 'stay'; json.dump(d, open(p, 'w'), indent='\t')" $(BUILD)/party_stay_assets/ui/field.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_party_stay_saves --assets $(BUILD)/party_stay_assets \
+		--script $(SAMPLE_SCRIPTS)/party_stay.txt --frames 900 > $(BUILD)/sample_party_stay_headless.txt || { cat $(BUILD)/sample_party_stay_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_party_stay_headless.txt
+	# A scene's battle with the field layout's `battle_members` "line" on a copy of the export: back from the battle, the
+	# member the scene moved stands in the line again (make_battle_members_data.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_battle_members_data.py $(GAME)/data $(CORE)/data $(BUILD)/battle_members_data
+	rm -rf $(BUILD)/sample_battle_members_saves $(BUILD)/battle_members_assets
+	cp -R $(BUILD)/export $(BUILD)/battle_members_assets
+	python3 -I -c "import json, sys; p = sys.argv[1]; d = json.load(open(p)); d.setdefault('params', {})['battle_members'] = 'line'; json.dump(d, open(p, 'w'), indent='\t')" $(BUILD)/battle_members_assets/ui/field.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/battle_members_data/game/data --dev --saves $(BUILD)/sample_battle_members_saves --assets $(BUILD)/battle_members_assets \
+		--script $(SAMPLE_SCRIPTS)/battle_members.txt --frames 1200 > $(BUILD)/sample_battle_members_headless.txt || { cat $(BUILD)/sample_battle_members_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_battle_members_headless.txt
 	# Followers with a cell from the frame the party lands (make_arrival_data.py, a party of two, followers stacked): a
 	# Homing Shell's landing on a town's `return`, a load hook's warps with and without `followers`, a dialogue, a step,
 	# a developer's warp, a save and a load and a battle's end, the follower in the draw list after every frame; the music
@@ -1065,6 +1146,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_data/game/data --dev --saves $(BUILD)/sample_arrival_followers_saves \
 		--script $(SAMPLE_SCRIPTS)/arrival_followers.txt --frames 1200 > $(BUILD)/sample_arrival_followers_headless.txt || { cat $(BUILD)/sample_arrival_followers_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_arrival_followers_headless.txt
+	# The map hold's fade-out and the music's stop fade on the arrival copy with the scene assets' alt/styles_present.json.
+	rm -rf $(BUILD)/sample_map_fade_out_saves $(BUILD)/map_fade_out_run
+	cp -R $(BUILD)/scene_assets $(BUILD)/map_fade_out_run
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_data/game/data --dev --saves $(BUILD)/sample_map_fade_out_saves --assets $(BUILD)/map_fade_out_run \
+		--script $(SAMPLE_SCRIPTS)/map_fade_out.txt --frames 1100 > $(BUILD)/sample_map_fade_out_headless.txt || { cat $(BUILD)/sample_map_fade_out_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_map_fade_out_headless.txt
 	# A place right after a warp in one event step (make_warp_place_data.py over the arrival copy): the leader drawn on the
 	# placed cell from that frame, its walk from there ending on the frame the line shows.
 	python3 -I $(SAMPLE_SCRIPTS)/make_warp_place_data.py $(BUILD)/arrival_data $(BUILD)/warp_place_data
@@ -1075,7 +1162,8 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	# The title's music after its intro and an arrival event through the map load hold (make_arrival_hold_data.py over the
 	# arrival copy, make_arrival_hold_assets.py): `intro_end_music` a track on a skip (arrival_hold) and "stop" as the intro
 	# ends (title_music_stop); under `map_hold_events` "wait" no line while the screen is dark, the landing area's music
-	# starting with the fade-in before the event warps onward; a copy whose `intro_end_music` is no track id reports it.
+	# starting with the fade-in before the event warps onward, and with the styles timing `map_hold_event_ms` 100 the line
+	# 100 ms after the fade-in (arrival_hold_delay); a copy whose `intro_end_music` is no track id reports it.
 	python3 -I $(SAMPLE_SCRIPTS)/make_arrival_hold_data.py $(BUILD)/arrival_data $(BUILD)/arrival_hold_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_arrival_hold_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/arrival_hold_assets
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --check-assets --assets $(BUILD)/arrival_hold_assets
@@ -1089,18 +1177,38 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_arrival_hold_saves --assets $(BUILD)/arrival_hold_run \
 		--script $(SAMPLE_SCRIPTS)/arrival_hold.txt --frames 600 > $(BUILD)/sample_arrival_hold_headless.txt || { cat $(BUILD)/sample_arrival_hold_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_arrival_hold_headless.txt
+	rm -rf $(BUILD)/sample_arrival_hold_delay_saves $(BUILD)/arrival_hold_delay_run
+	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/arrival_hold_delay_run
+	cp $(BUILD)/arrival_hold_delay_run/alt/styles_event_delay.json $(BUILD)/arrival_hold_delay_run/ui/styles.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_arrival_hold_delay_saves --assets $(BUILD)/arrival_hold_delay_run \
+		--script $(SAMPLE_SCRIPTS)/arrival_hold_delay.txt --frames 400 > $(BUILD)/sample_arrival_hold_delay_headless.txt || { cat $(BUILD)/sample_arrival_hold_delay_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_arrival_hold_delay_headless.txt
 	rm -rf $(BUILD)/sample_title_music_stop_saves $(BUILD)/title_music_stop_run
 	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/title_music_stop_run
 	cp $(BUILD)/title_music_stop_run/alt/title_stop.json $(BUILD)/title_music_stop_run/ui/title.json
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_music_stop_saves --assets $(BUILD)/title_music_stop_run \
 		--script $(SAMPLE_SCRIPTS)/title_music_stop.txt --frames 200 > $(BUILD)/sample_title_music_stop_headless.txt || { cat $(BUILD)/sample_title_music_stop_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_title_music_stop_headless.txt
+	rm -rf $(BUILD)/sample_title_logo_saves $(BUILD)/title_logo_run
+	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/title_logo_run
+	cp $(BUILD)/title_logo_run/alt/title_logo.json $(BUILD)/title_logo_run/ui/title.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_logo_saves --assets $(BUILD)/title_logo_run \
+		--script $(SAMPLE_SCRIPTS)/title_logo_skip.txt --frames 100 > $(BUILD)/sample_title_logo_headless.txt || { cat $(BUILD)/sample_title_logo_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_title_logo_headless.txt
+	rm -rf $(BUILD)/sample_title_boot_saves $(BUILD)/title_boot_run
+	cp -R $(BUILD)/arrival_hold_assets $(BUILD)/title_boot_run
+	cp $(BUILD)/title_boot_run/alt/title_boot.json $(BUILD)/title_boot_run/ui/title.json
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/arrival_hold_data/game/data --dev --saves $(BUILD)/sample_title_boot_saves --assets $(BUILD)/title_boot_run \
+		--script $(SAMPLE_SCRIPTS)/title_boot.txt --frames 300 > $(BUILD)/sample_title_boot_headless.txt || { cat $(BUILD)/sample_title_boot_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_title_boot_headless.txt
 	# A vehicle's move sound (make_vehicle_sound_data.py): one per step aboard, a step's time apart, for a scripted path
 	# walk that takes seven steps in one update, a click-walk path and the real-time input (vehicle_sounds); every
-	# `move_ms` 300 of moving, 300 ms apart (vehicle_sounds_ms).
+	# `move_ms` 300 of moving, 300 ms apart (vehicle_sounds_ms); under `move_restart` each on its own voice, cutting the one
+	# before, and stopped once the vehicle stands (vehicle_sounds_restart).
 	python3 -I $(SAMPLE_SCRIPTS)/make_vehicle_sound_data.py $(GAME)/data $(CORE)/data $(BUILD)/vehicle_sound_data
 	python3 -I $(SAMPLE_SCRIPTS)/make_vehicle_sound_data.py $(GAME)/data $(CORE)/data $(BUILD)/vehicle_sound_ms_data --move-ms 300
-	@for run in vehicle_sounds:vehicle_sound_data:900 vehicle_sounds_ms:vehicle_sound_ms_data:500; do \
+	python3 -I $(SAMPLE_SCRIPTS)/make_vehicle_sound_data.py $(GAME)/data $(CORE)/data $(BUILD)/vehicle_sound_restart_data --restart
+	@for run in vehicle_sounds:vehicle_sound_data:900 vehicle_sounds_ms:vehicle_sound_ms_data:500 vehicle_sounds_restart:vehicle_sound_restart_data:600; do \
 		name=$${run%%:*}; rest=$${run#*:}; data=$${rest%%:*}; frames=$${rest#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves; \
 		$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/$$data/game/data --dev --saves $(BUILD)/sample_$${name}_saves \
@@ -1185,6 +1293,38 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_choice_flows_saves --assets $(BUILD)/choice_flows_run \
 		--script $(SAMPLE_SCRIPTS)/choice_flows.txt --frames 900 > $(BUILD)/sample_choice_flows_headless.txt || { cat $(BUILD)/sample_choice_flows_headless.txt; exit 1; }
 	tail -n 1 $(BUILD)/sample_choice_flows_headless.txt
+	# The dialogue's UI cues through talks of a kept choice and a nested yes/no, each with a prompt in pages (keep_cues on
+	# the keep copy), counted press by press, then with the four cue params set; a cue param list holding no cue id fails.
+	rm -rf $(BUILD)/sample_choice_cues_saves $(BUILD)/choice_cues_run $(BUILD)/choice_cues_broken
+	cp -R $(BUILD)/keep_assets $(BUILD)/choice_cues_run
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_choice_cues_saves --assets $(BUILD)/choice_cues_run \
+		--script $(SAMPLE_SCRIPTS)/choice_cues.txt --frames 800 > $(BUILD)/sample_choice_cues_headless.txt || { cat $(BUILD)/sample_choice_cues_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_choice_cues_headless.txt
+	cp -R $(BUILD)/keep_assets $(BUILD)/choice_cues_broken
+	cp $(BUILD)/choice_cues_broken/alt/dialogue_cues_broken.json $(BUILD)/choice_cues_broken/ui/dialogue.json
+	! $(SAMPLE_RUN) --check-assets --assets $(BUILD)/choice_cues_broken > $(BUILD)/check_assets_choice_cues.txt
+	grep -qF "params.prompt_advance_sound: must be a cue id" $(BUILD)/check_assets_choice_cues.txt
+	# A choice's prompt typed out as a line, page by page (keep_cues on the keep copy, `prompt_reveal`), Back going on and
+	# answering a yes/no's No (`back_advances`, `yes_no_back`).
+	rm -rf $(BUILD)/sample_prompt_reveal_saves $(BUILD)/prompt_reveal_run
+	cp -R $(BUILD)/keep_assets $(BUILD)/prompt_reveal_run
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/keep_data/game/data --dev --saves $(BUILD)/sample_prompt_reveal_saves --assets $(BUILD)/prompt_reveal_run \
+		--script $(SAMPLE_SCRIPTS)/prompt_reveal.txt --frames 1200 > $(BUILD)/sample_prompt_reveal_headless.txt || { cat $(BUILD)/sample_prompt_reveal_headless.txt; exit 1; }
+	tail -n 1 $(BUILD)/sample_prompt_reveal_headless.txt
+	# The enemies' idle runs on one clock from the first command menu (make_enemy_idle_assets.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_enemy_idle_assets.py $(BUILD)/export $(BUILD)/enemy_idle_assets
+	$(SAMPLE_RUN) --check-assets --assets $(BUILD)/enemy_idle_assets
+	rm -rf $(BUILD)/sample_enemy_idle_saves
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_enemy_idle_saves --assets $(BUILD)/enemy_idle_assets --script $(SAMPLE_SCRIPTS)/enemy_idle.txt --frames 3000 \
+		> $(BUILD)/sample_enemy_idle_headless.txt || (cat $(BUILD)/sample_enemy_idle_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_enemy_idle_headless.txt
+	# A `wave` track on the enemies' figures, rows above the ground line shifted sideways and smaller after a hold (make_figure_wave_assets.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_figure_wave_assets.py $(BUILD)/export $(BUILD)/figure_wave_assets
+	$(SAMPLE_RUN) --check-assets --assets $(BUILD)/figure_wave_assets
+	rm -rf $(BUILD)/sample_figure_wave_saves
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_figure_wave_saves --assets $(BUILD)/figure_wave_assets --script $(SAMPLE_SCRIPTS)/figure_wave.txt --frames 3000 \
+		> $(BUILD)/sample_figure_wave_headless.txt || (cat $(BUILD)/sample_figure_wave_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_figure_wave_headless.txt
 	# Flashes by their effect (make_flash_assets.py): a stepped stage strobe past the limit is dropped, a two-step whiteout
 	# is held to a fifth under reduced flash, a slow tint is untouched.
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_assets.py $(BUILD)/export $(BUILD)/flash_assets
@@ -1195,12 +1335,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	@tail -n 1 $(BUILD)/sample_flash_safety_headless.txt
 	grep -q "animation: flash.strobe: flash dropped, more than 3 in 60 frames" $(BUILD)/sample_flash_safety_headless.txt
 	# The flashing level of a new profile in normal play (--play-defaults): reduced with the title's notice on the shipped
-	# data; with a data copy whose default is original, the photosensitivity notice first, Standard chosen, or kept.
+	# data; with a data copy whose default is original, the photosensitivity notice first, Standard chosen, or kept. The
+	# title's Controls entry and first-start notice on the shipped data (controls_title).
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_data.py $(GAME)/data $(CORE)/data $(BUILD)/flash_bad_data bright
 	! $(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/flash_bad_data/game/data --check-assets --assets $(BUILD)/export > $(BUILD)/check_flash_data.txt 2>&1
 	grep -q "flash_default 'bright' must be reduced, standard or original" $(BUILD)/check_flash_data.txt
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_data.py $(GAME)/data $(CORE)/data $(BUILD)/flash_data original
-	@for run in flashing_new:$(GAME)/data flashing_notice:$(BUILD)/flash_data/game/data flashing_notice_keep:$(BUILD)/flash_data/game/data; do \
+	@for run in flashing_new:$(GAME)/data controls_title:$(GAME)/data flashing_notice:$(BUILD)/flash_data/game/data flashing_notice_keep:$(BUILD)/flash_data/game/data; do \
 		name=$${run%%:*}; data=$${run#*:}; \
 		rm -rf $(BUILD)/sample_$${name}_saves; \
 		$(DOTNET) run --no-build --project $(SAMPLE) -- --data $$data --play-defaults --saves $(BUILD)/sample_$${name}_saves --script $(SAMPLE_SCRIPTS)/$$name.txt \

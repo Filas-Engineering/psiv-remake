@@ -544,6 +544,53 @@ end
 	check_clean(host);
 }
 
+// `vehicle off` takes no vehicle and reaches the host as leave_vehicle; a vehicle name after it is an error.
+TEST(vehicle_off_reaches_the_host) {
+	Program p = test::compile_ok(R"(event a skippable
+	vehicle off
+end
+)");
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	CHECK(std::find(host.trace.begin(), host.trace.end(), "vehicle off") != host.trace.end());
+	CHECK(!test::compile_errors(R"(event a skippable
+	vehicle off skiff
+end
+)").empty());
+}
+
+// `money ... silent`, `equip ... [replace] [silent]` and `heal` reach their own host calls; old forms are unchanged.
+TEST(silent_money_and_equipment_and_heal_reach_the_host) {
+	Program p = test::compile_ok(R"(event a skippable
+	money give 10
+	money take 4 silent
+	equip guide staff
+	equip guide staff silent
+	equip guide cane replace
+	equip guide robe replace silent
+	heal guide
+end
+)");
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	std::vector<std::string> calls;
+	for (const std::string& line : host.trace) {
+		if (line.rfind("money ", 0) == 0 || line.rfind("equip ", 0) == 0 || line.rfind("heal ", 0) == 0) {
+			calls.push_back(line);
+		}
+	}
+	CHECK(calls == (std::vector<std::string>{"money 10", "money -4 silent", "equip guide staff", "equip guide staff silent", "equip guide cane replace",
+						 "equip guide robe replace silent", "heal guide"}));
+	CHECK(!test::compile_errors("event a skippable\n\theal\nend\n").empty());
+	CHECK(!test::compile_errors("event a skippable\n\tunequip guide staff silent\nend\n").empty());
+}
+
 TEST(vehicle_commands_reach_the_host_and_vehicle_tests_read_it) {
 	Program p = test::compile_ok(R"(event a skippable
 	if not vehicle skiff
@@ -642,6 +689,7 @@ TEST(money_equipment_and_area_music_reach_the_host_and_apply_while_skipping) {
 	music area harbor_theme
 	say guide "done"
 	music area default
+	music area none
 end
 )");
 	RecordingHost host;
@@ -652,7 +700,7 @@ end
 	CHECK(it.status() == Status::finished);
 	CHECK_EQ(host.purse, 5);
 	const std::vector<std::string> expected = {"money 30", "money -> 30", "money -25", "equip fighter gill_knife", "unequip fighter tin_cap",
-		"music area harbor_theme", "music area default"};
+		"music area harbor_theme", "music area default", "music area none"};
 	std::vector<std::string> seen;
 	for (const std::string& line : host.trace) {
 		if (line.rfind("money", 0) == 0 || line.rfind("music area", 0) == 0 || line.rfind("equip ", 0) == 0 || line.rfind("unequip ", 0) == 0) {
@@ -756,4 +804,33 @@ end
 	it.start("a");
 	it.step(0);
 	CHECK(it.next_output() == Interpreter::NextOutput::choice);
+}
+
+// Under set_wait_carry a wait that follows a wait starts with what the one before ran past its end taken off, through
+// commands that do not wait (a flag), so the run takes its total time; a command the thread stops on between them (a
+// fade's action) ends the carry. Off, each wait runs to the end of the step it ends in.
+TEST(wait_carry_makes_a_run_of_waits_take_their_total_time) {
+	const std::string script = "event a unskippable\n\twait 0.45\n\tset f\n\twait 0.25\n\twait 0.3\nend\n";
+	Program p = test::compile_ok(script);
+	RecordingHost plain_host;
+	Interpreter plain(p, plain_host);
+	CHECK(plain.start("a"));
+	plain.step(0);
+	// 0.45 / 0.016 = 28.1, 0.25 / 0.016 = 15.6, 0.3 / 0.016 = 18.75: 29 + 16 + 19 steps.
+	CHECK_EQ(run_timed(plain, plain_host, 0.016).steps, 64);
+	RecordingHost host;
+	Interpreter carried(p, host);
+	carried.set_wait_carry(true);
+	CHECK(carried.start("a"));
+	carried.step(0);
+	// 1.0 / 0.016 = 62.5.
+	CHECK_EQ(run_timed(carried, host, 0.016).steps, 63);
+	Program faded = test::compile_ok("event a unskippable\n\twait 0.45\n\tfade out 0.016\n\twait 0.25\nend\n");
+	RecordingHost fade_host;
+	Interpreter broken(faded, fade_host);
+	broken.set_wait_carry(true);
+	CHECK(broken.start("a"));
+	broken.step(0);
+	// 29 steps, the fade's step, then the 0.25 wait in full: 16.
+	CHECK_EQ(run_timed(broken, fade_host, 0.016).steps, 29 + 1 + 16);
 }

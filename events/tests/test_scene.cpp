@@ -142,9 +142,11 @@ end
 	ActionType type = ActionType::move;
 	CHECK(events::parse_action_type("camera_to", type) && type == ActionType::camera_to);
 	CHECK(events::parse_action_type("camera_reset", type) && type == ActionType::camera_reset);
-	auto d = test::compile_errors("event a unskippable\n\tcamera to 1.5 2\n\tcamera to -1 2\n\tcamera to 3\n\tcamera spin\nend\n");
-	CHECK(test::has_diagnostic(d, 2, "a camera cell is two whole numbers of 0 or more"));
-	CHECK(test::has_diagnostic(d, 3, "a camera cell is two whole numbers of 0 or more"));
+	// A place between cells is a cell's x and y too.
+	CHECK_EQ(events::describe(test::compile_ok("event a unskippable\n\tcamera to 1.5 2\nend\n").code[0].action), std::string("camera to 1.5 2"));
+	auto d = test::compile_errors("event a unskippable\n\tcamera to 0 -0.5\n\tcamera to -1 2\n\tcamera to 3\n\tcamera spin\nend\n");
+	CHECK(test::has_diagnostic(d, 2, "a camera cell is two numbers of 0 or more"));
+	CHECK(test::has_diagnostic(d, 3, "a camera cell is two numbers of 0 or more"));
 	CHECK(test::has_diagnostic(d, 4, "expected a cell's y"));
 	CHECK(test::has_diagnostic(d, 5, "expected 'cut', 'move', 'to' or 'reset'"));
 	events::Registry r;
@@ -154,6 +156,20 @@ end
 	r.add_event_map("harbor", "e");
 	CHECK(compile_with(r, "event e unskippable\n\tcamera to pier_end\n\tcamera to 2 2\nend\n").empty());
 	CHECK(test::has_diagnostic(compile_with(r, "event e unskippable\n\tcamera to lamp\nend\n"), 2, "marker 'lamp' is not on map 'harbor'"));
+}
+
+TEST(camera_to_and_reset_take_a_speed) {
+	Program p = test::compile_ok("event a unskippable\n\tcamera to 4 7 speed 3.75\n\tcamera reset speed 7.5 nowait\nend\n");
+	CHECK(p.code[0].action.speed == 3.75 && p.code[0].action.seconds == 0);
+	CHECK(p.code[1].action.type == ActionType::camera_reset && p.code[1].action.speed == 7.5 && !p.code[1].wait);
+	CHECK_EQ(events::describe(p.code[0].action), std::string("camera to 4 7 speed 3.75"));
+	CHECK_EQ(events::describe(p.code[1].action), std::string("camera reset speed 7.5"));
+	CHECK(test::has_diagnostic(test::compile_errors("event a unskippable\n\tcamera reset speed -1\nend\n"), 2, "the speed cannot be negative"));
+	// The leader's column and a row: `leader` in the target with the row as the position's y.
+	const Program leader = test::compile_ok("event a unskippable\n\tcamera to leader 22 speed 3.75\nend\n");
+	CHECK(leader.code[0].action.has_position && leader.code[0].action.target == "leader" && leader.code[0].action.position.y == 22);
+	CHECK_EQ(events::describe(leader.code[0].action), std::string("camera to leader 22 speed 3.75"));
+	CHECK(test::has_diagnostic(test::compile_errors("event a unskippable\n\tcamera cut harbor speed 2\nend\n"), 2, "unexpected"));
 }
 
 TEST(a_skip_and_a_restore_rebuild_the_last_scene_camera) {
@@ -210,6 +226,22 @@ TEST(music_play_takes_a_fade_or_a_cut) {
 	CHECK(test::has_diagnostic(d, 4, "a music fade is a whole number of milliseconds from 1 to 60000"));
 }
 
+TEST(music_stop_takes_a_cut) {
+	Program p = test::compile_ok("event a unskippable\n\tmusic stop\n\tmusic stop cut nowait\n\tsync\nend\n");
+	CHECK(p.code[0].action.type == ActionType::music_stop && p.code[0].action.fade_ms == -1);
+	CHECK(p.code[1].action.type == ActionType::music_stop && p.code[1].action.fade_ms == 0 && !p.code[1].wait);
+	CHECK_EQ(events::describe(p.code[0].action), std::string("music stop"));
+	CHECK_EQ(events::describe(p.code[1].action), std::string("music stop cut"));
+}
+
+TEST(say_and_narrate_take_auto) {
+	Program p = test::compile_ok("event a unskippable\n\tsay guide \"Hi.\" as smiling auto\n\tsay guide \"Hi.\"\n\tnarrate \"Dusk.\" auto\nend\n");
+	CHECK(p.code[0].dialogue.auto_advance && p.code[0].dialogue.portrait == "smiling");
+	CHECK(!p.code[1].dialogue.auto_advance && p.code[2].dialogue.auto_advance);
+	CHECK_EQ(events::describe(p.code[0].dialogue), std::string("say guide \"Hi.\" as smiling auto"));
+	CHECK_EQ(events::describe(p.code[2].dialogue), std::string("narrate \"Dusk.\" auto"));
+}
+
 TEST(the_command_table_is_what_the_parser_knows) {
 	for (const events::CommandInfo& c : events::script_commands()) {
 		const events::CompileResult result = events::compile({{"t.ev", "event a unskippable\n\t" + c.name + "\nend\n"}});
@@ -258,6 +290,16 @@ TEST(a_warp_carries_its_follower_placement_to_the_host) {
 	auto d = test::compile_errors("event a unskippable\n\twarp shore landing followers sideways\n\twarp shore landing followers\nend\n");
 	CHECK(test::has_diagnostic(d, 2, "stacked, behind, up, down, left or right"));
 	CHECK(test::has_diagnostic(d, 3, "stacked, behind, up, down, left or right"));
+}
+
+TEST(a_quiet_warp_reaches_the_host_marked_quiet) {
+	Program p = test::compile_ok("event a unskippable\n\twarp shore landing followers left quiet\n\twarp shore pier quiet\n\twarp shore pier\nend\n");
+	CHECK(p.code[0].action.quiet && p.code[1].action.quiet && !p.code[2].action.quiet);
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	test::run(it, host);
+	CHECK(with_prefix(host.trace, "action warp ") == (std::vector<std::string>{"action warp shore landing followers left quiet", "action warp shore pier quiet", "action warp shore pier"}));
 }
 
 TEST(a_choice_header_reaches_the_host_with_the_options) {
@@ -405,6 +447,18 @@ end
 	CHECK(!plain.code[0].choice.back);
 }
 
+TEST(place_leader_at_an_actor_takes_followers_stay_or_stacked) {
+	Program p = test::compile_ok(R"(event a skippable
+	place leader at keeper facing same followers stay
+	place leader at keeper followers stacked
+	place leader at keeper
+end
+)");
+	CHECK(p.code[0].action.followers == "stay" && p.code[1].action.followers == "stacked" && p.code[2].action.followers.empty());
+	CHECK_EQ(events::describe(p.code[0].action), std::string("place leader at keeper facing same followers stay"));
+	CHECK_EQ(events::describe(p.code[2].action), std::string("place leader at keeper"));
+}
+
 TEST(place_leader_at_an_actor_is_game_state_the_host_applies_even_while_skipping) {
 	const char* const scene = R"(event a skippable
 	party add drifter
@@ -464,4 +518,73 @@ end
 	r.add(events::NameKind::actor, "keeper");
 	CHECK(compile_with(r, "event e unskippable\n\tplace leader at keeper\nend\n").empty());
 	CHECK(test::has_diagnostic(compile_with(r, "event e unskippable\n\tplace leader at stranger\nend\n"), 2, "unknown actor 'stranger'"));
+}
+
+// `fade ... tint R G B [to N]` carries `tint R G B` as its subject and the amount as its strength; it is not kept for
+// a save, so a restore rebuilds the fades before it; a bad color or amount is an error.
+TEST(tint_fade_reaches_the_host_and_is_not_saved) {
+	Program p = test::compile_ok("event a unskippable\n\tfade out 0.25 tint 255 255 0 to 0.5\n\tfade in 0.25 tint 146 146 0\n\tfade out 0.25 tint 0 255 0\n\twait 1\nend\n");
+	CHECK(p.code[0].action.type == ActionType::fade_out && p.code[0].action.subject == "tint 255 255 0" && p.code[0].action.strength == 0.5);
+	CHECK(p.code[1].action.type == ActionType::fade_in && p.code[1].action.subject == "tint 146 146 0" && p.code[1].action.strength == 0);
+	CHECK(test::has_diagnostic(compile_with(events::Registry(), "event a unskippable\n\tfade out tint 255 255\nend\n"), 2, "red, green and blue"));
+	CHECK(test::has_diagnostic(compile_with(events::Registry(), "event a unskippable\n\tfade out tint 255 255 0 to 2\nend\n"), 2, "at most 1"));
+	CHECK(!compile_with(events::Registry(), "event a unskippable\n\tfade out 0.5 to 0.5\nend\n").empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	for (int i = 0; i < 4; ++i) {
+		it.step(0);
+		host.advance(0.25);
+		it.step(0.25);
+	}
+	CHECK(with_prefix(host.trace, "action fade ") == (std::vector<std::string>{"action fade out 0.25 tint 255 255 0 to 0.5", "action fade in 0.25 tint 146 146 0",
+		"action fade out 0.25 tint 0 255 0"}));
+	CHECK(!it.save().presentation.fade_set);
+}
+
+// `fade ... tint R G B [to N] map` adds `map` to the subject: the tint goes over the map's own pictures only.
+TEST(map_tint_fade_carries_map_in_its_subject) {
+	Program p = test::compile_ok("event a unskippable\n\tfade out 0.25 tint 146 146 0 to 0.5 map\n\tfade in 0.25 tint 146 146 0 map\nend\n");
+	CHECK(p.code[0].action.subject == "tint 146 146 0 map" && p.code[0].action.strength == 0.5);
+	CHECK(p.code[1].action.type == ActionType::fade_in && p.code[1].action.subject == "tint 146 146 0 map");
+	CHECK(!compile_with(events::Registry(), "event a unskippable\n\tfade out 0.25 map\nend\n").empty());
+	CHECK(!compile_with(events::Registry(), "event a unskippable\n\tfade out 0.25 white map\nend\n").empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	for (int i = 0; i < 3; ++i) {
+		it.step(0);
+		host.advance(0.25);
+		it.step(0.25);
+	}
+	CHECK(with_prefix(host.trace, "action fade ") == (std::vector<std::string>{"action fade out 0.25 tint 146 146 0 to 0.5 map", "action fade in 0.25 tint 146 146 0 map"}));
+}
+
+// `fade ... white` fades to or from white: the action carries `white` as its subject, and a save while the screen is
+// white is written as events-save 7 and rebuilt as a white fade.
+TEST(white_fade_reaches_the_host_and_survives_a_save) {
+	Program p = test::compile_ok("event a unskippable\n\tfade out 0.5 white\n\twait 1\n\tfade in white\nend\n");
+	CHECK(p.code[0].action.type == ActionType::fade_out && p.code[0].action.subject == "white" && p.code[0].action.seconds == 0.5);
+	CHECK(p.code[2].action.type == ActionType::fade_in && p.code[2].action.subject == "white");
+	CHECK(test::compile_ok("event a unskippable\n\tfade out\nend\n").code[0].action.subject.empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	it.step(0);
+	host.advance(0.5);
+	it.step(0.5);
+	CHECK(with_prefix(host.trace, "action fade ") == (std::vector<std::string>{"action fade out 0.5 white"}));
+	const std::string text = events::save_state_to_text(it.save());
+	CHECK(text.rfind("events-save 7 ", 0) == 0);
+	SaveState loaded;
+	CHECK(events::save_state_from_text(text, loaded) && loaded.presentation.fade_white && loaded.presentation.faded_out);
+	RecordingHost resumed_host = host.reloaded();
+	Interpreter resumed(p, resumed_host);
+	std::string error;
+	CHECK(resumed.restore(loaded, error));
+	resumed.step(0);
+	CHECK(with_prefix(resumed_host.instant_calls, "fade ") == (std::vector<std::string>{"fade out 0 white"}));
+	test::run(it, host);
+	CHECK(it.status() == Status::finished);
+	CHECK(events::save_state_to_text(it.save()).rfind("events-save 7 ", 0) == 0);
 }

@@ -89,7 +89,8 @@ public enum Presentation { Instant, Wait }
 public enum WalkStatus { Walking, Arrived, LeftArea, Stopped, NoPath, TooLong }
 public enum DescriptionKind { Item, Equipment, Ability, Status, Enemy, Difficulty }
 // The bag has no order of its own; a sort only lists it.
-public enum ItemSort { Id, Kind, Name, Count }
+// Acquired: the order things came into the bag, one entry a slot (each copy under bag_stacking single).
+public enum ItemSort { Id, Kind, Name, Count, Acquired }
 public enum CameraTarget { None, Marker, Follow, Leader }
 
 [Flags]
@@ -147,11 +148,13 @@ public sealed record SessionOptions
 	public bool WallClock { get; init; }
 }
 
-// TitleMusic, VictoryMusic and DefeatMusic are game.json's tracks, "" when the data names none.
+// TitleMusic, VictoryMusic and DefeatMusic are game.json's tracks, "" when the data names none. SubCellMoves: game.json `sub_cell_moves`, a
+// script's `move ... by` keeping the fractions of a cell of its offsets (a host's own member moves keep them too).
 public sealed record GameInfo(string Title, string GameBuild, int RulesVersion, int TickMs, int RoundMs, int ManualSlots, int AutosaveSlots, int ItemCap, int MoneyCap,
 	IReadOnlyList<string> Languages, string TitleMusic, string VictoryMusic, string DefeatMusic, bool MagicDefense = false, int AffinityDivisor = 100,
 	FlashLevel FlashDefault = FlashLevel.Reduced, bool FlashOriginal = true, bool PartyTalkAmbient = true, int MusicFadeMs = -1, int CellPixels = 16,
-	bool Autosave = true, int BagSlots = 0, bool BagSingle = false, int MapLoadHoldMs = 0, bool MapLoadHoldOnLoad = false);
+	bool Autosave = true, int BagSlots = 0, bool BagSingle = false, int MapLoadHoldMs = 0, bool MapLoadHoldOnLoad = false,
+	bool SubCellMoves = false);
 
 // An element the data knows. Element values past Holy are the ones rules.json declares, numbered by Index.
 public sealed record ElementInfo(Element Index, string Id, string Name);
@@ -200,7 +203,9 @@ public sealed record CreditsEntry(CreditsEntryKind Kind, string Key, string Text
 // finished.
 // The scene camera scripts' `camera to` and `camera reset` set: Held on the cell X, Y, or on the leader; Ms and TotalMs the
 // move toward it (or back to the leader) left and in all, 0 once arrived.
-public sealed record SceneCamera(bool Held, int X, int Y, int Ms, int TotalMs);
+// NudgeX, NudgeY: under game.json sub_cell_moves, how far past X, Y it centers, in 256ths of a cell (a `camera to` between
+// cells).
+public sealed record SceneCamera(bool Held, int X, int Y, int Ms, int TotalMs, int NudgeX = 0, int NudgeY = 0);
 
 public sealed record CreditsInfo(string Id, string Music, int Shown, long ElapsedMs, long TotalMs, ValueList<CreditsEntry> Entries);
 
@@ -208,18 +213,20 @@ public sealed record CreditsInfo(string Id, string Music, int Shown, long Elapse
 public sealed record Zone(string Id, int FromX, int FromY, int ToX, int ToY, IReadOnlyList<(string Encounter, int Weight)> Table,
 	IReadOnlyList<(int X, int Y)> Spawns);
 
-// Music is the area's track (a script's, else game.json's music.areas by flag, else the area's own), "" when the data names none. Aboard is the vehicle the party rides, "" on foot; LeaderStepMs
+// Music is the area's track (a script's, else game.json's music.areas by flag, else the area's own), "" when the data names none,
+// "-" after a script's `music area none` (no music). Aboard is the vehicle the party rides, "" on foot; LeaderStepMs
 // the leader's time per cell now, StepMs on foot, and RunStepMs the same while the run input is held (Update's running).
 // ShipPort, in a vessel, is the port the party walked aboard from. StepProgressMs: held input spent toward the next cell.
 // ConveyorStepMs and ConveyorProgressMs: the belt under the party, 0 off one. StepMask: where CanStep allows a step, 1 north,
 // 2 east, 4 south, 8 west. AnnounceArrival: the last area entry announced itself (game.json's arrive_notice and the area's
 // own), for a host's banner. The ...Us values: the step times and progress in microseconds, exact under game.json's
-// step_timing exact (fractional step_ms, the time past each step carried into the next).
+// step_timing exact (fractional step_ms, the time past each step carried into the next). LoadHoldMs: the black hold after
+// entering the area, its own load_hold_ms, else GameInfo.MapLoadHoldMs.
 public sealed record FieldInfo(string AreaId, string AreaName, AreaKind AreaKind, EncounterMode EncounterMode, int Width, int Height, int StepMs,
 	int LeaderX, int LeaderY, Direction Facing, bool PlayerControl, int GraceMs, string Music, string Region, string Aboard, int LeaderStepMs, string ShipPort = "", int RunStepMs = 0,
 	int StepProgressMs = 0, int ConveyorStepMs = 0, int ConveyorProgressMs = 0, int StepMask = 0, bool AnnounceArrival = true, long LeaderStepUs = 0,
 	long RunStepUs = 0, long StepProgressUs = 0, long ConveyorStepUs = 0, long ConveyorProgressUs = 0, string ExitSound = "", long NextTickUs = 0,
-	long StepLandsInUs = 0, long RunStepLandsInUs = 0, string RidingPlatform = "", string AreaNameKey = "");
+	long StepLandsInUs = 0, long RunStepLandsInUs = 0, string RidingPlatform = "", string AreaNameKey = "", int LoadHoldMs = 0);
 
 // Actor: the reserved name scripts address it by ("enemy.<zone>.<n>"); an action with that subject moves or turns this enemy.
 public sealed record FieldEnemy(int Id, string Encounter, string Zone, int X, int Y, Direction Facing, EnemyState State, string Actor = "");
@@ -245,6 +252,10 @@ public enum NextOutput { None, Line, Choice, End, Other }
 
 // What Interact would act on now: the cell acted on, where the leader faces to use it (Interact turns it there), Ready
 // false when Interact would refuse, Across when used across a counter, Keeper a shop's or rest point's keeper ("" for none).
+// A find waiting for the bag (GameSession.PendingFind); ChestFlag is "" for a battle's drop; Entry is the thing as Inventory
+// lists it, with a count of 1.
+public sealed record PendingFind(string Id, bool Equipment, string ChestFlag, InventoryEntry Entry);
+
 public sealed record InteractTarget(InteractKind Kind, string Id, int X, int Y, Direction Facing, bool Ready, bool Across, string Keeper = "");
 
 // Active for a shop or a port: open now.
@@ -257,11 +268,12 @@ public sealed record FieldPoint(PointKind Kind, string Id, int X, int Y, string 
 // untouched actor stands at the talk point named after it.
 // Solid: it blocks walking on its cell now. Animation: the one-shot animation playing, with its milliseconds left and in
 // all; Visible already holds its end state. SpriteEnemy or Look: its figure (a script's `look`, else game.json's), "" for the
-// host's own. Wanders: it walks about by itself now (game.json `wander`).
+// host's own. Wanders: it walks about by itself now (game.json `wander`). NudgeX, NudgeY: under GameInfo.SubCellMoves, how far
+// it stands off X, Y in 256ths of a cell (east and south positive).
 public sealed record FieldActor(string Id, string Name, int X, int Y, Direction Facing, bool Visible, bool Scripted, bool Solid = false,
 	ActorVanish Vanish = ActorVanish.None, string Animation = "", int AnimationMs = 0, int AnimationTotalMs = 0, ActorRemoval Removal = ActorRemoval.None,
 	string SpriteEnemy = "", string Look = "", bool Wanders = false, bool Patrols = false, bool OnPath = false, int HomeX = 0, int HomeY = 0, int PathX = 0,
-	int PathY = 0, int FootprintW = 0, int FootprintH = 0);
+	int PathY = 0, int FootprintW = 0, int FootprintH = 0, int NudgeX = 0, int NudgeY = 0);
 
 public enum PlatformMode { Loop, OneWay, Triggered }
 
@@ -307,7 +319,11 @@ public sealed record FieldView(FieldInfo Info, IReadOnlyList<CellFlags> Grid, IR
 	public CellFlags Cell(int x, int y) => x < 0 || y < 0 || x >= Info.Width || y >= Info.Height ? CellFlags.Wall : Grid[y * Info.Width + x];
 }
 
-public sealed record Line(string SpeakerId, string SpeakerName, string TextId, string Text, string Portrait, string Display);
+// AutoAdvance: the script's `auto`, the line going on by itself after the front end's timed reveal and hold, with no press.
+public sealed record Line(string SpeakerId, string SpeakerName, string TextId, string Text, string Portrait, string Display)
+{
+	public bool AutoAdvance { get; init; }
+}
 
 // States: each option's state word from the script, "" for none, empty when no option has one. Keep: the choice stays on
 // screen once answered (GameSession.KeptChoice). Picked: the kept choice's picked option, -1 for one waiting on an answer.
@@ -317,9 +333,12 @@ public sealed record Choice(string Prompt, bool YesNo, IReadOnlyList<string> Opt
 	bool Back = false);
 
 // Duration is how long the animation lasts by the data (game.json's presentation durations, else Seconds), 0 for none.
+// HasOffset: a move's goal is the target (with no target and no position, the subject's own cell when it starts) shifted
+// by OffsetX, OffsetY, OffsetZ.
 public sealed record PresentationAction(ulong Handle, ActionPhase Phase, ActionType Type, string Subject, string Target, string Slot, bool HasPosition,
 	double X, double Y, double Z, double Seconds, double Speed, double Strength, bool Loop, bool Instant, string Description, double Duration,
-	IReadOnlyList<string>? Waypoints = null, bool Pathfind = false, string Facing = "", IReadOnlyList<RouteCell>? Route = null, int FadeMs = -1);
+	IReadOnlyList<string>? Waypoints = null, bool Pathfind = false, string Facing = "", IReadOnlyList<RouteCell>? Route = null, int FadeMs = -1,
+	bool HasOffset = false, double OffsetX = 0, double OffsetY = 0, double OffsetZ = 0);
 
 // A camera scripts may name and what game.json says it looks at: Area and Marker for a Marker target, Follow for a Follow
 // target; Zoom is 1 when the data gives none.
@@ -365,7 +384,9 @@ public sealed record Member(string Id, string Name, bool InLineup, int Level, in
 public sealed record AbilityInfo(string Id, string Name, AbilityKind Kind, Targeting Targeting, int Cost, bool Field, int Uses, int MaxUses, TravelKind? Travel);
 
 // MagicDefense counts only when GameInfo.MagicDefense is set.
-public sealed record StatBonus(int MaxHp, int MaxTp, int Strength, int Mental, int Agility, int Dexterity, int Defense, int Critical, int Evasion, int MagicDefense = 0);
+// Attack: the attack stat basic attacks hit with in a total, what a piece adds to it in a piece's bonus, the strength in
+// base stats.
+public sealed record StatBonus(int MaxHp, int MaxTp, int Strength, int Mental, int Agility, int Dexterity, int Defense, int Critical, int Evasion, int MagicDefense = 0, int Attack = 0);
 
 public sealed record StatusResist(string Id, string Name, int Percent);
 
@@ -447,7 +468,11 @@ public sealed class PsivDataException(PsivError error, IReadOnlyList<DataProblem
 	public IReadOnlyList<DataProblem> Problems { get; } = problems;
 }
 
-public sealed record LevelUp(string Member, string Name, int Level, IReadOnlyList<string> Learned);
+// One level of a level-up: the level reached, what its level stats added over the level before, the abilities learned at it.
+public sealed record LevelStep(int Level, int MaxHp, int MaxTp, int Strength, int Mental, int Agility, int Dexterity, IReadOnlyList<string> Learned);
+
+// Steps: each level gained, in order.
+public sealed record LevelUp(string Member, string Name, int Level, IReadOnlyList<string> Learned, IReadOnlyList<LevelStep> Steps);
 
 // What an ended battle paid out; zero and empty unless the party won or reached a scripted end.
 public sealed record BattleResult(string Encounter, BattleSource Source, Outcome Outcome, bool GameOver, int Experience, int Money,

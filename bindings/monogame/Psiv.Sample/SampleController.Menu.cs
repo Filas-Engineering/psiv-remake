@@ -17,7 +17,12 @@ public sealed partial class SampleController
 
 	private string? _menuOnly;
 
-	private string MenuLabel(string page) => Layout.Screen("menu").Entries?.FirstOrDefault(e => e.Page == page).Label ?? "ui.menu.tab." + page;
+	// With the menu's `alone` on and one member, an entry's label key with `.alone` after it, when the text has one.
+	private string MenuLabel(string page)
+	{
+		string label = Layout.Screen("menu").Entries?.FirstOrDefault(e => e.Page == page).Label ?? "ui.menu.tab." + page;
+		return Alone && _s.FormatText(label + ".alone", []) != label + ".alone" ? label + ".alone" : label;
+	}
 
 	private string MenuTab => MenuTabs[Math.Clamp(_tab, 0, MenuTabs.Length - 1)];
 
@@ -46,10 +51,15 @@ public sealed partial class SampleController
 		.Set("entry_page", MenuTab)
 		.Set("money", T("ui.common.money", _s.WorldInfo().Money))
 		.Set("money_value", _s.WorldInfo().Money)
-		.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => !i.IsEquipment))
+		.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => ItemPieces || !i.IsEquipment))
 		.Set("macro_count", _s.Macros().Count)
 		.Set("party", LineupMembers().Select(m => new UiContext().Set("name", m.Name).Set("level", m.Level).Set("hp", m.Hp).Set("max_hp", m.MaxHp)
-			.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("alive", m.Hp > 0)).ToList());
+			.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("alive", m.Hp > 0).Set("status", PanelStatus(m))).ToList());
+
+	// A party row's status word: `dead` for a fallen member, else a status that stops it acting, else its first status;
+	// '' when healthy.
+	private string PanelStatus(Member m) =>
+		m.Hp <= 0 ? "dead" : (m.Statuses.FirstOrDefault(st => _data.HoldingStatuses.Contains(st.Id)) ?? m.Statuses.FirstOrDefault())?.Id ?? "";
 
 	// The page an `immediate` entry acted on last, with its tab, so it acts once each time it opens.
 	private string? _immediateActed;
@@ -91,8 +101,13 @@ public sealed partial class SampleController
 	private ItemSort _itemSort = ItemSort.Id;
 	// The menu_items layout's `actions` 1: Confirm on an item opens these for it instead of using it; with its `discard` 1
 	// also Discard, for an item the data lets the bag throw away.
-	private string[] ItemActions(InventoryEntry? item) => item is { Discardable: true } && Ui.Param("menu_items", "discard", UiData(), 0) != 0
+	private string[] ItemActions(InventoryEntry? item) => item is not null && (item.Discardable || DiscardOriginal) && Ui.Param("menu_items", "discard", UiData(), 0) != 0
 		? ["use", "look", "discard"] : ["use", "look"];
+
+	// The menu_items layout's `discard_flow` "yes_no" (default "count"): Discard is listed for every item (the session refuses one it keeps),
+	// throws one away with no count step, and asks YES / NO with the cursor on NO.
+	private bool DiscardOriginal => Ui.ParamText("menu_items", "discard_flow", UiData(), "") == "yes_no";
+	private bool _discardYes;
 	// Discard's steps: `count` (how many, for a stack) and `confirm`; null while the actions are listed.
 	private string? _discardStep;
 	private int _discardCount;
@@ -107,6 +122,11 @@ public sealed partial class SampleController
 
 	private bool ItemActionsOn => Ui.Param("menu_items", "actions", UiData(), 0) != 0;
 
+	// The layout's `use_refusal` "close_menu": a use the field refuses shows its refusal over the item's actions, and the next
+	// Confirm, Back or Menu closes the whole menu; while it is up, nothing else answers.
+	private bool RefusalClosesMenu => Ui.ParamText("menu_items", "use_refusal", UiData(), "") == "close_menu";
+	private bool _itemRefusalUp;
+
 	// A layout that shows `result_text` takes the uses' outcomes there instead of the notices.
 	private bool ItemResultShown => Layout.Screen("menu_items").Reads("result_text");
 
@@ -118,6 +138,7 @@ public sealed partial class SampleController
 	private void ResetMenuPages()
 	{
 		_third.Reset();
+		_itemPage = 0;
 		_orderFrom = null;
 		_statusPage = 0;
 		_equipSlot = null;
@@ -133,6 +154,7 @@ public sealed partial class SampleController
 		_itemActing = null;
 		_itemLooking = false;
 		_itemResult = "";
+		_itemRefusalUp = false;
 		_abilityResult = "";
 		_discardStep = null;
 	}
@@ -156,6 +178,7 @@ public sealed partial class SampleController
 		},
 		Screen.Options => _controlsPage ? "controls" : "options",
 		Screen.Extras => _extrasNotice ? "notice" : "extras",
+		Screen.Find => "find_" + _findStep,
 		_ => Screen.ToString().ToLowerInvariant(),
 	};
 
@@ -177,6 +200,31 @@ public sealed partial class SampleController
 	// The menu layout's `navigation` "list": the entries are a list chosen with Up, Down and Confirm, and a page shows only
 	// once confirmed.
 	private bool MenuListMode => Ui.ParamText("menu", "navigation", UiData(), "tabs") == "list";
+
+	// The menu layout's `alone` 1: with one member in the lineup the member and target lists are skipped (that member is
+	// used), and Order and Macros refuse (`ui.order.alone`, `ui.macros.alone`).
+	private bool Alone => Ui.Param("menu", "alone", UiData(), 0) != 0 && LineupMembers().Count == 1;
+
+	// Back out of a page whose member list was skipped: to the menu list, or out of the menu in tabs mode.
+	private void LeaveAlonePage()
+	{
+		if (MenuListMode && _menuOnly is null)
+		{
+			_menuPageOpen = false;
+			ResetMenuPage();
+		}
+		else
+		{
+			Report(_s.CloseMenu());
+		}
+	}
+
+	private void RefuseAlone(string key)
+	{
+		Say(T(key));
+		_refused = true;
+		LeaveAlonePage();
+	}
 
 	// In list mode, whether the highlighted entry's page is open; a page Extras or the System action opens is open from the
 	// start.
@@ -317,12 +365,31 @@ public sealed partial class SampleController
 
 	private void UpdateItems(ActionInput input)
 	{
-		if (_pickAction is null && _itemActing is null && input.Pressed(GameAction.PartyTalk))
+		if (_itemRefusalUp)
 		{
-			_itemSort = (ItemSort)(((int)_itemSort + 1) % Enum.GetValues<ItemSort>().Length);
+			if (input.Confirm || input.Back || input.Pressed(GameAction.Menu))
+			{
+				_itemRefusalUp = false;
+				Report(_s.CloseMenu());
+			}
+			return;
+		}
+		if (_pickAction is null && _itemActing is null && !ItemsAcquired && input.Pressed(GameAction.PartyTalk))
+		{
+			_itemSort = (ItemSort)(((int)_itemSort + 1) % (int)ItemSort.Acquired);
 			_list.Reset();
 		}
-		List<InventoryEntry> items = ItemRows();
+		int pages = ItemPages(ItemRows().Count);
+		int turn = _pickAction is null && _itemActing is null && ItemPageRows > 0
+			? input.Pressed(GameAction.Right) ? 1 : input.Pressed(GameAction.Left) ? -1 : 0 : 0;
+		if (turn != 0 && _itemPage + turn >= 0 && _itemPage + turn < pages)
+		{
+			_itemPage += turn;
+			_list.Reset();
+			_audio.PlayCue("cursor");
+		}
+		_itemPage = Math.Clamp(_itemPage, 0, pages - 1);
+		List<InventoryEntry> items = ShownItemRows();
 		if (_itemActing is not null)
 		{
 			UpdateItemActions(input, items.FirstOrDefault(i => i.Id == _itemActing));
@@ -372,9 +439,18 @@ public sealed partial class SampleController
 
 	private void UseItem(InventoryEntry item)
 	{
-		if (item.Travel is { } kind)
+		if (item.IsEquipment)
+		{
+			ResetItemCursor();
+			Say(T("ui.items.piece_used", item.Name));
+		}
+		else if (item.Travel is { } kind)
 		{
 			PickTravel(kind, null, item.Id);
+		}
+		else if (item.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly && Alone)
+		{
+			ItemReport(_s.UseItem(item.Id, LineupMembers()[0].Id));
 		}
 		else if (item.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly)
 		{
@@ -394,6 +470,23 @@ public sealed partial class SampleController
 		if (_itemLooking)
 		{
 			_itemLooking = !input.Confirm && !input.Back;
+			return;
+		}
+		if (_discardStep == "confirm" && DiscardOriginal)
+		{
+			if (input.Pressed(GameAction.Up) || input.Pressed(GameAction.Down))
+			{
+				_discardYes = !_discardYes;
+			}
+			if (input.Confirm && _discardYes)
+			{
+				ItemReport(_s.Discard(_itemActing!, 1));
+				_itemActing = null;
+			}
+			if (input.Confirm || input.Back)
+			{
+				_discardStep = null;
+			}
 			return;
 		}
 		if (_discardStep == "confirm")
@@ -428,6 +521,16 @@ public sealed partial class SampleController
 		{
 			_itemLooking = true;
 		}
+		else if (input.Confirm && actions[_itemActionList.Cursor] == "discard" && DiscardOriginal && !item.Discardable)
+		{
+			ItemReport(_s.Discard(item.Id, 1));
+		}
+		else if (input.Confirm && actions[_itemActionList.Cursor] == "discard" && DiscardOriginal)
+		{
+			_discardCount = 1;
+			_discardYes = false;
+			_discardStep = "confirm";
+		}
 		else if (input.Confirm && actions[_itemActionList.Cursor] == "discard")
 		{
 			_discardCount = 1;
@@ -435,9 +538,15 @@ public sealed partial class SampleController
 		}
 		else if (input.Confirm)
 		{
-			// Under the travel layout's `over_page` the action window stays open beneath a travel list and after it.
-			_itemActing = item.Travel is not null && TravelKeepsPage ? _itemActing : null;
+			// Under the travel layout's `over_page` the action window stays open beneath a travel list and after it, and
+			// under `use_refusal` "close_menu" beneath a refusal.
+			bool keep = item.Travel is not null && TravelKeepsPage;
+			_itemActing = keep || RefusalClosesMenu ? _itemActing : null;
 			UseItem(item);
+			if (!keep && !_itemRefusalUp)
+			{
+				_itemActing = null;
+			}
 		}
 	}
 
@@ -447,11 +556,27 @@ public sealed partial class SampleController
 	{
 		_itemResult = "";
 		_itemResultOk = used.Ok;
+		ResetItemCursor();
+		// An item the field will not use answers with the item's own line when the tables have one
+		// (`ui.items.use_line.ITEM`, `{0}` its name), else with `ui.items.use_line` when they have that.
+		if (used.Error is { Key: "field.not_usable_here", Params: [string item, ..] } notHere)
+		{
+			string name = _s.DisplayName(item);
+			foreach (string key in new[] { "ui.items.use_line." + item, "ui.items.use_line" })
+			{
+				if (_s.FormatText(key, [name]) is var line && line != key)
+				{
+					used = used with { Error = notHere with { Text = line } };
+					break;
+				}
+			}
+		}
 		if (used.Error is { } error && ItemResultShown)
 		{
 			_itemResult = Shown(error.Text);
 			_log("notice: " + error.Text);
 			_refused = true;
+			_itemRefusalUp = RefusalClosesMenu && _itemActing is not null;
 			return;
 		}
 		Report(used);
@@ -459,6 +584,11 @@ public sealed partial class SampleController
 
 	private void UpdateOrder(ActionInput input)
 	{
+		if (Alone)
+		{
+			RefuseAlone("ui.order.alone");
+			return;
+		}
 		List<Member> lineup = LineupMembers();
 		_list.Move(input, lineup.Count);
 		if (input.Back)
@@ -509,10 +639,10 @@ public sealed partial class SampleController
 			.Set("hint", MenuHint())
 			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(s, s.Width - x - w, y + h, right: true)))
 			.Set("money_value", _s.WorldInfo().Money)
-			.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => !i.IsEquipment))
+			.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => ItemPieces || !i.IsEquipment))
 			.Set("macro_count", _s.Macros().Count)
 			.Set("party", LineupMembers().Select(m => new UiContext().Set("name", m.Name).Set("level", m.Level).Set("hp", m.Hp).Set("max_hp", m.MaxHp)
-				.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("portrait", art.Portrait("", m.Id)).Set("alive", m.Hp > 0)).ToList()));
+				.Set("tp", m.Tp).Set("max_tp", m.MaxTp).Set("portrait", art.Portrait("", m.Id)).Set("alive", m.Hp > 0).Set("status", PanelStatus(m))).ToList()));
 	}
 
 	// The data of a layout drawn into the rectangle another layout's slot gave it.
@@ -700,13 +830,43 @@ public sealed partial class SampleController
 		return string.Join("   ", page);
 	}
 
+	// The menu_items layout's `reset_cursor` 1: after a use, a discard or a refusal the list starts again at its top, on its
+	// first page.
+	private void ResetItemCursor()
+	{
+		if (Ui.Param("menu_items", "reset_cursor", UiData(), 0) != 0)
+		{
+			_list.Reset();
+			_itemPage = 0;
+		}
+	}
+
+	// The menu_items layout's `bag_order` "acquired" (default "sort", the sort the PartyTalk key turns): the bag in the order
+	// things came into it (ItemSort.Acquired), with no sort to turn.
+	private bool ItemsAcquired => Ui.ParamText("menu_items", "bag_order", UiData(), "sort") == "acquired";
+
+	// The menu_items layout's `pieces` 1: unworn equipment pieces are rows among the items; Use on one says
+	// `ui.items.piece_used` and keeps it.
+	private bool ItemPieces => Ui.Param("menu_items", "pieces", UiData(), 0) != 0;
+
+	// The menu_items layout's `page_rows` N (default 0, one scrolling list): the rows go in pages of N, Up and Down wrap
+	// inside the page, and Left and Right turn to the page before or after (not past the first or last) with the cursor
+	// on its first row.
+	private int ItemPageRows => Math.Max(0, Ui.Param("menu_items", "page_rows", UiData(), 0));
+	private int _itemPage;
+
+	private int ItemPages(int rows) => ItemPageRows > 0 ? Math.Max(1, (rows + ItemPageRows - 1) / ItemPageRows) : 1;
+
 	// The Items page's rows: one per item with its count, or under the menu_items layout's `stack_rows` "single" one per
 	// copy.
 	private List<InventoryEntry> ItemRows()
 	{
-		List<InventoryEntry> items = [.. _s.Inventory(_itemSort).Where(i => !i.IsEquipment)];
+		List<InventoryEntry> items = [.. _s.Inventory(ItemsAcquired ? ItemSort.Acquired : _itemSort).Where(i => ItemPieces || !i.IsEquipment)];
 		return Ui.ParamText("menu_items", "stack_rows", UiData(), "stacked") == "single" ? [.. items.SelectMany(i => Enumerable.Repeat(i, i.Count))] : items;
 	}
+
+	// The rows of the page shown.
+	private List<InventoryEntry> ShownItemRows() => ItemPageRows > 0 ? [.. ItemRows().Skip(_itemPage * ItemPageRows).Take(ItemPageRows)] : ItemRows();
 
 	// An item row's fields for a layout that draws the count apart: `name`, `count` (the copies the row stands for) and
 	// `count_text`, the count by the screen's `count_format` ("{0}" when left out) or, for a count of 1, its
@@ -720,7 +880,8 @@ public sealed partial class SampleController
 
 	private void DrawItemsPage(IDrawSurface s, IDrawSurface t, int x, int y, int w, int h)
 	{
-		List<InventoryEntry> items = ItemRows();
+		int pages = ItemPages(ItemRows().Count);
+		List<InventoryEntry> items = ShownItemRows();
 		bool single = Ui.ParamText("menu_items", "stack_rows", UiData(), "stacked") == "single";
 		string description = "";
 		if (items.Count > 0)
@@ -733,7 +894,9 @@ public sealed partial class SampleController
 		string[] actions = ItemActions(acting);
 		Ui.Draw("menu_items", s, t, SetBag(UiArea(x, y, w, h))
 			.Set("picking", _pickAction is not null)
-			.Set("sort_name", T(NameKind.ItemSort, (int)_itemSort))
+			.Set("sort_name", T(NameKind.ItemSort, (int)(ItemsAcquired ? ItemSort.Acquired : _itemSort)))
+			.Set("page", _itemPage)
+			.Set("pages", pages)
 			.Set("item_count", items.DistinctBy(i => i.Id).Count())
 			.Set("item_total", items.DistinctBy(i => i.Id).Sum(i => i.Count))
 			.Set("items", items.Select(i => ItemRowText(i, single)).ToList())
@@ -751,6 +914,8 @@ public sealed partial class SampleController
 			.Set("action_ids", actions.ToList())
 			.Set("discarding", _discardStep is not null)
 			.Set("discard_step", _discardStep ?? "")
+			.Set("discard_cursor", _discardYes ? 0 : 1)
+			.Set("confirm_options", new List<string> { T("ui.confirm.yes"), T("ui.confirm.no") })
 			.Set("discard_count", _discardCount)
 			.Set("discard_max", acting?.Count ?? 0)
 			.Set("discard_name", acting?.Name ?? "")
@@ -764,8 +929,18 @@ public sealed partial class SampleController
 			.Set("action_list", _itemActionList)
 			.Set("looking", looked is not null)
 			.Set("look_text", looked is null ? "" : DescriptionOf(looked) is { Length: > 0 } looks ? looks : T("ui.common.no_description"))
+			.Set("look_piece", looked is { IsEquipment: true })
+			.Set("look_members", looked is { IsEquipment: true } piece ? LookMembers(UiArea(x, y, w, h), piece.Id) : [])
 			.Set("result_text", _itemResult)
 			.Set("result_ok", _itemResultOk));
+	}
+
+	// Look on a piece: the lineup's members, each with whether it can wear the piece (EquipPreview's Wearers).
+	private List<UiContext> LookMembers(UiContext data, string piece)
+	{
+		List<Member> lineup = LineupMembers();
+		HashSet<string> wearers = lineup.Count > 0 && _s.EquipPreview(lineup[0].Id, piece) is { } preview ? [.. preview.Wearers] : [];
+		return [.. lineup.Select(m => new UiContext(data).Set("name", m.Name).Set("can_wear", wearers.Contains(m.Id)))];
 	}
 
 	// A row of the Items page's plain list: the name with its count (the name alone for a copy of its own), and what calls a

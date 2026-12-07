@@ -317,8 +317,16 @@ void readZone(JsonReader& reader, const JsonValue& z, Zone& zone) {
 		reader.integer(*v, "grace_steps", r.graceSteps, false, 0, 1000);
 		reader.integer(*v, "step_chance", r.stepChance, false, 1, 10000);
 		reader.integer(*v, "vehicle_step_chance", r.vehicleStepChance, false, 1, 10000);
-		reader.boolean(*v, "safe_near_exits", r.safeNearExits, false);
+		if (const JsonValue* safe = v->find("safe_near_exits"); safe && safe->is(JsonValue::Type::String)) {
+			r.safeNearExits = r.safeAroundDoors = safe->string == "doors_around";
+			if (!r.safeAroundDoors) {
+				reader.fail(*v, "data.bad_safe_near_exits", {safe->string});
+			}
+		} else {
+			reader.boolean(*v, "safe_near_exits", r.safeNearExits, false);
+		}
 		reader.boolean(*v, "grace_after_battle", r.graceAfterBattle, false);
+		reader.boolean(*v, "grace_near_exits", r.graceNearExits, false);
 		if (r.graceAfterBattle && r.graceSteps == 0) {
 			reader.fail(*v, "data.grace_after_battle_needs_grace", {});
 		}
@@ -366,6 +374,9 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 	reader.text(json, "id", area.id, true);
 	reader.text(json, "music", area.music, false);
 	reader.text(json, "region", area.region, false);
+	reader.boolean(json, "town_travel", area.townTravel, false);
+	reader.boolean(json, "saving", area.saving, false);
+	reader.integer(json, "load_hold_ms", area.loadHoldMs, false, 0, 60000);
 	reader.text(json, "arrival", area.arrival, false);
 	std::string kind = "field";
 	reader.text(json, "kind", kind, false);
@@ -498,6 +509,14 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			Exit exit;
 			exit.line = e.line;
 			reader.text(e, "sound", exit.sound, false);
+			reader.text(e, "arrival_event", exit.arrivalEvent, false);
+			std::string step;
+			reader.text(e, "arrival_step", step, false);
+			if (Facing f = Facing::South; !step.empty() && parseFacing(step, f)) {
+				exit.arrivalStep = f;
+			} else if (!step.empty()) {
+				reader.fail(e, "data.bad_arrival_step", {step});
+			}
 			reader.text(e, "require_flag", exit.requireFlag, false);
 			reader.text(e, "block_flag", exit.blockFlag, false);
 			std::string closedTile;
@@ -552,6 +571,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			reader.text(h, "event", hook.event, true);
 			reader.text(h, "require_flag", hook.requireFlag, false);
 			reader.text(h, "block_flag", hook.blockFlag, false);
+			reader.text(h, "block_until", hook.blockUntil, false);
 			std::string trigger = "interact";
 			reader.text(h, "trigger", trigger, false);
 			const int triggerIndex = gameEnumIndex("hook_trigger", trigger);
@@ -578,6 +598,11 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			}
 			if (hook.solidWhileActive && hook.trigger != HookTrigger::Interact) {
 				reader.fail(h, "data.solid_interact_hooks_only", {hook.id});
+			}
+			reader.boolean(h, "enter_only", hook.enterOnly, false);
+			reader.boolean(h, "walk_on", hook.walkOn, false);
+			if ((hook.enterOnly || hook.walkOn) && hook.trigger != HookTrigger::Step) {
+				reader.fail(h, "data.enter_walk_step_hooks_only", {hook.id});
 			}
 			reader.boolean(h, "across", hook.across, false);
 			if ((hook.across || (h.is(JsonValue::Type::Object) && h.find("cells"))) && hook.trigger != HookTrigger::Interact) {
@@ -836,7 +861,8 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 			reader.only(c, gameKeys("area", "changes[]"));
 			CellChange change;
 			change.line = c.line;
-			reader.text(c, "flag", change.flag, true);
+			reader.text(c, "block_flag", change.blockFlag, false);
+			reader.text(c, "flag", change.flag, change.blockFlag.empty());
 			std::string tile = ".";
 			reader.text(c, "tile", tile, true);
 			if (tile.size() != 1 || std::string(kMapTiles).find(tile[0]) == std::string::npos) {
@@ -849,7 +875,7 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 					Cell cell;
 					if (reader.cell(at, cell)) {
 						if (!area.inside(cell)) {
-							reader.fail(at, "data.not_on_map", {"change of '" + change.flag + "'"});
+							reader.fail(at, "data.not_on_map", {"change of '" + (change.flag.empty() ? change.blockFlag : change.flag) + "'"});
 						}
 						change.cells.push_back(cell);
 					}

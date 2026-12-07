@@ -1,0 +1,410 @@
+# Reference captures from power-on (USA cartridge, empty battery RAM).
+# Frame numbers are emulator frames (59.92 Hz NTSC). See README.md.
+
+wait 300
+tap S                      # skip the intro crawl
+wait 150
+shot title                 # PRESS START BUTTON
+tap S
+wait 60
+shot title_menu            # START (only option with no save)
+tap C
+wait 400
+shot newgame_dialogue      # "Chaz, we have work to do!"
+checkpoint newgame
+
+# The opening: Chaz's house (map $5E), then Aiedo (map $54); the party walks
+# out of the gate by itself.
+clear 4000 60
+wait 360
+shot dialogue_portrait_alys     # "This is your first job since you joined the Hunters Guild."
+clear 8000 300
+wait 200
+shot aiedo_town
+wait 150
+shot motavia_overworld_cutscene   # map 0, the scripted walk to Piata past the forest
+checkpoint aiedo
+
+# The narration over the landscape panel scrolls by itself, then the scene
+# moves to the Academy in Piata (map $13).
+clear 12000 400
+until r16 EC28 != 0000 max 12000 keys C every 30
+clear 6000 300
+checkpoint academy
+
+# Routes follow tools/import/opening.txt (same cells). Alys waits in the west
+# corridor of Academy F1; the principal's office is map $14.
+goto 38 17
+clear 3000 120
+goto 31 10
+settle
+clear 3000 120
+goto 15 13
+face D
+talk 8000 200
+shot principal_dialogue_end
+checkpoint principal
+
+# Out of the office (one step south through its door), down
+# to Piata (map $10) and into the inn (map $19).
+goto 15 20
+settle
+step D 1
+settle
+goto 16 19
+settle
+goto 31 20
+settle
+shot piata_academy_exterior
+goto 22 31
+settle
+goto 41 32
+face U
+checkpoint inn_counter
+
+# The inn: welcome, the price with YES / NO, a night (10 meseta for two).
+tap C
+wait 90
+shot inn_welcome
+tap C
+wait 60
+tap C
+wait 60
+shot inn_yes_no
+tap C
+wait 60
+tap C
+wait 200
+clear 2000 60
+goto 41 38
+settle
+goto 18 39
+settle
+goto 33 32
+face U
+checkpoint shop_counter
+
+# The tool store: buy / sell, the stock with its description, YES / NO; one Monomate.
+tap C
+wait 90
+tap C
+wait 60
+shot shop_buy_sell
+tap C
+wait 60
+shot shop_stock
+tap C
+wait 60
+tap C
+wait 60
+shot shop_confirm
+tap C                      # YES: 470 meseta left
+wait 120
+tap B                      # back to buy / sell ("Do you need anything else?")
+wait 90
+tap B
+wait 120
+tap B                      # "Please come again"
+wait 120
+tap C
+wait 60
+checkpoint after_shop
+
+# The field menu (A) and the system menu (Start), each page from the same
+# moment in the tool store. ITEM TECH SKILL EQUIP STATE TALK MACRO.
+tap A
+wait 40
+shot2 menu_field
+tap C
+wait 40
+shot2 menu_item
+tap C
+wait 40
+shot2 menu_item_action        # USE / LOOK / DSCD
+load after_shop
+tap A
+wait 40
+tap D
+tap C
+wait 40
+shot2 menu_tech_who
+tap C
+wait 60
+shot menu_tech_none           # "Alys cannot use the Tech" (no techs yet)
+load after_shop
+tap A
+wait 40
+tap D 2
+tap C
+wait 40
+tap C
+wait 60
+shot menu_skill_none
+load after_shop
+tap A
+wait 40
+tap D 3
+tap C
+wait 40
+tap C
+wait 60
+shot2 menu_equip
+load after_shop
+tap A
+wait 40
+tap D 4
+tap C
+wait 40
+shot2 menu_state              # STATUS / ORDER
+tap C
+wait 40
+tap C
+wait 60
+shot menu_status
+load after_shop
+tap A
+wait 40
+tap D 4
+tap C
+wait 40
+tap D
+tap C
+wait 60
+shot2 menu_order
+load after_shop
+tap A
+wait 40
+tap D 5
+tap C
+wait 60
+shot menu_talk
+load after_shop
+tap A
+wait 40
+tap D 6
+tap C
+wait 60
+shot2 menu_macro
+load after_shop
+tap S
+wait 40
+shot2 menu_sys                # SAVE MESSAGE BTL SPD BUTTONS
+tap C
+wait 60
+shot2 menu_save_slots
+load after_shop
+
+# Back to the Academy; Hahn guards the basement corridor and joins.
+goto 33 38
+settle
+goto 31 7
+settle
+checkpoint academy_return
+goto 30 8
+settle
+goto 13 18
+face U
+talk 6000 200
+party
+# The basement (map $15): the first random battle, every command window in turn.
+goto 18 13
+settle
+shot dungeon_academy_basement
+checkpoint basement
+
+# First battle: walk the basement's south room until one starts. Commands are
+# entered party slot by slot (Alys, Chaz, Hahn); the command bar is
+# ATTACK TECH SKILL ITEM DEFEND, moved with Left / Right.
+autofight off
+goto 40 19
+encounter LR
+wait 160
+checkpoint battle1
+shot2 battle_comd_macr_run
+tap C
+wait 40
+shot2 battle_command_bar_alys
+tap R
+wait 20
+shot2 battle_command_bar_tech
+tap C
+wait 40
+shot2 battle_tech_list_alys     # SANER SHIFT FOI
+load battle1
+tap C
+wait 40
+tap R 2
+tap C
+wait 40
+shot2 battle_skill_list_alys    # VORTEX x5
+load battle1
+tap C
+wait 40
+tap R 3
+tap C
+wait 40
+shot2 battle_item_list_alys
+load battle1
+tap C
+wait 40
+tap R 4
+wait 20
+shot2 battle_command_bar_defend
+load battle1
+tap C
+wait 40
+tap C
+wait 40
+tap R
+tap C
+wait 40
+shot2 battle_tech_list_chaz     # RES
+load battle1
+tap D
+tap C
+wait 40
+shot2 battle_macro
+load battle1
+tap D 2
+wait 20
+shot2 battle_run_cursor
+load battle1
+battle
+fight                           # logs every HP change with the damage list
+settle
+autofight on
+checkpoint after_battle1
+
+# The basement: a chest, B1 (map $16), a chest, B2 (map $17), the Igglanova.
+goto 40 10
+face U
+talk
+goto 32 9
+settle
+goto 24 14
+face U
+talk
+goto 14 19
+settle
+goto 15 11
+face U
+party
+checkpoint boss_ready
+shot boss_field_sprite
+tap C
+wait 60
+shot boss_battle_intro
+clear 3000 100
+wait 100
+checkpoint boss_battle
+shot2 boss_comd_macr_run
+tap C
+wait 40
+shot2 boss_command_bar
+load boss_battle
+battle
+fight
+settle
+clear 6000 200
+shot boss_after
+party
+checkpoint after_boss
+
+# Back up to the principal (his confession), then out of the Academy.
+goto 16 18
+settle
+goto 48 8
+settle
+goto 48 8
+settle
+goto 14 22
+settle
+goto 16 18
+settle
+goto 31 10
+settle
+goto 15 13
+face D
+talk 8000 200
+goto 15 20
+settle
+step D 1
+settle
+goto 16 19
+settle
+goto 31 20
+settle
+checkpoint piata_after_confession
+# A night at the inn (it revives Chaz and Hahn), then south onto Motavia (map 0).
+goto 22 31
+settle
+goto 41 32
+face U
+tap C
+wait 90
+tap C
+wait 60
+tap C
+wait 60
+tap C
+wait 60
+tap C
+wait 200
+clear 2000 60
+goto 41 38
+settle
+goto 31 48
+settle
+shot motavia_piata_outside
+goto 60 128
+checkpoint motavia_trees
+# West into the palms south of Piata: the party stands in front of and behind them.
+goto 55 131
+settle
+shot motavia_palms_approach
+goto 53 131
+settle
+shot motavia_palms_1
+goto 51 131
+settle
+shot motavia_palms_2
+goto 51 130
+settle
+shot motavia_palms_3
+checkpoint motavia_palms
+
+# Save in slot 1 (the title then offers CONTINUE).
+settle
+tap S
+wait 40
+tap C
+wait 60
+tap C
+wait 90
+shot menu_save_done           # "1-File has been saved."
+clear 2000 60
+sram slot1
+
+# Game over. The only RAM write in this recipe: every member's HP set to 1
+# (Character_Stats + $E) so the next battle is lost; the screens after it are
+# the game's own. PSIV has no game over screen: the defeat window
+# (Battle_DefeatedMsg, Battle_Routine_2 = $2A) stays 120 frames, then the game
+# resets to the SEGA logo and the title.
+poke F50E 0
+poke F50F 1
+poke F58E 0
+poke F58F 1
+poke F60E 0
+poke F60F 1
+encounter UD
+wait 160
+fight r16 4108 == 002A
+wait 30
+shot game_over_defeated
+until r16 EF00 == 0004 max 3000
+wait 300
+tap S
+wait 150
+tap S
+wait 60
+shot2 title_menu_continue 30

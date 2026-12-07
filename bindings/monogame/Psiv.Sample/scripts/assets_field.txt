@@ -150,9 +150,12 @@ expect state leader brine_flats 9 4
 dev battle training
 waitstate 120 battlephase Command
 expect state backdrop terrain:water
-expect state battleoverlay reed_skimmer
+expect state battleoverlay reed_skimmer frame 1
 expect asset vehicle_overlay:reed_skimmer file
 shot build/shots/assets_vehicle_front.png
+# the overlay's first frame lasts 2 s from the battle's start, then its second
+wait 130
+expect state battleoverlay reed_skimmer frame 0
 dev win
 hold F 60
 press Enter
@@ -161,7 +164,8 @@ battlelayout side
 dev battle training
 waitstate 120 battlephase Command
 expect state backdrop terrain:water
-expect state battleoverlay reed_skimmer
+# a new battle plays the overlay from its first frame again
+expect state battleoverlay reed_skimmer frame 1
 shot build/shots/assets_vehicle_side.png
 dev win
 hold F 60

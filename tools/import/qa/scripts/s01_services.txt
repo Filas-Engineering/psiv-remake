@@ -1,0 +1,242 @@
+# Shops, an inn, chests and the save and load screens, from the save after the Bio-plant.
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+pressuntil X Field 300
+dev warp piata_item_shop 33 32
+wait 30
+cmd face north
+wait 4
+shot shots/s01_00_itemshop_field.png
+press Enter
+wait 25
+shot shots/s01_01_itemshop_open.png
+trace screen,keeper,windows
+wait 1
+trace off
+press Enter
+wait 25
+shot shots/s01_02_itemshop_2.png
+press Enter
+wait 25
+shot shots/s01_03_itemshop_3.png
+press Enter
+wait 25
+shot shots/s01_04_itemshop_4.png
+press Enter
+wait 25
+shot shots/s01_05_itemshop_5.png
+trace screen,tab,selected,description
+wait 1
+trace off
+press Enter
+wait 25
+shot shots/s01_06_itemshop_6.png
+press Enter
+wait 25
+shot shots/s01_07_itemshop_7.png
+press X
+wait 15
+shot shots/s01_08_itemshop_back1.png
+press Down
+wait 10
+press Enter
+wait 25
+shot shots/s01_09_itemshop_sell.png
+trace screen,tab,selected,description
+wait 1
+trace off
+press Enter
+wait 25
+shot shots/s01_10_itemshop_sell2.png
+press Enter
+wait 25
+shot shots/s01_11_itemshop_sell3.png
+press Enter
+wait 25
+shot shots/s01_12_itemshop_sell4.png
+press X
+wait 15
+press X
+wait 15
+press X
+wait 15
+press X
+wait 15
+shot shots/s01_13_itemshop_left.png
+pressuntil X Field 300
+dev warp aiedo_supermarket 20 24
+wait 30
+cmd face north
+wait 4
+shot shots/s01_14_armor_field.png
+press Enter
+wait 25
+shot shots/s01_15_armor_open.png
+press Enter
+wait 25
+shot shots/s01_16_armor_2.png
+press Enter
+wait 25
+shot shots/s01_17_armor_3.png
+trace screen,tab,selected,description,compare
+wait 1
+trace off
+press Enter
+wait 25
+shot shots/s01_18_armor_4.png
+press Enter
+wait 25
+shot shots/s01_19_armor_5.png
+press Enter
+wait 25
+shot shots/s01_20_armor_6.png
+press Enter
+wait 25
+shot shots/s01_21_armor_7.png
+press X
+wait 15
+press X
+wait 15
+press X
+wait 15
+press X
+wait 15
+pressuntil X Field 300
+dev warp aiedo_bakery_b1 32 30
+wait 30
+cmd face west
+wait 4
+press Enter
+wait 25
+press Enter
+wait 25
+press Enter
+wait 25
+shot shots/s01_22_bakery_list.png
+press X
+wait 15
+press X
+wait 15
+press X
+wait 15
+press X
+wait 15
+pressuntil X Field 300
+dev warp piata_inn 41 32
+wait 30
+cmd face north
+wait 4
+shot shots/s01_23_inn_field.png
+press Enter
+wait 30
+shot shots/s01_24_inn_1.png
+press Enter
+wait 30
+shot shots/s01_25_inn_2.png
+trace screen,windows
+wait 1
+trace off
+press Enter
+wait 30
+shot shots/s01_26_inn_3.png
+press Enter
+wait 40
+shot shots/s01_27_inn_4.png
+wait 60
+shot shots/s01_28_inn_5.png
+wait 90
+shot shots/s01_29_inn_6.png
+press Enter
+wait 40
+shot shots/s01_30_inn_7.png
+press Enter
+wait 40
+shot shots/s01_31_inn_8.png
+trace screen,area,music
+wait 1
+trace off
+pressuntil X Field 300
+dev warp academy_basement 40 10
+wait 30
+cmd face north
+wait 4
+shot shots/s01_32_chest_before.png
+press Enter
+wait 30
+shot shots/s01_33_chest_1.png
+press Enter
+wait 30
+shot shots/s01_34_chest_2.png
+press Enter
+wait 30
+shot shots/s01_35_chest_3.png
+press Enter
+wait 30
+shot shots/s01_36_chest_again.png
+pressuntil X Field 300
+dev warp academy_basement 14 21
+wait 30
+cmd face north
+wait 4
+press Enter
+wait 30
+shot shots/s01_37_chest_money.png
+press Enter
+wait 30
+pressuntil X Field 300
+dev warp piata 31 44
+wait 30
+cmd face north
+wait 4
+pressuntil X Field 300
+dev warp academy_basement 40 10
+wait 30
+cmd face north
+wait 4
+shot shots/s01_38_chest_after_return.png
+press Enter
+wait 30
+shot shots/s01_39_chest_after_return_talk.png
+pressuntil X Field 300
+press M
+wait 12
+press Right 3
+wait 8
+shot shots/s01_40_save_tab.png
+press Enter
+wait 15
+shot shots/s01_41_save_list.png
+press Enter
+wait 15
+shot shots/s01_42_save_confirm.png
+press Enter
+wait 30
+shot shots/s01_43_save_done.png
+press X 6
+wait 10
+cmd title
+wait 60
+shot shots/s01_44_title_with_saves.png
+press Down
+wait 8
+press Down
+wait 8
+shot shots/s01_45_title_load_cursor.png
+press Enter
+wait 30
+shot shots/s01_46_load_screen.png
+trace screen,windows,selected
+wait 1
+trace off
+press Down
+wait 10
+shot shots/s01_47_load_down.png
+press Enter
+wait 60
+shot shots/s01_48_load_done.png
+trace screen,area,leader,party
+wait 1
+trace off

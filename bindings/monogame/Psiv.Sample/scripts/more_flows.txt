@@ -170,7 +170,7 @@ expect state uifield.shop.flow_step result
 expect state uifield.shop.money_value 25
 press Enter
 wait 3
-# With `question_ms` 500 the YES/NO opens by itself.
+# With `question_ms` 500 (while the question, `voice_line`, has text) the YES/NO opens by itself.
 assets swap ui/shop.json alt/shop_held.json
 wait 3
 press Enter
@@ -183,13 +183,119 @@ expect state uifield.shop.flow_step confirm
 press Escape
 wait 3
 expect state uifield.shop.flow_step list
+# With `result_ms` 500 the outcome takes no press before that long.
+press Enter
+wait 40
+expect state uifield.shop.flow_step confirm
+press Enter
+wait 3
+expect state uifield.shop.flow_step result
+expect state uifield.shop.money_value 17
+press Enter
+wait 3
+expect state uifield.shop.flow_step result
+wait 40
+press Enter
+wait 3
+expect state uifield.shop.flow_step list
 # The confirm step alone: the press that opens it does not buy.
 assets swap ui/shop.json alt/shop_plain.json
 wait 3
 press Enter
 wait 3
 expect state uifield.shop.flow_step confirm
-expect state uifield.shop.money_value 25
+expect state uifield.shop.money_value 17
+press Escape
+wait 3
+press Escape
+wait 3
+expect screen Field
+# Typed keeper lines (alt/shop_typed.json): the welcome and the choice (the stall's own `mode` line) take no press for
+# 500 ms, the choices show once that has passed; the question takes no press and opens the YES/NO by itself after 500 ms; the YES/NO takes none for
+# its first 500 ms; a press held off plays no cue. A held Confirm makes the question's time run three times as fast.
+assets swap ui/shop.json alt/shop_typed.json
+wait 3
+press Enter
+wait 3
+expect screen Shop
+expect state uifield.shop.flow_step welcome
+press Enter
+wait 3
+expect state uifield.shop.flow_step welcome
+wait 30
+press Enter
+wait 3
+expect state uifield.shop.flow_step mode
+expect state voice voice.more_stall.mode
+expect state uifield.shop.choices_ready false
+expect statenot windows shop/choices
+audio mark
+press Enter
+wait 3
+expect state uifield.shop.flow_step mode
+expect noaudio cue confirm
+wait 30
+expect state uifield.shop.choices_ready true
+expect statehas windows shop/choices
+press Enter
+wait 3
+expect state uifield.shop.flow_step list
+press Enter
+wait 3
+expect state uifield.shop.flow_step question
+audio mark
+press Enter
+wait 3
+press Escape
+wait 3
+expect state uifield.shop.flow_step question
+expect noaudio cue confirm
+expect noaudio cue back
+wait 33
+expect state uifield.shop.flow_step confirm
+press Enter
+wait 3
+expect state uifield.shop.flow_step confirm
+expect state uifield.shop.money_value 17
+wait 40
+press Escape
+wait 3
+expect state uifield.shop.flow_step list
+press Enter
+wait 3
+expect state uifield.shop.flow_step question
+hold Enter 12
+wait 2
+expect state uifield.shop.flow_step confirm
+wait 40
+press Escape
+wait 3
+press Escape
+wait 40
+press Escape
+wait 3
+expect screen Field
+# The cart's keeper has no `mode` line of its own: under `welcome_auto_ms` its welcome takes no press and goes on to the
+# choice by itself after 500 ms, the choices up at once (the stall's welcome above, with its own `mode` line, still took
+# a press). `flow_ms` is 0 on the list.
+cmd walk cart_front
+press Up
+wait 3
+press Enter
+expect screen Shop
+wait 3
+expect state uifield.shop.flow_step welcome
+press Enter
+wait 3
+expect state uifield.shop.flow_step welcome
+wait 30
+expect state uifield.shop.flow_step mode
+expect state uifield.shop.choices_ready true
+expect statehas windows shop/choices
+press Enter
+wait 3
+expect state uifield.shop.flow_step list
+expect state uifield.shop.flow_ms 0
 press Escape
 wait 3
 press Escape

@@ -112,6 +112,7 @@ public sealed partial class SampleController
 		// Sprites with palette tracks (the shadow, the pointer) step on the battle's clock, an entry track from the battle's
 		// start, as the field steps them on its own.
 		int clock = _clockMs, began = _backdropStartMs;
+		int? enemyIdle = EnemyIdleMs();
 		art.MotionTime = w => w.Time(clock, began, _s.Flag);
 		BattleUi b = _battle;
 		IReadOnlyList<Combatant> all = StageCombatants();
@@ -283,7 +284,7 @@ public sealed partial class SampleController
 			}
 			FrameRun run = figure.Animations.GetValueOrDefault(animation) ?? figure.Idle;
 			bool idle = run == figure.Idle;
-			int cell = fl.Frame >= 0 ? -1 : run.FrameAt(idle ? fl.IdleMs ?? _clockMs + i * 137 : fl.PoseMs < 0 ? _timeline.ElapsedMs : fl.PoseMs, loop: idle || fl.PoseLoop);
+			int cell = fl.Frame >= 0 ? -1 : run.FrameAt(idle ? fl.IdleMs ?? (enemy ? enemyIdle : null) ?? _clockMs + i * 137 : fl.PoseMs < 0 ? _timeline.ElapsedMs : fl.PoseMs, loop: idle || fl.PoseLoop);
 			int image = fl.Frame >= 0 ? figure.Images[Math.Clamp(fl.Frame, 0, figure.Images.Length - 1)] : figure.Images[cell];
 			int left = x - size / 2 + (int)MathF.Round(dx) + jolt.X + figureShift.X, top = foot - size + (int)MathF.Round(dy) + jolt.Y + figureShift.Y;
 			// In the front layout a flying enemy hovers over its place, bobbing, while its shadow stays on the ground.
@@ -321,7 +322,7 @@ public sealed partial class SampleController
 			FigurePicture(s, hideFigure ? hidden : pictures, image, body, tint * alpha, fl, foot + (int)MathF.Round(dy) + jolt.Y + figureShift.Y, i);
 			_probeFigureLooks[c.Label] = $"pose {animation} frame {(fl.Frame >= 0 ? fl.Frame : cell)} offset {(int)MathF.Round(dx)},{(int)MathF.Round(dy)}" +
 				$" color #{tint.R:x2}{tint.G:x2}{tint.B:x2} alpha {alpha.ToString("0.00", CultureInfo.InvariantCulture)}" + (fl.Life.Length > 0 ? " " + fl.Life : "")
-					+ (recolored > 0 ? $" palette {recolored}" : "");
+					+ (recolored > 0 ? $" palette {recolored}" : "") + (fl.Wave is { Amplitude: > 0f } wave ? " wave " + wave.Amplitude.ToString("0.#", CultureInfo.InvariantCulture) : "");
 		}
 		hideFigure = false;
 		_lastBodies = new Dictionary<int, Rectangle>(bodies);
@@ -334,10 +335,10 @@ public sealed partial class SampleController
 		// A vehicle battle's overlay (a cockpit, a hull's rim) goes over the stage and its figures, under the effects and
 		// every window.
 		_probeOverlay = "-";
-		if (vehicle.Length > 0 && art.VehicleOverlay(vehicle) is int overlay)
+		if (vehicle.Length > 0 && art.VehicleOverlay(vehicle, _clockMs - _backdropStartMs) is { } overlay)
 		{
-			Picture(overlay, jolt.X, jolt.Y, s.Width, stageBottom, Color.White);
-			_probeOverlay = art.FromFile("vehicle_overlay:" + vehicle) ? vehicle : "every vehicle";
+			Picture(overlay.Image, jolt.X, jolt.Y, s.Width, stageBottom, Color.White);
+			_probeOverlay = (art.FromFile("vehicle_overlay:" + vehicle) ? vehicle : "every vehicle") + (overlay.Frame >= 0 ? $" frame {overlay.Frame}" : "");
 		}
 
 		// Where effects and numbers land: on each figure, and in the front layout on the slot of a member with none (the
@@ -511,6 +512,8 @@ public sealed partial class SampleController
 			List<string> iconed = [.. Iconed(sc.Statuses, looks)];
 			partyStatus.Add($"{c.Name}: {(statusColor.Length > 0 ? statusColor : "-")} {(iconed.Count > 0 ? string.Join(" ", iconed) : "none")}");
 			string command = CommandName(c.CommandKind, c.CommandId);
+			// The command the member choosing picked from its command row, while the list or target step it opened is up.
+			string chosen = c.Index == b.Actor ? ChosenCommand(b) : "";
 			commands.Add($"{c.Name} {(command.Length > 0 ? command : "-")}");
 			UiContext member = new UiContext(ui)
 				.Set("name", c.Name)
@@ -532,6 +535,8 @@ public sealed partial class SampleController
 				.Set("anchor", (UiSlot)((x, y, w, h) => anchors.TryAdd(c.Index, new Rectangle(x, y, w, h))))
 				.Set("command", command)
 				.Set("command_icon", command.Length > 0 ? art.CommandIcon(command) : -1)
+				.Set("chosen_command", chosen)
+				.Set("chosen_icon", chosen.Length > 0 ? art.CommandIcon(chosen) : -1)
 				.Set("level", levels.GetValueOrDefault(c.Id))
 				.Set("fallen", !sc.Alive)
 				.Set("slot", c.Index);
@@ -609,6 +614,7 @@ public sealed partial class SampleController
 			.Set("result_phase_ms", b.Phase == BattlePhase.Ended && ResultSequence is not null ? b.ResultStepMs : 0)
 			.Set("defeat_text", b.Phase == BattlePhase.Ended ? DefeatText : "")
 			.Set("defeat_name", b.Phase == BattlePhase.Ended && Defeated ? b.LastFallen : "")
+			.Set("escape_text", b.Phase == BattlePhase.Ended ? EscapeText : "")
 			.Set("result_page", b.Phase == BattlePhase.Ended ? page + 1 : 0)
 			.Set("result_pages", b.Phase == BattlePhase.Ended ? pages : 0)
 			.Set("result_more", b.Phase == BattlePhase.Ended && page + 1 < pages)
@@ -652,7 +658,7 @@ public sealed partial class SampleController
 			&& !b.Worn.Contains(o.Id) ? o : null;
 		List<UiContext> menuRows = menu is { } m ? [.. m.Items.Select((item, i) => new UiContext(ui).Set("text", item).Set("usable", m.Usable is null || m.Usable[i])
 			.Set("command", i < rowCommands.Count ? rowCommands[i] : "")
-			.Set("icon", i < rowCommands.Count && b.Phase == BattlePhase.Command && _art is { } icons ? icons.CommandIcon(rowCommands[i]) : -1)
+			.Set("icon", i < rowCommands.Count && b.Phase == BattlePhase.Command && _art is { } icons && !(rowCommands[i] == "attack" && AttackBlank(b.Actor)) ? icons.CommandIcon(rowCommands[i]) : -1)
 			.Set("name", b.Phase == BattlePhase.Option && i < b.Options.Count ? b.Options[i].Name : item)
 			.Set("cost", b.Phase == BattlePhase.Option && i < b.Options.Count ? b.Options[i].Cost : 0)
 			.Set("uses", b.Phase == BattlePhase.Option && i < b.Options.Count ? b.Options[i].Uses : -1)
@@ -682,9 +688,14 @@ public sealed partial class SampleController
 		// The command rows of the member or vehicle choosing, kept while a list one of them opened is up, so a layout can
 		// draw that list in a window of its own beside them.
 		bool choosing = b.Phase is BattlePhase.Command or BattlePhase.Option or BattlePhase.Target or BattlePhase.Macro or BattlePhase.AutoChoice && !b.FromTop;
-		ui.Set("command_items", choosing ? CommandRows().Select(r => new UiContext(ui).Set("text", r.Text).Set("usable", r.Usable).Set("command", r.Command)).ToList() : []);
+		ui.Set("command_items", choosing ? CommandRows().Select(r => new UiContext(ui).Set("text", r.Text).Set("usable", r.Usable).Set("command", r.Command)
+			.Set("icon", _art is { } rowIcons && !(r.Command == "attack" && AttackBlank(b.Actor)) ? rowIcons.CommandIcon(r.Command) : -1)).ToList() : []);
+		ui.Set("chosen_command", ChosenCommand(b));
 		// The enemies standing, by name in the order they first stand, each with how many share it and the first one's level.
-		List<UiContext> groups = [.. _show.All.Select((c, i) => (Shown: c, Index: i)).Where(x => x.Index < all.Count && all[x.Index].Side == Side.Enemy && x.Shown.Alive)
+		// The enemies the layout's `unnamed_enemies` lists stay out (a front end that names no such enemy).
+		string[] unnamed = Ui.ParamText(screen, "unnamed_enemies", ui, "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		List<UiContext> groups = [.. _show.All.Select((c, i) => (Shown: c, Index: i)).Where(x => x.Index < all.Count && all[x.Index].Side == Side.Enemy && x.Shown.Alive
+				&& !unnamed.Contains(x.Shown.Id))
 			.GroupBy(x => _s.DisplayName(x.Shown.Id))
 			.Select(g => new UiContext().Set("name", g.Key).Set("number", g.Count()).Set("level", all[g.First().Index].Level)
 				.Set("text", g.Count() > 1 ? T("ui.common.item_count", g.Key, g.Count()) : g.Key))];
@@ -704,7 +715,7 @@ public sealed partial class SampleController
 		// The step's words: the action's name over its whole turn (in the front layout a framed name plate, with a cancel),
 		// and the opening, the round, a notice or the outcome on their own, fading in and out.
 		bool turnName = step?.Kind is StepKind.Banner or StepKind.Animate or StepKind.Effect or StepKind.Result or StepKind.Retarget;
-		string banner = step is null || step.Kind is StepKind.Forward or StepKind.Back || step.Kind == StepKind.Outcome && step.Sub == "defeat" && DefeatKey.Length > 0 ? ""
+		string banner = step is null || step.Kind is StepKind.Forward or StepKind.Back || step.Kind == StepKind.Outcome && (step.Sub == "defeat" && DefeatKey.Length > 0 || step.Sub == "escaped" && EscapeStep) ? ""
 			: turnName ? BannerOf(step) : step.Text;
 		ui.Set("banner", banner)
 			.Set("banner_plate", turnName || step?.Kind == StepKind.Cancel)
@@ -736,6 +747,11 @@ public sealed partial class SampleController
 	}
 
 	// A command as the layouts' `command` fields name it: attack, technique, skill, combo, item, defend, escape, or "".
+	// The command row the member choosing picked (one of AssetManifest.CommandNames), while the list or target step it
+	// opened is up; '' otherwise.
+	private static string ChosenCommand(BattleUi b) => b.Phase is BattlePhase.Option or BattlePhase.Target && !b.FromTop && AssetManifest.CommandNames.Contains(b.MenuChoice)
+		? b.MenuChoice : "";
+
 	private string CommandName(CommandKind kind, string id) => kind switch
 	{
 		CommandKind.None => "",
@@ -974,16 +990,42 @@ public sealed partial class SampleController
 	// The level-up lines of the page showing, when the layout's `level_page_lines` pages them; all of them otherwise.
 	private List<UiContext> LevelPage(List<UiContext> lines, string screen, out int page, out int pages)
 	{
-		int per = Ui.Param(screen, "level_page_lines", UiData(), 0);
-		pages = per <= 0 ? 1 : Math.Max(1, (lines.Count + per - 1) / per);
+		List<List<UiContext>> all = LevelPagesOf(lines, screen);
+		pages = all.Count;
 		page = Math.Clamp(_battle.LevelPage, 0, pages - 1);
-		return per <= 0 ? lines : [.. lines.Skip(page * per).Take(per)];
+		return all[page];
 	}
 
 	// The result window's lines: without the level-ups when the result sequence shows them in a step of their own.
 	private List<UiContext> ShownResultLines(List<UiContext> lines) => LevelUpsApart ? [.. lines.Except(LevelLines(lines))] : lines;
 
-	private static List<UiContext> LevelLines(List<UiContext> lines) => [.. lines.Where(l => (string)l.Get("kind")! is "level_up" or "learned")];
+	private static List<UiContext> LevelLines(List<UiContext> lines) => [.. lines.Where(l => (string)l.Get("kind")! is "level_up" or "learned" or "stat" or "learned_end")];
+
+	// The battle layout's `level_lines` "steps".
+	private bool LevelSteps => Ui.ParamText(BattleScreen, "level_lines", UiData(), "members") == "steps";
+
+	// The level-up lines split into pages of `level_page_lines` (0: one page). Under `level_lines` "steps" a level's line and
+	// a learned ability's start a page, and the ability's two lines stay together.
+	private List<List<UiContext>> LevelPagesOf(List<UiContext> lines, string screen)
+	{
+		int per = Ui.Param(screen, "level_page_lines", UiData(), 0);
+		if (per <= 0)
+		{
+			return [lines];
+		}
+		bool steps = LevelSteps;
+		var pages = new List<List<UiContext>>();
+		foreach (UiContext line in lines)
+		{
+			string kind = (string)line.Get("kind")!;
+			if (pages.Count == 0 || kind != "learned_end" && (pages[^1].Count >= per || steps && (kind is "level_up" or "learned" || (string)pages[^1][0].Get("kind")! == "level_up")))
+			{
+				pages.Add([]);
+			}
+			pages[^1].Add(line);
+		}
+		return pages.Count == 0 ? [[]] : pages;
+	}
 
 	private List<UiContext> ResultLines(BattleInfo? info)
 	{
@@ -1000,6 +1042,31 @@ public sealed partial class SampleController
 			}
 			foreach (LevelUp up in result.LevelUps)
 			{
+				if (LevelSteps)
+				{
+					// `level_lines` "steps": a line for each level, the stats it raised, then each ability learned at it in two
+					// lines, its kind's line and `ui.battle.result.learned_end`.
+					IReadOnlyList<AbilityInfo> known = up.Steps.Any(st => st.Learned.Count > 0) ? _s.MemberAbilities(up.Member) : [];
+					foreach (LevelStep step in up.Steps)
+					{
+						lines.Add(Line("level_up", T("ui.battle.result.level_step", up.Name, step.Level)));
+						foreach ((string stat, int gained) in new[] { ("strength", step.Strength), ("mental", step.Mental), ("agility", step.Agility),
+							("dexterity", step.Dexterity), ("max_hp", step.MaxHp), ("max_tp", step.MaxTp) })
+						{
+							if (gained > 0)
+							{
+								lines.Add(Line("stat", T("ui.battle.result.stat_up." + stat, gained)));
+							}
+						}
+						foreach (string ability in step.Learned)
+						{
+							string kind = known.FirstOrDefault(a => a.Id == ability)?.Kind == AbilityKind.Skill ? "skill" : "technique";
+							lines.Add(Line("learned", T("ui.battle.result.learned_" + kind, _s.DisplayName(ability))));
+							lines.Add(Line("learned_end", T("ui.battle.result.learned_end")));
+						}
+					}
+					continue;
+				}
 				lines.Add(Line("level_up", T("ui.battle.result.level_up", up.Name, up.Level)));
 				if (up.Learned.Count > 0)
 				{

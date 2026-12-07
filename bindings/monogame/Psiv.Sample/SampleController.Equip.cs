@@ -18,17 +18,17 @@ public sealed partial class SampleController
 	private bool MagicDefenseShown => _s.GameInfo().MagicDefense;
 
 	private string[] CompareLabels =>
-		[.. new[] { "max_hp", "max_tp", "strength", "mental", "agility", "dexterity", "defense", "critical", "evasion", "magic_defense" }
-			.Take(MagicDefenseShown ? 10 : 9).Select(stat => T("ui.stat." + stat))];
+		[.. new[] { "attack", "max_hp", "max_tp", "strength", "mental", "agility", "dexterity", "defense", "critical", "evasion", "magic_defense" }
+			.Take(MagicDefenseShown ? 11 : 10).Select(stat => T("ui.stat." + stat))];
 
 	private int[]? Totals(string memberId)
 	{
 		Member? m = _s.Party().FirstOrDefault(x => x.Id == memberId);
 		MemberDetail? d = _s.MemberDetail(memberId);
-		return m is null || d is null ? null : [m.MaxHp, m.MaxTp, m.Strength, m.Mental, m.Agility, m.Dexterity, m.Defense, d.Critical, d.Evasion, d.MagicDefense];
+		return m is null || d is null ? null : [d.Attack, m.MaxHp, m.MaxTp, m.Strength, m.Mental, m.Agility, m.Dexterity, m.Defense, d.Critical, d.Evasion, d.MagicDefense];
 	}
 
-	private static int[] Values(StatBonus b) => [b.MaxHp, b.MaxTp, b.Strength, b.Mental, b.Agility, b.Dexterity, b.Defense, b.Critical, b.Evasion, b.MagicDefense];
+	private static int[] Values(StatBonus b) => [b.Attack, b.MaxHp, b.MaxTp, b.Strength, b.Mental, b.Agility, b.Dexterity, b.Defense, b.Critical, b.Evasion, b.MagicDefense];
 
 	// The places the page offers, in order: the menu_equip layout's `places`, else the built-in six.
 	private List<int> EquipPlaces() => Layout.Screen("menu_equip").Places?.Select(p => (int)Enum.Parse<EquipSlot>(p.Slot.Replace("_", ""), ignoreCase: true)).ToList()

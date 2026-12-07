@@ -57,6 +57,7 @@ bool Interpreter::start(const std::string& event) {
 	background_.clear();
 	presentation_ = PresentationState();
 	dirty_.clear();
+	skipped_offsets_.clear();
 	rebuild_pending_ = false;
 	locals_ = local_initial_;
 	start_world_ = host_.snapshot_world();
@@ -105,6 +106,10 @@ bool Interpreter::run_thread(Thread& thread) {
 	while (status_ == Status::running && thread.alive) {
 		if (thread.wait != WaitKind::none) {
 			if (!resolve_wait(thread)) {
+				// Only a wait that follows a wait takes over its carry: anything else the thread stops on ends it.
+				if (thread.wait != WaitKind::timer) {
+					thread.carry = 0;
+				}
 				return progressed;
 			}
 			progressed = true;
@@ -129,6 +134,7 @@ bool Interpreter::resolve_wait(Thread& thread) {
 		if (thread.timer > time_epsilon) {
 			return false;
 		}
+		thread.carry = wait_carry_ ? std::min(0.0, thread.timer) : 0;
 		thread.wait = WaitKind::none;
 		thread.pc++;
 		return true;
@@ -279,6 +285,7 @@ void Interpreter::execute(Thread& thread) {
 		if (ins.action.type == ActionType::warp) {
 			// The new map places its own actors and cameras.
 			presentation_.actors.clear();
+			skipped_offsets_.clear();
 			presentation_.camera.clear();
 			presentation_.camera_to = false;
 			presentation_.camera_reset = false;
@@ -306,7 +313,8 @@ void Interpreter::execute(Thread& thread) {
 		return;
 	case Op::wait:
 		if (ins.seconds > 0 && !skipping) {
-			thread.timer = ins.seconds;
+			thread.timer = ins.seconds + thread.carry;
+			thread.carry = 0;
 			thread.wait = WaitKind::timer;
 			return;
 		}
@@ -389,6 +397,9 @@ void Interpreter::execute(Thread& thread) {
 	case Op::vehicle_remove:
 		host_.remove_vehicle(ins.name);
 		break;
+	case Op::vehicle_off:
+		host_.leave_vehicle();
+		break;
 	case Op::learn:
 		host_.teach_ability(ins.name, ins.action.subject);
 		break;
@@ -396,10 +407,23 @@ void Interpreter::execute(Thread& thread) {
 		host_.set_follower(ins.name);
 		break;
 	case Op::money:
-		host_.change_money(ins.number);
+		if (ins.silent) {
+			host_.change_money_silently(ins.number);
+		} else {
+			host_.change_money(ins.number);
+		}
 		break;
 	case Op::equip:
-		host_.equip_piece(ins.name, ins.action.subject);
+		if (ins.number == 1) {
+			host_.replace_piece(ins.name, ins.action.subject, ins.silent);
+		} else if (ins.silent) {
+			host_.equip_piece_silently(ins.name, ins.action.subject);
+		} else {
+			host_.equip_piece(ins.name, ins.action.subject);
+		}
+		break;
+	case Op::heal:
+		host_.heal_member(ins.name);
 		break;
 	case Op::unequip:
 		host_.unequip_piece(ins.name, ins.action.subject);
@@ -414,10 +438,13 @@ void Interpreter::execute(Thread& thread) {
 		host_.take_item(ins.name, static_cast<int>(ins.number));
 		break;
 	case Op::party_add:
-		if (ins.number == 1) {
+		if (ins.number & 1) {
 			host_.add_party_member_silently(ins.name);
 		} else {
 			host_.add_party_member(ins.name);
+		}
+		if (ins.number & 2) {
+			host_.add_macro_steps(ins.name);
 		}
 		break;
 	case Op::party_remove:
@@ -651,6 +678,7 @@ void Interpreter::stop_skipping() {
 	skip_depth_ = -1;
 	rebuild(false);
 	dirty_.clear();
+	skipped_offsets_.clear();
 }
 
 ActorState& Interpreter::actor(const std::string& name) {
@@ -670,6 +698,32 @@ void Interpreter::record(const Action& action) {
 	case ActionType::move:
 	case ActionType::place_actor: {
 		ActorState& a = actor(action.subject);
+		if (action.has_ahead || action.has_fixed_x || action.has_fixed_z) {
+			// A goal the game works out when the move starts: nothing to rebuild it from, so the game keeps its place.
+			a.has_offset = false;
+			a.offset = Vec3();
+			a.has_position = false;
+			a.marker.clear();
+			a.via.clear();
+			a.placed = false;
+			a.facing.clear();
+			skipped_offsets_.erase(action.subject);
+			break;
+		}
+		if (action.has_offset && !action.has_position && action.target.empty()) {
+			// From where the actor stands: one more shift after its last target, if it had one.
+			a.has_offset = true;
+			a.offset = {a.offset.x + action.offset.x, a.offset.y + action.offset.y, a.offset.z + action.offset.z};
+			a.facing.clear();
+			if (skip_depth_ >= 0 && !a.has_position && a.marker.empty()) {
+				Vec3& skipped = skipped_offsets_[action.subject];
+				skipped = {skipped.x + action.offset.x, skipped.y + action.offset.y, skipped.z + action.offset.z};
+			}
+			break;
+		}
+		skipped_offsets_.erase(action.subject);
+		a.has_offset = action.has_offset;
+		a.offset = action.has_offset ? action.offset : Vec3();
 		a.has_position = action.has_position;
 		a.marker = action.has_position ? std::string() : action.target;
 		a.position = action.position;
@@ -736,14 +790,20 @@ void Interpreter::record(const Action& action) {
 		p.camera.clear();
 		p.camera_to = action.type == ActionType::camera_to;
 		p.camera_reset = !p.camera_to;
-		p.camera_marker = p.camera_to && !action.has_position ? action.target : std::string();
+		// A marker, or `leader` with a position (`camera to leader <y>`).
+		p.camera_marker = p.camera_to ? action.target : std::string();
 		p.camera_has_position = p.camera_to && action.has_position;
 		p.camera_position = p.camera_has_position ? action.position : Vec3();
 		break;
 	case ActionType::fade_in:
 	case ActionType::fade_out:
+		if (action.subject.rfind("tint ", 0) == 0) {
+			// A tint adds a color over the scene and hides nothing: the screen kept for a save stays as it was.
+			break;
+		}
 		p.fade_set = true;
 		p.faded_out = action.type == ActionType::fade_out;
+		p.fade_white = action.subject == "white";
 		break;
 	case ActionType::music_play:
 	case ActionType::music_stop:
@@ -851,6 +911,18 @@ void Interpreter::rebuild(bool everything) {
 			move.position = a.position;
 			move.waypoints = a.via;
 			move.pathfind = a.pathfind;
+			if (a.has_offset && a.has_position) {
+				move.position = {a.position.x + a.offset.x, a.position.y + a.offset.y, a.position.z + a.offset.z};
+			} else if (a.has_offset) {
+				move.has_offset = true;
+				move.offset = a.offset;
+			}
+			issue_instant(move);
+		} else if (const auto skipped = skipped_offsets_.find(a.actor); skipped != skipped_offsets_.end() && !everything) {
+			// After a restore the host has its own place for the actor, which the shifts already moved.
+			Action move = make(ActionType::move, a.actor);
+			move.has_offset = true;
+			move.offset = skipped->second;
 			issue_instant(move);
 		}
 		if (!a.facing.empty()) {
@@ -877,7 +949,7 @@ void Interpreter::rebuild(bool everything) {
 		}
 	}
 	if (p.fade_set && wanted("fade") && (p.faded_out || !everything)) {
-		issue_instant(make(p.faded_out ? ActionType::fade_out : ActionType::fade_in));
+		issue_instant(make(p.faded_out ? ActionType::fade_out : ActionType::fade_in, p.fade_white ? "white" : ""));
 	}
 }
 
@@ -1103,6 +1175,7 @@ bool Interpreter::restore(const SaveState& state, std::string& error) {
 	}
 	presentation_ = state.presentation;
 	dirty_.clear();
+	skipped_offsets_.clear();
 	rebuild_pending_ = status_ == Status::running;
 	locals_ = local_initial_;
 	for (const auto& saved : state.locals) {

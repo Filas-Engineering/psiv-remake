@@ -68,7 +68,7 @@ int damagePower(const AbilityDef& ability) {
 
 // At the start of each actor's turn (BAT-061): up to four queued turns from this actor, stopping at a living enemy, a
 // member who cannot act, a command that is not a technique or skill, or one that cannot be paid for. An enemy that
-// fell earlier in the round no longer stands between two parts. The first recipe in data order that matches the
+// fell earlier in the round no longer stands between two parts, unless rules.json `combo_fallen_enemy` says it stops. The first recipe in data order that matches the
 // first turns fires, and the other participants' turns are spent on it. Returns how many queued turns the combo
 // consumed, fallen enemies between its parts included, or 0 when none fires.
 int Battle::tryCombo(const std::vector<int>& order, std::size_t index, std::vector<Event>& out) {
@@ -79,10 +79,10 @@ int Battle::tryCombo(const std::vector<int>& order, std::size_t index, std::vect
 	for (std::size_t k = index; k < order.size() && participants.size() < static_cast<std::size_t>(kMaxComboParticipants); ++k) {
 		const int actor = order[k];
 		const Command& command = commands_[actor];
-		if (!isParty(actor) && !combatants_[actor].alive() && k > index) {
+		if (!isParty(actor) && !combatants_[actor].alive() && k > index && !db_->battleRules.comboStopsAtFallenEnemy) {
 			continue;
 		}
-		if (!isParty(actor) || !combatants_[actor].alive() || command.kind != CommandKind::Ability || statusWith(actor, StatusAction::CannotAct)) {
+		if (!isParty(actor) || !combatants_[actor].alive() || command.kind != CommandKind::Ability || statusWith(actor, StatusAction::CannotAct) || !combatants_[actor].curedThisRound.empty()) {
 			break;
 		}
 		const AbilityDef* ability = db_->ability(command.id);
@@ -127,7 +127,7 @@ int Battle::tryCombo(const std::vector<int>& order, std::size_t index, std::vect
 
 // Every participant pays for its component. Damage adds up each participant's stat for its component (its attack_stat,
 // else mental for a technique and strength otherwise) and each component's damage power; other effects read the
-// average stats.
+// average stats, and with rules.json `combo_roll: sum` their rolls take the summed stat too.
 Battle::Attacker Battle::comboTeam(const std::vector<int>& participants, const std::vector<std::string>& components, const AbilityDef& combo, std::vector<Event>& out) {
 	Attacker team;
 	team.combo = true;
@@ -149,6 +149,9 @@ Battle::Attacker Battle::comboTeam(const std::vector<int>& participants, const s
 	team.dexterity /= count;
 	team.critical /= count;
 	team.changeAmount = team.comboAttack;
+	if (db_->battleRules.comboRollSum) {
+		team.rollUser = team.comboAttack;
+	}
 	team.groupTarget = combo.targeting == Targeting::EnemyGroup || combo.targeting == Targeting::AllEnemies;
 	team.variance = combo.variance;
 	return team;
@@ -186,7 +189,7 @@ int Battle::tryEnemyCombo(const std::vector<int>& order, std::size_t index, std:
 			if (isParty(actor) && !combatants_[actor].alive()) {
 				continue;
 			}
-			if (isParty(actor) || !aiTurn_[actor] || !combatants_[actor].alive() || commands_[actor].kind == CommandKind::None || statusWith(actor, StatusAction::CannotAct)) {
+			if (isParty(actor) || !aiTurn_[actor] || !combatants_[actor].alive() || commands_[actor].kind == CommandKind::None || statusWith(actor, StatusAction::CannotAct) || !combatants_[actor].curedThisRound.empty()) {
 				break;
 			}
 			std::size_t p = 0;

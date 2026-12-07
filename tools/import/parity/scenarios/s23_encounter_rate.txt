@@ -1,0 +1,128 @@
+title: Motavia south of Piata on foot: the steps to each random battle over a fixed walk back and forth
+resume: motavia_trees
+dev: on
+seed: 7
+# the remake is warped here from the basement (a marked game) and its party set to level 30 so that it survives every
+# battle; the original's party is refilled after each battle by logged writes. The battles come at random steps on each
+# side, so what they show (damage, rewards, sounds, music, the time taken, where the walk ends) is not compared, only
+# the rate of battles per step (encounter.rate). The capture stands one step from a roll (the counter at $ECE4 is 1),
+# the remake has just arrived
+ignore: notices mark.stats mark.items mark.money mark.party mark.leader battle.damage battle.reward sfx order.music timing camera shot
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 7
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 30 8
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 13 18
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 18 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	dev encounters off
+	clickcell 40 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 40 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	dev flag story.principal_confession on
+	dev warp motavia 60 128
+	wait 40
+	dev level alys 30
+	dev level chaz 30
+	dev level hahn 30
+	dev encounters on
+end
+o: autofight off
+rollwalk 150
+wait 200
+mark walked

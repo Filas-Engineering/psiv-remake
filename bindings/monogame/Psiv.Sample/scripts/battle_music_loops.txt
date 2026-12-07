@@ -1,0 +1,24 @@
+# The field layout's `music_loops` (make_scene_assets.py's alt/field_loops.json, "town_tide_bells=field_bell_shore"):
+# Tidewater's track plays on arrival; after a battle the area's track comes back as its loop; another area plays its own
+# track, and arriving back plays Tidewater's track again. The battle front layout of battle_event_music.txt lets the
+# area's track come back right after the warden battle, under the scene's next line.
+
+cmd set text instant
+assets swap ui/field.json alt/field_loops.json
+assets swap ui/battle_front.json alt/battle_front_event.json
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+expect state music town_tide_bells
+dev event cove_bell
+pressuntil Enter Battle 600
+waitstate 600 battlephase Command
+dev win
+waitstate 1200 battlephase Ended
+pressuntil Enter Dialogue 1200
+expect state music field_bell_shore
+pressuntil Enter Field 1200
+dev warp saltgrass inn_front
+waitstate 600 music town_canal_market
+dev warp tidewater start
+waitstate 600 music town_tide_bells

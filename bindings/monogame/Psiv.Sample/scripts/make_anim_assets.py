@@ -19,7 +19,8 @@ example set: distances in "Npx" and scaled ones side by side, `party_others`, a 
 with added light and opacity, a sprite dropped and a flash replaced under reduced flash, the flash limit, release cues
 turned off, a defeat that outlasts its step, a worn piece's `item:` key, a member's defend and a vehicle's attack by
 their actor qualifiers, and a vertical split into vehicle battles stepping at its own rate each way; and in alt/ the battle layouts with the
-slots out of marching order, without the step-aside, and without effectiveness, critical and miss marks.
+slots out of marching order, without the step-aside, and without effectiveness, critical and miss marks (and with Confirm
+ignored during playback, `playback_confirm`).
 
 make_anim_assets.py --leftovers EXPORT OUT writes OUT: a copy of EXPORT with the last additions: number windows with a row
 per side, a padding pair, the battle frame and a closing animation, the member choosing or acting drawn alone, palettes
@@ -359,6 +360,7 @@ def main():
 	write(out / "animation/extras.json", extras())
 	ntsc = dict(main_file, settings={"rate": 59.92, "log_timing": "release"})
 	write(out / "alt/battle_animation_ntsc.json", ntsc)
+	write(out / "alt/battle_animation_speed.json", dict(ntsc, settings={**ntsc["settings"], "speed_steps": ["result"]}))
 	manifest = json.loads((out / "assets.json").read_text())
 	manifest["battle_animation"] = "battle_animation.json"
 	write(out / "assets.json", manifest)
@@ -369,7 +371,10 @@ def main():
 			"flash": {"action": "fx", "values": {"red": "ex.fx.red", "dusk": "ex.fx.dusk"}},
 			"hush": {"action": "music_pause"},
 			"resume": {"action": "music_resume"},
+			"cut": {"action": "music_cut"},
 		})
+		# The `auto` line reveals at once and holds 100 ms a character shown, its line breaks not counted.
+		dialogue.setdefault("params", {}).update({"auto_cps": 1000, "auto_hold_ms_per_char": 100})
 		write(out / "alt/dialogue_fx.json", dialogue)
 		dialogue["tags"]["glow"] = {"action": "fx", "values": {"1": "turn.default", "2": "no.such_fx"}}
 		write(out / "alt/dialogue_fx_broken.json", dialogue)
@@ -390,14 +395,14 @@ def more(export, out):
 	still["params"]["step_aside"] = 0
 	write(out / "alt/battle_front_still.json", still)
 	plain = json.loads(json.dumps(front))
-	plain["params"].update({"effectiveness_marks_enemy": 0, "critical_marks": 0, "miss_marks": 0})
+	plain["params"].update({"effectiveness_marks_enemy": 0, "critical_marks": 0, "miss_marks": 0, "playback_confirm": "ignore"})
 	write(out / "alt/battle_front_plain.json", plain)
 	flashes = [{"id": "f%d" % k, "type": "flash", "at": "result+%d" % (3 * k), "length": 2} for k in range(4)]
 	write(out / "battle_animation.json", {
 		"version": 1,
 		"settings": {"rate": 60, "log_timing": "step", "flash_limit": {"count": 3, "frames": 60}, "event_cues_off": False},
 		"select": {"weapon:blade/one": "more.blade", "item:storm_rod": "more.rod", "shape:defend/character:fighter": "more.defend",
-			"shape:attack/vehicle:reed_skimmer": "more.vehicle", "battle:transition_in/vehicle": "more.intro"},
+			"shape:attack/vehicle:reed_skimmer": "more.vehicle", "battle:transition_in/vehicle": "more.intro", "battle:backdrop/vehicle": "more.ripple"},
 		"transitions": {"more.split": {"kind": "split", "axis": "vertical", "color": "#000000", "steps": 4, "cover_step_frames": 2, "reveal_step_frames": 5,
 			"speed": 12, "frames": 20}},
 		"scripts": {
@@ -424,6 +429,12 @@ def more(export, out):
 			"more.defend": {"extends": "turn.default"},
 			"more.vehicle": {"extends": "turn.default"},
 			"more.intro": {"phases": {"cover": 12, "hold": 4, "reveal": 24}, "tracks": [{"type": "transition", "transition": "more.split"}]},
+			# A vehicle battle's backdrop ripples wider than its 8-pixel margin (the bands wrap) under a 36-step palette cycle.
+			"more.ripple": {"length": 216, "tracks": [
+				{"type": "backdrop", "effect": "wave", "amplitude": 12, "wavelength": 64, "period": 216, "band": 2, "loop": True},
+				{"type": "color", "on": "backdrop", "mode": "cycle", "period": 6, "length": 216,
+					"colors": [{"palette": [["#102030", "#%02x2030" % (16 + k)]]} for k in range(36)]},
+			]},
 		},
 		"figures": {"enemy": {"states": {"defeat": {"kind": "fade", "outlast": 90}}}},
 		"numbers": {"damage": {"rise": "12px", "stack": "4px"}},

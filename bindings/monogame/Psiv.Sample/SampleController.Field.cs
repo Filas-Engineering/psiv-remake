@@ -10,6 +10,15 @@ public sealed partial class SampleController
 	// session's path walk moves the leader a cell per area step, and no held direction reaches the session.
 	private (int X, int Y)? _clickWalk;
 	private int _clickWalkMs;
+	// An event a step hook with `walk_on` started stopped the walk short of its goal: it goes on, its first step at once,
+	// when the field is back.
+	private bool _clickWalkHeld;
+	// A click during such an event (a held direction would go on after it): the walk to its cell starts when the field is
+	// back.
+	private bool _clickWalkQueued;
+	// The step onto an open exit the walk ends on is drawn before the session takes it, over the area's step time, as a
+	// held direction's step is: the area changes once the leader has been seen walking onto the exit, not as it sets off.
+	private bool _exitStepDrawn;
 	// The actor a click landed on: the walk goes up to it where it stands now, choosing again each step, then faces it, and
 	// interacts under the field layout's `click_actor` "interact".
 	private string? _clickActor;
@@ -24,8 +33,25 @@ public sealed partial class SampleController
 	// Click-to-walk through the session's WalkTo and WalkStep: a step each time the area's step time has passed, so the
 	// leader keeps its walking pace and game time runs as it does under a held direction. Any action key, or leaving the
 	// field, ends it. A click on a window the layout marks `blocks_clicks` does not walk.
+	private bool QueueClickWalk(ActionInput input)
+	{
+		if (_s.Mode == Mode.Field || !_s.EventWalksOn || input.Raw.Click is not { } click || Ui.Blocks(click.X, click.Y))
+		{
+			return false;
+		}
+		_clickWalk = CellAt(click.X, click.Y);
+		_clickActor = null;
+		_clickWalkHeld = true;
+		_clickWalkQueued = true;
+		return true;
+	}
+
 	private bool UpdateClickWalk(int dtMs, ActionInput input)
 	{
+		if (QueueClickWalk(input))
+		{
+			return true;
+		}
 		if (input.Raw.Click is { } click && !Ui.Blocks(click.X, click.Y) && _s.FieldInfo() is { PlayerControl: true } field)
 		{
 			(int x, int y) = CellAt(click.X, click.Y);
@@ -36,27 +62,66 @@ public sealed partial class SampleController
 			// The first step goes at once.
 			_clickWalkMs = field.LeaderStepMs;
 		}
-		if (_clickWalk is null)
+		if (_clickWalkHeld && _clickWalk is not null && input.Raw.Click is null)
 		{
-			return false;
+			if (_s.Mode != Mode.Field || _s.FieldInfo() is not { } back)
+			{
+				return true;
+			}
+			_clickWalkHeld = false;
+			_clickWalkMs = back.LeaderStepMs;
+			if (_clickWalkQueued && _clickWalk is { } queued)
+			{
+				_clickWalkQueued = false;
+				PsivResult started = _s.WalkTo(queued.X, queued.Y);
+				Report(started);
+				_clickWalk = started.Ok ? queued : null;
+			}
 		}
-		if (input.Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
+		if (_clickWalk is null || input.Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
 		{
 			_clickWalk = null;
+			_clickWalkHeld = false;
+			_clickWalkQueued = false;
+			if (_exitStepDrawn)
+			{
+				_exitStepDrawn = false;
+				_field.LeaderStep = null;
+			}
 			return false;
 		}
 		int stepMs = _s.FieldInfo()?.LeaderStepMs ?? 250;
-		while (_clickWalk is not null && _clickWalkMs >= stepMs)
+		while (_clickWalk is { } goal && _clickWalkMs >= stepMs)
 		{
 			_clickWalkMs -= stepMs;
+			if (!_exitStepDrawn && _clickActor is null && ExitStepNext(goal.X, goal.Y) is { } toward)
+			{
+				_exitStepDrawn = true;
+				if (_s.FieldInfo()?.Facing != toward)
+				{
+					_s.Face(toward);
+				}
+				continue;
+			}
+			_exitStepDrawn = false;
+			_field.LeaderStep = null;
 			WalkStatus status = _clickActor is { } actor ? ApproachStep(actor) : _s.WalkStep();
 			if (status != WalkStatus.Walking)
 			{
-				if (status == WalkStatus.NoPath)
+				if (status == WalkStatus.NoPath && QuietNotice("ui.field.no_way"))
+				{
+					_log("notice: " + T("ui.field.no_way"));
+				}
+				else if (status == WalkStatus.NoPath)
 				{
 					Say(T("ui.field.no_way"));
 				}
 				_clickWalk = null;
+			}
+			if (_s.Mode != Mode.Field && _clickWalk is { } on && _s.EventWalksOn && _s.FieldInfo() is { } at && (at.LeaderX, at.LeaderY) != on)
+			{
+				_clickWalkHeld = true;
+				return true;
 			}
 			if (_s.Mode != Mode.Field)
 			{
@@ -64,7 +129,23 @@ public sealed partial class SampleController
 			}
 		}
 		_clickWalkMs += dtMs;
+		if (_exitStepDrawn && _clickWalk is { } to)
+		{
+			_field.LeaderStep = (to.X, to.Y, stepMs, Math.Min(_clickWalkMs, stepMs));
+		}
 		return true;
+	}
+
+	// The way of the walk's next step when it is onto the goal and the goal is an open exit (a path crosses no other exit
+	// cell), else null.
+	private Direction? ExitStepNext(int x, int y)
+	{
+		if (_s.Field() is not { } view || !view.Exits.Any(e => e.X == x && e.Y == y && e.Open))
+		{
+			return null;
+		}
+		(int lx, int ly) = (view.Info.LeaderX, view.Info.LeaderY);
+		return DirectionActions.Select(d => d.Direction).Cast<Direction?>().FirstOrDefault(d => StepFrom(lx, ly, d!.Value) == (x, y));
 	}
 
 	// One step of the walk up to a clicked actor, as game_cli's `walk to ACTOR` takes it: done (Arrived) once the session's
@@ -180,30 +261,10 @@ public sealed partial class SampleController
 		_ => (x - 1, y),
 	};
 
-	// Whether the session will take the leader onto the cell: the map's walkable cells on foot, what the vehicle crosses
-	// aboard, never a parked vehicle or a visible enemy (walking into one is the session's to answer: a battle or a turn).
-	private bool Enterable(FieldView view, int x, int y)
-	{
-		FieldInfo f = view.Info;
-		if (view.Vehicles.Any(v => !v.Aboard && v.X == x && v.Y == y) || view.Enemies.Any(e => e.X == x && e.Y == y))
-		{
-			return false;
-		}
-		if (f.Aboard.Length == 0)
-		{
-			return view.Cell(x, y).HasFlag(CellFlags.Walkable);
-		}
-		CellFlags cell = view.Cell(x, y);
-		string terrain = cell.HasFlag(CellFlags.Barrier) ? "barrier" : (cell & CellFlags.TerrainMask) switch
-		{
-			CellFlags.Floor => "floor",
-			CellFlags.Water => "water",
-			CellFlags.Soft => "soft",
-			_ => "wall",
-		};
-		return x >= 0 && y >= 0 && x < f.Width && y < f.Height && _data.VehicleCrosses.GetValueOrDefault(f.Aboard)?.Contains(terrain) == true &&
-			!view.Points.Any(p => p.X == x && p.Y == y && p.Kind is PointKind.Talk or PointKind.Chest or PointKind.Shop or PointKind.Rest or PointKind.Port or PointKind.Helm);
-	}
+	// Whether the session will take the leader onto the cell on foot: the map's walkable cells, never a parked vehicle or
+	// a visible enemy (walking into one is the session's to answer: a battle or a turn).
+	private bool Enterable(FieldView view, int x, int y) =>
+		!view.Vehicles.Any(v => !v.Aboard && v.X == x && v.Y == y) && !view.Enemies.Any(e => e.X == x && e.Y == y) && view.Cell(x, y).HasFlag(CellFlags.Walkable);
 
 	// The real-time walk for one frame, which gives the session the frame's time itself. A step starts the moment a
 	// direction is wanted and its cell can be entered, and is drawn from then over the session's step time; the session
@@ -299,7 +360,8 @@ public sealed partial class SampleController
 			(int x, int y) = StepFrom(f.LeaderX, f.LeaderY, next);
 			// A docked platform is entered though its cell is not walkable, so where there are platforms the session's step
 			// mask says where a step goes; while one carries the party the mask is 0 and the held input waits for the dock.
-			bool masked = SessionRun || f.RidingPlatform.Length > 0 || _s.Platforms().Count > 0;
+			// Aboard, the mask holds what the vehicle crosses and the square its body fits on.
+			bool masked = SessionRun || f.RidingPlatform.Length > 0 || _s.Platforms().Count > 0 || f.Aboard.Length > 0;
 			if (f.RidingPlatform.Length > 0 && (f.StepMask & (1 << (int)next)) == 0)
 			{
 				Carry(left);
@@ -416,7 +478,7 @@ public sealed partial class SampleController
 			return null;
 		}
 		Direction facing = f.Facing;
-		foreach (int quarters in new[] { 0, 1, 3, 2 })
+		foreach (int quarters in Layout.Styles.Param("field_interact_faced") == 1 ? new[] { 0 } : new[] { 0, 1, 3, 2 })
 		{
 			Direction d = (Direction)(((int)facing + quarters) % 4);
 			(int x, int y) = StepFrom(f.LeaderX, f.LeaderY, d);
@@ -468,9 +530,21 @@ public sealed partial class SampleController
 		_ => "ui.prompt.rest",
 	});
 
+	// The field layout's `banner_skip_ms`: a Confirm once the banner has been up that long takes it down (the session's
+	// `arrive_hold_skip_ms` ends its hold on the same press).
+	private void SkipBanner()
+	{
+		int skip = Ui.Param("field", "banner_skip_ms", UiData(), 0);
+		if (skip > 0 && _field.BannerLeftMs > 0 && FieldRenderer.BannerMs - _field.BannerLeftMs >= skip)
+		{
+			_field.EndBanner();
+		}
+	}
+
 	// Under the `nearby` rule the session turns the leader to its target itself.
 	private void Interact(FieldView view)
 	{
+		SkipBanner();
 		InteractTarget? target = FindInteractTarget(view);
 		if (!_data.InteractNearby && target is not null && target.Facing != view.Info.Facing)
 		{
@@ -512,9 +586,10 @@ public sealed partial class SampleController
 			(a.Removal != ActorRemoval.None ? " removed" : a.Visible ? "" : " hidden")
 		: "-";
 
-	// The real-time field input's probes: the mode, the leader as drawn in field pixels, the step being drawn (direction,
-	// cell, time gone of its length, the session's pace), the direction buffered for after it, the directions held (the
-	// latest last), the prompt's target as drawn, what Confirm would act on now, and the two options.
+	// The real-time field input's probes: the mode, the camera's top left and the leader as drawn in field pixels, the
+	// step being drawn (direction, cell, time gone of its length, the session's pace), the direction buffered for after
+	// it, the directions held (the latest last), the prompt's target as drawn, what Confirm would act on now, and the two
+	// options.
 	private string FieldState(string key)
 	{
 		static string Name(Direction d) => d.ToString().ToLowerInvariant();
@@ -522,6 +597,7 @@ public sealed partial class SampleController
 		return key switch
 		{
 			"fieldinput" => _realtimeField ? "realtime" : "classic",
+			"fieldcamera" => _s.FieldInfo() is null ? "-" : $"{_field.CameraX} {_field.CameraY}",
 			"leaderpos" => _s.FieldInfo() is null ? "-" : FormattableString.Invariant($"{lx * _field.Cell:0.#} {ly * _field.Cell:0.#}"),
 			"walkstep" => _walk is { } w ? $"{(w.Led ? Name(w.Direction) : "carried")} {w.X} {w.Y} {Math.Min(w.ElapsedMs, w.LengthMs)}/{w.LengthMs} {w.Percent}%" : "-",
 			"walkbuffer" => _bufferedDirection == Direction.None ? "-" : Name(_bufferedDirection),
@@ -554,6 +630,7 @@ public sealed partial class SampleController
 		}
 		if (input.Confirm)
 		{
+			SkipBanner();
 			// Aboard, Confirm steps off; on foot it talks, opens, boards the vehicle ahead or opens a port.
 			Report(_s.FieldInfo() is { Aboard.Length: > 0 } ? _s.LeaveVehicle() : _s.Interact());
 		}
@@ -665,11 +742,16 @@ public sealed partial class SampleController
 		// game.json's `followers_arrive` places the session's followers; the field layout's param is the fallback without it.
 		_field.FollowersBehind = !_data.FollowersArriveSet && Ui.ParamText("field", "followers_arrive", UiData(), "stacked") == "behind";
 		_field.SessionFollowers = _s.Followers();
+		_field.MembersStayAfterScene = Ui.ParamText("field", "scene_members", UiData(), "return") == "stay";
 		_field.Platforms = _s.Platforms();
+		_field.CameraPull = Layout.Styles.Param("field_camera_pull") == 1;
 		_field.Track(view, _clockMs, lineup);
 		(float X, float Y)? focus = SceneFocus(lineup) ?? (_camera is null ? null : CameraFocus(view));
+		_field.MapTint = MapTintNow();
+		_mapTintDrawn = _field.MapTint is not null;
 		_field.Draw(s, art, view, _clockMs, lineup, focus, ShakeOffset(), Layout.Styles.Param("field_cell"));
-		_lastFocus = focus ?? _field.Leader(lineup);
+		_s.SetFieldView(_field.CameraX, _field.CameraY, s.Width, s.Height, _field.Cell);
+		_lastFocus = focus ?? _field.PulledFocus ?? _field.Leader(lineup);
 		if (_clickWalk is { } goal)
 		{
 			(int gx, int gy) = CellCenter(goal.X, goal.Y);

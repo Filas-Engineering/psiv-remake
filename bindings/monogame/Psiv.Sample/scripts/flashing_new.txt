@@ -4,7 +4,7 @@ wait 2
 expect state flashing reduced
 expect toast Flashing is reduced. Options > Flashing changes it.
 expect screen Title
-press Down 3
+press Down 4
 press Enter
 expect screen Options
 press Down 4

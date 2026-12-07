@@ -1,0 +1,46 @@
+# A scene's `hide` and `show` of a party member (make_member_hide_data.py): the tide chart hides the mystic once it has
+# spoken by the chart and shows it again once the medic has spoken. The game leaves party members to the front end,
+# so the sample draws no mystic between the two, then draws it where the scene left it.
+
+cmd set text instant
+expect screen Title
+press Enter
+wait 50
+expect screen Dialogue
+press Enter
+wait 120
+expect screen Dialogue
+press Enter
+wait 150
+expect screen Field
+cmd walk guide_front
+press Up
+wait 3
+press Enter
+expect screen Dialogue
+pressuntil Enter Field 400
+cmd walk 7 4
+hold Down 60
+expect actor fighter 7 6 south
+expect actor mystic 7 5
+press Enter
+wait 2
+expect screen Dialogue
+press Enter
+# The mystic walks to the chart's left, turns and nods, then speaks.
+wait 110
+expect actor mystic 6 6 east
+expect screen Dialogue
+press Enter
+# Hidden: not drawn while the medic walks round to the chart's right.
+wait 80
+expect actor mystic hidden
+expect actor medic 8 6 west
+# Still hidden while the medic shakes its head and speaks.
+wait 50
+expect actor mystic hidden
+expect screen Dialogue
+press Enter
+# Shown again where it stood.
+wait 10
+expect actor mystic 6 6 east

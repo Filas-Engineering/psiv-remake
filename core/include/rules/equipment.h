@@ -35,6 +35,8 @@ struct EquipmentDef {
 	std::optional<int> usePower;
 	// Weapons: added to the wearer's attack stat only (`stats.attack`), where `bonus.strength` raises strength itself.
 	int attackBonus = 0;
+	// `discardable`: false keeps the game's discard from throwing the piece away.
+	bool discardable = true;
 };
 
 }

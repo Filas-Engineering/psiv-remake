@@ -1,0 +1,142 @@
+title: The field menu's pages from the tool shop: main, item, item action, tech, skill, state
+resume: after_shop
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+	clickcell 38 17
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	clickcell 31 10
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 15 13
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face south
+	press Enter
+	wait 10
+	pressuntil Enter Field 6000
+	wait 4
+	clickcell 15 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	hold Down 10
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 16 19
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 31 20
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 22 31
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 41 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 20
+	pressuntil Enter Field 1200
+	wait 20
+	clickcell 41 38
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 18 39
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	pressuntil Enter Field 2000
+	wait 20
+	clickcell 33 32
+	waitstate 4000 walk -
+	pressuntil Enter Field 4000
+	wait 4
+	cmd face north
+	wait 4
+	press Enter
+	wait 94
+	press Enter
+	wait 63
+	press Enter
+	wait 63
+	press Enter
+	wait 63
+	press Enter
+	wait 63
+	press Enter
+	wait 125
+	press X
+	wait 94
+	press X
+	wait 125
+	press X
+	wait 125
+	press Enter
+	wait 63
+	pressuntil X Field 600
+	wait 10
+end
+mark field
+tap A
+wait 40
+mark menu_field
+tap C                      # into ITEM
+wait 40
+mark menu_item
+tap C
+wait 40
+mark menu_item_action
+tap B 3
+wait 40
+r: pressuntil X Field 200
+tap A
+wait 40
+tap D
+tap C                      # into TECH
+wait 40
+mark menu_tech_who
+tap B 3
+wait 40
+r: pressuntil X Field 200
+tap A
+wait 40
+tap D 4
+tap C                      # into STATE
+wait 40
+mark menu_state_who
+tap C
+wait 60
+mark menu_state
+tap B 4
+wait 40
+r: pressuntil X Field 200
+mark closed

@@ -1,0 +1,21 @@
+# The front battle layout whose command window grows by steps on a grid of cells (make_scene_assets.py's
+# alt/battle_front_cells.json: `grow_x`, `step` 80, `step_ms` 16, `cell` 40): nine cells wide, it grows from the cell
+# left of its middle (four cells in), its left side a cell further left each frame until it meets the window's edge,
+# the right side taking the rest: its full 360 on the fifth frame.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/battle_front.json alt/battle_front_cells.json
+dev battle training
+waitstate 600 battlephase Command
+expect state window.battle_front/command battle_front/command 336 462 80x114
+wait 1
+expect state window.battle_front/command battle_front/command 296 462 160x114
+wait 1
+expect state window.battle_front/command battle_front/command 256 462 240x114
+wait 1
+expect state window.battle_front/command battle_front/command 216 462 320x114
+wait 1
+expect state window.battle_front/command battle_front/command 216 462 360x114

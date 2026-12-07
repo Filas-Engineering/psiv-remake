@@ -160,6 +160,123 @@ TEST(arriveNoticeFollowsHowThePartyArrives) {
 	CHECK(q.arrivalAnnounced());
 }
 
+// game.json arrive_hold_ms: after an announced arrival the leader stands and the area's load hook waits that long of
+// field time; an entry that announces nothing holds nothing, and the default holds nothing either.
+TEST(anAnnouncedArrivalHoldsTheFieldAndItsLoadHooks) {
+	for (auto [hold, announce] : {std::pair{0, true}, std::pair{500, true}, std::pair{500, false}}) {
+		GameData d = test::withScript("events/bell_cove.ev",
+			"event path_land unskippable\n"
+			"\tsay guide \"Here.\"\n"
+			"end\n");
+		d.config.arriveHoldMs = hold;
+		d.areas.at("reed_path").arriveNotice = announce;
+		Hook land;
+		land.id = "land";
+		land.trigger = HookTrigger::Load;
+		land.event = "path_land";
+		d.areas.at("reed_path").hooks.push_back(land);
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		const Area& town = *s.area();
+		const Exit& exit = *std::find_if(town.exits.begin(), town.exits.end(), [](const Exit& e) { return e.toArea == "reed_path"; });
+		const Facing way = exit.at.x == 0 ? Facing::West : Facing::East;
+		CHECK(s.devWarpCell("tidewater", {exit.at.x + (way == Facing::West ? 1 : -1), exit.at.y}).empty());
+		test::confirmLines(s);
+		// The warp into the town announces it too: its own hold runs out first, then the town's own load hooks run.
+		s.update(hold + d.config.tickMs);
+		test::confirmLines(s);
+		s.update(town.stepMs, {true, way});
+		CHECK_EQ(s.world().area, std::string("reed_path"));
+		const bool held = hold > 0 && announce;
+		CHECK_EQ(s.mode() == Mode::Field, held);
+		if (held) {
+			const Cell landed = s.world().position;
+			CHECK(!s.canStep(Facing::East));
+			int ms = 0;
+			while (s.mode() == Mode::Field && ms < 2 * hold) {
+				CHECK(s.world().position == landed);
+				s.update(d.config.tickMs, {true, Facing::East});
+				ms += d.config.tickMs;
+			}
+			CHECK(s.mode() == Mode::Event);
+			CHECK(s.world().position == landed);
+			CHECK(ms > hold - 3 * d.config.tickMs && ms <= hold);
+		}
+	}
+}
+
+// game.json arrive_hold_skip_ms: an interact once that much of an announced arrival's hold has run ends the hold and the
+// area's load hook starts; one before it, or any without the option, leaves the hold to run out.
+TEST(anInteractEndsAnArrivalHoldOnceItsSkipTimeHasRun) {
+	for (int skip : {0, 200}) {
+		GameData d = test::withScript("events/bell_cove.ev",
+			"event path_land unskippable\n"
+			"\tsay guide \"Here.\"\n"
+			"end\n");
+		d.config.arriveHoldMs = 600;
+		d.config.arriveHoldSkipMs = skip;
+		Hook land;
+		land.id = "land";
+		land.trigger = HookTrigger::Load;
+		land.event = "path_land";
+		d.areas.at("reed_path").hooks.push_back(land);
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		const Area& town = *s.area();
+		const Exit& exit = *std::find_if(town.exits.begin(), town.exits.end(), [](const Exit& e) { return e.toArea == "reed_path"; });
+		const Facing way = exit.at.x == 0 ? Facing::West : Facing::East;
+		CHECK(s.devWarpCell("tidewater", {exit.at.x + (way == Facing::West ? 1 : -1), exit.at.y}).empty());
+		test::confirmLines(s);
+		s.update(d.config.arriveHoldMs + d.config.tickMs);
+		test::confirmLines(s);
+		s.update(town.stepMs, {true, way});
+		CHECK_EQ(s.world().area, std::string("reed_path"));
+		CHECK(s.mode() == Mode::Field);
+		CHECK(!s.canStep(Facing::East));
+		// too soon: the hold goes on
+		s.interact();
+		CHECK(s.mode() == Mode::Field);
+		int ms = 0;
+		while (ms < 300) {
+			s.update(d.config.tickMs);
+			ms += d.config.tickMs;
+		}
+		CHECK(s.mode() == Mode::Field);
+		s.interact();
+		CHECK_EQ(s.mode() == Mode::Event, skip > 0);
+	}
+}
+
+// game.json wait_carry: a script's run of waits takes their total time (63 updates of 16 ms for 0.45 + 0.25 + 0.3 s)
+// instead of each running to the end of the update it ends in (29 + 16 + 19).
+TEST(waitCarryMakesARunOfScriptWaitsTakeTheirTotalTime) {
+	for (bool carry : {false, true}) {
+		GameData d = test::withScript("events/bell_cove.ev",
+			"event pause_run unskippable\n"
+			"\twait 0.45\n"
+			"\twait 0.25\n"
+			"\twait 0.3\n"
+			"end\n");
+		d.config.waitCarry = carry;
+		Session s(d, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devRunEvent("pause_run").empty());
+		int updates = 0;
+		while (s.mode() == Mode::Event && updates < 200) {
+			s.update(16);
+			++updates;
+		}
+		CHECK_EQ(updates, carry ? 63 : 64);
+	}
+}
+
 // R109: a marked counter (a '=' cell, or one the area's `counters` lists) passes interaction to what stands behind it,
 // used as if faced, and the target query reports it; a keeper standing behind one opens its shop.
 TEST(markedCountersPassInteractionAcross) {

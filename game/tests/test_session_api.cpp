@@ -509,6 +509,20 @@ TEST(troubleModesForRepeatingMacros) {
 		views.back().recoverWho == rules::MacroRecoverWho::Default);
 }
 
+// A script's `auto` line reaches the view as one that goes on by itself; a plain line does not.
+TEST(anAutoLineIsMarkedInTheView) {
+	const GameData d = test::withScript("events/bell_cove.ev",
+		"event cove_bell unskippable\n\tsay guide \"It rings.\" auto\n\tnarrate \"Dusk.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "bell_cove", "bell_front", Facing::East);
+	CHECK(s.interact().empty());
+	std::optional<LineView> line = s.line();
+	CHECK(line && line->autoAdvance && line->text == "It rings.");
+	s.confirmLine();
+	line = s.line();
+	CHECK(line && !line->autoAdvance && line->text == "Dusk.");
+}
+
 // A choice's header reaches the view as text and string id, and the terminal prints it after the prompt.
 TEST(aChoiceHeaderIsShownWithTheOptions) {
 	const GameData d = test::withScript("events/bell_cove.ev",

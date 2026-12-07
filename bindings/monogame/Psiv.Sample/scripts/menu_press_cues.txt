@@ -1,0 +1,26 @@
+# The menu layout with `screen_cues` "press" (make_scene_assets.py's alt/menu_press_cues.json): the field's menu opens
+# with `menu_open` and Back closes it with `menu_close`; in a battle the confirm that ends the choosing plays `confirm`.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/menu.json alt/menu_press_cues.json
+wait 2
+audio mark
+press M
+expect screen Menu
+expect audio cue menu_open
+audio mark
+press Escape
+expect screen Field
+expect audio cue menu_close
+expect noaudio cue menu_open
+dev battle training
+waitstate 600 battlephase Command
+press Enter
+waitstate 60 battlephase Target
+audio mark
+press Enter
+waitstate 60 battlephase Playback
+expect audio cue confirm

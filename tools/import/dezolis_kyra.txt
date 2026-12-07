@@ -1,0 +1,245 @@
+# Continues tools/import/zelan_dezolis.txt after Kuran's Dark Force: the Landale back to Dezolis with the Ice
+# Digger, Reshel's zombies, a Laconian sword at Jut, the Climate Center (Gy-Laguiah at its door, a
+# night at Jut's inn, D-Elm-Lars on F3), Raja's fever at the Meese clinic, and the carnivorous forest north of
+# Meese, which the party runs from (the trees grow back for good) to meet Kyra.
+#
+#   cat tools/import/opening.txt tools/import/zio_fort.txt tools/import/ladea_nurvus.txt \
+#       tools/import/zelan_dezolis.txt tools/import/dezolis_kyra.txt > RUN.txt
+#
+# Battles aboard the Ice Digger and the Hydrofoil take core's automatic choice with the `expected` policy, which every
+# `autobattle` call and macro of the scripts names, so N-Spher and X-Burst go where they pay.
+autobattle on expected
+# Zelan's ship to the Dezolis spaceport, its recovery floor, and the Ice Digger to Reshel.
+walk 30 50
+face north
+talk
+walk 30 49
+walk 31 47
+face south
+talk
+travel port dezo_spaceport_ship
+walk 26 38
+walk 30 44
+autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 41 40
+menu
+item ice_digger
+walk 48 31
+disembark
+walk 126 44
+autobattle on expected
+status
+# Jut: a Laconian sword for Chaz (what the money allows; Laconian claws and reflect robes do not fit); Telepipes
+# and Trimates; a night at the inn. Then the Ice Digger to the Climate Center.
+walk 30 49
+walk 30 50
+autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 161 49
+menu
+item ice_digger
+walk 170 74
+disembark
+walk 166 85
+menu
+item ice_digger
+walk 154 89
+disembark
+walk 121 74
+autobattle on expected
+walk 70 35
+walk 26 32
+face north
+talk
+buy laco_sword
+leave
+menu
+equip chaz laco_sword
+close
+walk 33 40
+walk 28 57
+walk 34 32
+face north
+talk
+buy telepipe 5
+buy telepipe 5
+buy telepipe 2
+buy trimate 4
+leave
+walk 35 40
+walk 56 69
+walk 28 36
+face north
+talk
+rest
+close
+# Gy-Laguiah at the door (weak to water and anti-evil): Barrier and Deban first, then Flare, Nawat, Githu, Sar and
+# a Moon Dew from Raja for whoever falls (a Rever step lowers a standing member to a quarter of its hit points).
+menu
+macro create gyc
+macro option gyc policy expected
+macro step gyc 0 wren ability barrier_2
+macro step gyc 1 rika ability deban
+macro step gyc 2 raja ability gires
+macro step gyc 3 rune ability gifoi e0
+macro step gyc 3 rune ability nawat e0
+macro step gyc 4 chaz ability githu e0
+macro create gyc2
+macro option gyc2 policy expected
+macro step gyc2 0 wren ability flare e0
+macro step gyc2 1 raja item moon_dew
+macro step gyc2 2 rika ability sar
+macro step gyc2 2 rika ability gisar
+macro step gyc2 3 rune ability gifoi e0
+macro step gyc2 3 rune ability nawat e0
+macro step gyc2 4 chaz ability githu e0
+close
+walk 31 42
+walk 15 44
+autobattle random expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 155 88
+menu
+item ice_digger
+walk 166 85
+disembark
+walk 170 74
+menu
+item ice_digger
+walk 161 49
+disembark
+walk 99 28
+menu
+item ice_digger
+walk 106 13
+disembark
+walk 126 14
+macro gyc
+round
+fight gyc2
+autobattle on expected
+menu
+macro delete gyc
+macro delete gyc2
+close
+status
+# Out again for a night at Jut, then the route through F1 to D-Elm-Lars on F3.
+walk 46 73
+walk 46 74
+menu
+# A Telepipe lands on the world map beside the town (as the original's does); each is followed by a walk in at the door.
+travel town jut telepipe
+walk 121 77
+walk 56 69
+walk 28 36
+face north
+talk
+rest
+close
+walk 31 42
+walk 15 44
+autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 155 88
+menu
+item ice_digger
+walk 166 85
+disembark
+walk 170 74
+menu
+item ice_digger
+walk 161 49
+disembark
+walk 99 28
+menu
+item ice_digger
+walk 106 13
+disembark
+walk 126 14
+autobattle on expected
+walk 46 50
+face north
+talk
+walk 46 49
+walk 58 68
+face north
+talk
+walk 58 67
+walk 68 68
+face north
+talk
+walk 68 67
+walk 46 24
+face north
+talk
+walk 46 23
+walk 46 46
+face north
+talk
+walk 46 45
+status
+walk 27 16
+status
+# Back out of the Climate Center and to the Meese clinic, where Raja's fever keeps him.
+walk 30 38
+face north
+talk
+walk 30 37
+walk 46 24
+face north
+talk
+walk 46 23
+walk 69 68
+face north
+talk
+walk 69 67
+walk 58 68
+face north
+talk
+walk 58 67
+walk 47 50
+face north
+talk
+walk 47 49
+walk 46 74
+autobattle on expected
+# On foot where the snow allows; the Ice Digger only across the ice walls.
+walk 108 13
+menu
+item ice_digger
+walk 98 29
+disembark
+walk 146 52
+autobattle on expected
+walk 44 41
+walk 19 32
+talk obj.meese_clinic_f1.2
+status
+# A night at the Meese inn, then the forest at the foot of the Garuberk Tower: the party runs from the trees.
+walk 24 37
+walk 35 44
+walk 28 41
+walk 31 32
+face north
+talk
+rest
+close
+walk 31 40
+walk 28 50
+menu
+macro create flee
+macro option flee policy expected
+macro step flee 0 chaz escape
+close
+autobattle random expected
+walk 186 13
+fight flee
+autobattle on expected
+menu
+macro delete flee
+close
+status
+walk 186 20
+status
+quests

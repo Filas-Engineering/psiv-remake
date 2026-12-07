@@ -114,6 +114,55 @@ TEST(thePathWalkCrossesExitCellsThatDoNotFire) {
 	CHECK(status == WalkStatus::LeftArea && s.world().area == "tidewater");
 }
 
+// A floor of `enter_only` step hooks fires as the leader walks onto it, not on each cell of it, and again after leaving
+// it; without the key every hooked cell fires. With `walk_on` the event reports so to a host, and a path walk the event
+// stopped goes on to its goal after it.
+TEST(anEnterOnlyFloorFiresOncePerEntryAndAWalkOnEventLetsTheWalkGoOn) {
+	const auto floor = [](const char* keys) {
+		return std::string(R"({"id": "pad_lab", "kind": "dungeon", "map": ["#######", "#.....#", "#######"], "markers": {"west": [1, 1]},
+			"hooks": [{"id": "a", "at": [2, 1], "trigger": "step", "event": "cove_quiet")") + keys +
+			R"(}, {"id": "b", "at": [3, 1], "trigger": "step", "event": "cove_quiet")" + keys + "}]}";
+	};
+	for (const bool enterOnly : {true, false}) {
+		const std::string text = floor(enterOnly ? R"(, "enter_only": true, "walk_on": true)" : "");
+		const GameData data = withAreas({text.c_str()});
+		Session s(data, SessionOptions());
+		startIn(s, "pad_lab", "west");
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.mode() == Mode::Event);
+		CHECK_EQ(s.eventWalksOn(), enterOnly);
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field && !s.eventWalksOn());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK_EQ(s.mode() == Mode::Event, !enterOnly);
+		test::confirmLines(s);
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::West).empty());
+		CHECK(s.mode() == Mode::Event);
+		test::confirmLines(s);
+	}
+	const std::string text = floor(R"(, "enter_only": true, "walk_on": true)");
+	const GameData data = withAreas({text.c_str()});
+	Session s(data, SessionOptions());
+	startIn(s, "pad_lab", "west");
+	PathWalk walk = s.beginWalk({5, 1});
+	WalkStatus status = WalkStatus::Walking;
+	while ((status = s.walkStep(walk)) == WalkStatus::Walking) {
+	}
+	CHECK(status == WalkStatus::Stopped && s.eventWalksOn() && s.world().position == (Cell{2, 1}));
+	test::confirmLines(s);
+	while ((status = s.walkStep(walk)) == WalkStatus::Walking) {
+	}
+	CHECK(status == WalkStatus::Arrived && s.world().position == (Cell{5, 1}) && s.mode() == Mode::Field);
+	const auto refused = [](const char* hook) {
+		rules::Result<Area> parsed = parseArea("a.json", std::string(R"({"id": "a", "map": ["...", "..."], "markers": {"start": [0, 0]}, "hooks": [)") + hook + "]}");
+		return parsed.ok() ? std::string() : parsed.problems[0].message.key;
+	};
+	CHECK_EQ(refused(R"({"id": "x", "at": [1, 1], "event": "e", "enter_only": true})"), std::string("data.enter_walk_step_hooks_only"));
+	CHECK_EQ(refused(R"({"id": "x", "trigger": "load", "event": "e", "walk_on": true})"), std::string("data.enter_walk_step_hooks_only"));
+	CHECK_EQ(refused(R"({"id": "x", "trigger": "step", "tile": ".", "event": "e", "enter_only": true, "walk_on": true})"), std::string());
+}
+
 // Aboard, the vehicle follows the same rule.
 TEST(aVehicleCrossesAnExitBlockItArrivedOn) {
 	const GameData data = withAreas({kBlock});

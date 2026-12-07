@@ -15,9 +15,10 @@ public sealed record ActionShape(string Kind, string Effect, string Element);
 public sealed record TileHook(string Id, char Tile, (int X, int Y)[] Cells, string RequireFlag, string BlockFlag);
 
 // An area's map as its file writes it, before any change: each cell's terrain (CellFlags' terrain and barrier bits),
-// its changes by flag in data order, the ids of its points (hooks, chests, shops, rests, ports, helms) and of its chests,
-// its tile step hooks, and the interact hooks solid only while their flags hold.
-public sealed record AreaMap(int Width, int Height, CellFlags[] Written, List<(string Flag, (int X, int Y)[] Cells)> Changes, HashSet<string> Points,
+// its changes by flag in data order (each by its picture key: its flag, or "!" and its block flag for a change with only a
+// block flag; and its block flag or null), the ids of its points (hooks, chests, shops, rests, ports, helms) and of its
+// chests, its tile step hooks, and the interact hooks solid only while their flags hold.
+public sealed record AreaMap(int Width, int Height, CellFlags[] Written, List<(string Flag, string? Block, (int X, int Y)[] Cells)> Changes, HashSet<string> Points,
 	HashSet<string> Chests, List<TileHook> TileHooks, HashSet<string> SolidWhileActive)
 {
 	public const CellFlags TerrainBits = CellFlags.TerrainMask | CellFlags.Barrier;
@@ -48,15 +49,16 @@ public sealed partial class GameData
 	public HashSet<string> Vehicles { get; } = [];
 	// The vehicles game.json gives field rules, which the field draws.
 	public HashSet<string> FieldVehicles { get; } = [];
-	// game.json `presentation.sounds.vehicles`: each vehicle's move sound and its `move_ms` (0: every step).
-	public Dictionary<string, (string Move, int MoveMs)> VehicleMoveSounds { get; } = [];
-	// What each of those crosses (`crosses`, and `barrier` when it `breaks` barriers), and each area's conveyor cells
-	// with their time per cell: where the real-time field input expects the leader's next step to go, and how fast.
-	public Dictionary<string, HashSet<string>> VehicleCrosses { get; } = [];
+	// game.json `presentation.sounds.vehicles`: each vehicle's move sound, its `move_ms` (0: every step) and `move_restart`.
+	public Dictionary<string, (string Move, int MoveMs, bool Restart)> VehicleMoveSounds { get; } = [];
+	// Each area's conveyor cells with their time per cell: where the real-time field input expects the leader's next step
+	// to go, and how fast.
 	public Dictionary<string, List<Belt>> Belts { get; } = [];
 	public HashSet<string> Enemies { get; } = [];
 	public HashSet<string> Encounters { get; } = [];
 	public HashSet<string> Statuses { get; } = [];
+	// Statuses whose `action` is `cannot_act`: a holder uses no field technique or skill.
+	public HashSet<string> HoldingStatuses { get; } = [];
 	// The notice keys battles can show with this data (GameSession.BattleKeys), for the animation set's `step:notice.KEY`.
 	public HashSet<string> BattleNotices { get; } = [];
 	public HashSet<string> Cameras { get; } = [];
@@ -96,6 +98,8 @@ public sealed partial class GameData
 	// Every equipment piece of any slot, by id: its category.
 	public Dictionary<string, string> AllEquipment { get; } = [];
 	public HashSet<string> TwoHanded { get; } = [];
+	// Weapons by id that attack with an ability of their own (equipment.json `attack`): that ability.
+	public Dictionary<string, string> WeaponAttacks { get; } = [];
 	// Combination recipes by id: the ability they make and the abilities that make it.
 	public Dictionary<string, (string Result, List<string> Abilities)> Recipes { get; } = [];
 	public Dictionary<string, List<string>> EnemyStatuses { get; } = [];
@@ -165,7 +169,6 @@ public sealed partial class GameData
 		{
 			string id = v.GetProperty("id").GetString()!;
 			d.FieldVehicles.Add(id);
-			d.VehicleCrosses[id] = [.. Array(v, "crosses").Concat(Array(v, "breaks")).Select(Text).OfType<string>()];
 		});
 		var scripted = new Dictionary<string, string>();
 		d.Each(Array(root, "events"), "game.json events", script =>
@@ -194,7 +197,8 @@ public sealed partial class GameData
 				{
 					if (v.Value.ValueKind == JsonValueKind.Object && v.Value.TryGetProperty("move", out JsonElement move) && Text(move) is { Length: > 0 } cue)
 					{
-						d.VehicleMoveSounds[v.Name] = (cue, v.Value.TryGetProperty("move_ms", out JsonElement ms) ? Whole(ms) ?? 0 : 0);
+						d.VehicleMoveSounds[v.Name] = (cue, v.Value.TryGetProperty("move_ms", out JsonElement ms) ? Whole(ms) ?? 0 : 0,
+							v.Value.TryGetProperty("move_restart", out JsonElement restart) && restart.ValueKind == JsonValueKind.True);
 					}
 				}
 			}
@@ -238,6 +242,9 @@ public sealed partial class GameData
 		{
 			using JsonDocument statuses = JsonDocument.Parse(File.ReadAllText(Path.Combine(core, "statuses.json")));
 			d.Statuses.UnionWith(Array(statuses.RootElement, "statuses").Select(IdOf).OfType<string>());
+			d.HoldingStatuses.UnionWith(Array(statuses.RootElement, "statuses")
+				.Where(st => st.TryGetProperty("action", out JsonElement action) && action.ValueKind == JsonValueKind.String && action.GetString() == "cannot_act")
+				.Select(IdOf).OfType<string>());
 		});
 		d.Guard("abilities.json", () =>
 		{
@@ -275,6 +282,10 @@ public sealed partial class GameData
 					if (piece.TryGetProperty("hands", out JsonElement hands) && Whole(hands) == 2)
 					{
 						d.TwoHanded.Add(id);
+					}
+					if (piece.TryGetProperty("attack", out JsonElement attack) && Text(attack) is { } own)
+					{
+						d.WeaponAttacks[id] = own;
 					}
 				}
 			});
@@ -315,8 +326,13 @@ public sealed partial class GameData
 		Music.Add($"{FieldRenderer.KindName(kind).ToLowerInvariant()}_{id}");
 		string[] rows = [.. Array(area, "map").Select(Text).OfType<string>()];
 		int width = rows.Length == 0 ? 0 : rows[0].Length;
-		var changes = new List<(string, (int X, int Y)[])>();
-		Each(Array(area, "changes"), $"{file} changes", c => changes.Add((c.GetProperty("flag").GetString()!, Cells(c))));
+		var changes = new List<(string, string?, (int X, int Y)[])>();
+		Each(Array(area, "changes"), $"{file} changes", c =>
+		{
+			string? block = c.TryGetProperty("block_flag", out JsonElement b) ? Text(b) : null;
+			string? flag = c.TryGetProperty("flag", out JsonElement f) ? Text(f) : null;
+			changes.Add((flag ?? "!" + block, block, Cells(c)));
+		});
 		var points = new HashSet<string>(new[] { "hooks", "chests", "shops", "rests", "ports", "helms" }.SelectMany(list => Array(area, list)).Select(IdOf).OfType<string>());
 		Keepers.UnionWith(new[] { "shops", "rests" }.SelectMany(list => Array(area, list)).Select(IdOf).OfType<string>());
 		static string Flag(JsonElement hook, string name) => hook.TryGetProperty(name, out JsonElement f) ? Text(f) ?? "" : "";

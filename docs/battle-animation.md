@@ -91,7 +91,7 @@ A start (AT) is a TIME counted from the script's start, or a phase or mark name 
 | Field | What |
 | --- | --- |
 | `version` | required, 1 |
-| `settings` | `rate` (frames a second, default 60), `log_timing` (`step` or `release`, default `step`), `flash_limit` and `event_cues_off` ([Timing control](#timing-control), [Releasing results](#releasing-results)), `solo` ([The member alone](#the-member-alone)) |
+| `settings` | `rate` (frames a second, default 60), `log_timing` (`step` or `release`, default `step`), `flash_limit`, `speed_steps` and `event_cues_off` ([Timing control](#timing-control), [Releasing results](#releasing-results)), `solo` ([The member alone](#the-member-alone)), `enemy_idle_menu_ms` ([Figure states](#figure-states)) |
 | `weapon_classes` | `equipment:ID` or `category:NAME` to a weapon animation class name |
 | `placements` | `count:N` (1 to 8) or `encounter:ID` to the enemies' places, `[[x, foot], ...]` in logical pixels per formation place, or `[x, foot, "front"|"back"]` for a place in a rank (per-layout values allowed); the encounter's entry first, then the exact count, then `count:5` for five or more; a layout's `enemy_slot_N_x` still wins ([Placements](#placements)) |
 | `include` | further files, above |
@@ -372,7 +372,7 @@ A color transform on figures, the backdrop or the screen.
 | `on` | a subject, `backdrop` (both of the front layout's backdrop draws), `stage` (a fill over the stage) or `frame` (a fill over the whole frame) |
 | `mode` | `set` (the transform for `length`), `flash` (from `to` back to none over `length`), `tint` (to `to` over `in`, held `hold`, back over `out`), `fade` (to `to` over `in`, then held to the script's end), `cycle` (through `colors`, `period` each, `smooth` blending between them), `keys` (`[[AT, CT], ...]`, eased between) |
 | `to` | CT |
-| `colors` | `[CT, ...]` |
+| `colors` | `[CT, ...]`, 1 to 64 |
 | `period`, `in`, `hold`, `out` | TIME |
 | `ease` | default `linear`; on `set` an ease scales the transform's amount over the length (the table's glow is `set` with `sine`); on `keys`, `step` jumps from key to key |
 | `length` | default: `tint` its `in` + `hold` + `out`, `fade` to the script's end, otherwise `$phase` |
@@ -390,7 +390,7 @@ On `stage` and `frame` a transform is a fill: `add` fills additively, `tint` and
 
 | Field | What |
 | --- | --- |
-| `effect` | `restore` (crossfade back to the battle's own backdrop over `length`), `scroll` (`speed` `[x, y]` in pixels a frame; the backdrop wraps), `wave` (rows shifted sideways by `amplitude` pixels along a sine of `wavelength` pixels, moving one wavelength every `period`; drawn in bands of `band` rows, 2 to 32, default 4), `offset` (to `by` over `length`, eased), `swap` (crossfade over `length` to `image`, a PNG in the asset directory, or `key`, a backdrop key: `kind:field`, `area:kiln_lower`, `encounter:warden`, `terrain:water`, `generated`), `darken` (shorthand: `color` on the backdrop, `multiply` `#606060`), `tint` (shorthand: `color` on the backdrop with `to`) |
+| `effect` | `restore` (crossfade back to the battle's own backdrop over `length`), `scroll` (`speed` `[x, y]` in pixels a frame; the backdrop wraps), `wave` (rows shifted sideways by `amplitude` pixels along a sine of `wavelength` pixels, moving one wavelength every `period`; drawn in bands of `band` rows, 2 to 32, default 4; a band shifted past the picture's margin wraps, as a scroll does), `offset` (to `by` over `length`, eased), `swap` (crossfade over `length` to `image`, a PNG in the asset directory, or `key`, a backdrop key: `kind:field`, `area:kiln_lower`, `encounter:warden`, `terrain:water`, `generated`), `darken` (shorthand: `color` on the backdrop, `multiply` `#606060`), `tint` (shorthand: `color` on the backdrop with `to`) |
 | `persist` | with `swap`: the swapped picture stays as the backdrop for the rest of the battle (until a `restore`); without it the swapped picture stays after its crossfade to its script's end, or until a later `restore` in the script crossfades back |
 | `loop` | in a looping battle script, repeats with the script |
 | `length` | default to the script's end; of a `swap` or `restore`, its crossfade |
@@ -439,6 +439,30 @@ Plays a fragment ([Selection and chaining](#selection-and-chaining)) from `at`, 
 ### `transition`
 
 Battle-level scripts only: draws a transition from `transitions` over its script's `cover`, `hold` and `reveal` phases ([Battle intro and outro](#battle-intro-and-outro)).
+
+### `wave`
+
+Shifts rows of the figures of `on` sideways along a sine, as a raster wave does: the picture is drawn in bands of its own rows, each band moved by the sine of its first row. Amplitude, wavelength and rows are in the picture's own pixels (scaled with the figure).
+
+| Field | Default | What |
+| --- | --- | --- |
+| `on` | required | the figures that wave |
+| `amplitude` | 3 | the largest shift each way, 0 to 512 |
+| `wavelength` | 48 | rows per wave |
+| `period` | 60 frames | the time the wave takes to move one wavelength (a row's shift is `amplitude * sin(2 pi * (row / wavelength + phase + time / period))`) |
+| `phase` | 0 | where the wave starts, in waves (0.25 starts on a cosine) |
+| `band` | 2 | rows a band, 1 to 32 |
+| `rows` | the whole picture | a list of up to 16 `[from, to]` row ranges measured from the figure's ground line (negative above it), each its own wave counted from its `from` row; the rows outside them stay where they are |
+| `decay` | `none` | `linear`: the amplitude stays full for `hold`, then falls to nothing at the track's end |
+| `hold` | 0 | with `linear` decay, the time at full amplitude |
+| `length` | to the step's end | |
+
+A defeat kind of the figure draws instead of the wave. The `figure.LABEL` probe adds `wave A`, the amplitude now, while it moves. A boss that opens with its upper half and the body below the ground line waving apart and then settling over two seconds:
+
+```json
+{"type": "wave", "on": "actor", "at": 0, "length": 120, "amplitude": 40, "wavelength": 64, "period": 128, "phase": 0.25, "band": 1,
+	"decay": "linear", "hold": 40, "rows": [[-56, 0], [0, 72]]}
+```
 
 ### `name_window`
 
@@ -540,7 +564,7 @@ The states the battle plays by itself:
 
 | State | When | Built-in (today's look) |
 | --- | --- | --- |
-| `idle` | always, looping on the controller's clock, each figure 137 ms apart; `idle:flying` first for a flying enemy in the front layout | none: the figure's `idle` run; a flying enemy in the front layout hovers `size / 5` up, bobbing 5 pixels along `sin((clock + 211 * i) / 420 ms)` ([Idle states](#idle-states)) |
+| `idle` | always, looping on the controller's clock, each figure 137 ms apart (enemies under `settings.enemy_idle_menu_ms`: together, from the first command menu, below); `idle:flying` first for a flying enemy in the front layout | none: the figure's `idle` run; a flying enemy in the front layout hovers `size / 5` up, bobbing 5 pixels along `sin((clock + 211 * i) / 420 ms)` ([Idle states](#idle-states)) |
 | `choosing` | a member choosing a command | front layout: 12 pixels forward; side: nothing |
 | `attack`, `cast`, `item`, `defend` | through `state` tracks (`$look.animation`) | `attack`: pose `attack` and a lunge of 10 pixels (front) or 16 (side) along `sine` over the phase; `cast` and `item`: their pose and a glow toward the effect's element color, amount `0.5 * sin(pi t)`; `defend`: its pose |
 | `hurt` | the `react:damage` reaction | pose `hurt`, a sideways shake `6 * sin(40 t) * (1 - t)` and a tint toward `#ff786e` at 0.7 for the first 40% |
@@ -554,6 +578,8 @@ The states the battle plays by itself:
 | `status:ID` | while the figure shows that status | none |
 
 ### Idle states
+
+`settings.enemy_idle_menu_ms` (whole milliseconds, 0 to 600000; default none) puts every enemy's own `idle` run on one clock: the run reads that many milliseconds on the frame the battle's first command menu opens and counts on from there, the enemies in step with each other (no 137 ms apart). Before the menu the opening steps still to play count down to it, the run holding its first frame until the count reaches 0. An `idle` state's own timing still wins for the figures of its scope. The probe `enemyidle` reads the milliseconds the runs read (`-` without the setting). Without it nothing changes.
 
 An `idle` state (and `idle:flying`, tried first for a flying enemy in the front layout) replaces the stage's own idle for the figures of its scope: its `pose` loops in place of the figure's `idle` run, its `motion` (`sine`, `bob`, `pulse` or `shake`) and `color` (a CT, or a `color` track's fields; a `cycle` cycles) play on the controller's clock read in script units at `settings.rate`, each figure `stagger` (TIME, default `"137ms"`) after the figure before it, and `lift` (DIST) is the hover over its place, its shadow staying on the ground (0 when left out: a flier with an idle state no longer takes the built-in hover). Battle speed does not scale it; it reloads on the next frame; a figure that is down plays none.
 
@@ -719,7 +745,7 @@ Rules:
 
 Other keys, each with its own chain:
 
-* Escape and cancel: `turn:escape`; `step:cancel.REASON` (`actor_unable`, `silenced`, `not_enough_tp`, `no_uses_left`, `no_item`, `no_target`), then `step:cancel`.
+* Escape and cancel: `turn:escape.failed` for an escape that failed, then `turn:escape`; `step:cancel.REASON` (`actor_unable`, `silenced`, `not_enough_tp`, `no_uses_left`, `no_item`, `no_target`), then `step:cancel`.
 * Steps: `step:intro`, `step:opening.normal|party_first|enemy_first` then `step:opening`, `step:round`, `step:retarget`, `step:notice.KEY` (the notice's text key, `step:notice.game.level_up`) then `step:notice`, `step:roundend`, `step:outcome.victory|defeat|escaped|scripted_end` then `step:outcome`, `step:sync`. Any step key may end in `/encounter:ID` or `/area:ID`, tried first (`step:intro/encounter:warden`).
 * Changes: `encounter:ENC/change:CHANGE.ENEMY`, `change:CHANGE.ENEMY`, `change:CHANGE`, then the change's fallbacks. CHANGE is `join`, `merge`, `transform`, `split` (a transform whose enemy then joins the battle more of itself, `split` in core), `split_piece` (each enemy a split adds; falls back to `join`), `leave` (an enemy gone with no partner; falls back to `merge`, today's look), `self_destruct` and `remove_beside` (the leave that follows those messages; fall back to `leave`). ENEMY is the enemy brought in, changed into or leaving.
 * Reactions, per released event on its figure, every matching chain playing: `react:damage`, `react:critical`, `react:miss`, `react:heal`, `react:revive`, `react:status.ID` then `react:status`, `react:status_resisted`, `react:status_ends`, `react:stat`, `react:defeat`, `react:instant_defeat`, `react:felling_resisted`, `react:no_effect`, `react:tp`; each tried as `react:EVENT.ENEMY` first for an enemy figure.
@@ -805,7 +831,7 @@ Per-encounter, per-area, per-terrain, per-kind and boss overrides are the `/enco
 
 ## Timing control
 
-* Battle speed: scales the clock, so every phase, track, travel and number life is that much shorter. Idle states, status tints and `battle:backdrop` loops run on the controller's clock and keep their speed.
+* Battle speed: scales the clock, so every phase, track, travel and number life is that much shorter. Idle states, status tints and `battle:backdrop` loops run on the controller's clock and keep their speed. `settings.speed_steps` (true, the default, or a list of step kinds from `intro`, `opening`, `round`, `forward`, `retarget`, `banner`, `animate`, `effect`, `result`, `back`, `cancel`, `roundend`, `notice`, `outcome`) scales only the steps of those kinds; the others, and the battle layouts' window timings, play at 1x (`"settings": {"speed_steps": ["banner", "result"]}`: the action's name and its results' hold follow the speed, the motion does not). A step that ends within a frame passes the rest of the frame to the next at its speed. The `timescale` probe reads the speed, `steptimescale` the current step's.
 * Reduced flash: each track type has a policy, which `reduced_flash` can change per type and a track's `reduced` per track. A track's `reduced` may be a replacement track object: with reduced flash on when the round's scripts are built, the replacement plays in its place, taking the original's `at` unless it has its own (`{"type": "flash", "at": "effect", "reduced": {"id": "calm", "type": "color", "on": "stage", "mode": "tint", "to": {"tint": "#4060a0", "amount": 0.2}, "in": 2, "hold": 4, "out": 2}}`). Built-in: `flash` tracks drop; `color` tracks in `flash` mode on the backdrop, the stage or the frame drop, on figures damp; `cycle` holds its first color; `shake` damps to a quarter (today's); `flash` transitions become fades; `blink` defeats become fades; the strip's hit flash stays the layout's (framed red only). `damp` is 0.25, changeable as `reduced_flash.damp`.
 * Flash limit, with or without reduced flash: at most three screen-wide flashes (`flash` tracks, `color` flashes on the backdrop, stage or frame whose peak `add` is above 64 or whose fill opacity is above 0.25, any backdrop, stage or frame color track that flashes by its effect, counting each of its flashes, tracks marked `"flash": true`, and `flash` transitions, which then play as fades) may start in any 60 frames of the controller's clock (1000 ms); a track whose flashes would pass the limit does not draw. A later one is dropped, with one transcript line per script (`animation: more.blade: flash dropped, more than 3 in 60 frames`). `settings.flash_limit` changes it (`{"count": 2, "frames": 90}`) or turns it off (`false`). A flash counts on the first frame it draws, so a fast-forward that draws nothing counts nothing. The built-in set flashes at most once a turn, so no existing run drops one.
 * Hurry (Confirm): finishes the current step. The script jumps to the start of the next phase (the step's end). Every event of the step not yet released is released at once, with its number, reaction and bar already over (their life ended with the step); the event cues of the units it released play once each by cue id. `sound` tracks whose frames were jumped over do not play. Moves, sprites and colors are drawn as they are at the new frame, which statelessness guarantees.
@@ -1275,7 +1301,7 @@ The `anim` probe and the previewer show the frame; `expect animlog` asserts it (
 * `released`: the current step's events, `RELEASED/TOTAL`, then `forced N` when any were forced, then each release as `LABEL KIND @FRAME`: `2/3 Gel Mite A -24 @53, Gel Mite B -22 @59`.
 * `figure.LABEL`: a figure as last drawn: `pose attack_blade frame 5 offset 0,-24 color tint #ff786e 0.70 alpha 1.00`.
 * `transition`: `iris cover 12/24`, or `-`.
-* `backdropfx`: the backdrop's active effects: `wave 2, scroll`, or `none`.
+* `backdropfx`: the backdrop's active effects: `wave 2, scroll`, or `none`; `wave wraps` is added while a wave's bands wrap past the picture's margin.
 
 ### Verbs
 
@@ -1315,7 +1341,7 @@ The dialogue's tags table ([`ui-layout.md`](ui-layout.md), "Control tags") has a
 
 The stage (`SampleController.BattleStage.cs`) draws every figure, sprite, shake and flash from the scripts; the formulas it had are the built-in set's data. The proof: every headless run's transcript and per-frame digest is byte-identical to the round before this one with no animation file, and the round trip plays the export's `battle_animation.json` with the same digests.
 
-Tests: `scripts/make_anim_assets.py` writes the example set (original placeholder animations: every track type and field on the placeholder abilities and figures, an fx red flash and dusk tint, and the 59.92 Hz variant with release log timing); `scripts/battle_anim.txt` asserts its frames from the animation log and probes on the front data copy (intro, blade, heal, hound, silence tick, staff, boss form, Frost Pane's releases on 53, 59 and 65, a hurry, a fast-forward, the side layout, the previewer with the combination and the two-hand variants, `anim expand`, the 59.92 Hz reload mid-battle with log lines on their release frames); `scripts/battle_anim_layouts.txt` plays it over the 640x480 and 320x224 layout sets; `scripts/dialogue_fx.txt` plays the fx and music tags. `make_anim_assets.py --leftovers` writes the set of the last additions on the export (number windows, `solo`, palettes by index, idle states, a backdrop restored inside an attack, six enemies placed in two ranks, a projectile's trail and directions, a script shake, a mosaic, a layout key), and `scripts/battle_anim_leftovers.txt` asserts it on the front data copy in both layouts, with the previewer's enemy actors, item key, counts, ruler toggle and the windows after a seek, and the fliers' lift read again mid-battle; `scripts/battle_anim_side.txt` plays the example set in the side layout (intro, blade, heal window, hound, tick, staff, boss form, Frost Pane's releases, instant defeat, victory and tiles out) and the two-weapon variants and Twin Arc live through `equip` and `combo` in both layouts. `make_anim_assets.py --more` writes the set of the later additions over a 50% `motion_percent` front layout, and `scripts/battle_anim_more.txt` asserts it on the front data copy: `"40px"` against scaled distances (`figure.LABEL` offsets 40 and 20), `party_others`, a hidden pose lifted (the `figures` probe), the backdrop's added light (`backdropfx`), the flash limit (the run's transcript holds the dropped line), a 6-pixel `"6px"` shake (`battleshake`), release cues off (`expect noaudio cue hit`), a defeat outlasting its step into the next turn, reduced flash dropping a sprite and replacing a flash (`animtracks`), the defend's and the vehicle's actor keys, `item:storm_rod`, and a vertical split into a vehicle battle.
+Tests: `scripts/make_anim_assets.py` writes the example set (original placeholder animations: every track type and field on the placeholder abilities and figures, an fx red flash and dusk tint, and the 59.92 Hz variant with release log timing); `scripts/battle_anim.txt` asserts its frames from the animation log and probes on the front data copy (intro, blade, heal, hound, silence tick, staff, boss form, Frost Pane's releases on 53, 59 and 65, a hurry, a fast-forward, the side layout, the previewer with the combination and the two-hand variants, `anim expand`, the 59.92 Hz reload mid-battle with log lines on their release frames); `scripts/battle_anim_layouts.txt` plays it over the 640x480 and 320x224 layout sets; `scripts/dialogue_fx.txt` plays the fx and music tags. `make_anim_assets.py --leftovers` writes the set of the last additions on the export (number windows, `solo`, palettes by index, idle states, a backdrop restored inside an attack, six enemies placed in two ranks, a projectile's trail and directions, a script shake, a mosaic, a layout key), and `scripts/battle_anim_leftovers.txt` asserts it on the front data copy in both layouts, with the previewer's enemy actors, item key, counts, ruler toggle and the windows after a seek, and the fliers' lift read again mid-battle; `scripts/battle_anim_side.txt` plays the example set in the side layout (intro, blade, heal window, hound, tick, staff, boss form, Frost Pane's releases, instant defeat, victory and tiles out) and the two-weapon variants and Twin Arc live through `equip` and `combo` in both layouts. `make_anim_assets.py --more` writes the set of the later additions over a 50% `motion_percent` front layout, and `scripts/battle_anim_more.txt` asserts it on the front data copy: `"40px"` against scaled distances (`figure.LABEL` offsets 40 and 20), `party_others`, a hidden pose lifted (the `figures` probe), the backdrop's added light (`backdropfx`), the flash limit (the run's transcript holds the dropped line), a 6-pixel `"6px"` shake (`battleshake`), release cues off (`expect noaudio cue hit`), a defeat outlasting its step into the next turn, reduced flash dropping a sprite and replacing a flash (`animtracks`), the defend's and the vehicle's actor keys, `item:storm_rod`, and a vertical split into a vehicle battle whose backdrop loop ripples past the picture's margin under a 36-step palette cycle (`backdropfx`).
 
 ### Probes and verbs as built
 

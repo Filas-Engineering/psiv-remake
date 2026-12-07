@@ -1,0 +1,19 @@
+# The field layout's `music_kept` (make_scene_assets.py's alt/field_kept.json, "town_canal_market=town_tide_bells"):
+# Saltgrass, whose track is the pair's first, lets Tidewater's track go on when the party arrives with it playing; from
+# Saltgrass back to Tidewater and on again it plays as before. By default Saltgrass plays its own track.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev encounters off
+expect state music town_tide_bells
+dev warp saltgrass inn_front
+waitstate 600 music town_canal_market
+dev warp tidewater start
+waitstate 600 music town_tide_bells
+assets swap ui/field.json alt/field_kept.json
+dev warp saltgrass inn_front
+wait 120
+expect state music town_tide_bells
+expect state leader saltgrass 36 5

@@ -1,0 +1,97 @@
+# Continues tools/import/df3_elsydeon.txt after the Elsydeon: the party Cutscene_BeforeElsydeonCave sent away
+# comes back (`party restore` in Cutscene_Elsydeon), the Telepipe to the Dezolis
+# spaceport plays the reunion (Raja and Kyra there, the flight to the Mota spaceport, Hahn, Gryz and Demi), Hahn
+# is picked as the fifth member, and the Landale takes the party to Rykros for the Anger Tower: Chaz alone at the
+# top against the illusion of Alys, Re-Faze's offer refused (Chaz learns Megid), and the party back at the stairs
+# (`party restore` in Event_AngerTowerExitTop).
+#
+#   cat tools/import/opening.txt ... tools/import/df3_elsydeon.txt tools/import/reunion_anger.txt \
+#       tools/import/edge_ending.txt > RUN.txt
+#   game/build/game_cli --data source-material/import/game_full --seed 1 --auto-battle \
+#       --script RUN.txt --saves EMPTY_DIR
+# The five rings of the Courage and Strength towers' chests.
+menu
+equip chaz algo_ring
+equip rika mota_ring
+equip rune dezo_ring
+equip wren palma_ring
+close
+# Up the stairs out of the sanctuary's lower room, which refuses the Telepipe; then the Telepipe to the Dezolis
+# spaceport, where RunEvent_Reunion plays Cutscene_Reunion.
+walk 30 38
+# Meese for the last Moon Dews and Sol Dews (its second item shop), a Telepipe (the first) and a reflect shield for Rika
+# (magic defense against the Megid to come), with the rings worn. Chaz takes none: the Elsydeon is two-handed, and a
+# shield on his left hand takes it off.
+menu
+travel town meese telepipe
+walk 147 52
+walk 31 40
+walk 44 28
+face north
+talk
+walk 44 27
+walk 31 32
+face north
+talk
+buy moon_dew 5
+buy moon_dew 3
+buy sol_dew 3
+leave
+walk 31 40
+walk 28 26
+walk 28 23
+wait 2000
+walk 28 23
+wait 3000
+walk 28 26
+walk 28 23
+wait 5000
+walk 28 26
+walk 28 23
+walk 35 32
+face north
+talk
+buy telepipe 2
+leave
+walk 35 40
+walk 22 31
+walk 31 34
+face east
+talk
+buy rflcshield
+leave
+menu
+equip rika rflcshield left_hand
+close
+walk 23 40
+menu
+travel town dezo_spaceport telepipe
+status
+# Hahn, at the Mota spaceport's west side, joins as the fifth member (Event_PickingFifthCharacter).
+walk 27 29
+face west
+talk
+choose 0
+status
+# The Landale to Le Roof's room, through the Silence Temple to Rykros and the Anger Tower's door.
+walk 30 20
+face north
+talk
+travel port le_roof_room_ship
+walk 31 31
+walk 31 47
+walk 47 82
+walk 34 97
+# Up to the stairs, where Event_AngerTowerTop leaves Chaz alone on the top floor.
+walk 25 44
+walk 28 38
+status
+# Alys's illusion (Ryre), then Re-Faze's offer, refused.
+walk 31 31
+face north
+talk
+choose 1
+# Down the stairs, where Event_AngerTowerExitTop puts back the party Event_AngerTowerTop saved.
+walk 27 39
+status
+quests

@@ -527,6 +527,8 @@ void Runner::dev(const std::vector<std::string>& w) {
 		report(session_.devRest());
 	} else if (w[1] == "level" && w.size() == 4 && toInt(w[3], n)) {
 		report(session_.devSetLevel(w[2], n));
+	} else if (w[1] == "experience" && w.size() == 4 && toInt(w[3], n)) {
+		report(session_.devExperienceTo(w[2], n));
 	} else if (w[1] == "vehicle" && w.size() == 5) {
 		report(session_.devVehicle(w[2], w[3], w[4]));
 	} else if (w[1] == "combo" && w.size() == 3) {
@@ -1126,7 +1128,8 @@ bool Runner::execute(const std::string& rawLine) {
 	} else if (cmd == "camera" && w.size() == 1) {
 		const World::SceneCamera& c = session_.sceneCamera();
 		const std::string moving = c.ms > 0 ? ", " + std::to_string(c.ms) + "/" + std::to_string(c.totalMs) + " ms" : "";
-		print(c.held ? "  camera: at " + std::to_string(c.cell.x) + " " + std::to_string(c.cell.y) + moving
+		const std::string nudge = c.nudgeX != 0 || c.nudgeY != 0 ? " nudged " + std::to_string(c.nudgeX) + " " + std::to_string(c.nudgeY) : "";
+		print(c.held ? "  camera: at " + std::to_string(c.cell.x) + " " + std::to_string(c.cell.y) + nudge + moving
 					 : "  camera: leader" + (c.ms > 0 ? " (returning" + moving + ")" : std::string()));
 	} else if (cmd == "motion" && w.size() == 1) {
 		const FieldMotion m = session_.fieldMotion();

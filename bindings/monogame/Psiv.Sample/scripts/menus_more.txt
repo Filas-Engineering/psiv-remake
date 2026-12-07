@@ -122,7 +122,7 @@ press Enter
 wait 2
 expect state page controls
 expect binding System S | -
-expect state uifield.controls.actions.16.label System
+expect state uifield.controls.actions.13.label System
 press Up 2
 wait 2
 shot build/shots/menus_more/controls_system.png

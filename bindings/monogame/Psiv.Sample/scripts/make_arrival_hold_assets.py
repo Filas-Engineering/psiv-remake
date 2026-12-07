@@ -5,7 +5,8 @@ EXPORT changed as docs/ui-layout.md describes under "The title's music after its
 * title: an `intro` of one step (`studio`, 600 ms) and `intro_end_music` "victory_bright_sail", the track that takes over
   once the intro ends or is skipped; alt/title_stop.json the same with "stop", alt/title_broken.json with a value that is
   no track id, which the Makefile checks on copies;
-* field: `map_hold_events` "wait", so an event waits through the map load hold and its fade-in.
+* field: `map_hold_events` "wait", so an event waits through the map load hold and its fade-in; alt/styles_event_delay.json
+  the styles with the timing `map_hold_event_ms` 100, so it waits that much longer (arrival_hold_delay.txt).
 
 Usage: make_arrival_hold_assets.py EXPORT BASE OUT
 """
@@ -42,12 +43,26 @@ def main():
 	save(out / "ui" / "title.json", title)
 	title["params"]["intro_end_music"] = "stop"
 	save(out / "alt" / "title_stop.json", title)
+	# alt/title_logo.json: a logo step a press skips alone (`intro_logo_step`), then the crawl: a press during it leaves with
+	# `intro_skip_music`, the crawl playing out with `intro_end_music`.
+	logo = json.loads(json.dumps(title))
+	logo["intro"] = [{"name": "logo", "ms": 300}, {"name": "crawl", "ms": 600}]
+	logo["params"].update(intro_logo_step="logo", intro_skip_music="victory_bright_sail", intro_end_music="stop")
+	save(out / "alt" / "title_logo.json", logo)
+	# alt/title_boot.json: the logo step silent for its first 200 ms (`intro_music_ms`), and a quit back to the title playing
+	# the intro again (`after_quit`).
+	boot = json.loads(json.dumps(logo))
+	boot["params"].update(intro_music_ms=200, after_quit="intro")
+	save(out / "alt" / "title_boot.json", boot)
 	title["params"]["intro_end_music"] = "Victory Sail"
 	save(out / "alt" / "title_broken.json", title)
 
 	field = load(ui / "field.json")
 	field["params"] = dict(field.get("params", {}), map_hold_events="wait")
 	save(out / "ui" / "field.json", field)
+	styles = load(ui / "styles.json")
+	styles["timings"]["map_hold_event_ms"] = 100
+	save(out / "alt" / "styles_event_delay.json", styles)
 
 
 if __name__ == "__main__":

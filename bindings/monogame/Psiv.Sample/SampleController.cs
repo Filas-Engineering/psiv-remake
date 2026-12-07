@@ -6,7 +6,7 @@ using Psiv.Session;
 
 namespace Psiv.Sample;
 
-public enum Screen { Title, Field, Dialogue, Battle, Menu, Shop, Inn, SavePrompt, NameEntry, QuestLog, TextLog, Options, Pause, LoadGame, Travel, SoundTest, Credits, Extras }
+public enum Screen { Title, Field, Dialogue, Battle, Menu, Shop, Inn, SavePrompt, NameEntry, QuestLog, TextLog, Options, Pause, LoadGame, Travel, SoundTest, Credits, Extras, Find }
 
 // The sample's screens: reads the session after each update and draws it through the surface with the
 // sample's own generated pictures (Art), rectangles and text. Holds no game state of its own beyond cursors,
@@ -33,6 +33,8 @@ public sealed partial class SampleController
 	private int _clockMs;
 	private readonly List<(string Text, int MsLeft)> _ticker = [];
 	private Screen _lastScreen = (Screen)(-1);
+	// A battle seen since the field was last shown (`battle_members`).
+	private bool _battleSinceField;
 	// The screen an overlay (options, pause, the load list) opened over, which keeps its place for the return.
 	private Screen _beforeOverlay;
 	private bool _questOverlay;
@@ -169,6 +171,10 @@ public sealed partial class SampleController
 			{
 				return Screen.Battle;
 			}
+			if (FindShown)
+			{
+				return Screen.Find;
+			}
 			return _s.Mode switch
 			{
 				Mode.Title when _loadOverlay => Screen.LoadGame,
@@ -201,6 +207,10 @@ public sealed partial class SampleController
 
 	private int Px(int value) => (int)MathF.Round(value * _scale);
 
+	// The field layout's `quiet_notices`: notice keys, split by spaces, that are logged and never shown.
+	private bool QuietNotice(string key) =>
+		Ui.ParamText("field", "quiet_notices", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(key);
+
 	private void Say(string text)
 	{
 		text = Shown(text);
@@ -223,17 +233,29 @@ public sealed partial class SampleController
 
 	private void TakeNotices()
 	{
+		List<string> shown = [];
 		foreach (Notice n in _s.DrainNotices())
 		{
 			if (_battle.Active)
 			{
 				AddBattleNotice(n);
 			}
+			else if (Screen == Screen.Find && n.Kind != NoticeKind.Action)
+			{
+				_findNotices.Add(n);
+				_log("notice: " + n.Text);
+			}
 			else if (n.Kind == NoticeKind.Action)
 			{
 				// Every script action plays on screen (on a sprite, as a fade or as a label), so it stays out of the
 				// toasts and only reaches the log.
 				_log("notice: (" + n.Text + ")");
+				if (n.Text == "picture clear")
+				{
+					// A script's `picture clear` empties the one stack: the dialogue tags' pictures go with the script's.
+					_picture = "";
+					_pictureStack.Clear();
+				}
 			}
 			else if (_travelUseQuiet && n.Key is "game.used" or "game.used_ability")
 			{
@@ -254,28 +276,62 @@ public sealed partial class SampleController
 				_itemResult = Shown(n.Text);
 				_log("notice: " + _itemResult);
 			}
-			else if (n.Key == "game.arrive" && Ui.Param("field", "arrive_toast", UiData(), 1) == 0)
+			else if ((n.Key == "game.arrive" && Ui.Param("field", "arrive_toast", UiData(), 1) == 0) || QuietNotice(n.Key))
 			{
-				// The field layout's `arrive_toast` 0: the arrival is logged as ever but shows no notice.
+				// The field layout's `arrive_toast` 0 and `quiet_notices`: the notice is logged as ever but not shown.
 				_log("notice: " + n.Text);
 			}
 			else
 			{
 				Say(n.Text);
+				if (ChestNotice(n.Key))
+				{
+					shown.Add(Shown(n.Text));
+				}
 				if (NoticeCue(n) is { } cue)
 				{
 					_audio.PlayCue(cue);
 				}
 			}
 		}
+		StartNoticeHold(shown);
 		IReadOnlyList<PresentationAction> actions = _s.PollActions();
+		if (_heldAudio.Count > 0 && !MapHoldWaits)
+		{
+			actions = [.. _heldAudio, .. actions];
+			_heldAudio.Clear();
+		}
 		if (actions.Count > 0)
 		{
 			FieldView? view = _s.Field();
 			List<string> lineup = Lineup();
+			bool leading = true;
 			foreach (PresentationAction a in actions)
 			{
+				leading &= a.Type == ActionType.Sound;
+				if (HoldsForNotices(a, leading))
+				{
+					continue;
+				}
+				if (HoldsAudio(a))
+				{
+					_heldAudio.Add(a);
+					continue;
+				}
 				Present(a, view, lineup);
+			}
+		}
+		// The field layout's `battle_members` "line": back from a battle, the members a scene placed are in the line again.
+		if (_s.Mode == Mode.Battle)
+		{
+			_battleSinceField = true;
+		}
+		else if (_battleSinceField && _s.Mode is Mode.Field or Mode.Event)
+		{
+			_battleSinceField = false;
+			if (Ui.ParamText("field", "battle_members", UiData(), "keep") == "line")
+			{
+				_field.LineUpMembers();
 			}
 		}
 		// Outside an event nothing is scripted: party members walk back into line, poses stop, panels and the scene's
@@ -296,7 +352,15 @@ public sealed partial class SampleController
 			_camera = null;
 			_cameraMove = null;
 			_shake = null;
-			_scriptMusic = null;
+			if (_s.Mode == Mode.Field && !string.IsNullOrEmpty(_scriptMusic) && SceneMusicKeeps)
+			{
+				_sceneMusicKept = true;
+			}
+			else
+			{
+				_scriptMusic = null;
+				_sceneMusicKept = false;
+			}
 			_scriptAmbient = null;
 		}
 	}
@@ -326,6 +390,9 @@ public sealed partial class SampleController
 		}
 		_innStep = InnFlow[0];
 		_shopStep = ShopFlow[0];
+		// A shop opened again starts its first step's holds afresh.
+		_shopStepMs = 0;
+		_shopModeFirst = false;
 		ResetMenuChild();
 		_pickMember = null;
 		_pickAction = null;
@@ -357,7 +424,7 @@ public sealed partial class SampleController
 		_usingGamepad = raw.UsingGamepad;
 		_clockMs += dtMs;
 		AdvanceAnimations(dtMs);
-		for (int i = _ticker.Count - 1; i >= 0; i--)
+		for (int i = _ticker.Count - 1; i >= 0 && !NoticeHoldWaits; i--)
 		{
 			_ticker[i] = (_ticker[i].Text, _ticker[i].MsLeft - dtMs);
 			if (_ticker[i].MsLeft <= 0)
@@ -399,6 +466,8 @@ public sealed partial class SampleController
 			_lastScreen = screen;
 		}
 		ShowTravelRefusal();
+		BattlePhase phaseBefore = _battle.Phase;
+		_flowStepBefore = screen switch { Screen.Shop => _shopStep, Screen.Inn => _innStep, _ => "" };
 		if (Capturing is { } capturing)
 		{
 			Capture(capturing, raw);
@@ -406,6 +475,14 @@ public sealed partial class SampleController
 		else if (_confirm.Question is not null)
 		{
 			_confirm.Update(input);
+		}
+		else if (_noticeHold.Count > 0)
+		{
+			// The event waits for the chest's notices to be confirmed (`chest_events`).
+			if (input.Confirm || input.Back || _s.Mode != Mode.Event)
+			{
+				ReleaseNoticeHold();
+			}
 		}
 		else if (MapHoldWaits)
 		{
@@ -418,14 +495,20 @@ public sealed partial class SampleController
 		TakeNotices();
 		UpdateMapHold(dtMs);
 		UpdateFx();
-		UpdateAudio(dtMs, screen, Screen, input);
+		UpdateAudio(dtMs, screen, Screen, phaseBefore, input);
 	}
 
 	private void UpdateScreen(Screen screen, int dtMs, ActionInput input)
 	{
 		if (screen != Screen.Field)
 		{
+			QueueClickWalk(input);
+		}
+		if (screen != Screen.Field && !(_clickWalkHeld && _s.EventWalksOn))
+		{
 			_clickWalk = null;
+			_clickWalkHeld = false;
+			_clickWalkQueued = false;
 		}
 		if (_s.Mode != Mode.Event)
 		{
@@ -437,10 +520,11 @@ public sealed partial class SampleController
 		case Screen.Field: UpdateField(dtMs, input); break;
 		case Screen.Dialogue: UpdateDialogue(dtMs, input); break;
 		case Screen.Battle when _stage is not null: UpdateStagePreview(dtMs, input); break;
-		case Screen.Battle: UpdateBattle(dtMs, input); break;
+		case Screen.Battle: UpdateBattle(dtMs, input); NoteFirstMenu(); break;
 		case Screen.Menu: UpdateMenu(dtMs, input); break;
 		case Screen.Shop: UpdateShop(dtMs, input); break;
 		case Screen.Inn: UpdateInn(input); break;
+		case Screen.Find: UpdateFind(input); break;
 		case Screen.SavePrompt: UpdateSavePrompt(input); break;
 		case Screen.NameEntry: UpdateNameEntry(input); break;
 		case Screen.Options: UpdateOptions(input); break;
@@ -660,6 +744,9 @@ public sealed partial class SampleController
 		case Screen.Dialogue when MapHoldWaits:
 			DrawField(s, art);
 			break;
+		case Screen.Dialogue when NoticeHoldWaits:
+			DrawFieldScreen(s, t, art);
+			break;
 		case Screen.Dialogue: DrawDialogue(s, t, art); break;
 		case Screen.Battle when _timeline.Current is { Kind: StepKind.Transition, Run: { } intro } && TransitionPhase(intro, _timeline.Elapsed).Phase != "reveal" && _battle.Phase == BattlePhase.Playback:
 			DrawField(s, art);
@@ -668,6 +755,7 @@ public sealed partial class SampleController
 		case Screen.Menu: DrawMenu(s, t, art); break;
 		case Screen.Shop: DrawShop(s, t, art); break;
 		case Screen.Inn: DrawInn(s, t, art); break;
+		case Screen.Find: DrawFind(s, t, art); break;
 		case Screen.SavePrompt: DrawSavePrompt(s, t, art); break;
 		case Screen.NameEntry: DrawNameEntry(s, t, art); break;
 		case Screen.Options: DrawOptions(s, t, art); break;
@@ -793,13 +881,13 @@ public sealed partial class SampleController
 			"top" => _probeTop.ToString(CultureInfo.InvariantCulture),
 			"compare" => _probeCompare,
 			"walk" => _clickWalk is { } walkGoal ? $"{walkGoal.X} {walkGoal.Y}" : "-",
-			"fieldinput" or "leaderpos" or "walkstep" or "walkbuffer" or "held" or "interactprompt" or "interacttarget" or "always_run" or "interact_prompt" => FieldState(key),
+			"fieldinput" or "fieldcamera" or "leaderpos" or "walkstep" or "walkbuffer" or "held" or "interactprompt" or "interacttarget" or "always_run" or "interact_prompt" => FieldState(key),
 			"itemsort" => GameSession.NameOf(NameKind.ItemSort, (int)_itemSort),
 			"description" => _probeDescription,
 			"prompt" => _confirm.Question ?? "none",
 			"buffer" => Screen == Screen.NameEntry ? _nameEntry.Buffer : _macroName.Buffer,
 			"cell" => Screen == Screen.NameEntry ? _nameEntry.Cell : _macroName.Cell,
-			"line" => MapHoldWaits ? "-" : _s.Line()?.Text ?? "-",
+			"line" => MapHoldWaits || NoticeHoldWaits ? "-" : _s.Line()?.Text ?? "-",
 			"speaker" => _s.Line() is { } spoken ? (spoken.SpeakerName.Length > 0 ? spoken.SpeakerName : "none") : "-",
 			"conveyors" => $"{_field.RunningConveyors}/{_field.DrawnConveyors}",
 			// The area banner's title while it shows (it follows the session's arrival announcement), `-` otherwise.
@@ -848,6 +936,7 @@ public sealed partial class SampleController
 			"glide" => _s.FieldInfo() is { } glide ? $"next {glide.NextTickUs} lands {glide.StepLandsInUs} run {glide.RunStepLandsInUs}" : "-",
 			_ when key.StartsWith("uifield.", StringComparison.Ordinal) => FieldProbe(key["uifield.".Length..]),
 			"wrapped" => _probeWrapped,
+			"blinkhidden" => Ui.BlinkHidden.ToString(CultureInfo.InvariantCulture),
 			"loglines" => _probeLogLines,
 			"narration" or "narrationreveal" => NarrationState(key),
 			// The characters of the line on screen that the dialogue's bitmap font draws in the fallback font.
@@ -880,6 +969,8 @@ public sealed partial class SampleController
 			"toastboxes" => _toastBoxes.Count == 0 ? "none" : $"text {ToastTextSize()}: " + string.Join(", ", _toastBoxes.Select(r => $"{r.X} {r.Y} {r.Width}x{r.Height}")),
 			"dialogue" => _dialogueAt,
 			"maphold" => _mapHoldMs.ToString(CultureInfo.InvariantCulture),
+			// The map hold's fade-out of the area left, in hundredths dimmed, -1 outside it.
+			"mapfadeout" => LeftFrameFade < 0 ? "-1" : ((int)(LeftFrameFade * 100)).ToString(CultureInfo.InvariantCulture),
 			// The notices on screen or waiting, oldest first.
 			"toasts" => _ticker.Count == 0 ? "none" : string.Join(" | ", _ticker.Select(t => t.Text)),
 			"music" => _audio.Music.Length == 0 ? "-" : _audio.Music,

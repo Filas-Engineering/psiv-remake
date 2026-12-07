@@ -12,7 +12,7 @@ with an above picture) and for Ashfall Market (an explicit entry at 32 pixels a 
 bridge); the fighter's sheet and three battle figures drawn larger with a matching scale; objects with pictures of
 their own at Ember Steps, the reed path's chest (closed and opened at another size) and the Fell Vault's locked door;
 Saltgrass Market's own tileset with an animated tile and its wall shadows and water foam turned off; a backdrop for
-battles on water, an overlay for the reed skimmer's battles and an enemy's own attack look; the Cogway's whole-area
+battles on water, an overlay for the reed skimmer's battles (two frames, played from the battle's start) and an enemy's own attack look; the Cogway's whole-area
 picture with pictures for its conveyor belts and its tile step hooks' cells (alt/assets_drawn.json is the same manifest
 with both turned off and a picture that has them painted in, for a run that swaps it in), the slash effect drawn larger with a scale, Saltgrass Market's
 tileset at three times the size with a scale, the brine jelly and the fuse beetle's figures (one with a scale, one at
@@ -20,7 +20,7 @@ its natural size on its foot row), and the medic's back figure kept at its slot'
 battle's own window frame (recolored rust brown), the fighter bowing by its pose's name alone, the medic's sheet without the
 shrug the chart scene asks of it, a flourish pose on the fighter's back figure for its Focus Shot and a wobble on the gel
 mites' for their attack; alt/battle_front_status.json and alt/battle_side_status.json are the built-in battle layouts
-with a statuses table, for a run that swaps them in.
+with a statuses table and `scripted_end_music` "battle", for a run that swaps them in.
 alt/assets_more.json is the same manifest with entries no other run should see: backdrops by cell (a picture for the
 reed path, named regions for Tidewater Landing) and by a flag, the guide's sheet with two facings (west mirrored from
 east, north from its fallback, facing east until a script turns it), the guide's portraits by expression, and title art
@@ -47,6 +47,9 @@ import subprocess
 import sys
 import zlib
 from pathlib import Path
+
+# The reed skimmer's overlay shows its lit frame this long into a battle, then the dark one.
+OVERLAY_LIT_MS = 2000
 
 
 def read_png(path):
@@ -359,16 +362,19 @@ def newer(export, override, manifest):
 	m["tilesets"].append(salt)
 	m["field"] = {"areas": {"saltgrass": {"wall_shadows": False, "water_foam": False}}}
 
-	# Battles on water: a backdrop of waves; the reed skimmer's battles seen through its hull's rim; the bog wisp's own
-	# attack look.
+	# Battles on water: a backdrop of waves; the reed skimmer's battles seen through its hull's rim, whose studs light up
+	# a while after the battle starts (two frames: lit, then dark for good); the bog wisp's own attack look.
 	synth(override / "backdrops/water.png", 320, 105,
 		lambda x, y: (60, 110, 200, 255) if y < 60 else (30, 70 + (x + y * 3) % 40, 150, 255))
 	def rim(x, y):
+		lit, y = y >= 180, y % 180
 		edge = min(x, y, 319 - x, 179 - y)
-		return (60, 50, 40, 255) if edge < 10 else (120, 100, 70, 255) if edge < 14 and (x + y) % 12 < 2 else (0, 0, 0, 0)
-	synth(override / "overlays/skimmer_rim.png", 320, 180, rim)
+		stud = (220, 200, 90, 255) if lit else (120, 100, 70, 255)
+		return (60, 50, 40, 255) if edge < 10 else stud if edge < 14 and (x + y) % 12 < 2 else (0, 0, 0, 0)
+	synth(override / "overlays/skimmer_rim.png", 320, 360, rim)
 	m["backdrops"].append({"terrain": "water", "image": "backdrops/water.png"})
-	m["vehicle_overlays"] = [{"vehicle": "reed_skimmer", "image": "overlays/skimmer_rim.png"}]
+	m["vehicle_overlays"] = [{"vehicle": "reed_skimmer", "image": "overlays/skimmer_rim.png", "frame": [320, 180], "frames": [1, 0],
+		"ms": [OVERLAY_LIT_MS, 60000]}]
 
 	# The Cogway by the file convention, recolored, with belts of moving bars per direction (two frames each) and a pad
 	# that pulses on the cells of its tile step hooks (on the data copy that has one).
@@ -463,11 +469,13 @@ def looks(export, override, manifest):
 	table["enemies"]["gel_mite"] = {"attack": {"animation": "wobble"}}
 	(override / "battle.json").write_text(json.dumps(table, indent="\t") + "\n")
 	# The battle layouts with a statuses table, for a run that swaps them in: jumble tints the name pink over the others and
-	# its icon comes first, sleep tints it blue and shows no icon, poison tints it green over sleep.
+	# its icon comes first, sleep tints it blue and shows no icon, poison tints it green over sleep. A battle the script
+	# ends goes on with its own music (`scripted_end_music`).
 	statuses = {"jumble": {"color": "#f0a0f0", "priority": 3}, "poison": {"color": "good", "priority": 2}, "sleep": {"color": "tp", "icon": "none", "priority": 1}}
 	for screen in ("battle_front", "battle_side"):
 		layout = json.loads((export / f"ui/{screen}.json").read_text())
 		layout["statuses"] = statuses
+		layout.setdefault("params", {})["scripted_end_music"] = "battle"
 		(override / f"alt/{screen}_status.json").write_text(json.dumps(layout, indent="\t") + "\n")
 
 

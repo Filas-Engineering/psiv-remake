@@ -1,0 +1,19 @@
+# The title's logo step skipped alone and the crawl left by a press (make_arrival_hold_assets.py's alt/title_logo.json as the
+# title): the first press skips only the `logo` step (`intro_logo_step`), the crawl goes on with the title's track; the
+# second press leaves the intro, and `intro_skip_music` takes over.
+
+cmd set text instant
+expect screen Title
+wait 1
+expect state uifield.title.intro true
+expect state uifield.title.intro_step logo
+expect state music title_harbor_dawn
+press Enter
+wait 1
+expect state uifield.title.intro true
+expect state uifield.title.intro_step crawl
+expect state music title_harbor_dawn
+press Enter
+wait 1
+expect state uifield.title.intro false
+expect state music victory_bright_sail

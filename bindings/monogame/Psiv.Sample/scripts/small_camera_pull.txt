@@ -1,0 +1,38 @@
+# The small example set with `field_camera_pull` (alt/styles_pull.json): 320x224 at 16 pixels a cell on Saltgrass
+# (48x36). The camera starts centered on the leader; a leader placed two cells right leaves it; walking back left, it
+# stays until the leader passes the view's center, then follows; a leader placed outside the view is centered again,
+# inside the area's edges; a script's warp within the area centers it too.
+
+cmd set text instant
+expect screen Title
+press Enter
+waitstatehas 200 line The ferry bumps
+pressuntil Enter Field 400
+dev encounters off
+dev warp saltgrass 24 14
+wait 20
+expect state fieldcamera 232 120
+dev warp saltgrass 26 14
+wait 20
+expect state leaderpos 416 224
+expect state fieldcamera 232 120
+hold Left 40
+waitstate 200 leaderpos 384 224
+expect state fieldcamera 232 120
+hold Left 40
+waitstate 200 leaderpos 352 224
+expect state fieldcamera 200 120
+dev warp saltgrass 40 30
+wait 20
+expect state fieldcamera 448 352
+# A script's warp within the area loads it again: the camera starts centered on the leader, though the leader would
+# have stood inside the view the camera had.
+dev warp saltgrass 24 14
+wait 20
+dev warp saltgrass 26 14
+wait 20
+expect state fieldcamera 232 120
+dev event camera_pull_warp
+wait 30
+expect state leaderpos 480 240
+expect state fieldcamera 328 136

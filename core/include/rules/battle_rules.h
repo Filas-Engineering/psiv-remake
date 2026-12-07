@@ -31,9 +31,19 @@ struct BattleRules {
 	bool fieldParalysisEverywhere = false;
 	// `consume_when_no_effect`: a consumable item whose effects changed nothing is used up, in battle and in the field.
 	bool consumeWhenNoEffect = false;
+	// `battle_any_item`: the battle's Item command takes any piece the actor wears or the bag holds and any item, one
+	// with nothing to do in battle used to no effect (a consumable item used up).
+	bool battleAnyItem = false;
 	// `item_no_reach: consume`: an item used up when it changes nothing is also used up, with its no-effect event, on a
 	// single ally its effects cannot reach, which `refuse` (the default) refuses with nothing spent.
 	bool itemNoReachConsumes = false;
+	// `field_ability_no_reach: spend`: a technique or skill used in the field on a single ally its effects cannot reach
+	// is paid for and changes nothing (a `field.no_effect` Message event), which `refuse` (the default) refuses with nothing spent.
+	bool fieldAbilityNoReachSpends = false;
+	// `field_living_target: full`: out of battle a revive's `living_target` holds only when the effects set hit points to the
+	// full maximum, so a living ally is out of reach of a revive that would set fewer (see `field_ability_no_reach`); `any`
+	// (the default) aims every such revive at a living ally out of battle as in battle.
+	bool fieldLivingTargetFullOnly = false;
 	// What an affinity is divided by when it scales damage: 100 makes affinities percents.
 	int affinityDivisor = 100;
 	// The affinity a hit without an element takes, and a defending target's for it; unset, the divisor and
@@ -65,6 +75,31 @@ struct BattleRules {
 	bool damageWraparound = false;
 	// Escape always works in the first round of a Party first opening.
 	bool escapePartyFirstRound = false;
+	// `run_phase: party`: Escape is settled once for the whole party before the turn order, with one roll; a failure
+	// spends every member's command and the round goes on as an enemy-only one.
+	bool escapeBeforeOrder = false;
+	// `escape_forbidden_rating: fail`: an escape rating at or above kEscapeForbiddenRating makes Escape fail in place of
+	// refusing the command.
+	bool escapeRatingFails = false;
+	// `combo_roll: sum`: a combination's effect rolls take the participants' summed attacking stats, as its damage does,
+	// in place of their average.
+	bool comboRollSum = false;
+	// `combo_fallen_enemy: stops`: a fallen enemy queued between two parts ends a combination as a living one does.
+	bool comboStopsAtFallenEnemy = false;
+	// `cured_loses_turn`: a combatant whose cannot_act status an effect cures during a round still loses its turn in
+	// that round.
+	bool curedLosesTurn = false;
+	// `dual_wield: both`: with a weapon in each hand the basic attack takes, per target, whichever hand's element that
+	// target is weaker to, and the other hand's attack ability adds its effects other than damage.
+	bool dualWieldBoth = false;
+	// `defend_rolls`: Defend also holds the affinity of status, stat-lowering and instant-defeat rolls of the elements it
+	// reaches.
+	bool defendRolls = false;
+	// A party member's basic attack with no weapon in either hand takes this affinity (`unarmed_affinity`).
+	std::optional<int> unarmedAffinity;
+	// `unarmed_attack: none`: a party member with no weapon in either hand who is set to attack spends the turn with no
+	// action (no hit, no target); default `hit` attacks bare-handed.
+	bool unarmedAttackNone = false;
 	// By the number of party members in an enemy's foe draw: each one's weight in 256ths, in party order; a size left
 	// out draws count, count - 1, ... 1.
 	std::map<int, std::vector<int>> targetWeights = {};

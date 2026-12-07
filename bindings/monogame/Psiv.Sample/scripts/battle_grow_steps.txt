@@ -1,0 +1,20 @@
+# The front battle layout whose command window grows by steps in time (make_scene_assets.py's
+# alt/battle_front_steps.json: `grow_x`, `step` 80, `step_ms` 16): 80 pixels wide on its first frame, 80 more each 16 ms
+# frame, centered on its place, its full 360 on the fifth frame.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/battle_front.json alt/battle_front_steps.json
+dev battle training
+waitstate 600 battlephase Command
+expect state window.battle_front/command battle_front/command 356 462 80x114
+wait 1
+expect state window.battle_front/command battle_front/command 316 462 160x114
+wait 1
+expect state window.battle_front/command battle_front/command 276 462 240x114
+wait 1
+expect state window.battle_front/command battle_front/command 236 462 320x114
+wait 1
+expect state window.battle_front/command battle_front/command 216 462 360x114

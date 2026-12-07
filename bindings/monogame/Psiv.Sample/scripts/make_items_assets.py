@@ -6,8 +6,9 @@ optional fields docs/ui-layout.md describes:
 
 * battle_front: the per-member status flags and the fallen flag on the strip, the enemies' status icons following a
   statuses table, the list's kind and index sizing a window, the acting member's slot, a name window shown only for a
-  command chosen from a list, the command rows as a row of pictures walked with Left and Right (`command_axis` row), the top-level step, and
-  the result window paged two lines at a time;
+  command chosen from a list, the command rows as a row of pictures walked with Left and Right (`command_axis` row), the top-level step,
+  the result window paged two lines at a time, and an escape's message naming the first member standing in a window of its own
+  (`escape_message`, `escape_member` leader, the `result_sequence` phase `escape`);
 * battle_side: the enemies' status icons kept off the table (`enemy_statuses` 0);
 * title: a start state before the menu, and the menu's entries chosen and ordered (erase listed, so shown);
 * dialogue: a tag whose values act by range and by value, and the still pictures kept as a stack;
@@ -46,6 +47,9 @@ def battle_front(layout):
 	layout["params"]["command_axis"] = "row"
 	layout["params"]["command_top"] = 1
 	layout["params"]["result_page_lines"] = 2
+	layout["params"]["escape_message"] = "ui.battle.result.escaped"
+	layout["params"]["escape_member"] = "leader"
+	layout["result_sequence"] = [{"phase": "escape"}, {"phase": "result"}]
 	layout["statuses"] = {
 		"sleep": {"color": "tp", "priority": 2},
 		"poison": {"color": "good", "icon": "none", "priority": 1},
@@ -79,6 +83,11 @@ def battle_front(layout):
 		{"name": "chosen", "visible": "phase == 'playback' && action_chosen", "x": "W - 16 - w", "y": 16, "w": 220, "h": 34, "frame": "battle",
 			"padding": [10, 6, 10, 6], "elements": [
 				{"type": "text", "value": "'chosen ' + action_command", "style": "small", "color": "accent"}
+			]},
+		# An escape's message in place of the result window.
+		{"name": "escape", "visible": "phase == 'ended' && result_phase == 'escape'", "x": 16, "y": 16, "w": 300, "h": 34, "frame": "battle",
+			"padding": [10, 6, 10, 6], "elements": [
+				{"type": "text", "value": "escape_text", "style": "small"}
 			]},
 		{"name": "pages", "visible": "phase == 'ended' && result_pages > 1", "x": "result.x + result.w - w - 12", "y": "result.y + result.h - h - 8", "w": 80,
 			"h": 24, "elements": [

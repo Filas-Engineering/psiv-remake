@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <utility>
+#include <vector>
 
 using namespace game;
 
@@ -24,6 +25,92 @@ void addMember(Session& s, const std::string& id, bool active) {
 	}
 }
 
+}
+
+// game.json join_macro_steps: a member a script adds gets an attack step at the end of every macro with steps (not an
+// empty one, nor one that has a step of its own); a member taken out or swapped out loses its steps. Off, macros stay.
+TEST(joinMacroStepsFollowTheLineup) {
+	const char* const script = R"(event cove_join unskippable
+	party add mystic
+	party add scout
+	party remove fighter
+	party swap scout medic
+end
+)";
+	for (bool on : {false, true}) {
+		GameData d = test::withScript("events/join_cove.ev", script);
+		d.config.joinMacroSteps = on;
+		Session s(d, SessionOptions());
+		toField(s);
+		addMember(s, "medic", false);
+		rules::MacroStep fighter;
+		fighter.member = "fighter";
+		rules::MacroStep scout;
+		scout.member = "scout";
+		scout.kind = rules::CommandKind::Defend;
+		s.world().macros = {{"first", {fighter}}, {"empty", {}}, {"own", {fighter, scout}}};
+		CHECK(s.devRunEvent("cove_join").empty());
+		test::confirmLines(s);
+		const auto members = [&](std::size_t i) {
+			std::vector<std::string> out;
+			for (const rules::MacroStep& step : s.world().macros[i].steps) {
+				out.push_back(step.member + (step.kind == rules::CommandKind::Attack ? "" : "*"));
+			}
+			return out;
+		};
+		if (on) {
+			CHECK(members(0) == std::vector<std::string>({"mystic", "medic"}));
+			CHECK(members(1).empty());
+			CHECK(members(2) == std::vector<std::string>({"mystic", "medic"}));
+		} else {
+			CHECK(members(0) == std::vector<std::string>({"fighter"}));
+			CHECK(members(2) == std::vector<std::string>({"fighter", "scout*"}));
+		}
+	}
+}
+
+// `party add <member> macro` gives that join its attack steps without join_macro_steps; a plain join adds none, and
+// leave_macro_steps takes a member's steps out as it leaves.
+TEST(markedJoinGetsMacroSteps) {
+	const char* const script = R"(event cove_join unskippable
+	party add mystic silent macro
+	party add scout
+	party remove fighter
+end
+)";
+	GameData d = test::withScript("events/join_cove.ev", script);
+	d.config.leaveMacroSteps = true;
+	Session s(d, SessionOptions());
+	toField(s);
+	rules::MacroStep fighter;
+	fighter.member = "fighter";
+	s.world().macros = {{"first", {fighter}}, {"empty", {}}};
+	CHECK(s.devRunEvent("cove_join").empty());
+	test::confirmLines(s);
+	std::vector<std::string> first;
+	for (const rules::MacroStep& step : s.world().macros[0].steps) {
+		first.push_back(step.member);
+	}
+	CHECK(first == std::vector<std::string>({"mystic"}));
+	CHECK(s.world().macros[1].steps.empty());
+}
+
+// game.json rest_heals lineup: the inn heals the lineup only; by default every member who has joined.
+TEST(aRestCanHealTheLineupOnly) {
+	for (RestHeals heals : {RestHeals::Roster, RestHeals::Lineup}) {
+		GameData d = test::data();
+		d.config.restHeals = heals;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "tidewater", "inn_front", Facing::West);
+		addMember(s, "mystic", false);
+		s.world().money = 1000;
+		s.world().member("fighter")->hp = 1;
+		s.world().member("mystic")->hp = 1;
+		CHECK(s.interact().empty());
+		CHECK(s.rest().empty());
+		CHECK(s.world().member("fighter")->hp > 1);
+		CHECK_EQ(s.world().member("mystic")->hp > 1, heals == RestHeals::Roster);
+	}
 }
 
 // B19: a vehicle battle starts from the skill uses left from the last one, and keeps what it used.

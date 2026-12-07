@@ -1,0 +1,64 @@
+# The original's AdjustMusicIDs rules, probed from the save at Ladea Tower (after Zema's cure, with the Land Rover).
+expect screen Title
+press Down
+press Enter
+wait 60
+dev encounters off
+trace area,music,aboard
+wait 1
+trace off
+dev warp zema 30 17
+wait 40
+trace area,music,aboard
+wait 1
+trace off
+dev warp zema_house1 33 37
+wait 40
+trace area,music,aboard
+wait 1
+trace off
+dev warp motavia 60 128
+wait 40
+trace area,music,aboard
+wait 1
+trace off
+cmd item land_rover
+wait 30
+cmd board
+wait 60
+trace area,music,aboard,vehicles
+wait 1
+trace off
+hold Right 60
+trace area,music,aboard,leader
+wait 1
+trace off
+dev battle formation_080
+wait 120
+trace music,battlephase,battlemenu
+wait 1
+trace off
+dev win
+wait 400
+pressuntil Enter Field 900
+trace area,music,aboard
+wait 1
+trace off
+cmd disembark
+wait 30
+dev flag story.dark_force2 on
+dev warp dezolis 12 74
+wait 40
+trace area,music,aboard
+wait 1
+trace off
+dev warp ladea_tower 47 81
+wait 40
+trace area,music
+wait 1
+trace off
+dev warp kadary_church 31 40
+wait 40
+trace area,music
+wait 1
+trace off

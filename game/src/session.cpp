@@ -284,7 +284,19 @@ std::string invalidWorld(const GameData& data, const World& w) {
 }
 
 bool hookHolds(const Hook& hook, const World& world) {
-	return (hook.requireFlag.empty() || world.flag(hook.requireFlag)) && (hook.blockFlag.empty() || !world.flag(hook.blockFlag));
+	return (hook.requireFlag.empty() || world.flag(hook.requireFlag)) &&
+		(hook.blockFlag.empty() || !world.flag(hook.blockFlag) || (!hook.blockUntil.empty() && world.flag(hook.blockUntil)));
+}
+
+// An `enter_only` step hook's step began on a cell that a step hook of the same event covers (a cell of the same tile for
+// a tile hook), so the leader is still on the floor that fired it.
+bool stepFromInside(const Area& area, const Hook& hook, Cell from) {
+	if (!area.inside(from)) {
+		return false;
+	}
+	return std::any_of(area.hooks.begin(), area.hooks.end(), [&](const Hook& h) {
+		return h.trigger == HookTrigger::Step && h.event == hook.event && (h.tile ? area.rows[from.y][from.x] == h.tile : h.covers(from));
+	});
 }
 
 bool rangeHolds(const FlagRange& range, const World& world) {
@@ -500,6 +512,7 @@ const char* toString(ItemSort sort) {
 	case ItemSort::Kind: return "kind";
 	case ItemSort::Name: return "name";
 	case ItemSort::Count: return "count";
+	case ItemSort::Acquired: return "acquired";
 	}
 	return "";
 }
@@ -588,6 +601,10 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.event_damaged",
 		"game.fallen",
 		"game.fell",
+		"game.field_use.healed",
+		"game.field_use.healed_all",
+		"game.field_use.healed_full",
+		"game.field_use.revived",
 		"game.follower_joined",
 		"game.follower_left",
 		"game.found",
@@ -649,6 +666,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.discard_one",
 		"game.refuse.equip_menu_only",
 		"game.refuse.erase_failed",
+		"game.refuse.find_not_usable",
 		"game.refuse.in_dungeon",
 		"game.refuse.in_the_way",
 		"game.refuse.interact_field_only",
@@ -679,6 +697,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.no_control_act",
 		"game.refuse.no_control_move",
 		"game.refuse.no_destination",
+		"game.refuse.no_find",
 		"game.refuse.no_game",
 		"game.refuse.no_macro",
 		"game.refuse.no_menu",
@@ -690,6 +709,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.no_shop",
 		"game.refuse.no_slot",
 		"game.refuse.no_town",
+		"game.refuse.no_travel_here",
 		"game.refuse.no_way_out",
 		"game.refuse.nobody_talks",
 		"game.refuse.not_aboard",
@@ -711,6 +731,7 @@ const std::vector<std::string>& sessionTextKeys() {
 		"game.refuse.profile_not_written",
 		"game.refuse.save_damaged",
 		"game.refuse.save_failed",
+		"game.refuse.save_here",
 		"game.refuse.save_in_event",
 		"game.refuse.save_invalid",
 		"game.refuse.save_unknown_area",
@@ -756,9 +777,29 @@ class Session::GameHost : public events::Host {
 public:
 	explicit GameHost(Session& session) : s_(session) {}
 
-	events::Handle start_action(const events::Action& action) override {
+	events::Handle start_action(const events::Action& script) override {
+		// A `party.<n>` subject or face, move or place target is the lineup's n-th member now; with no one there the
+		// action does nothing.
+		events::Action action = script;
+		for (std::string* name : {&action.subject, &action.target}) {
+			int n = 0;
+			if (name == &action.target && action.type != events::ActionType::face && action.type != events::ActionType::move &&
+				action.type != events::ActionType::place_actor) {
+				continue;
+			}
+			if (parsePartySlotActor(*name, n)) {
+				if (n > static_cast<int>(s_.world_.lineup.size())) {
+					HandleState state;
+					state.kind = HandleKind::Action;
+					state.done = true;
+					return s_.newHandle(state);
+				}
+				*name = s_.world_.lineup[static_cast<std::size_t>(n - 1)];
+			}
+		}
 		// game.json may give an animation its own length, which stands in for the script's.
 		events::Action shown = action;
+		s_.resolveRunTimeGoal(shown);
 		const PresentationNames& names = s_.data_.config.presentation;
 		const bool timed = action.type == events::ActionType::animate || ((action.type == events::ActionType::show_actor || action.type == events::ActionType::hide_actor) && !action.target.empty());
 		if (timed && names.animationSeconds.count(action.target)) {
@@ -778,7 +819,9 @@ public:
 			if (const int index = action.followers.empty() ? -1 : gameEnumIndex("followers_arrive", action.followers); index >= 0) {
 				s_.walkedFollowers_ = static_cast<FollowersArrive>(index);
 			}
+			s_.arrivalQuiet_ = action.quiet;
 			s_.enterArea(action.subject, action.target);
+			s_.arrivalQuiet_ = false;
 		} else if (action.type == events::ActionType::place_leader) {
 			// Hosts see a script's `place` of the leader's member on that cell, which the world now keeps.
 			const std::optional<events::Action> placed = s_.placeLeaderAt(action);
@@ -790,6 +833,10 @@ public:
 			}
 			shown = *placed;
 		} else {
+			if (s_.data_.config.sceneLeaderMoves) {
+				s_.noteLeaderMove(shown);
+			}
+			s_.timeSceneCamera(shown);
 			const double seconds = events::action_seconds(shown, names.durations, names.subjectDurations);
 			const int ms = action.instant ? 0 : static_cast<int>(std::lround(seconds * 1000));
 			s_.applyActorAction(shown, ms);
@@ -965,6 +1012,12 @@ public:
 	}
 
 	void add_party_member(const std::string& member) override { join(member, true); }
+	// `party add <member> macro`: the member's attack step as join_macro_steps gives it, whatever that key says.
+	void add_macro_steps(const std::string& member) override {
+		if (std::find(s_.world_.lineup.begin(), s_.world_.lineup.end(), member) != s_.world_.lineup.end()) {
+			addMacroSteps(member);
+		}
+	}
 	void add_party_member_silently(const std::string& member) override { join(member, false); }
 	void remove_party_member(const std::string& member) override { leave(member, true); }
 	void remove_party_member_silently(const std::string& member) override { leave(member, false); }
@@ -978,9 +1031,37 @@ public:
 		}
 		if (std::find(w.lineup.begin(), w.lineup.end(), member) == w.lineup.end() && w.lineup.size() < static_cast<std::size_t>(rules::kMaxPartySize)) {
 			w.lineup.push_back(member);
+			macroJoin(member);
 			if (notice) {
 				s_.emit(OutputKind::Notice, "game.joins", {member});
 			}
+		}
+	}
+
+	// game.json `join_macro_steps`: an attack step for the member at the end of every macro with steps and none of its.
+	void macroJoin(const std::string& member) {
+		if (s_.data_.config.joinMacroSteps) {
+			addMacroSteps(member);
+		}
+	}
+
+	void addMacroSteps(const std::string& member) {
+		for (rules::Macro& macro : s_.world_.macros) {
+			if (!macro.steps.empty() && std::none_of(macro.steps.begin(), macro.steps.end(), [&](const rules::MacroStep& step) { return step.member == member; })) {
+				rules::MacroStep step;
+				step.member = member;
+				macro.steps.push_back(step);
+			}
+		}
+	}
+
+	// game.json `join_macro_steps` or `leave_macro_steps`: the member's steps out of every macro.
+	void macroLeave(const std::string& member) {
+		if (!s_.data_.config.joinMacroSteps && !s_.data_.config.leaveMacroSteps) {
+			return;
+		}
+		for (rules::Macro& macro : s_.world_.macros) {
+			macro.steps.erase(std::remove_if(macro.steps.begin(), macro.steps.end(), [&](const rules::MacroStep& step) { return step.member == member; }), macro.steps.end());
 		}
 	}
 
@@ -995,6 +1076,7 @@ public:
 			return;
 		}
 		w.lineup.erase(it);
+		macroLeave(member);
 		if (notice) {
 			s_.emit(OutputKind::Notice, "game.leaves", {member});
 		}
@@ -1073,6 +1155,8 @@ public:
 		}
 		const std::string replaced = w.lineup[slot];
 		w.lineup[slot] = swap.member;
+		macroLeave(replaced);
+		macroJoin(swap.member);
 		if (!swap.silent) {
 			s_.emit(OutputKind::Notice, "game.party_swapped", {replaced, swap.member});
 		}
@@ -1120,25 +1204,51 @@ public:
 
 	std::int64_t money() override { return s_.world_.money; }
 
-	void change_money(std::int64_t delta) override {
+	void change_money(std::int64_t delta) override { changeMoney(delta, true); }
+	void change_money_silently(std::int64_t delta) override { changeMoney(delta, false); }
+
+	void changeMoney(std::int64_t delta, bool notice) {
 		const int before = s_.world_.money;
 		s_.world_.money = static_cast<int>(std::clamp<std::int64_t>(before + delta, 0, s_.data_.config.moneyCap));
 		const int moved = std::abs(s_.world_.money - before);
-		s_.emit(OutputKind::Notice, s_.world_.money >= before ? "game.money_given" : "game.money_taken", {std::to_string(moved)});
+		if (notice) {
+			s_.emit(OutputKind::Notice, s_.world_.money >= before ? "game.money_given" : "game.money_taken", {std::to_string(moved)});
+		}
 	}
 
-	void equip_piece(const std::string& member, const std::string& piece) override {
+	void equip_piece(const std::string& member, const std::string& piece) override { equipPiece(member, piece, false, true); }
+	void equip_piece_silently(const std::string& member, const std::string& piece) override { equipPiece(member, piece, false, false); }
+	void replace_piece(const std::string& member, const std::string& piece, bool silent) override { equipPiece(member, piece, true, !silent); }
+
+	// `replace`: the piece comes from a bag of its own, so the shared bag neither gives it nor takes what it frees.
+	void equipPiece(const std::string& member, const std::string& piece, bool replace, bool notice) {
 		rules::PartyMember* m = s_.world_.member(member);
 		if (!m) {
 			s_.warn("cannot equip " + piece + " on " + member + ": not in the roster");
 			return;
 		}
-		const rules::Message refused = rules::equip(*m, s_.data_.db, s_.world_.equipmentBag, piece);
+		rules::EquipmentBag scratch = {{piece, 1}};
+		s_.settleBagOrder();
+		const rules::Message refused = rules::equip(*m, s_.data_.db, replace ? scratch : s_.world_.equipmentBag, piece);
+		s_.settleBagOrder();
 		if (!refused.empty()) {
 			s_.warn("cannot equip " + piece + " on " + member + ": " + s_.render(refused));
 			return;
 		}
-		s_.emit(OutputKind::Notice, "game.equipped", {member, piece});
+		if (notice) {
+			s_.emit(OutputKind::Notice, "game.equipped", {member, piece});
+		}
+	}
+
+	void heal_member(const std::string& member) override {
+		rules::PartyMember* m = s_.world_.member(member);
+		if (!m) {
+			s_.warn("cannot heal " + member + ": not in the roster");
+			return;
+		}
+		const rules::Stats stats = rules::memberStats(s_.data_.db, *m);
+		m->hp = stats.maxHp;
+		m->tp = stats.maxTp;
 	}
 
 	void unequip_piece(const std::string& member, const std::string& piece) override {
@@ -1153,7 +1263,9 @@ public:
 			s_.warn("cannot unequip " + piece + " from " + member + ": not worn");
 			return;
 		}
+		s_.settleBagOrder();
 		rules::unequip(*m, s_.data_.db, s_.world_.equipmentBag, *slot);
+		s_.settleBagOrder();
 		s_.emit(OutputKind::Notice, "game.unequipped", {member, piece});
 	}
 
@@ -1235,6 +1347,15 @@ public:
 		s_.world_.vehicles.erase(vehicle);
 	}
 
+	void leave_vehicle() override {
+		if (s_.world_.aboard.empty()) {
+			return;
+		}
+		const std::string id = s_.world_.aboard;
+		s_.dismount();
+		s_.emit(OutputKind::Notice, "game.left_vehicle", {id});
+	}
+
 	bool has_vehicle(const std::string& vehicle) override { return s_.world_.vehicles.count(vehicle) > 0; }
 
 	bool aboard_vehicle(const std::string& vehicle) override { return s_.world_.aboard == vehicle; }
@@ -1282,8 +1403,10 @@ private:
 		if (!leaving || leaving->equipment.empty()) {
 			return;
 		}
+		s_.settleBagOrder();
 		while (!leaving->equipment.empty()) {
 			rules::unequip(*leaving, s_.data_.db, s_.world_.equipmentBag, leaving->equipment.begin()->first);
+			s_.settleBagOrder();
 		}
 		s_.emit(OutputKind::Notice, "game.equipment_returned", {member});
 	}
@@ -1335,6 +1458,7 @@ public:
 
 	events::Handle start_action(const events::Action& action) override {
 		events::Action shown = action;
+		s_.resolveRunTimeGoal(shown);
 		const PresentationNames& names = s_.data_.config.presentation;
 		const bool timed = action.type == events::ActionType::animate || ((action.type == events::ActionType::show_actor || action.type == events::ActionType::hide_actor) && !action.target.empty());
 		if (timed && names.animationSeconds.count(action.target)) {
@@ -1610,6 +1734,55 @@ std::vector<Cell> Session::actorRoute(const Area& area, const std::string& actor
 	return route;
 }
 
+// `move <actor> ahead <n>` goes n cells along the way the subject faces as the move starts (a character, the leader's
+// way), so it becomes a shift from where the subject stands; a goal from a marker or an actor (a character's being the
+// leader's cell) with `with x` or `with z` takes that x or z and becomes a position. Without the target's cell the
+// fixed axes are dropped and the move goes to the target as written.
+void Session::resolveRunTimeGoal(events::Action& action) const {
+	if (action.type != events::ActionType::move) {
+		return;
+	}
+	if (action.has_ahead) {
+		Facing facing = world_.facing;
+		if (!data_.db.character(action.subject)) {
+			const auto it = world_.actors.find(action.subject);
+			if (it != world_.actors.end() && it->second.area == world_.area) {
+				facing = it->second.facing;
+			} else if (const std::optional<ActorHome> home = actorHome(area(), action.subject)) {
+				facing = home->facing;
+			}
+		}
+		const Cell step = stepFrom(Cell{0, 0}, facing);
+		action.has_ahead = false;
+		action.has_offset = true;
+		action.offset = {step.x * action.ahead, 0, step.y * action.ahead};
+		action.target.clear();
+		action.has_position = false;
+	}
+	if (action.has_fixed_x || action.has_fixed_z) {
+		std::optional<Cell> goal;
+		const Area* here = area();
+		if (const auto marker = here ? here->markers.find(action.target) : std::map<std::string, Cell>::const_iterator();
+			here && marker != here->markers.end()) {
+			goal = marker->second;
+		} else if (data_.db.character(action.target)) {
+			goal = world_.position;
+		} else if (action.target != action.subject) {
+			goal = actorCell(action.target);
+		}
+		if (goal) {
+			const double x = action.has_fixed_x ? action.fixed_x : goal->x + (action.has_offset ? action.offset.x : 0.0);
+			const double z = action.has_fixed_z ? action.fixed_z : goal->y + (action.has_offset ? action.offset.z : 0.0);
+			action.has_position = true;
+			action.position = {x, 0, z};
+			action.target.clear();
+			action.has_offset = false;
+			action.offset = {};
+		}
+		action.has_fixed_x = action.has_fixed_z = false;
+	}
+}
+
 // The end state of a move, place, face, show, hide or timed `anim` of one of the game's actors. Party members and
 // anything else a script names are left to the front end, and so are looping poses and animations of no length that
 // do not show or hide. A move walks its route, so the actor ends facing its last step.
@@ -1625,9 +1798,45 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 		const auto found = here ? here->markers.find(marker) : std::map<std::string, Cell>::const_iterator();
 		return here && found != here->markers.end() ? std::optional<Cell>(found->second) : std::nullopt;
 	};
-	auto goalOf = [&]() {
-		return action.has_position ? std::optional<Cell>(Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))})
-								   : cellOf(action.target);
+	// `own` is the subject's cell in the area, the start of a `move <actor> by`. With `nudge` (an actor's, under game.json
+	// `sub_cell_moves`) a move's offsets keep their fractions of a cell: `nudge` comes in as how far the subject stands off
+	// `own` and goes out as how far it ends off the goal, in 256ths of a cell.
+	auto goalOf = [&](std::optional<Cell> own, std::pair<int, int>* nudge = nullptr) -> std::optional<Cell> {
+		std::optional<Cell> goal;
+		if (action.has_position) {
+			goal = Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
+		} else if (action.has_offset && action.target.empty()) {
+			goal = own;
+		} else if (const std::optional<Cell> marker = cellOf(action.target)) {
+			goal = marker;
+		} else if (data_.db.character(action.target)) {
+			// A move or place to an actor ends on its cell; to a party member, on the leader's, as a face toward one turns.
+			goal = world_.position;
+		} else if (action.target != action.subject) {
+			goal = actorCell(action.target);
+		}
+		if (goal && nudge && data_.config.subCellMoves && action.type == ActionType::move) {
+			// From the subject's own place, nudge and all, for a `move <actor> by`; from the goal's cell for the rest.
+			const bool fromOwn = action.has_offset && action.target.empty() && !action.has_position;
+			const auto exact = [](int cell, int off, double offset) {
+				const long total = cell * 256L + off + std::lround(offset * 256.0);
+				const long whole = total >= -128 ? (total + 128) / 256 : -((-total + 127) / 256);
+				return std::pair<int, int>{static_cast<int>(whole), static_cast<int>(total - whole * 256)};
+			};
+			const auto [x, nx] = exact(goal->x, fromOwn ? nudge->first : 0, action.has_offset ? action.offset.x : 0.0);
+			const auto [y, ny] = exact(goal->y, fromOwn ? nudge->second : 0, action.has_offset ? action.offset.z : 0.0);
+			*goal = Cell{x, y};
+			*nudge = {nx, ny};
+			return goal;
+		}
+		if (goal && action.has_offset) {
+			goal->x += static_cast<int>(std::lround(action.offset.x));
+			goal->y += static_cast<int>(std::lround(action.offset.z));
+		}
+		if (nudge) {
+			*nudge = {0, 0};
+		}
+		return goal;
 	};
 	auto stopsTo = [&](Cell goal) {
 		std::vector<Cell> stops;
@@ -1656,7 +1865,7 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 			return;
 		}
 		if (action.type == ActionType::move || action.type == ActionType::place_actor) {
-			const std::optional<Cell> goal = goalOf();
+			const std::optional<Cell> goal = goalOf(enemy->position);
 			if (!goal) {
 				return;
 			}
@@ -1709,10 +1918,13 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 	switch (action.type) {
 	case ActionType::move:
 	case ActionType::place_actor: {
-		const std::optional<Cell> goal = goalOf();
+		std::pair<int, int> nudge{place.nudgeX, place.nudgeY};
+		const std::optional<Cell> goal = goalOf(place.area == world_.area ? std::optional<Cell>(place.cell) : std::nullopt, &nudge);
 		if (!goal) {
 			return;
 		}
+		place.nudgeX = nudge.first;
+		place.nudgeY = nudge.second;
 		if (action.type == ActionType::place_actor || place.area != world_.area) {
 			actionRoute_ = {*goal};
 		} else {
@@ -1776,6 +1988,89 @@ void Session::applyActorAction(const events::Action& action, int animationMs) {
 	}
 }
 
+// game.json `scene_leader_moves`: a move or place of the leader's member in the field, where the party walks on foot, is
+// where the leader stands once the event ends. Its goal is worked out as an actor's (a position, a shift from the cell
+// the leader's member stands on by now, a marker, an actor's cell; a party member's is that cell); a move walks along x,
+// then along y, through its `via` markers (the shortest way with `pathfind`).
+void Session::noteLeaderMove(const events::Action& action) {
+	using events::ActionType;
+	if ((action.type != ActionType::move && action.type != ActionType::place_actor) || world_.lineup.empty() ||
+		action.subject != world_.lineup.front() || mode() != Mode::Event || !world_.aboard.empty() || !world_.ridingPlatform.empty()) {
+		return;
+	}
+	const Area* here = area();
+	if (!here) {
+		return;
+	}
+	if (leaderMove_ && leaderMove_->area != here->id) {
+		leaderMove_.reset();
+	}
+	const Cell from = leaderMove_ ? leaderMove_->cell : world_.position;
+	std::optional<Cell> goal;
+	if (action.has_position) {
+		goal = Cell{static_cast<int>(std::lround(action.position.x)), static_cast<int>(std::lround(action.position.z))};
+	} else if (action.has_offset && action.target.empty()) {
+		goal = from;
+	} else if (here->markers.count(action.target)) {
+		goal = here->markers.at(action.target);
+	} else if (data_.db.character(action.target)) {
+		goal = from;
+	} else if (action.target != action.subject) {
+		goal = actorCell(action.target);
+	}
+	if (!goal) {
+		return;
+	}
+	if (action.has_offset && !action.has_position) {
+		goal->x += static_cast<int>(std::lround(action.offset.x));
+		goal->y += static_cast<int>(std::lround(action.offset.z));
+	}
+	LeaderMove move = leaderMove_.value_or(LeaderMove{here->id, from, world_.facing, {}, false});
+	if (action.type == ActionType::place_actor) {
+		move.walked.clear();
+		move.stacked = true;
+		if (!action.facing.empty()) {
+			parseFacing(action.facing, move.facing);
+		}
+	} else {
+		std::vector<Cell> stops;
+		for (const std::string& waypoint : action.waypoints) {
+			if (const auto marker = here->markers.find(waypoint); marker != here->markers.end()) {
+				stops.push_back(marker->second);
+			}
+		}
+		stops.push_back(*goal);
+		const std::vector<Cell> route = actorRoute(*here, action.subject, from, stops, action.pathfind);
+		for (std::size_t i = 1; i < route.size(); ++i) {
+			move.walked.push_back(route[i - 1]);
+			const Cell last = route[i];
+			const Cell before = route[i - 1];
+			move.facing = last.y != before.y ? (last.y > before.y ? Facing::South : Facing::North) : (last.x > before.x ? Facing::East : Facing::West);
+		}
+	}
+	move.cell = *goal;
+	leaderMove_ = move;
+}
+
+void Session::applyLeaderMove() {
+	if (!leaderMove_ || leaderMove_->area != world_.area || !world_.aboard.empty() || !world_.ridingPlatform.empty()) {
+		leaderMove_.reset();
+		return;
+	}
+	if (leaderMove_->stacked) {
+		world_.trail.clear();
+	}
+	for (const Cell c : leaderMove_->walked) {
+		world_.trail.insert(world_.trail.begin(), c);
+	}
+	if (world_.trail.size() > kTrailCells) {
+		world_.trail.resize(kTrailCells);
+	}
+	world_.position = leaderMove_->cell;
+	world_.facing = leaderMove_->facing;
+	leaderMove_.reset();
+}
+
 // `place leader at <actor>`: the leader stands on the actor's current cell, facing as the script says, the followers
 // stacked on it. Refused aboard, on a platform, with no lineup or with the actor not in the area.
 std::optional<events::Action> Session::placeLeaderAt(const events::Action& action) {
@@ -1798,13 +2093,23 @@ std::optional<events::Action> Session::placeLeaderAt(const events::Action& actio
 	if (!found) {
 		return refuse("not an actor in this area");
 	}
+	const Cell from = world_.position;
 	world_.position = found->cell;
+	leaderMove_.reset();
 	if (action.facing == "same") {
 		world_.facing = found->facing;
 	} else if (!action.facing.empty()) {
 		parseFacing(action.facing, world_.facing);
 	}
-	world_.trail.clear();
+	// `followers stay`: the old leader's cell leads the trail, so the first follower stands there and the rest where they were.
+	if (action.followers == "stay" && from != found->cell) {
+		world_.trail.insert(world_.trail.begin(), from);
+		if (world_.trail.size() > kTrailCells) {
+			world_.trail.resize(kTrailCells);
+		}
+	} else {
+		world_.trail.clear();
+	}
 	events::Action shown;
 	shown.type = events::ActionType::place_actor;
 	shown.subject = world_.lineup.front();
@@ -1840,6 +2145,50 @@ void Session::removeActor(const std::string& actor, bool untilReload) {
 	place.animationTotalMs = 0;
 }
 
+void Session::timeSceneCamera(events::Action& action) const {
+	if ((action.type != events::ActionType::camera_to && action.type != events::ActionType::camera_reset) || action.speed <= 0) {
+		return;
+	}
+	const World::SceneCamera& camera = world_.sceneCamera;
+	const Cell from = camera.held ? camera.cell : world_.position;
+	// game.json `scene_camera_from_view`: a camera not held starts from the center of the host's view in this area, in
+	// cells and fractions of a cell.
+	double fromX = from.x + (camera.held ? camera.nudgeX / 256.0 : 0.0), fromY = from.y + (camera.held ? camera.nudgeY / 256.0 : 0.0);
+	if (!camera.held && data_.config.sceneCameraFromView && hostView_ && hostView_->area == world_.area) {
+		const HostView& v = *hostView_;
+		fromX = (v.x + v.width / 2.0 - v.cell / 2.0) / v.cell;
+		fromY = (v.y + v.height / 2.0 - v.cell / 2.0) / v.cell;
+	}
+	double toX = world_.position.x, toY = world_.position.y;
+	if (action.type == events::ActionType::camera_to) {
+		const Area* here = area();
+		if (action.has_position) {
+			const SceneCameraGoal goal = sceneCameraGoal(action);
+			toX = goal.cell.x + goal.nudgeX / 256.0;
+			toY = goal.cell.y + goal.nudgeY / 256.0;
+		} else if (here && here->markers.count(action.target)) {
+			toX = here->markers.at(action.target).x;
+			toY = here->markers.at(action.target).y;
+		} else {
+			return;
+		}
+	}
+	action.seconds = (std::abs(toX - fromX) + std::abs(toY - fromY)) / action.speed;
+}
+
+Session::SceneCameraGoal Session::sceneCameraGoal(const events::Action& action) const {
+	// The cell a position rounds to (halves up); under game.json `sub_cell_moves` the rest in 256ths of a cell.
+	// `camera to leader <y>`: the party leader's column.
+	const double x = action.target == "leader" ? world_.position.x : action.position.x;
+	SceneCameraGoal goal;
+	goal.cell = Cell{static_cast<int>(std::floor(x + 0.5)), static_cast<int>(std::floor(action.position.y + 0.5))};
+	if (data_.config.subCellMoves) {
+		goal.nudgeX = static_cast<int>(std::lround((x - goal.cell.x) * 256.0));
+		goal.nudgeY = static_cast<int>(std::lround((action.position.y - goal.cell.y) * 256.0));
+	}
+	return goal;
+}
+
 void Session::moveSceneCamera(const events::Action& action, int ms) {
 	World::SceneCamera& camera = world_.sceneCamera;
 	if (action.type == events::ActionType::camera_reset) {
@@ -1852,18 +2201,22 @@ void Session::moveSceneCamera(const events::Action& action, int ms) {
 	}
 	const Area* here = area();
 	std::optional<Cell> cell;
+	SceneCameraGoal goal;
 	if (action.has_position) {
-		cell = Cell{static_cast<int>(action.position.x), static_cast<int>(action.position.y)};
+		goal = sceneCameraGoal(action);
+		cell = goal.cell;
 	} else if (here && here->markers.count(action.target)) {
 		cell = here->markers.at(action.target);
 	}
 	if (!cell || !here || cell->x >= here->width() || cell->y >= here->height()) {
-		warn("camera to " + (action.has_position ? std::to_string(static_cast<int>(action.position.x)) + " " + std::to_string(static_cast<int>(action.position.y)) : action.target) +
+		warn("camera to " + (action.has_position ? std::to_string(goal.cell.x) + " " + std::to_string(goal.cell.y) : action.target) +
 			": not a cell of the area");
 		return;
 	}
 	camera.held = true;
 	camera.cell = *cell;
+	camera.nudgeX = goal.nudgeX;
+	camera.nudgeY = goal.nudgeY;
 	camera.ms = camera.totalMs = std::max(0, ms);
 }
 
@@ -1990,6 +2343,16 @@ bool Session::actorMayEnter(const Area& here, const std::string& terrain, Cell n
 		const std::vector<Cell> cells = pathCells(*def, a.home, place == world_.actors.end() ? 0 : place->second.pathTick);
 		return std::find(cells.begin(), cells.end(), next) != cells.end();
 	});
+	if (data_.config.actorsAvoidParty) {
+		if (stepProgressUs_ > 0 && next == stepFrom(world_.position, world_.facing)) {
+			return false;
+		}
+		for (const FollowerView& follower : followers()) {
+			if (follower.cell == next) {
+				return false;
+			}
+		}
+	}
 	return here.inside(next) && terrain.find(here.rows[next.y][next.x]) != std::string::npos && !here.closed.count(next) && !objectThere && !standingThere &&
 		!solidThere;
 }
@@ -2017,6 +2380,25 @@ const ActorView* Session::viewOf(const TickViews& views, const ActorDef& def) co
 	return at == kAway ? nullptr : &views.views[at];
 }
 
+void Session::setView(int x, int y, int width, int height, int cell) {
+	if (width <= 0 || height <= 0 || cell <= 0) {
+		hostView_.reset();
+		return;
+	}
+	hostView_ = HostView{world_.area, x, y, width, height, cell};
+}
+
+bool Session::movesInView(Cell cell) const {
+	if (data_.config.actorsMoveInView < 0 || !hostView_ || hostView_->area != world_.area) {
+		return true;
+	}
+	const HostView& v = *hostView_;
+	const int margin = data_.config.actorsMoveInView * v.cell / std::max(1, data_.config.cellPixels);
+	const int px = cell.x * v.cell - v.x;
+	const int py = cell.y * v.cell - v.y;
+	return px >= -margin && px <= v.width + margin && py >= -margin && py <= v.height + margin;
+}
+
 void Session::wanderActors(int ms, TickViews& views) {
 	const Area* here = area();
 	if (!here) {
@@ -2031,7 +2413,7 @@ void Session::wanderActors(int ms, TickViews& views) {
 		refreshViews(views, *here);
 		const std::vector<ActorView>& standing = views.views;
 		const ActorView* view = viewOf(views, def);
-		if (!view || !view->wanders) {
+		if (!view || !view->wanders || !movesInView(view->cell)) {
 			continue;
 		}
 		const ActorWander& rules = *def.wander;
@@ -2044,12 +2426,15 @@ void Session::wanderActors(int ms, TickViews& views) {
 		}
 		// Progress in milliseconds times percent: a step is the area's step time times 100 (to the hundredth of a millisecond
 		// under `exact`, which carries the rest).
-		place.wanderProgress += ms * rules.speedPercent;
 		const int wanderStep = data_.config.exactSteps ? static_cast<int>(std::max<std::int64_t>(1, here->stepUs / 10)) : here->stepMs * 100;
-		if (place.wanderProgress < wanderStep) {
-			continue;
+		// Under actor_steps_first the step's time is spent after the move, as part of the pause.
+		if (!data_.config.actorStepsFirst) {
+			place.wanderProgress += ms * rules.speedPercent;
+			if (place.wanderProgress < wanderStep) {
+				continue;
+			}
+			place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - wanderStep, wanderStep - 1) : 0;
 		}
-		place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - wanderStep, wanderStep - 1) : 0;
 		if (rules.standPercent > 0 && world_.encounterStream.range(1, 100) <= rules.standPercent) {
 			place.wanderPauseMs = rules.pauseMaxMs > rules.pauseMinMs ? world_.encounterStream.range(rules.pauseMinMs, rules.pauseMaxMs) : rules.pauseMinMs;
 			continue;
@@ -2080,6 +2465,9 @@ void Session::wanderActors(int ms, TickViews& views) {
 		const auto distance = [&](Cell c) { return std::abs(c.x - home.x) + std::abs(c.y - home.y); };
 		if (actorMayEnter(*here, rules.terrain, next, standing) && (rules.covers(home, next) || distance(next) < distance(from))) {
 			place.cell = next;
+			if (data_.config.actorStepsFirst) {
+				place.wanderPauseMs += wanderStep / std::max(1, rules.speedPercent);
+			}
 		}
 	}
 }
@@ -2131,7 +2519,7 @@ void Session::patrolActors(int ms, TickViews& views) {
 		refreshViews(views, *here);
 		const std::vector<ActorView>& standing = views.views;
 		const ActorView* view = viewOf(views, def);
-		if (!view || !view->patrols) {
+		if (!view || !view->patrols || !movesInView(view->cell)) {
 			continue;
 		}
 		ActorPlace& place = touchActor(def.id);
@@ -2144,12 +2532,14 @@ void Session::patrolActors(int ms, TickViews& views) {
 		if (!next) {
 			continue;
 		}
-		place.wanderProgress += ms * def.patrol->speedPercent;
 		const int stepLength = data_.config.exactSteps ? static_cast<int>(std::max<std::int64_t>(1, here->stepUs / 10)) : here->stepMs * 100;
-		if (place.wanderProgress < stepLength) {
-			continue;
+		if (!data_.config.actorStepsFirst) {
+			place.wanderProgress += ms * def.patrol->speedPercent;
+			if (place.wanderProgress < stepLength) {
+				continue;
+			}
+			place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - stepLength, stepLength - 1) : 0;
 		}
-		place.wanderProgress = data_.config.exactSteps ? std::min(place.wanderProgress - stepLength, stepLength - 1) : 0;
 		if (const std::optional<Facing> toward = facingToward(place.cell, *next)) {
 			place.facing = *toward;
 		}
@@ -2172,6 +2562,9 @@ void Session::patrolActors(int ms, TickViews& views) {
 			++place.patrolWalked;
 		}
 		settlePatrol(def, place);
+		if (data_.config.actorStepsFirst) {
+			place.wanderPauseMs += stepLength / std::max(1, def.patrol->speedPercent);
+		}
 	}
 }
 
@@ -2360,6 +2753,7 @@ void Session::spawnBackground(const std::string& event) {
 	run.event = event;
 	run.host = std::make_unique<BackgroundHost>(*this, event);
 	run.interpreter = std::make_unique<events::Interpreter>(data_.program, *run.host);
+	run.interpreter->set_wait_carry(data_.config.waitCarry);
 	if (!run.interpreter->start(event)) {
 		warn("background event '" + event + "' cannot start: " + run.interpreter->error());
 		return;
@@ -2407,6 +2801,7 @@ bool Session::restoreBackground(const std::string& event, const std::string& tex
 	run.event = event;
 	run.host = std::make_unique<BackgroundHost>(*this, event);
 	run.interpreter = std::make_unique<events::Interpreter>(data_.program, *run.host);
+	run.interpreter->set_wait_carry(data_.config.waitCarry);
 	if (!backgroundEvent(event) || !events::save_state_from_text(text, state) || !run.interpreter->restore(state, error)) {
 		warn("background event '" + event + "' cannot resume" + (error.empty() ? std::string() : ": " + error));
 		return false;
@@ -2473,6 +2868,8 @@ bool Session::actorView(const ActorDef& def, const Area& here, ActorView& view) 
 		view.animationMs = p.animationMs;
 		view.animationTotalMs = p.animationTotalMs;
 		view.removed = p.removed;
+		view.nudgeX = p.nudgeX;
+		view.nudgeY = p.nudgeY;
 	} else if (const std::optional<ActorHome> home = actorHome(&here, def.id)) {
 		view.cell = home->cell;
 		view.facing = home->facing;
@@ -2480,7 +2877,9 @@ bool Session::actorView(const ActorDef& def, const Area& here, ActorView& view) 
 	} else {
 		return false;
 	}
-	if ((!def.requireFlag.empty() && !world_.flag(def.requireFlag)) || (!def.blockFlag.empty() && world_.flag(def.blockFlag))) {
+	const auto latched = def.flagsOnEntry ? entryFlags_.find(def.id) : entryFlags_.end();
+	if (latched != entryFlags_.end() ? !latched->second
+			: (!def.requireFlag.empty() && !world_.flag(def.requireFlag)) || (!def.blockFlag.empty() && world_.flag(def.blockFlag))) {
 		view.visible = false;
 	}
 	view.solid = view.visible && solidActors_.count(def.id) > 0;
@@ -2710,9 +3109,12 @@ const Area* Session::areaAt(const std::string& id) const {
 	if (here) {
 		open.insert(world_.brokenHere.begin(), world_.brokenHere.end());
 	}
+	auto changeHolds = [&](const CellChange& change) {
+		return (change.flag.empty() || world_.flag(change.flag)) && (change.blockFlag.empty() || !world_.flag(change.blockFlag));
+	};
 	std::string key;
 	for (const CellChange& change : base->changes) {
-		key += world_.flag(change.flag) ? '1' : '0';
+		key += changeHolds(change) ? '1' : '0';
 	}
 	for (Cell c : open) {
 		key += ";" + std::to_string(c.x) + "," + std::to_string(c.y);
@@ -2733,7 +3135,7 @@ const Area* Session::areaAt(const std::string& id) const {
 		std::vector<std::string>& rows = view->second.second.rows;
 		rows = base->rows;
 		for (const CellChange& change : base->changes) {
-			if (world_.flag(change.flag)) {
+			if (changeHolds(change)) {
 				for (Cell c : change.cells) {
 					rows[c.y][c.x] = change.tile;
 				}
@@ -3065,6 +3467,7 @@ rules::Message Session::newGame() {
 	}
 	const GameConfig& c = data_.config;
 	world_ = World();
+	pendingFinds_.clear();
 	previousArea_.clear();
 	world_.encounterStream.restore(options_.seed);
 	for (const events::Declaration& d : data_.program.declarations) {
@@ -3242,6 +3645,13 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	latchedDirection_.reset();
 	background_.clear();
 	world_ = std::move(save.value->world);
+	latchEntryFlags();
+	pendingFinds_.clear();
+	if (data_.config.restartOnLoad) {
+		world_.areaSteps = 0;
+		world_.fieldSteps = 0;
+		world_.trail.clear();
+	}
 	// Data that changed since the save may have lowered a maximum.
 	for (rules::PartyMember& m : world_.roster) {
 		const rules::Stats stats = rules::memberStats(data_.db, m);
@@ -3257,6 +3667,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	clearPending_ = false;
 	loadHooksPending_ = false;
 	loadHooksFired_.clear();
+	arriveHoldMs_ = 0;
 	stepProgressUs_ = 0;
 	conveyorUs_ = 0;
 	tickRemainderMs_ = 0;
@@ -3273,6 +3684,10 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	const Area* a = area();
 	arrivalAnnounced_ = a->announcesFrom("") && data_.config.arriveNotice == ArriveNotice::Always;
 	exitSound_.clear();
+	pendingArrivalEvent_.clear();
+	arrivalEvent_.clear();
+	pendingArrivalStep_.reset();
+	arrivalStep_.reset();
 	if (pacingOn()) {
 		pacing_.enterArea(a->id, a->kind == AreaKind::Dungeon);
 	}
@@ -3295,6 +3710,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	}
 	modes_.transition(Mode::Event);
 	interpreter_ = std::make_unique<events::Interpreter>(data_.program, *host_);
+	interpreter_->set_wait_carry(data_.config.waitCarry);
 	eventChangedFlag_ = false;
 	if (!interpreter_->restore(state, error)) {
 		emit(OutputKind::Warning, "game.event_cannot_resume");
@@ -3324,6 +3740,7 @@ void Session::quitToTitle() {
 // Field
 
 void Session::update(int ms, const FieldInput& input) {
+	leaderHeld_ = input.held;
 	switch (mode()) {
 	case Mode::Field:
 		if (input.held) {
@@ -3379,6 +3796,26 @@ void Session::tickField(const FieldInput& input) {
 	}
 	advanceActors(tick);
 	world_.graceMs = std::max(0, world_.graceMs - tick);
+	if (arriveHoldMs_ > 0) {
+		// The leader stands through an announced arrival's hold, and the area's hooks run once it is over.
+		stepProgressUs_ = 0;
+		arriveHoldMs_ = std::max(0, arriveHoldMs_ - tick);
+		if (arriveHoldMs_ == 0) {
+			settleField();
+		}
+		return;
+	}
+	if (arrivalStep_) {
+		// An exit's arrival step: input waits while the leader steps out and the followers gather on it.
+		stepProgressUs_ = 0;
+		arrivalStepUs_ += tick * 1000LL;
+		const std::int64_t stepUs = data_.config.exactSteps ? leaderStepUs(false) : leaderStepMs(false) * 1000LL;
+		if (arrivalStepUs_ >= (arrivalStepPhase_ == 0 ? 0 : stepUs)) {
+			arrivalStepUs_ = 0;
+			arrivalStepPhaseDone();
+		}
+		return;
+	}
 	const Area& a = *area();
 	// Built where the leader's step first needs them; an arrival may change anything.
 	TickViews views;
@@ -3405,7 +3842,7 @@ void Session::tickField(const FieldInput& input) {
 			refreshViews(views, a);
 			if (canEnter(a, target, actorCells(views.views, "")) && !blockedByEnemy) {
 				views.stale = true;
-				arrive(target);
+				arrive(target, true);
 				if (mode() != Mode::Field) {
 					return;
 				}
@@ -3453,6 +3890,18 @@ void Session::tickField(const FieldInput& input) {
 		}
 	} else {
 		stepProgressUs_ = 0;
+	}
+	if (!interactQueuedArea_.empty() && stepProgressUs_ == 0) {
+		const bool sameArea = interactQueuedArea_ == world_.area;
+		interactQueuedArea_.clear();
+		if (sameArea && world_.playerControl) {
+			if (const rules::Message refused = interact(); !refused.empty()) {
+				emit(OutputKind::Notice, refused.key, refused.params);
+			}
+			if (mode() != Mode::Field) {
+				return;
+			}
+		}
 	}
 	// After the leader's step, in this order: wandering actors, patrols, paths, platforms, visible enemies, background events.
 	wanderActors(tick, views);
@@ -3572,8 +4021,9 @@ bool Session::fieldStatusStep() {
 	return true;
 }
 
-void Session::arrive(Cell cell) {
+void Session::arrive(Cell cell, bool belt) {
 	const Cell from = world_.position;
+	const bool counts = !belt || data_.config.beltSteps;
 	world_.position = cell;
 	if (!world_.aboard.empty()) {
 		world_.trail.clear();
@@ -3588,16 +4038,26 @@ void Session::arrive(Cell cell) {
 	if (boarded) {
 		world_.platforms[boarded->id].boarded = true;
 	}
+	// Aboard, a counted step can be several cells: only the last cell of each counts toward the grace and rolls.
+	bool stepEnds = true;
+	if (counts && !world_.aboard.empty() && data_.config.vehicleStepCells > 1) {
+		vehicleCells_ = (vehicleCells_ + 1) % data_.config.vehicleStepCells;
+		stepEnds = vehicleCells_ == 0;
+		vehicleStepFacing_ = cell.x > from.x ? Facing::East : cell.x < from.x ? Facing::West : cell.y > from.y ? Facing::South : Facing::North;
+	}
 	int longestGrace = 0;
 	for (const Zone& zone : area()->zones) {
 		longestGrace = std::max(longestGrace, zone.random.graceSteps);
 	}
-	if (world_.areaSteps <= longestGrace) {
+	const Zone* stepZone = area()->zoneAt(cell);
+	const bool besideSafe = stepZone && !stepZone->random.graceNearExits && safeBesideExit(*area(), *stepZone, cell);
+	if (counts && stepEnds && !besideSafe && world_.areaSteps <= longestGrace) {
 		++world_.areaSteps;
 	}
 	if (!world_.aboard.empty()) {
 		world_.vehicles[world_.aboard].cell = cell;
-		if (const VehicleSounds* sounds = vehicleSounds(world_.aboard); sounds && !sounds->move.empty()) {
+		// Without `move_ms` the sound comes once a vehicle step, on its last cell.
+		if (const VehicleSounds* sounds = vehicleSounds(world_.aboard); sounds && !sounds->move.empty() && (sounds->moveMs > 0 || stepEnds)) {
 			vehicleMoveMs_ += leaderStepMs(false);
 			if (sounds->moveMs <= 0 || vehicleMoveMs_ >= sounds->moveMs) {
 				vehicleMoveMs_ = sounds->moveMs <= 0 ? 0 : vehicleMoveMs_ - sounds->moveMs;
@@ -3608,9 +4068,11 @@ void Session::arrive(Cell cell) {
 	if (pacingOn()) {
 		pacing_.step();
 	}
-	healMachinesOnStep();
-	if (!fieldStatusStep()) {
-		return;
+	if (counts && (world_.aboard.empty() || data_.config.fieldStepsAboard)) {
+		healMachinesOnStep();
+		if (!fieldStatusStep()) {
+			return;
+		}
 	}
 	if (const FieldVehicle* vehicle = riding(); vehicle && vehicle->breaks.find(area()->rows[cell.y][cell.x]) != std::string::npos) {
 		if (vehicle->breaksForGood) {
@@ -3652,22 +4114,28 @@ void Session::arrive(Cell cell) {
 			output_.push_back({OutputKind::Action, {}, "exit sound " + e.sound});
 		}
 		pendingExitSound_ = e.sound;
+		pendingArrivalEvent_ = e.arrivalEvent;
+		pendingArrivalStep_ = e.arrivalStep;
 		enterArea(e.toArea, e.toMarker, from);
 		settleField();
 		return;
 	}
-	if (const Hook* hook = a.stepHookAt(cell)) {
+	if (const Hook* hook = a.stepHookAt(cell); hook && !(hook->enterOnly && stepFromInside(a, *hook, from))) {
 		if (hookHolds(*hook, world_)) {
 			startEvent(hook->event);
+			eventWalksOn_ = hook->walkOn && mode() == Mode::Event;
 			if (mode() != Mode::Field || !backgroundEvent(hook->event)) {
 				return;
 			}
 		}
 	}
-	if (!encountersOn_ || !world_.ridingPlatform.empty()) {
+	if (!encountersOn_ || !world_.ridingPlatform.empty() || !counts) {
 		return;
 	}
 	if (const FieldVehicle* vehicle = riding()) {
+		if (!stepEnds) {
+			return;
+		}
 		const rules::VehicleDef* fighter = data_.db.vehicle(vehicle->id);
 		const bool roll = vehicle->opening.value_or(data_.config.vehicleOpening) == VehicleOpening::Roll;
 		if (std::optional<EncounterStart> start = vehicleStep(world_, a, cell, vehicle->encounters, data_.db, fighter ? fighter->stats.agility : 0, roll)) {
@@ -3678,6 +4146,15 @@ void Session::arrive(Cell cell) {
 	if (encounterMode() == EncounterMode::Random) {
 		if (std::optional<EncounterStart> start = randomStep(world_, a, cell, data_.db, activeParty())) {
 			startFieldBattle(*start);
+		}
+	}
+}
+
+void Session::latchEntryFlags() {
+	entryFlags_.clear();
+	for (const ActorDef& def : data_.config.actorDefs) {
+		if (def.flagsOnEntry) {
+			entryFlags_[def.id] = (def.requireFlag.empty() || world_.flag(def.requireFlag)) && (def.blockFlag.empty() || !world_.flag(def.blockFlag));
 		}
 	}
 }
@@ -3698,6 +4175,7 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 		return;
 	}
 	stopBackground();
+	leaderMove_.reset();
 	const Area* before = area();
 	const std::string cameIn = !arrivingFrom_.empty() ? arrivingFrom_ : before ? before->id : "";
 	if (a->kind != AreaKind::Dungeon) {
@@ -3728,6 +4206,35 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 			place.removed = ActorRemoval::None;
 		}
 	}
+	if (data_.config.actorsReturnHome && world_.area != a->id) {
+		// Where scripts left actors lasts only while the party stays: each stands at its home in the area entered again.
+		for (auto it = world_.actors.begin(); it != world_.actors.end();) {
+			ActorPlace& place = it->second;
+			if (it->first == world_.follower) {
+				++it;
+				continue;
+			}
+			if (place.visible && place.removed == ActorRemoval::None && place.look.empty() && place.lookEnemy.empty()) {
+				it = world_.actors.erase(it);
+				continue;
+			}
+			if (const std::optional<ActorHome> home = actorHome(a, it->first)) {
+				place.area = a->id;
+				place.cell = home->cell;
+				place.facing = home->facing;
+			} else {
+				place.area.clear();
+				place.cell = {};
+				place.facing = Facing::South;
+			}
+			place.animation.clear();
+			place.animationMs = place.animationTotalMs = 0;
+			place.wanderProgress = place.wanderPauseMs = 0;
+			place.patrolStep = place.patrolWalked = 0;
+			place.pathTick = 0;
+			++it;
+		}
+	}
 	world_.area = a->id;
 	world_.position = cell;
 	if (!world_.aboard.empty()) {
@@ -3741,6 +4248,7 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	for (const std::string& flag : data_.config.areaFlags) {
 		world_.flags.erase(flag);
 	}
+	latchEntryFlags();
 	resetPlatforms(false);
 	stepProgressUs_ = 0;
 	if (encounterMode() == EncounterMode::Visible) {
@@ -3761,16 +4269,31 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 		}
 	}
 	const ArriveNotice rule = data_.config.arriveNotice;
-	arrivalAnnounced_ = a->announcesFrom(cameIn) && (rule == ArriveNotice::Always || (rule == ArriveNotice::Walked && arrivalWalked_));
+	arrivalAnnounced_ = !arrivalQuiet_ && a->announcesFrom(cameIn) && (rule == ArriveNotice::Always || (rule == ArriveNotice::Walked && arrivalWalked_));
 	arrivalWalked_ = false;
+	arrivalQuiet_ = false;
 	exitSound_ = pendingExitSound_;
 	pendingExitSound_.clear();
+	arrivalEvent_ = pendingArrivalEvent_;
+	pendingArrivalEvent_.clear();
+	arrivalStep_ = world_.aboard.empty() ? pendingArrivalStep_ : std::nullopt;
+	pendingArrivalStep_.reset();
+	arrivalStepPhase_ = 0;
+	// The step waits out the black hold a host shows after the area change (the area's load_hold_ms, else
+	// presentation.map_load_hold_ms).
+	arrivalStepUs_ = -1000LL * mapLoadHoldMs();
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
+	arriveHoldMs_ = arrivalAnnounced_ ? data_.config.arriveHoldMs : 0;
 	if (arrivalAnnounced_) {
 		emit(OutputKind::Notice, "game.arrive", {a->id});
 	}
+}
+
+int Session::mapLoadHoldMs() const {
+	const Area* a = area();
+	return a && a->loadHoldMs >= 0 ? a->loadHoldMs : data_.config.presentation.mapLoadHoldMs;
 }
 
 void Session::placeFollowers() {
@@ -3835,6 +4358,10 @@ void Session::settleField() {
 	if (mode() != Mode::Field || gameOver_) {
 		return;
 	}
+	if (arriveHoldMs_ > 0) {
+		// An announced arrival's hold: its hooks wait for tickField to run out the hold.
+		return;
+	}
 	Timer timer(stats_.settleUs);
 	++stats_.settles;
 	if (loadHooksPending_) {
@@ -3848,6 +4375,14 @@ void Session::settleField() {
 			}
 		}
 		loadHooksPending_ = false;
+	}
+	if (!arrivalEvent_.empty() && !arrivalStep_) {
+		const std::string event = arrivalEvent_;
+		arrivalEvent_.clear();
+		startEvent(event);
+		if (mode() != Mode::Field || !backgroundEvent(event)) {
+			return;
+		}
 	}
 	for (const Hook& hook : area()->hooks) {
 		if (hook.trigger != HookTrigger::Flag) {
@@ -3879,9 +4414,37 @@ void Session::settleField() {
 			writeClearRecord();
 		}
 	}
-	if (!autosaveReason_.empty()) {
+	if (!autosaveReason_.empty() && !arrivalStep_) {
 		autosave(autosaveReason_);
 	}
+}
+
+void Session::arrivalStepPhaseDone() {
+	if (arrivalStepPhase_ == 0) {
+		// The leader's step out, which nothing answers: no step counted, no hook or exit on the cell.
+		const Cell from = world_.position;
+		const Cell to = stepFrom(from, *arrivalStep_);
+		world_.facing = *arrivalStep_;
+		if (area() && area()->inside(to)) {
+			world_.position = to;
+			world_.trail.insert(world_.trail.begin(), from);
+			if (world_.trail.size() > kTrailCells) {
+				world_.trail.resize(kTrailCells);
+			}
+		}
+		arrivalStepPhase_ = 1;
+		return;
+	}
+	if (arrivalStepPhase_ == 1) {
+		// A step later the followers walk onto the leader's cell.
+		world_.trail.clear();
+		arrivalStepPhase_ = 2;
+		return;
+	}
+	// Once they stand there, the area's arrival goes on.
+	arrivalStep_.reset();
+	arrivalStepPhase_ = 0;
+	settleField();
 }
 
 std::int64_t Session::leaderStepUs(bool running) const {
@@ -3916,7 +4479,7 @@ int Session::leaderStepMs(bool running) const {
 }
 
 bool Session::canStep(Facing direction) const {
-	if (mode() != Mode::Field || !world_.playerControl) {
+	if (mode() != Mode::Field || !world_.playerControl || arriveHoldMs_ > 0 || arrivalStep_) {
 		return false;
 	}
 	const Area& a = *area();
@@ -3935,11 +4498,23 @@ rules::Message Session::walk(Facing direction) {
 }
 
 rules::Message Session::walk(Facing direction, bool running) {
+	// A walk call finishes its step: nothing is mid-step for an `interact_after_step` press once it returns.
+	struct StepDone {
+		bool& held;
+		~StepDone() { held = false; }
+	} stepDone{leaderHeld_};
 	if (mode() != Mode::Field) {
 		return refusal("walk_field_only");
 	}
 	if (!world_.playerControl) {
 		return refusal("no_control_move");
+	}
+	while (arrivalStep_ && mode() == Mode::Field) {
+		// A walk call finishes an exit's arrival step first.
+		arrivalStepPhaseDone();
+	}
+	if (mode() != Mode::Field) {
+		return refusal("walk_field_only");
 	}
 	const Area& a = *area();
 	const Cell start = world_.position;
@@ -3984,6 +4559,10 @@ rules::Message Session::face(Facing direction) {
 		world_.vehicles[world_.aboard].facing = direction;
 	}
 	return {};
+}
+
+bool Session::eventWalksOn() const {
+	return eventWalksOn_ && mode() == Mode::Event;
 }
 
 PathWalk Session::beginWalk(Cell goal) const {
@@ -4040,30 +4619,84 @@ WalkStatus Session::walkStep(PathWalk& walk) {
 			const Exit* exit = exitOn(a, n);
 			return exit && exitTakes(a, *exit, c);
 		};
-		std::deque<Cell> queue{world_.position};
-		from[at(world_.position)] = at(world_.position);
-		while (!queue.empty() && !(goalInside && reached(walk.goal))) {
-			const Cell c = queue.front();
-			queue.pop_front();
-			for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
-				const Cell n = stepFrom(c, f);
-				if (!a.inside(n) || reached(n) || !canEnter(a, n, standing) || ((belts[at(n)] || leaves(c, n)) && n != walk.goal)) {
-					continue;
+		const FieldVehicle* vehicle = riding();
+		const int stride = data_.config.vehicleStepCells;
+		if (vehicle && stride > 1 && data_.config.vehicleBody > 1 && vehicleCells_ != 0) {
+			// A vehicle step of several cells under way goes on.
+			next = stepFrom(world_.position, vehicleStepFacing_);
+		} else if (vehicle && stride > 1 && data_.config.vehicleBody > 1) {
+			// Aboard a vehicle that moves as a square by whole steps of several cells: the plan is made of whole steps,
+			// each fitting where it ends, and one stops early on the goal; no step crosses an exit that is not the goal.
+			const auto open = [&](Cell c) {
+				if (!a.inside(c) || a.closed.count(c) || !vehicleAt(c).empty() || standing.count(c) || belts[at(c)]) {
+					return false;
 				}
-				from[at(n)] = at(c);
-				queue.push_back(n);
-				++stats_.walkCells;
+				return !objectsMayStand(a, c) ||
+					(!a.hookAt(c, HookTrigger::Interact) && !a.shopAt(c) && !a.restAt(c) && !a.chestAt(c) && !a.portAt(c));
+			};
+			std::vector<std::size_t> first(cells, kNone);
+			std::deque<Cell> queue{world_.position};
+			from[at(world_.position)] = at(world_.position);
+			while (!queue.empty() && !reached(walk.goal)) {
+				const Cell c = queue.front();
+				queue.pop_front();
+				for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
+					Cell end = c;
+					for (int i = 0; i < stride; ++i) {
+						end = stepFrom(end, f);
+					}
+					if (!a.inside(end) || !vehicleBodyFits(a, *vehicle, end)) {
+						continue;
+					}
+					Cell prev = c;
+					for (int i = 0; i < stride; ++i) {
+						const Cell n = stepFrom(prev, f);
+						const bool last = i + 1 == stride;
+						if (!open(n) || (n != walk.goal && leaves(prev, n)) || ((n == walk.goal || last) && reached(n))) {
+							break;
+						}
+						if (n == walk.goal || last) {
+							from[at(n)] = at(c);
+							first[at(n)] = c == world_.position ? at(stepFrom(c, f)) : first[at(c)];
+							queue.push_back(n);
+							++stats_.walkCells;
+							break;
+						}
+						prev = n;
+					}
+				}
 			}
+			if (!goalInside || !reached(walk.goal)) {
+				return WalkStatus::NoPath;
+			}
+			const std::size_t step = first[at(walk.goal)];
+			next = {static_cast<int>(step % static_cast<std::size_t>(width)), static_cast<int>(step / static_cast<std::size_t>(width))};
+		} else {
+			std::deque<Cell> queue{world_.position};
+			from[at(world_.position)] = at(world_.position);
+			while (!queue.empty() && !(goalInside && reached(walk.goal))) {
+				const Cell c = queue.front();
+				queue.pop_front();
+				for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
+					const Cell n = stepFrom(c, f);
+					if (!a.inside(n) || reached(n) || !canEnter(a, n, standing) || ((belts[at(n)] || leaves(c, n)) && n != walk.goal)) {
+						continue;
+					}
+					from[at(n)] = at(c);
+					queue.push_back(n);
+					++stats_.walkCells;
+				}
+			}
+			if (!goalInside || !reached(walk.goal)) {
+				return WalkStatus::NoPath;
+			}
+			const std::size_t start = at(world_.position);
+			std::size_t step = at(walk.goal);
+			while (from[step] != start) {
+				step = from[step];
+			}
+			next = {static_cast<int>(step % static_cast<std::size_t>(width)), static_cast<int>(step / static_cast<std::size_t>(width))};
 		}
-		if (!goalInside || !reached(walk.goal)) {
-			return WalkStatus::NoPath;
-		}
-		const std::size_t start = at(world_.position);
-		std::size_t step = at(walk.goal);
-		while (from[step] != start) {
-			step = from[step];
-		}
-		next = {static_cast<int>(step % static_cast<std::size_t>(width)), static_cast<int>(step / static_cast<std::size_t>(width))};
 	}
 	Facing direction = Facing::North;
 	for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
@@ -4334,8 +4967,21 @@ rules::Message Session::interact() {
 	if (!world_.playerControl) {
 		return refusal("no_control_act");
 	}
+	if (arriveHoldMs_ > 0 && data_.config.arriveHoldSkipMs > 0) {
+		// game.json arrive_hold_skip_ms: an interact past that much of an announced arrival's hold ends it (its hooks run
+		// now); one before it is let go.
+		if (data_.config.arriveHoldMs - arriveHoldMs_ >= data_.config.arriveHoldSkipMs) {
+			arriveHoldMs_ = 0;
+			settleField();
+		}
+		return {};
+	}
 	if (!world_.aboard.empty()) {
 		return refusal("aboard", {world_.aboard});
+	}
+	if (data_.config.interactAfterStep && stepProgressUs_ > 0 && leaderHeld_) {
+		interactQueuedArea_ = world_.area;
+		return {};
 	}
 	const std::optional<InteractTarget> target = interactTarget();
 	if (!target) {
@@ -4442,8 +5088,47 @@ bool Session::canEnter(const Area& area, Cell cell, const std::set<Cell>& standi
 		const bool walkable = objects ? area.walkable(cell) : area.inside(cell) && area.rows[cell.y][cell.x] == '.' && !area.closed.count(cell);
 		return walkable || dockedPlatformAt(cell);
 	}
-	return area.inside(cell) && vehicle->canCross(area.rows[cell.y][cell.x]) && !area.closed.count(cell) &&
+	bool fits = vehicle->canCross(area.inside(cell) ? area.rows[cell.y][cell.x] : '#');
+	if (data_.config.vehicleBody > 1) {
+		// A step that starts a counted step of several cells is checked at the square it ends on; the cells inside a
+		// step already checked need no other check while it goes on the same way.
+		const int n = data_.config.vehicleStepCells;
+		const int dx = cell.x - world_.position.x;
+		const int dy = cell.y - world_.position.y;
+		const bool beside = std::abs(dx) + std::abs(dy) == 1;
+		if (beside && n > 1 && vehicleCells_ != 0 && cell == stepFrom(world_.position, vehicleStepFacing_)) {
+			fits = true;
+		} else if (beside && n > 1 && vehicleCells_ == 0) {
+			fits = vehicleBodyFits(area, *vehicle, {world_.position.x + dx * n, world_.position.y + dy * n});
+		} else {
+			fits = vehicleBodyFits(area, *vehicle, cell);
+		}
+	}
+	return area.inside(cell) && fits && !area.closed.count(cell) &&
 		(!objects || (!area.hookAt(cell, HookTrigger::Interact) && !area.shopAt(cell) && !area.restAt(cell) && !area.chestAt(cell) && !area.portAt(cell)));
+}
+
+bool Session::vehicleBodyFits(const Area& area, const FieldVehicle& vehicle, Cell cell) const {
+	const std::string& order = data_.config.vehicleBodyOrder;
+	std::size_t top = std::string::npos;
+	for (int dy = 0; dy < data_.config.vehicleBody; ++dy) {
+		for (int dx = 0; dx < data_.config.vehicleBody; ++dx) {
+			const Cell c{cell.x + dx, cell.y - dy};
+			if (!area.inside(c) || area.closed.count(c)) {
+				return false;
+			}
+			const char terrain = area.rows[c.y][c.x];
+			const std::size_t rank = order.find(terrain);
+			if (rank == std::string::npos) {
+				if (!vehicle.canCross(terrain)) {
+					return false;
+				}
+			} else if (top == std::string::npos || rank > top) {
+				top = rank;
+			}
+		}
+	}
+	return top == std::string::npos || vehicle.canCross(order[top]);
 }
 
 std::vector<VehicleView> Session::vehiclesHere() const {
@@ -4473,12 +5158,17 @@ rules::Message Session::board() {
 	}
 	VehiclePlace& place = world_.vehicles[id];
 	world_.aboard = id;
+	if (const int n = data_.config.vehicleBody; n > 1) {
+		// The vehicle takes the square of the N-cell grid that holds its cell, the party its south-west corner.
+		place.cell = {place.cell.x / n * n, place.cell.y / n * n + n - 1};
+	}
 	world_.position = place.cell;
 	place.facing = world_.facing;
 	place.homeArea = place.area;
 	place.home = place.cell;
 	stepProgressUs_ = 0;
 	vehicleMoveMs_ = 0;
+	vehicleCells_ = 0;
 	emit(OutputKind::Notice, "game.boarded", {id});
 	if (const VehicleSounds* sounds = vehicleSounds(id)) {
 		playFieldSound(sounds->board);
@@ -4515,6 +5205,9 @@ rules::Message Session::leaveVehicle() {
 		return refusal("not_aboard");
 	}
 	const Area& a = *area();
+	if (data_.config.vehicleExitFloor && a.rows[world_.position.y][world_.position.x] != '.') {
+		return refusal("nowhere_leave");
+	}
 	std::vector<Facing> order{world_.facing};
 	for (Facing f : {Facing::North, Facing::East, Facing::South, Facing::West}) {
 		if (f != world_.facing) {
@@ -4552,14 +5245,36 @@ rules::Message Session::callVehicle(const FieldVehicle& vehicle) {
 	if (a.kind != AreaKind::Field || !a.inside(world_.position) || !vehicle.canCross(a.rows[world_.position.y][world_.position.x])) {
 		return refusal("call_outdoors", {vehicle.callItem});
 	}
+	Cell cell = world_.position;
+	const int n = std::max(1, data_.config.vehicleBody);
+	if (n > 1) {
+		// Boarding a called vehicle takes the grid square as board() does, so the square has to fit there.
+		cell = {cell.x / n * n, cell.y / n * n + n - 1};
+		if (!vehicleBodyFits(a, vehicle, cell)) {
+			return refusal("call_outdoors", {vehicle.callItem});
+		}
+	}
+	if (data_.config.vehicleCallOffExits) {
+		for (int dy = 0; dy < n; ++dy) {
+			for (int dx = 0; dx < n; ++dx) {
+				const Cell c = n > 1 ? Cell{cell.x + dx, cell.y - dy} : cell;
+				const Exit* exit = a.inside(c) ? exitOn(a, c) : nullptr;
+				if (exit && exitOpen(*exit, world_)) {
+					return refusal("call_outdoors", {vehicle.callItem});
+				}
+			}
+		}
+	}
 	VehiclePlace& place = world_.vehicles[vehicle.id];
 	place.area = world_.area;
-	place.cell = world_.position;
+	place.cell = cell;
+	world_.position = cell;
 	place.facing = world_.facing;
 	place.homeArea = place.area;
 	place.home = place.cell;
 	world_.aboard = vehicle.id;
 	stepProgressUs_ = 0;
+	vehicleCells_ = 0;
 	modes_.transition(Mode::Field);
 	menuKind_ = MenuKind::None;
 	emit(OutputKind::Notice, "game.vehicle_called", {vehicle.id});
@@ -4674,7 +5389,7 @@ std::vector<TravelDestination> Session::travelDestinations(TravelKind kind) cons
 			const DungeonExitTarget& way = *here->dungeonExit;
 			const Area& to = *data_.area(way.area);
 			out.push_back({way.area, way.area, way.marker.empty() ? way.at : to.markers.at(way.marker), to.region});
-		} else if (here->kind == AreaKind::Dungeon && data_.area(world_.dungeonExitArea)) {
+		} else if (here->kind == AreaKind::Dungeon && data_.config.dungeonExitFallback && data_.area(world_.dungeonExitArea)) {
 			out.push_back({world_.dungeonExitArea, world_.dungeonExitArea, world_.dungeonExitCell, data_.area(world_.dungeonExitArea)->region});
 		}
 		break;
@@ -4701,6 +5416,9 @@ rules::Message Session::travel(TravelKind kind, const std::string& destination, 
 		const bool inDungeon = area()->kind == AreaKind::Dungeon;
 		if (kind == TravelKind::Town && inDungeon) {
 			return refusal("in_dungeon", {thing});
+		}
+		if (kind == TravelKind::Town && !area()->townTravel) {
+			return refusal("no_travel_here", {thing});
 		}
 		if (area()->kind == AreaKind::Vessel) {
 			return refusal("on_ship", {thing});
@@ -4833,12 +5551,29 @@ void Session::openChest(const Chest& chest) {
 	if (data_.config.bagSlots > 0) {
 		// The whole chest or nothing: it stays shut, to be opened once the bag has room.
 		int slots = 0;
-		for (const auto& [id, n] : chest.items) {
-			const auto held = world_.items.find(id);
-			slots += data_.config.bagSingle ? n : held == world_.items.end() || held->second <= 0 ? 1 : 0;
+		for (const auto* things : {&chest.items, &chest.equipment}) {
+			if (things == &chest.equipment && !data_.config.bagCountsEquipment) {
+				break;
+			}
+			const std::map<std::string, int>& bag = things == &chest.items ? world_.items : world_.equipmentBag;
+			for (const auto& [id, n] : *things) {
+				const auto held = bag.find(id);
+				slots += data_.config.bagSingle ? n : held == bag.end() || held->second <= 0 ? 1 : 0;
+			}
 		}
 		if (bagSlotsUsed() + slots > data_.config.bagSlots) {
+			// One thing and no money: the chest opens and the bag_full_choice answers decide.
+			const std::size_t things = chest.items.size() + chest.equipment.size();
+			const auto& one = chest.items.empty() ? chest.equipment : chest.items;
+			const bool waits = data_.config.bagFullChoice && things == 1 && one.begin()->second == 1 && chest.money == 0;
+			if (waits && data_.config.presentation.chestOpenedNotice) {
+				const std::string own = "game.chest_opened." + chest.kind;
+				emit(OutputKind::Notice, !chest.kind.empty() && language().text.count(own) ? own : "game.chest_opened");
+			}
 			emit(OutputKind::Notice, "game.bag_full");
+			if (waits) {
+				pendingFinds_.push_back({one.begin()->first, chest.items.empty(), chest.flag});
+			}
 			return;
 		}
 	}
@@ -4866,9 +5601,18 @@ void Session::openChest(const Chest& chest) {
 }
 
 int Session::bagSlotsUsed() const {
+	return bagSlotsWith(world_.equipmentBag);
+}
+
+int Session::bagSlotsWith(const std::map<std::string, int>& pieces) const {
 	int used = 0;
-	for (const auto& [id, n] : world_.items) {
-		used += n <= 0 ? 0 : data_.config.bagSingle ? n : 1;
+	for (const std::map<std::string, int>* bag : {&world_.items, &pieces}) {
+		if (bag == &pieces && !data_.config.bagCountsEquipment) {
+			break;
+		}
+		for (const auto& [id, n] : *bag) {
+			used += n <= 0 ? 0 : data_.config.bagSingle ? n : 1;
+		}
 	}
 	return used;
 }
@@ -4879,7 +5623,7 @@ int Session::bagRoom(const std::string& id) const {
 	const auto found = bag.find(id);
 	const int held = found == bag.end() ? 0 : found->second;
 	const int cap = std::max(0, data_.config.itemCap - held);
-	if (!item || data_.config.bagSlots <= 0) {
+	if ((!item && !data_.config.bagCountsEquipment) || data_.config.bagSlots <= 0) {
 		return cap;
 	}
 	const int free = data_.config.bagSlots - bagSlotsUsed();
@@ -4890,8 +5634,44 @@ int Session::bagRoom(const std::string& id) const {
 }
 
 void Session::giveThing(const std::string& id, int count) {
+	settleBagOrder();
 	std::map<std::string, int>& bag = data_.db.item(id) ? world_.items : world_.equipmentBag;
 	bag[id] = std::min(data_.config.itemCap, bag[id] + count);
+	settleBagOrder();
+}
+
+// World::bagOrder with each id's slots cut to those it fills now (the last ones go), then the slots it does not list yet,
+// items before pieces, each in id order.
+std::vector<std::string> Session::bagSlotOrder() const {
+	std::map<std::string, int> slots;
+	for (const std::map<std::string, int>* bag : {&world_.items, &world_.equipmentBag}) {
+		for (const auto& [id, n] : *bag) {
+			if (n > 0) {
+				slots[id] = data_.config.bagSingle ? n : 1;
+			}
+		}
+	}
+	std::vector<std::string> out;
+	std::map<std::string, int> listed;
+	for (const std::string& id : world_.bagOrder) {
+		const auto found = slots.find(id);
+		if (found != slots.end() && listed[id] < found->second) {
+			++listed[id];
+			out.push_back(id);
+		}
+	}
+	for (const std::map<std::string, int>* bag : {&world_.items, &world_.equipmentBag}) {
+		for (const auto& [id, n] : *bag) {
+			for (int i = listed[id]; i < (n > 0 ? slots[id] : 0); ++i) {
+				out.push_back(id);
+			}
+		}
+	}
+	return out;
+}
+
+void Session::settleBagOrder() {
+	world_.bagOrder = bagSlotOrder();
 }
 
 // Events
@@ -4905,7 +5685,9 @@ bool Session::startEvent(const std::string& event) {
 		return false;
 	}
 	interpreter_ = std::make_unique<events::Interpreter>(data_.program, *host_);
+	interpreter_->set_wait_carry(data_.config.waitCarry);
 	eventChangedFlag_ = false;
+	eventWalksOn_ = false;
 	if (!interpreter_->start(event)) {
 		warn("event '" + event + "' cannot start: " + interpreter_->error());
 		dropEvent();
@@ -4930,6 +5712,7 @@ void Session::pumpEvent(double seconds) {
 }
 
 void Session::endEvent() {
+	applyLeaderMove();
 	dropEvent();
 	if (endGamePending_) {
 		endGamePending_ = false;
@@ -4952,6 +5735,8 @@ void Session::endEvent() {
 }
 
 void Session::dropEvent() {
+	eventWalksOn_ = false;
+	leaderMove_.reset();
 	interpreter_.reset();
 	handles_.clear();
 	lineHandle_ = 0;
@@ -4976,6 +5761,7 @@ std::optional<LineView> Session::line() const {
 	view.textId = line.text.is_id ? line.text.value : "";
 	view.text = scriptText(line.text);
 	view.portrait = line.portrait;
+	view.autoAdvance = line.auto_advance;
 	return view;
 }
 
@@ -5437,7 +6223,12 @@ void Session::finishBattle() {
 					giveThing(id, kept);
 					emit(OutputKind::Notice, "game.dropped", {std::to_string(kept), id});
 				}
-				if (kept < n) {
+				if (kept < n && data_.config.bagFullChoice) {
+					emit(OutputKind::Notice, "game.bag_full");
+					for (int i = kept; i < n; ++i) {
+						pendingFinds_.push_back({id, drops == &rewards.equipment, ""});
+					}
+				} else if (kept < n) {
 					emit(OutputKind::Notice, "game.drop_left", {std::to_string(n - kept), id});
 				}
 			}
@@ -5446,7 +6237,25 @@ void Session::finishBattle() {
 			rules::PartyMember* member = world_.member(state[i].characterId);
 			const rules::LevelUp up = rules::grantExperience(*member, data_.db, rewards.memberExperience[i]);
 			if (up.levelsGained > 0 || !up.learned.empty()) {
-				ended_->levelUps.push_back({member->characterId, member->level, up.learned});
+				ended_->levelUps.push_back({member->characterId, member->level, up.learned, {}});
+				if (const rules::CharacterDef* character = data_.db.character(member->characterId)) {
+					for (int level = member->level - up.levelsGained + 1; level <= member->level; ++level) {
+						const rules::Stats now = rules::statsAtLevel(*character, level), before = rules::statsAtLevel(*character, level - 1);
+						LevelStepView step{level, {}, {}};
+						step.gained.maxHp = now.maxHp - before.maxHp;
+						step.gained.maxTp = now.maxTp - before.maxTp;
+						step.gained.strength = now.strength - before.strength;
+						step.gained.mental = now.mental - before.mental;
+						step.gained.agility = now.agility - before.agility;
+						step.gained.dexterity = now.dexterity - before.dexterity;
+						for (const std::string& ability : up.learned) {
+							if (std::any_of(character->learns.begin(), character->learns.end(), [&](const rules::LearnedAbility& l) { return l.level == level && l.ability == ability; })) {
+								step.learned.push_back(ability);
+							}
+						}
+						ended_->levelUps.back().steps.push_back(step);
+					}
+				}
 			}
 			if (up.levelsGained > 0) {
 				emit(OutputKind::Notice, "game.level_up", {member->characterId, std::to_string(member->level)});
@@ -5472,6 +6281,14 @@ void Session::finishBattle() {
 		const Zone* zone = here->zoneAt(world_.position);
 		if (data_.config.graceAfterBattle || (zone && zone->random.graceAfterBattle)) {
 			world_.areaSteps = 0;
+		}
+	}
+	if (data_.config.restartAfterBattle) {
+		world_.fieldSteps = 0;
+		const std::vector<std::string>& stacking = data_.config.eventBattlesStackTrail;
+		if (!(data_.config.eventBattleKeepsTrail && battleSource_ == BattleSource::Event) ||
+			std::find(stacking.begin(), stacking.end(), battleEncounter_) != stacking.end()) {
+			world_.trail.clear();
 		}
 	}
 
@@ -5615,6 +6432,9 @@ rules::Message Session::saveManual(const std::string& slot) {
 	if (fieldMenu && interpreter_) {
 		return refusal("save_in_event");
 	}
+	if (fieldMenu && area() && !area()->saving) {
+		return refusal("save_here");
+	}
 	if (!store_) {
 		return refusal("saving_disabled");
 	}
@@ -5640,6 +6460,9 @@ rules::Message Session::saveManual(const std::string& slot) {
 rules::Message Session::openMenu() {
 	if (mode() != Mode::Field) {
 		return refusal("menu_field_only");
+	}
+	if (!data_.config.vehicleMenu && !world_.aboard.empty()) {
+		return refusal("aboard", {world_.aboard});
 	}
 	if (!modes_.transition(Mode::Menu)) {
 		return refusal("menu_cannot_open");
@@ -5756,7 +6579,8 @@ rules::Message Session::discard(const std::string& id, int count) {
 		return refusal("discard_one");
 	}
 	const rules::ItemDef* item = data_.db.item(id);
-	if (item && !item->discardable) {
+	const rules::EquipmentDef* piece = item ? nullptr : data_.db.equipmentPiece(id);
+	if ((item && !item->discardable) || (piece && !piece->discardable)) {
 		return refusal("not_discardable", {id});
 	}
 	std::map<std::string, int>& bag = item ? world_.items : world_.equipmentBag;
@@ -5772,7 +6596,8 @@ rules::Message Session::discard(const std::string& id, int count) {
 	return {};
 }
 
-// Rest for the whole roster, active or not (FLD-034). A null point is a free rest.
+// Rest for the whole roster, active or not (FLD-034), or the lineup only (game.json `rest_heals`). A null point is a free
+// rest.
 int Session::restCost(const RestPoint& point) const {
 	return point.perMember ? point.cost * static_cast<int>(world_.lineup.size()) : point.cost;
 }
@@ -5784,7 +6609,9 @@ rules::Message Session::payRest(const RestPoint* point) {
 	}
 	world_.money -= cost;
 	for (rules::PartyMember& m : world_.roster) {
-		rules::rest(m, data_.db);
+		if (data_.config.restHeals == RestHeals::Roster || std::find(world_.lineup.begin(), world_.lineup.end(), m.characterId) != world_.lineup.end()) {
+			rules::rest(m, data_.db);
+		}
 	}
 	for (auto& [id, place] : world_.vehicles) {
 		place.skillUses.clear();
@@ -5812,6 +6639,43 @@ rules::Message Session::rest() {
 
 void Session::reportFieldUse(const std::vector<rules::Event>& events, const std::vector<rules::PartyMember>& party) {
 	auto who = [&](int index) { return index >= 0 && index < static_cast<int>(party.size()) ? party[index].characterId : std::string(); };
+	if (data_.config.fieldUseSummary) {
+		// One notice: a revival, else hit points (several members, one brought to its maximum, or one raised), else the
+		// first status taken off.
+		std::vector<int> healed;
+		const rules::Event* revived = nullptr;
+		const rules::Event* cured = nullptr;
+		for (const rules::Event& e : events) {
+			if (e.type == rules::EventType::Revived && !revived) {
+				revived = &e;
+			} else if (e.type == rules::EventType::Healed && std::find(healed.begin(), healed.end(), e.target) == healed.end()) {
+				healed.push_back(e.target);
+			} else if (e.type == rules::EventType::StatusRemoved && !cured) {
+				cured = &e;
+			}
+		}
+		if (revived) {
+			emit(OutputKind::Notice, "game.field_use.revived", {who(revived->target)});
+		} else if (healed.size() > 1) {
+			// Every member healed of one kind while the party has members of another: the kind's own line when the tables
+			// have it (game.field_use.healed_all.KIND).
+			std::optional<rules::CreatureKind> kind;
+			bool oneKind = true;
+			for (int index : healed) {
+				const rules::CreatureKind k = characterKind(party[index].characterId);
+				oneKind = oneKind && (!kind || *kind == k);
+				kind = k;
+			}
+			const bool others = oneKind && std::any_of(party.begin(), party.end(), [&](const rules::PartyMember& m) { return characterKind(m.characterId) != *kind; });
+			emit(OutputKind::Notice, others ? textOr("game.field_use.healed_all." + std::string(rules::toString(*kind)), "game.field_use.healed_all") : "game.field_use.healed_all");
+		} else if (healed.size() == 1) {
+			const rules::PartyMember& m = party[healed[0]];
+			emit(OutputKind::Notice, m.hp >= rules::memberStats(data_.db, m).maxHp ? "game.field_use.healed_full" : "game.field_use.healed", {m.characterId});
+		} else if (cured) {
+			emit(OutputKind::Notice, textOr("game.field_use.cured." + cured->status, cured->message), {who(cured->target), cured->status});
+		}
+		return;
+	}
 	for (const rules::Event& e : events) {
 		if (e.type == rules::EventType::Healed) {
 			emit(OutputKind::Notice, "game.healed", {who(e.target), std::to_string(e.amount)});
@@ -5827,6 +6691,118 @@ rules::Message Session::useItem(const std::string& item, const std::string& memb
 	if (menuKind() != MenuKind::Field) {
 		return refusal("items_menu_only");
 	}
+	return useItemNow(item, member);
+}
+
+std::optional<PendingFind> Session::pendingFind() const {
+	return pendingFinds_.empty() ? std::nullopt : std::optional<PendingFind>(pendingFinds_.front());
+}
+
+void Session::takeFind(const PendingFind& find) {
+	pendingFinds_.erase(pendingFinds_.begin());
+	if (!find.chestFlag.empty()) {
+		world_.flags[find.chestFlag] = true;
+		refreshJournal(true);
+	}
+}
+
+rules::Message Session::swapFind(const std::string& bagThing) {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	const rules::ItemDef* item = data_.db.item(bagThing);
+	const rules::EquipmentDef* piece = item ? nullptr : data_.db.equipmentPiece(bagThing);
+	if ((item && !item->discardable) || (piece && !piece->discardable)) {
+		return refusal("not_discardable", {bagThing});
+	}
+	std::map<std::string, int>& bag = item ? world_.items : world_.equipmentBag;
+	auto held = bag.find(bagThing);
+	if (held == bag.end() || held->second < 1) {
+		return refusal("discard_not_held", {bagThing});
+	}
+	if (--held->second == 0) {
+		bag.erase(held);
+	}
+	emit(OutputKind::Notice, "game.discarded", {"1", bagThing});
+	giveThing(find.id, 1);
+	emit(OutputKind::Notice, "game.found", {"1", find.id});
+	takeFind(find);
+	return {};
+}
+
+rules::Message Session::useFind(const std::string& member) {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	if (find.equipment) {
+		return refusal("find_not_usable", {find.id});
+	}
+	const int held = world_.items.count(find.id) ? world_.items.at(find.id) : 0;
+	world_.items[find.id] = held + 1;
+	const rules::Message refused = useItemNow(find.id, member);
+	auto after = world_.items.find(find.id);
+	const int left = after == world_.items.end() ? 0 : after->second;
+	const bool spent = spentToNoEffect(refused);
+	if ((!refused.empty() && !spent) || left > held) {
+		// Refused, or used without being used up: the bag keeps what it held.
+		if (held > 0) {
+			world_.items[find.id] = held;
+		} else {
+			world_.items.erase(find.id);
+		}
+	}
+	if (!refused.empty() && !spent) {
+		return refused;
+	}
+	takeFind(find);
+	return refused;
+}
+
+rules::Message Session::useBagForFind(const std::string& bagItem, const std::string& member) {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	const rules::Message used = useItemNow(bagItem, member);
+	if (!used.empty() && !spentToNoEffect(used)) {
+		return used;
+	}
+	if (bagRoom(find.id) >= 1) {
+		giveThing(find.id, 1);
+		emit(OutputKind::Notice, "game.found", {"1", find.id});
+		takeFind(find);
+	}
+	return used;
+}
+
+std::string Session::textOr(const std::string& key, const std::string& fallback) const {
+	return language().text.count(key) ? key : fallback;
+}
+
+rules::CreatureKind Session::characterKind(const std::string& id) const {
+	const rules::CharacterDef* def = data_.db.character(id);
+	return def ? def->kind : rules::CreatureKind::Living;
+}
+
+bool Session::spentToNoEffect(const rules::Message& used) {
+	return used.key == "game.no_effect_used" || used.key.rfind("game.no_effect_used.", 0) == 0;
+}
+
+rules::Message Session::leaveFind() {
+	if (pendingFinds_.empty()) {
+		return refusal("no_find");
+	}
+	const PendingFind find = pendingFinds_.front();
+	pendingFinds_.erase(pendingFinds_.begin());
+	if (find.chestFlag.empty()) {
+		emit(OutputKind::Notice, "game.drop_left", {"1", find.id});
+	}
+	return {};
+}
+
+rules::Message Session::useItemNow(const std::string& item, const std::string& member) {
 	const rules::ItemDef* def = data_.db.item(item);
 	if (def && rules::travelEffect(def->effects)) {
 		return refusal("travel_item", {item});
@@ -5858,7 +6834,11 @@ rules::Message Session::useItem(const std::string& item, const std::string& memb
 		const bool spent = std::any_of(use.events.begin(), use.events.end(), [](const rules::Event& e) {
 			return e.type == rules::EventType::ResourceSpent && e.resource == rules::ResourceKind::Item;
 		});
-		return {spent ? "game.no_effect_used" : "game.no_effect", {item}};
+		const std::string key = spent ? "game.no_effect_used" : "game.no_effect";
+		// A member the item's effects cannot reach for its kind: the kind's own line when the tables have it.
+		const bool unreached = target >= 0 && def && !def->effects.empty() && std::none_of(def->effects.begin(), def->effects.end(),
+			[&](const rules::Effect& e) { return e.reaches(characterKind(party[target].characterId)); });
+		return {unreached ? textOr(key + "." + rules::toString(characterKind(party[target].characterId)), key) : key, {item}};
 	}
 	for (std::size_t i = 0; i < party.size(); ++i) {
 		*world_.member(world_.lineup[i]) = party[i];
@@ -5926,6 +6906,15 @@ rules::Message Session::useAbility(const std::string& user, const std::string& a
 		*world_.member(world_.lineup[i]) = party[i];
 	}
 	emit(OutputKind::Notice, "game.used_ability", {user, ability});
+	for (const rules::Event& e : use.events) {
+		if (e.type == rules::EventType::Message && e.message == "field.no_effect") {
+			// On a member the ability's effects cannot reach for its kind: the kind's own line when the tables have it.
+			const rules::AbilityDef* used = data_.db.ability(ability);
+			const bool unreached = target >= 0 && used && !used->effects.empty() && std::none_of(used->effects.begin(), used->effects.end(),
+				[&](const rules::Effect& fx) { return fx.reaches(characterKind(member)); });
+			emit(OutputKind::Notice, unreached ? textOr(e.message + "." + rules::toString(characterKind(member)), e.message) : e.message, e.params);
+		}
+	}
 	reportFieldUse(use.events, party);
 	settleMachineBank();
 	return {};
@@ -5944,7 +6933,18 @@ rules::Message Session::equip(const std::string& member, const std::string& equi
 	if (!m) {
 		return {"equip.unknown_character", {member}};
 	}
+	if (data_.config.bagCountsEquipment && data_.config.bagSlots > 0) {
+		// Refused when what comes back to the bag fills it past its slots (two pieces for the one put on).
+		rules::PartyMember tried = *m;
+		std::map<std::string, int> bag = world_.equipmentBag;
+		const int after = rules::equip(tried, data_.db, bag, equipment, position).empty() ? bagSlotsWith(bag) : 0;
+		if (after > data_.config.bagSlots && after > bagSlotsUsed()) {
+			return refusal("bag_full", {std::to_string(data_.config.bagSlots)});
+		}
+	}
+	settleBagOrder();
 	const rules::Message refused = rules::equip(*m, data_.db, world_.equipmentBag, equipment, position);
+	settleBagOrder();
 	if (!refused.empty()) {
 		return refused;
 	}
@@ -5964,8 +6964,17 @@ rules::Message Session::unequip(const std::string& member, rules::EquipSlot slot
 	if (worn == m->equipment.end()) {
 		return refusal("nothing_worn");
 	}
+	if (data_.config.bagCountsEquipment && data_.config.bagSlots > 0) {
+		std::map<std::string, int> bag = world_.equipmentBag;
+		++bag[worn->second];
+		if (const int after = bagSlotsWith(bag); after > data_.config.bagSlots && after > bagSlotsUsed()) {
+			return refusal("bag_full", {std::to_string(data_.config.bagSlots)});
+		}
+	}
 	const std::string piece = worn->second;
+	settleBagOrder();
 	rules::unequip(*m, data_.db, world_.equipmentBag, slot);
+	settleBagOrder();
 	emit(OutputKind::Notice, "game.unequipped", {member, piece});
 	return {};
 }
@@ -6409,6 +7418,7 @@ std::optional<MemberDetail> Session::memberDetail(const std::string& member) con
 	for (const auto& [slot, id] : m->equipment) {
 		if (const rules::EquipmentDef* piece = data_.db.equipmentPiece(id)) {
 			detail.equipmentBonus[slot] = piece->bonus;
+			detail.equipmentBonus[slot].attack = piece->bonus.strength + piece->attackBonus;
 		}
 	}
 	for (const std::string& element : data_.db.elementIds()) {
@@ -6422,6 +7432,14 @@ std::optional<MemberDetail> Session::memberDetail(const std::string& member) con
 
 std::vector<BagEntry> Session::bag(ItemSort order) const {
 	std::vector<BagEntry> out;
+	if (order == ItemSort::Acquired) {
+		for (const std::string& id : bagSlotOrder()) {
+			const bool item = world_.items.count(id) > 0;
+			const int held = (item ? world_.items : world_.equipmentBag).at(id);
+			out.push_back({id, data_.config.bagSingle ? 1 : held, !item});
+		}
+		return out;
+	}
 	for (const auto& [id, count] : world_.items) {
 		out.push_back({id, count, false});
 	}
@@ -6472,7 +7490,7 @@ std::optional<EquipPreview> Session::equipPreview(const std::string& member, con
 	}
 	auto view = [&](const rules::PartyMember& wearer) {
 		const rules::Combatant c = rules::memberCombatant(data_.db, wearer);
-		return CombatView{c.stats, c.basicAttack, c.attackElement, c.abilities, c.statusResist};
+		return CombatView{c.stats, c.basicAttack, c.attackElement, c.abilities, c.statusResist, c.effective(rules::Stat::Attack)};
 	};
 	EquipPreview preview;
 	preview.member = member;
@@ -6684,6 +7702,27 @@ rules::Message Session::devSetLevel(const std::string& member, int level) {
 	return {};
 }
 
+rules::Message Session::devExperienceTo(const std::string& member, int level) {
+	if (rules::Message refused = devNeedsGame(); !refused.empty()) {
+		return refused;
+	}
+	rules::PartyMember* m = world_.member(member);
+	if (!m) {
+		return refusal("dev_unknown_member", {member});
+	}
+	if (level < 1 || level > rules::formulas::kMaxLevel) {
+		return refusal("dev_bad_level", {std::to_string(level), std::to_string(rules::formulas::kMaxLevel)});
+	}
+	devMark();
+	const rules::CharacterDef& character = *data_.db.character(member);
+	int experience = 0;
+	for (int at = m->level; at < level; ++at) {
+		experience += rules::experienceToNextLevel(character, at);
+	}
+	m->experience = std::max(m->experience, experience);
+	return {};
+}
+
 rules::Message Session::devBattle(const std::string& encounter) {
 	if (rules::Message refused = devNeedsField(); !refused.empty()) {
 		return refused;
@@ -6773,6 +7812,23 @@ rules::Message Session::devVehicle(const std::string& vehicle, const std::string
 	if (!a->markers.count(marker)) {
 		return refusal("dev_unknown_marker", {areaId, marker});
 	}
+	return devVehicleCell(vehicle, areaId, a->markers.at(marker));
+}
+
+rules::Message Session::devVehicleCell(const std::string& vehicle, const std::string& areaId, Cell cell) {
+	if (rules::Message refused = devNeedsField(); !refused.empty()) {
+		return refused;
+	}
+	if (!data_.vehicle(vehicle)) {
+		return refusal("dev_unknown_vehicle", {vehicle});
+	}
+	const Area* a = data_.area(areaId);
+	if (!a) {
+		return refusal("dev_unknown_area", {areaId});
+	}
+	if (!a->inside(cell)) {
+		return refusal("dev_bad_cell", {areaId, std::to_string(cell.x), std::to_string(cell.y)});
+	}
 	if (a->kind != AreaKind::Field) {
 		return refusal("dev_vehicle_outdoors", {areaId});
 	}
@@ -6781,7 +7837,6 @@ rules::Message Session::devVehicle(const std::string& vehicle, const std::string
 	if (world_.aboard == vehicle) {
 		dismount();
 	}
-	const Cell cell = a->markers.at(marker);
 	world_.vehicles[vehicle] = {areaId, cell, Facing::South, areaId, cell};
 	if (!had) {
 		emit(OutputKind::Notice, "game.vehicle_acquired", {vehicle});

@@ -1,0 +1,35 @@
+# A won battle's result screen (make_scene_assets.py's SCENE copy) with alt/styles_present.json
+# (`victory_field_music_ms` 500) and alt/battle_front_results.json (`result_back` "page", `result_advance_sound`
+# "confirm", steps victory and result): the victory track gives way to the area's 500 ms into the screen while it stays
+# up; Back goes on from the victory step to the result with the confirm cue instead of ending the battle, and the last
+# step's Back ends it with none.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+assets swap ui/styles.json alt/styles_present.json
+assets swap ui/battle_front.json alt/battle_front_results.json
+dev battle training
+wait 60
+dev win
+waitstate 600 battlephase Ended
+expect state music victory_bright_sail
+wait 40
+expect state battlephase Ended
+expect statenot music victory_bright_sail
+expect statenot music -
+expect state uifield.battle_front.result_phase victory
+audio mark
+press Escape
+wait 2
+expect state battlephase Ended
+expect state uifield.battle_front.result_phase result
+expect audiocount 1 cue confirm
+# The last step: Back ends the screen with no cue.
+audio mark
+press Escape
+wait 2
+expect state battlephase -
+expect audiocount 0 cue confirm
+pressuntil Enter Field 200

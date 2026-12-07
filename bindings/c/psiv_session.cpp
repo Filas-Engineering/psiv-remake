@@ -75,7 +75,7 @@ static_assert(PSIV_ACTION_CANCEL == static_cast<int>(game::ActionPhase::Cancel),
 static_assert(PSIV_PRESENTATION_WAIT == static_cast<int>(game::Presentation::Queued), "psiv_presentation");
 static_assert(PSIV_WALK_TOO_LONG == static_cast<int>(game::WalkStatus::TooLong), "psiv_walk_status");
 static_assert(PSIV_CAMERA_LEADER == static_cast<int>(game::CameraTarget::Leader), "psiv_camera_target");
-static_assert(PSIV_SORT_COUNT == static_cast<int>(game::ItemSort::Count), "psiv_item_sort");
+static_assert(PSIV_SORT_ACQUIRED == static_cast<int>(game::ItemSort::Acquired), "psiv_item_sort");
 static_assert(PSIV_DESCRIPTION_DIFFICULTY == static_cast<int>(game::DescriptionKind::Difficulty), "psiv_description_kind");
 static_assert(PSIV_AREA_DUNGEON == static_cast<int>(game::AreaKind::Dungeon), "psiv_area_kind");
 static_assert(PSIV_DEV_CHARACTERS == static_cast<int>(game::DevList::Characters), "psiv_dev_list");
@@ -195,6 +195,10 @@ void fillAction(const game::PresentedAction& r, psiv_action& out, Arena& arena) 
 	out.route_count = static_cast<int32_t>(r.route.size());
 	out.route = route;
 	out.fade_ms = r.action.fade_ms;
+	out.has_offset = r.action.has_offset;
+	out.offset_x = r.action.offset.x;
+	out.offset_y = r.action.offset.y;
+	out.offset_z = r.action.offset.z;
 }
 
 std::string str(const char* text) {
@@ -471,7 +475,7 @@ psiv_inventory_entry entryFor(Session& s, const std::string& id, int count) {
 		e.discardable = item->discardable;
 	} else if (const rules::EquipmentDef* piece = db.equipmentPiece(id)) {
 		e.equipment = 1;
-		e.discardable = 1;
+		e.discardable = piece->discardable;
 		e.targeting_or_slot = static_cast<int32_t>(piece->slot);
 		e.hands = piece->hands;
 	}
@@ -514,7 +518,7 @@ uint32_t psiv_sizeof(const char* struct_name) {
 		PSIV_SIZE(psiv_item_count), PSIV_SIZE(psiv_job), PSIV_SIZE(psiv_line), PSIV_SIZE(psiv_macro_step_result), PSIV_SIZE(psiv_marker),
 		PSIV_SIZE(psiv_member), PSIV_SIZE(psiv_notice), PSIV_SIZE(psiv_option_level), PSIV_SIZE(psiv_option_levels), PSIV_SIZE(psiv_point), PSIV_SIZE(psiv_profile), PSIV_SIZE(psiv_quest_log),
 		PSIV_SIZE(psiv_recorded_command), PSIV_SIZE(psiv_save_summary), PSIV_SIZE(psiv_session_options), PSIV_SIZE(psiv_settings),
-		PSIV_SIZE(psiv_shop_info), PSIV_SIZE(psiv_world_info), PSIV_SIZE(psiv_problem), PSIV_SIZE(psiv_level_up), PSIV_SIZE(psiv_battle_result),
+		PSIV_SIZE(psiv_shop_info), PSIV_SIZE(psiv_world_info), PSIV_SIZE(psiv_problem), PSIV_SIZE(psiv_level_step), PSIV_SIZE(psiv_level_up), PSIV_SIZE(psiv_battle_result),
 		PSIV_SIZE(psiv_auto_round), PSIV_SIZE(psiv_auto_battle), PSIV_SIZE(psiv_pacing_area), PSIV_SIZE(psiv_pacing_boss),
 		PSIV_SIZE(psiv_macro_step), PSIV_SIZE(psiv_macro), PSIV_SIZE(psiv_stat_bonus), PSIV_SIZE(psiv_affinity), PSIV_SIZE(psiv_status_resist),
 		PSIV_SIZE(psiv_member_detail), PSIV_SIZE(psiv_combo_entry), PSIV_SIZE(psiv_combat_view), PSIV_SIZE(psiv_equip_preview), PSIV_SIZE(psiv_difficulty), PSIV_SIZE(psiv_camera),
@@ -615,7 +619,7 @@ const char* psiv_name_of(int32_t kind, int32_t value) {
 	case PSIV_NAME_CAMERA_TARGET:
 		return value >= 0 && value <= PSIV_CAMERA_LEADER ? game::toString(static_cast<game::CameraTarget>(value)) : "";
 	case PSIV_NAME_ITEM_SORT:
-		return value >= 0 && value <= PSIV_SORT_COUNT ? game::toString(static_cast<game::ItemSort>(value)) : "";
+		return value >= 0 && value <= PSIV_SORT_ACQUIRED ? game::toString(static_cast<game::ItemSort>(value)) : "";
 	case PSIV_NAME_DESCRIPTION_KIND:
 		return value >= 0 && value <= PSIV_DESCRIPTION_DIFFICULTY ? game::toString(static_cast<game::DescriptionKind>(value)) : "";
 	case PSIV_NAME_TRAVEL_KIND:
@@ -813,6 +817,7 @@ psiv_status psiv_game_info_get(psiv_session* session, psiv_game_info* out) {
 		out->autosave = session->session->autosaveOn();
 		out->bag_slots = c.bagSlots;
 		out->bag_single = c.bagSingle;
+		out->sub_cell_moves = c.subCellMoves;
 		return PSIV_OK;
 	});
 }
@@ -1410,6 +1415,13 @@ psiv_status psiv_update_input(psiv_session* session, int32_t dt_ms, const psiv_f
 	});
 }
 
+psiv_status psiv_field_set_view(psiv_session* session, int32_t x, int32_t y, int32_t width, int32_t height, int32_t cell) {
+	return guard(session, true, [&] {
+		session->session->setView(x, y, width, height, cell);
+		return PSIV_OK;
+	});
+}
+
 int32_t psiv_can_step(const psiv_session* session, int32_t direction) {
 	if (!session || direction < PSIV_DIRECTION_NORTH || direction > PSIV_DIRECTION_WEST) {
 		return 0;
@@ -1585,6 +1597,7 @@ psiv_status psiv_field_info_get(psiv_session* session, psiv_field_info* out) {
 		out->run_step_lands_in_us = motion.runStepLandsInUs;
 		out->riding_platform = session->arena.str(session->session->ridingPlatform());
 		out->area_name_key = session->arena.str(session->session->areaNameKey(a->id));
+		out->load_hold_ms = session->session->mapLoadHoldMs();
 		return PSIV_OK;
 	});
 }
@@ -1837,7 +1850,7 @@ psiv_status psiv_field_actors(psiv_session* session, const psiv_actor** out, int
 			list[i] = {arena.str(a.id), arena.str(session->session->displayName(a.id)), a.cell.x, a.cell.y, static_cast<int32_t>(a.facing), a.visible, a.scripted,
 				a.solid, static_cast<int32_t>(a.vanish), arena.str(a.animation), a.animationMs, a.animationTotalMs, static_cast<int32_t>(a.removed),
 				arena.str(a.spriteEnemy), arena.str(a.look), a.wanders, a.patrols, a.onPath, a.home.x, a.home.y, a.pathX, a.pathY, a.footprintWidth,
-				a.footprintHeight};
+				a.footprintHeight, a.nudgeX, a.nudgeY};
 		}
 		*out = list;
 		*count = static_cast<int32_t>(actors.size());
@@ -1927,6 +1940,10 @@ int32_t psiv_event_next_output(const psiv_session* session) {
 	return session ? static_cast<int32_t>(session->session->nextEventOutput()) : PSIV_NEXT_NONE;
 }
 
+int32_t psiv_event_walks_on(const psiv_session* session) {
+	return session && session->session->eventWalksOn();
+}
+
 int32_t psiv_line_pending(const psiv_session* session) {
 	return session && session->session->linePending();
 }
@@ -1947,6 +1964,7 @@ psiv_status psiv_line_get(psiv_session* session, psiv_line* out) {
 		out->text = session->arena.str(line.text);
 		out->portrait = session->arena.str(line.portrait);
 		out->display = session->arena.str(session->session->lineText());
+		out->auto_advance = line.autoAdvance ? 1 : 0;
 		return PSIV_OK;
 	});
 }
@@ -2201,6 +2219,14 @@ psiv_status psiv_battle_result_get(psiv_session* session, psiv_battle_result* ou
 			ups[i].level = up.level;
 			ups[i].learned_count = static_cast<int32_t>(up.learned.size());
 			ups[i].learned = a.strs(up.learned);
+			psiv_level_step* steps = a.array<psiv_level_step>(up.steps.size());
+			for (std::size_t j = 0; j < up.steps.size(); ++j) {
+				const game::LevelStepView& step = up.steps[j];
+				steps[j] = {step.level, step.gained.maxHp, step.gained.maxTp, step.gained.strength, step.gained.mental, step.gained.agility, step.gained.dexterity,
+					static_cast<int32_t>(step.learned.size()), a.strs(step.learned)};
+			}
+			ups[i].step_count = static_cast<int32_t>(up.steps.size());
+			ups[i].steps = steps;
 		}
 		out->level_up_count = static_cast<int32_t>(ended->levelUps.size());
 		out->level_ups = ups;
@@ -2678,7 +2704,7 @@ psiv_status psiv_member_detail_get(psiv_session* session, const char* member, ps
 		out->magic_defense = detail->stats.magicDefense;
 		out->attack_element = session->data->db.elementIndex(detail->attackElement);
 		for (const auto& [slot, b] : detail->equipmentBonus) {
-			out->equipment_bonus[static_cast<int>(slot)] = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense};
+			out->equipment_bonus[static_cast<int>(slot)] = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense, b.attack};
 		}
 		psiv_affinity* affinities = a.array<psiv_affinity>(detail->affinities.size());
 		int n = 0;
@@ -2704,7 +2730,7 @@ psiv_status psiv_member_detail_get(psiv_session* session, const char* member, ps
 		out->profile = rows;
 		out->attack = detail->attack;
 		const rules::Stats& b = detail->baseStats;
-		out->base_stats = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense};
+		out->base_stats = {b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense, b.strength};
 		out->experience_for_level = detail->experienceForLevel;
 		out->total_experience = detail->totalExperience;
 		out->creature_kind = static_cast<int32_t>(detail->kind);
@@ -2751,9 +2777,11 @@ psiv_status fillPreview(psiv_session* session, const char* member, const char* p
 			count = n;
 			outList = entries;
 		};
-		auto bonus = [](const rules::Stats& b) { return psiv_stat_bonus{b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense}; };
+		auto bonus = [](const rules::Stats& b, int attack) {
+			return psiv_stat_bonus{b.maxHp, b.maxTp, b.strength, b.mental, b.agility, b.dexterity, b.defense, b.critical, b.evasion, b.magicDefense, attack};
+		};
 		auto combat = [&](const game::CombatView& v, psiv_combat_view& o) {
-			o.stats = bonus(v.stats);
+			o.stats = bonus(v.stats, v.attack);
 			o.basic_attack = a.str(v.basicAttack);
 			o.basic_attack_name = a.str(g.displayName(v.basicAttack));
 			o.attack_element = session->data->db.elementIndex(v.attackElement);
@@ -2769,7 +2797,7 @@ psiv_status fillPreview(psiv_session* session, const char* member, const char* p
 		out->piece_name = a.str(g.displayName(def.id));
 		out->slot = static_cast<int32_t>(def.slot);
 		out->category = a.str(def.category);
-		out->bonus = bonus(def.bonus);
+		out->bonus = bonus(def.bonus, def.bonus.strength + def.attackBonus);
 		out->element = session->data->db.elementIndex(def.element);
 		out->attack = a.str(def.attack);
 		out->attack_name = a.str(def.attack.empty() ? "" : g.displayName(def.attack));
@@ -2848,7 +2876,7 @@ psiv_status psiv_inventory_sorted(psiv_session* session, int32_t order, const ps
 		if (!out || !count) {
 			return nullArgument(session, out ? "count" : "out");
 		}
-		if (order < 0 || order > PSIV_SORT_COUNT) {
+		if (order < 0 || order > PSIV_SORT_ACQUIRED) {
 			return outOfRange(session, "order", order);
 		}
 		const std::vector<game::BagEntry> bag = session->session->bag(static_cast<game::ItemSort>(order));
@@ -2954,6 +2982,54 @@ psiv_status psiv_discard(psiv_session* session, const char* id, int32_t count) {
 			return nullArgument(session, "id");
 		}
 		return refused(session, session->session->discard(name, count));
+	});
+}
+
+psiv_status psiv_pending_find_get(psiv_session* session, psiv_pending_find* out) {
+	return guard(session, false, [&] {
+		if (!out) {
+			return nullArgument(session, "out");
+		}
+		const std::optional<game::PendingFind> find = session->session->pendingFind();
+		if (!find) {
+			return notFound(session, "pending find");
+		}
+		*out = psiv_pending_find();
+		out->id = session->arena.str(find->id);
+		out->equipment = find->equipment;
+		out->chest_flag = session->arena.str(find->chestFlag);
+		out->entry = entryFor(*session, find->id, 1);
+		return PSIV_OK;
+	});
+}
+
+psiv_status psiv_find_swap(psiv_session* session, const char* bag_thing) {
+	const std::string name = str(bag_thing);
+	return guard(session, true, [&] {
+		if (!bag_thing) {
+			return nullArgument(session, "bag_thing");
+		}
+		return refused(session, session->session->swapFind(name));
+	});
+}
+
+psiv_status psiv_find_use(psiv_session* session, const char* member) {
+	const std::string name = str(member);
+	return guard(session, true, [&] { return refused(session, session->session->useFind(name)); });
+}
+
+psiv_status psiv_find_leave(psiv_session* session) {
+	return guard(session, true, [&] { return refused(session, session->session->leaveFind()); });
+}
+
+psiv_status psiv_find_use_bag(psiv_session* session, const char* bag_item, const char* member) {
+	const std::string item = str(bag_item);
+	const std::string name = str(member);
+	return guard(session, true, [&] {
+		if (!bag_item) {
+			return nullArgument(session, "bag_item");
+		}
+		return refused(session, session->session->useBagForFind(item, name));
 	});
 }
 
@@ -3121,7 +3197,7 @@ psiv_status psiv_scene_camera_get(psiv_session* session, psiv_scene_camera* out)
 			return nullArgument(session, "out");
 		}
 		const game::World::SceneCamera& c = session->session->sceneCamera();
-		*out = {c.held ? 1 : 0, c.cell.x, c.cell.y, c.ms, c.totalMs};
+		*out = {c.held ? 1 : 0, c.cell.x, c.cell.y, c.ms, c.totalMs, c.nudgeX, c.nudgeY};
 		return PSIV_OK;
 	});
 }
@@ -3456,6 +3532,16 @@ psiv_status psiv_dev_set_level(psiv_session* session, const char* member, int32_
 	});
 }
 
+psiv_status psiv_dev_experience_to(psiv_session* session, const char* member, int32_t level) {
+	const std::string m = str(member);
+	return guard(session, true, [&] {
+		if (!member) {
+			return nullArgument(session, "member");
+		}
+		return refused(session, session->session->devExperienceTo(m, level));
+	});
+}
+
 psiv_status psiv_dev_battle(psiv_session* session, const char* encounter) {
 	const std::string e = str(encounter);
 	return guard(session, true, [&] {
@@ -3495,6 +3581,17 @@ psiv_status psiv_dev_vehicle(psiv_session* session, const char* vehicle, const c
 			return nullArgument(session, !vehicle ? "vehicle" : !area ? "area" : "marker");
 		}
 		return refused(session, session->session->devVehicle(v, a, m));
+	});
+}
+
+psiv_status psiv_dev_vehicle_cell(psiv_session* session, const char* vehicle, const char* area, int32_t x, int32_t y) {
+	const std::string v = str(vehicle);
+	const std::string a = str(area);
+	return guard(session, true, [&] {
+		if (!vehicle || !area) {
+			return nullArgument(session, !vehicle ? "vehicle" : "area");
+		}
+		return refused(session, session->session->devVehicleCell(v, a, {x, y}));
 	});
 }
 

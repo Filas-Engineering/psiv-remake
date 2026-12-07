@@ -200,6 +200,10 @@ void RecordingHost::remove_vehicle(const std::string& vehicle) {
 	vehicles.erase(vehicle);
 }
 
+void RecordingHost::leave_vehicle() {
+	trace.push_back("vehicle off");
+}
+
 void RecordingHost::teach_ability(const std::string& member, const std::string& ability) {
 	trace.push_back("learn " + member + " " + ability);
 }
@@ -222,12 +226,29 @@ void RecordingHost::equip_piece(const std::string& member, const std::string& pi
 	trace.push_back("equip " + member + " " + piece);
 }
 
+void RecordingHost::change_money_silently(std::int64_t delta) {
+	trace.push_back("money " + std::to_string(delta) + " silent");
+	purse += delta;
+}
+
+void RecordingHost::equip_piece_silently(const std::string& member, const std::string& piece) {
+	trace.push_back("equip " + member + " " + piece + " silent");
+}
+
+void RecordingHost::replace_piece(const std::string& member, const std::string& piece, bool silent) {
+	trace.push_back("equip " + member + " " + piece + " replace" + (silent ? " silent" : ""));
+}
+
+void RecordingHost::heal_member(const std::string& member) {
+	trace.push_back("heal " + member);
+}
+
 void RecordingHost::unequip_piece(const std::string& member, const std::string& piece) {
 	trace.push_back("unequip " + member + " " + piece);
 }
 
 void RecordingHost::set_area_music(const std::string& track) {
-	trace.push_back("music area " + (track.empty() ? std::string("default") : track));
+	trace.push_back("music area " + (track.empty() ? std::string("default") : track == kAreaMusicNone ? std::string("none") : track));
 }
 
 void RecordingHost::remove_actor(const std::string& actor, bool until_reload) {
@@ -297,6 +318,10 @@ void RecordingHost::add_party_member_silently(const std::string& member) {
 	if (std::find(party.begin(), party.end(), member) == party.end()) {
 		party.push_back(member);
 	}
+}
+
+void RecordingHost::add_macro_steps(const std::string& member) {
+	trace.push_back("macro steps " + member);
 }
 
 void RecordingHost::remove_party_member_silently(const std::string& member) {

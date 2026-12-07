@@ -108,6 +108,8 @@ struct LineView {
 	std::string text;
 	// The portrait the line starts with, or empty.
 	std::string portrait;
+	// The script's `auto`: the line goes on by itself after the host's timed reveal and hold, with no press.
+	bool autoAdvance = false;
 };
 
 // The pending choice, ready to show. An ask's options are the string table's choice.yes and choice.no.
@@ -194,10 +196,20 @@ enum class BattleSource { Visible, Random, Event };
 
 const char* toString(BattleSource source);
 
+// One level of a level-up: the level reached, what its level stats added over the level before (max hit points and
+// technique points, strength, mental, agility, dexterity) and the abilities learned at it.
+struct LevelStepView {
+	int level = 0;
+	rules::Stats gained;
+	std::vector<std::string> learned;
+};
+
 struct LevelUpView {
 	std::string member;
 	int level = 0;
 	std::vector<std::string> learned;
+	// Each level gained, in order.
+	std::vector<LevelStepView> steps;
 };
 
 // A battle after it ended, as resolveRound left it. Kept until the next battle starts, dismissBattle(), a new
@@ -275,7 +287,8 @@ struct MemberDetail {
 	int experienceToNext = 0;
 	// Level stats plus equipment.
 	rules::Stats stats;
-	// Each worn piece's bonus, by slot.
+	// Each worn piece's bonus, by slot; its `attack` is what the piece adds to `attack` below (its strength and its
+	// `stats.attack`).
 	std::map<rules::EquipSlot, rules::Stats> equipmentBonus;
 	// The worn weapon's element, or None.
 	rules::Element attackElement = rules::Element::None;
@@ -299,10 +312,11 @@ struct MemberDetail {
 	bool vulnerable = false;
 };
 
-// Orders for listing the bag. The bag itself has no order (items and pieces are kept by id), so a sort is a read and
-// nothing about it is saved. Kind: field items, battle-only items, then pieces by slot; Name: display name; Count: most
-// held first. Ties go to the display name, then the id.
-enum class ItemSort { Id, Kind, Name, Count };
+// Orders for listing the bag. Kind: field items, battle-only items, then pieces by slot; Name: display name; Count: most
+// held first; ties go to the display name, then the id. Acquired: the order things came into the bag (World::bagOrder),
+// one entry a slot: an id once under `bag_stacking` `stacks`, each copy on its own under `single`, a slot that empties
+// closing up behind it.
+enum class ItemSort { Id, Kind, Name, Count, Acquired };
 
 const char* toString(ItemSort sort);
 
@@ -312,6 +326,14 @@ struct TalkLineView {
 	std::string speakerName;
 	std::string textId;
 	std::string text;
+};
+
+// A thing found that the bag had no room for (game.json `bag_full_choice`): from a chest (its flag, which stays clear
+// until the thing is taken or used) or from a battle's drops (no flag).
+struct PendingFind {
+	std::string id;
+	bool equipment = false;
+	std::string chestFlag;
 };
 
 struct BagEntry {
@@ -335,6 +357,8 @@ struct CombatView {
 	rules::Element attackElement = rules::Element::None;
 	std::vector<std::string> abilities;
 	rules::StatusResists statusResist;
+	// What basic attacks and `attack_stat: "attack"` hit with, as MemberDetail::attack.
+	int attack = 0;
 };
 
 // A piece compared on a member before it is put on (UI-008, UI-009). `after` is the member wearing the piece in place
@@ -393,6 +417,10 @@ struct ActorView {
 	int pathY = 0;
 	int footprintWidth = 0;
 	int footprintHeight = 0;
+	// Under game.json `sub_cell_moves`, how far it stands off `cell`, in 256ths of a cell (east and south positive): draw it
+	// at cell plus (nudgeX, nudgeY) / 256.
+	int nudgeX = 0;
+	int nudgeY = 0;
 };
 
 // One who walks behind the leader (a lineup member after the first, then the script's follower actor) and the cell it
@@ -637,6 +665,10 @@ public:
 	// The pause overlay's Quit to Title (FLOW-022). Not a transition: it resets the machine.
 	void quitToTitle();
 
+	// The part of the party's area the host shows: `x`, `y` (its top-left corner), `width` and `height` in the host's
+	// pixels, `cell` of them a cell. game.json `actors_move_in_view` holds wanderers and patrols outside it; the view
+	// counts for the area the party is in when it is set, until the host sets another.
+	void setView(int x, int y, int width, int height, int cell);
 	// Advances the active mode by `ms`. In Field, `input` is the held direction.
 	void update(int ms, const FieldInput& input = FieldInput());
 	// Holds `direction` until the leader enters the next cell or something stops the field.
@@ -654,6 +686,9 @@ public:
 	// Whether the last area entry announced itself (game.arrive and a host's banner, R107): game.json's arrive_notice and
 	// the area's own.
 	bool arrivalAnnounced() const { return arrivalAnnounced_; }
+	// The black hold a host shows after entering the party's area: the area's `load_hold_ms`, else game.json's
+	// presentation.map_load_hold_ms.
+	int mapLoadHoldMs() const;
 	// The sound cue of the exit the party left by at the last area entry (an area exit's `sound`); empty when it came
 	// another way or the exit has none.
 	const std::string& exitSound() const { return exitSound_; }
@@ -693,11 +728,14 @@ public:
 	// (TooLong).
 	PathWalk beginWalk(Cell goal) const;
 	WalkStatus walkStep(PathWalk& walk);
+	// True while an event runs that a step hook with `walk_on` started: a host keeps the path walk the event interrupted
+	// and goes on with walkStep once the field is back.
+	bool eventWalksOn() const;
 	// The actors in the party's area, in game.json order, hidden ones included.
 	std::vector<ActorView> actorsHere() const;
 	// The track the area plays now: the one a script set (`music area`) until the party leaves, else aboard a vehicle
 	// its `music.vehicles` `field` track, else the first of game.json's `music.areas` entries for the area whose flag is set, else the area's own. Flags are read on each call,
-	// so a listed flag set in the area changes it at once.
+	// so a listed flag set in the area changes it at once. "-" (events::kAreaMusicNone) after `music area none`: no music.
 	std::string areaMusic() const;
 	// The battle's track, live or ended: the encounter's from game.json, else for a random battle aboard the vehicle's;
 	// empty when the data names none.
@@ -838,8 +876,20 @@ public:
 	rules::Message buy(const std::string& id, int count);
 	rules::Message sell(const std::string& id, int count);
 	// From the field menu: throws `count` of an item or an unworn equipment piece away (notice game.discarded). Refused for
-	// an item whose data says `discardable: false`, for fewer than one and for more than the bag holds.
+	// an item or piece whose data says `discardable: false`, for fewer than one and for more than the bag holds.
 	rules::Message discard(const std::string& id, int count);
+	// Under game.json `bag_full_choice`: the first thing found that the bag had no room for, waiting for one of the three
+	// answers below; the host shows it before play goes on. Not saved: a save or load leaves it.
+	std::optional<PendingFind> pendingFind() const;
+	// Throws one of a bag thing away (refused as discard refuses) and takes the find in its place.
+	rules::Message swapFind(const std::string& bagThing);
+	// Uses the find, an item, on a lineup member (empty for none) as the field menu would, without its taking a slot.
+	rules::Message useFind(const std::string& member);
+	// Leaves the find: a chest stays shut, to be opened again; a drop is lost (game.drop_left).
+	rules::Message leaveFind();
+	// Uses a bag item on a lineup member (empty for none) as useFind would use the find, then takes the find when that left
+	// room for it (game.found); otherwise the find keeps waiting.
+	rules::Message useBagForFind(const std::string& bagItem, const std::string& member);
 	rules::Message rest();
 	// Field use through core (BAT-044). `member` is a character id of the active party, or empty for items and
 	// techniques that work on everyone. An item that would change nothing is not used up.
@@ -924,6 +974,9 @@ public:
 	rules::Message devRest();
 	// Sets a roster member's level with no experience into it, and refills it as a rest does, reviving it.
 	rules::Message devSetLevel(const std::string& member, int level);
+	// Gives a roster member, at its level, the experience from that level to `level` (none when it is there already), so
+	// the next experience it earns levels it up through them as a win does.
+	rules::Message devExperienceTo(const std::string& member, int level);
 	// Starts a battle with the encounter from the field, as a random battle (a vehicle battle while riding).
 	rules::Message devBattle(const std::string& encounter);
 	// Ends the live battle: every enemy (victory) or every party combatant (defeat) falls, then a round resolves, so the
@@ -934,6 +987,8 @@ public:
 	// the combination fires when the round resolves unless a part cannot be paid for or its member cannot act. Other
 	// members' commands stand.
 	rules::Message devCombo(const std::string& recipe);
+	// The same at a cell of a field area that is inside it (`game.refuse.dev_bad_cell` otherwise).
+	rules::Message devVehicleCell(const std::string& vehicle, const std::string& area, Cell cell);
 	// Gives the party a vehicle with field rules, or moves one it has, to a marker of a field area; from the field.
 	rules::Message devVehicle(const std::string& vehicle, const std::string& area, const std::string& marker);
 	// Turns random battles, battles aboard and visible enemies' battles off or on for this session (not saved).
@@ -1001,6 +1056,10 @@ private:
 	bool canEnter(const Area& area, Cell cell) const;
 	// The same with the cells solid actors stand on given (actorCells()), for many cells at a time.
 	bool canEnter(const Area& area, Cell cell, const std::set<Cell>& standing) const;
+	// game.json `vehicle_body`: whether the vehicle's square, its south-west corner on `cell`, fits there.
+	bool vehicleBodyFits(const Area& area, const FieldVehicle& vehicle, Cell cell) const;
+	// Bag slots the items and these unworn pieces take (game.json `bag_counts_equipment`).
+	int bagSlotsWith(const std::map<std::string, int>& pieces) const;
 	// The id of a vehicle of the party standing on `cell` of the party's area, the ridden one left out.
 	std::string vehicleAt(Cell cell) const;
 	// Leaves the ridden vehicle where it stands without stepping off, when a warp or a travel takes the party away.
@@ -1012,7 +1071,8 @@ private:
 	void healMachinesOnStep();
 	void settleMachineBank();
 	void shareWithMembersOutside(const std::vector<rules::PartyMember>& fought, const rules::Rewards& rewards);
-	void arrive(Cell cell);
+	// `belt`: a conveyor carried the party there.
+	void arrive(Cell cell, bool belt = false);
 	void settleField();
 	const TalkSet* talkSet() const;
 	// Lines of `set` whose speakers are in the active party, as output of `kind`; false when none is.
@@ -1042,6 +1102,8 @@ private:
 	};
 	void refreshViews(TickViews& views, const Area& here) const;
 	const ActorView* viewOf(const TickViews& views, const ActorDef& def) const;
+	// Whether an actor on `cell` may move now under game.json `actors_move_in_view`: always without it or a view.
+	bool movesInView(Cell cell) const;
 	// Steps every wandering actor of the party's area by one tick, after the leader's step.
 	void wanderActors(int ms, TickViews& views);
 	// Then the patrols, the paths and the platforms.
@@ -1119,6 +1181,9 @@ private:
 	bool exitTakes(const Area& area, const Exit& exit, Cell from) const;
 	// `animationMs` is how long an `anim` plays by the data, 0 for an instant one.
 	void applyActorAction(const events::Action& action, int animationMs);
+	// A move whose goal the game works out as it starts (`ahead`, `with x`, `with z`) as one hosts know: a shift from
+	// where the subject stands, or a position.
+	void resolveRunTimeGoal(events::Action& action) const;
 	ActorPlace& touchActor(const std::string& actor);
 	std::optional<Cell> actorCell(const std::string& actor) const;
 	// The cells from `from` through each stop in turn: along x then y, or with `pathfind` around what stands in the way.
@@ -1129,8 +1194,21 @@ private:
 	std::set<Cell> actorCells(const std::vector<ActorView>& views, const std::string& except) const;
 	void removeActor(const std::string& actor, bool untilReload);
 	std::optional<events::Action> placeLeaderAt(const events::Action& action);
+	// game.json `scene_leader_moves`: a script's move or place of the leader's member, kept until the event ends.
+	void noteLeaderMove(const events::Action& action);
+	void applyLeaderMove();
 	void advanceActors(int ms);
 	void giveThing(const std::string& id, int count);
+	// Brings World::bagOrder in line with the bag: emptied slots leave it and new ones join its end.
+	void settleBagOrder();
+	rules::Message useItemNow(const std::string& item, const std::string& member);
+	void takeFind(const PendingFind& find);
+	// A field use's answer that still spent the item (game.no_effect_used and its kind forms).
+	static bool spentToNoEffect(const rules::Message& used);
+	// `key` when the text tables of the text language have it, else `fallback`.
+	std::string textOr(const std::string& key, const std::string& fallback) const;
+	rules::CreatureKind characterKind(const std::string& id) const;
+	std::vector<std::string> bagSlotOrder() const;
 	void reportFieldUse(const std::vector<rules::Event>& events, const std::vector<rules::PartyMember>& party);
 	rules::Message payRest(const RestPoint* point);
 	void openScriptMenu(Mode mode, MenuKind kind, events::Handle handle);
@@ -1168,6 +1246,10 @@ private:
 	std::vector<Output> output_;
 	// Moving time aboard since the vehicle's last move sound (presentation.sounds.vehicles `move_ms`).
 	int vehicleMoveMs_ = 0;
+	// Cells crossed aboard since the last counted step (game.json `vehicle_step_cells`); not saved.
+	int vehicleCells_ = 0;
+	// The way the vehicle's unfinished counted step goes (game.json `vehicle_body`); not saved.
+	Facing vehicleStepFacing_ = Facing::South;
 	std::int64_t clockCounter_ = 0;
 
 	int tickRemainderMs_ = 0;
@@ -1175,12 +1257,41 @@ private:
 	// milliseconds under `step_timing` `ticks`).
 	std::int64_t stepProgressUs_ = 0;
 	std::int64_t conveyorUs_ = 0;
+	// The area where interact waits for the leader's step to end (game.json `interact_after_step`); empty for none.
+	std::string interactQueuedArea_;
+	// The last update held a direction: only then is a step in progress for `interact_after_step` to wait for.
+	bool leaderHeld_ = false;
 	// The area entry under way came from walking through an exit or a gangway, and whether the last one announced itself.
 	bool arrivalWalked_ = false;
+	// The area entry under way is a script's `warp ... quiet`: it announces nothing.
+	bool arrivalQuiet_ = false;
 	void moveSceneCamera(const events::Action& action, int ms);
+	// A `camera to` or `camera reset` given a speed: its seconds by the cells between the camera and its goal.
+	void timeSceneCamera(events::Action& action) const;
+	// Where a `camera to X Y` aims: a cell and, under game.json sub_cell_moves, the fraction past it in 256ths of a cell.
+	struct SceneCameraGoal {
+		Cell cell;
+		int nudgeX = 0;
+		int nudgeY = 0;
+	};
+	SceneCameraGoal sceneCameraGoal(const events::Action& action) const;
 	bool arrivalAnnounced_ = true;
+	// Field time left of game.json `arrive_hold_ms` after the last announced arrival; not saved.
+	int arriveHoldMs_ = 0;
 	std::string exitSound_;
 	std::string pendingExitSound_;
+	// The arrival event of the exit the party walked through (Exit::arrivalEvent): pending while the area entry is under
+	// way, then waiting for the new area's load hooks; not saved.
+	std::string pendingArrivalEvent_;
+	std::string arrivalEvent_;
+	// The arrival step of the exit the party walked through (Exit::arrivalStep), pending while the area entry is under
+	// way; then, after presentation.map_load_hold_ms, the leader steps (phase 0), a step later the followers (phase 1), and a
+	// step after that the arrival goes on (phase 2); not saved.
+	std::optional<Facing> pendingArrivalStep_;
+	std::optional<Facing> arrivalStep_;
+	int arrivalStepPhase_ = 0;
+	std::int64_t arrivalStepUs_ = 0;
+	void arrivalStepPhaseDone();
 	// The followers' placement the area entry under way asked for (an exit's, or game.json's for an exit or a gangway; a
 	// town return's, port's, arrival marker's or script warp's own), and the placement of the last entry; unset at an
 	// entry is game.json's `followers_arrive_other`.
@@ -1214,14 +1325,33 @@ private:
 	mutable std::map<std::string, std::pair<std::string, Area>> areaViews_;
 	// Actors whose cell blocks walking while they are shown: game.json homes with `solid`, and talk points with `actor_at`.
 	std::set<std::string> solidActors_;
+	// Whether each `flags_on_entry` actor's flags held as the party last entered an area (or the game started or loaded).
+	std::map<std::string, bool> entryFlags_;
+	void latchEntryFlags();
 	std::map<std::string, std::size_t> actorDefIndex_;
 	mutable std::map<std::string, AreaIndex> areaIndex_;
 	// The index last asked for.
 	mutable std::string indexedId_;
 	mutable const AreaIndex* indexed_ = nullptr;
 	mutable SessionStats stats_;
+	// The host's view (setView) and the area it was set in.
+	struct HostView {
+		std::string area;
+		int x = 0, y = 0, width = 0, height = 0, cell = 0;
+	};
+	std::optional<HostView> hostView_;
 	// The route of the actor action being started, for its presented record.
 	std::vector<Cell> actionRoute_;
+	// Where the running event's moves and places of the leader's member leave the leader (`scene_leader_moves`): the area,
+	// the cell and facing, the cells walked from the leader's cell on (newest last) and whether a place stacked them.
+	struct LeaderMove {
+		std::string area;
+		Cell cell;
+		Facing facing = Facing::South;
+		std::vector<Cell> walked;
+		bool stacked = false;
+	};
+	std::optional<LeaderMove> leaderMove_;
 
 	std::unique_ptr<events::Interpreter> interpreter_;
 	std::vector<BackgroundRun> background_;
@@ -1231,6 +1361,8 @@ private:
 	events::Handle lineHandle_ = 0;
 	events::Handle choiceHandle_ = 0;
 	bool eventChangedFlag_ = false;
+	// The running event was started by a step hook with `walk_on`.
+	bool eventWalksOn_ = false;
 	// The slot a mid-event save was loaded from, until its battle is set up again.
 	std::string resumedSlot_;
 	std::string autoPlayMacro_;
@@ -1240,6 +1372,7 @@ private:
 
 	std::optional<rules::Battle> battle_;
 	std::optional<EndedBattle> ended_;
+	std::vector<PendingFind> pendingFinds_;
 	BattleSource battleSource_ = BattleSource::Visible;
 	std::string battleEncounter_;
 	int battleEnemyId_ = 0;

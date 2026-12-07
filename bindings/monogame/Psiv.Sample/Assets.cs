@@ -36,7 +36,7 @@ public sealed class Assets
 		UiLayoutSet layout = manifest.UiLayoutEnabled == false ? UiLayoutSet.Defaults : UiLayoutSet.Load(manifest.Directory, manifest.UiLayoutEnabled == true, layoutProblems, data.Statuses);
 		// Scaled tilesets must fill the field's cell, so styles with a cell of their own read the manifest again against it.
 		// So do cues and music only the dialogue's tags play.
-		(HashSet<string> Cues, HashSet<string> Music) tagged = (TagIds(layout, "cue"), TagIds(layout, "music"));
+		(HashSet<string> Cues, HashSet<string> Music) tagged = ([.. TagIds(layout, "cue"), .. ParamCues(layout)], TagIds(layout, "music"));
 		bool playedByTags = tagged.Cues.Except(data.Cues).Any() || tagged.Music.Except(data.Music).Any();
 		if (layout.Styles.Param("field_cell") is var cell && (cell != Art.Tile || playedByTags))
 		{
@@ -97,6 +97,15 @@ public sealed class Assets
 		.Where(t => t.Item1 == action)
 		.SelectMany(t => new[] { t.Item2, t.Item5 }.Concat(t.Item3 ?? []).Concat(t.Item4?.Values ?? []))
 		.OfType<string>()];
+
+	// Cues the layouts' params play: the field's `notice_cues` and the battle files' `result_advance_sound`.
+	private static IEnumerable<string> ParamCues(UiLayoutSet layout)
+	{
+		string Text(string screen, string name) => layout.Screen(screen).Params.GetValueOrDefault(name)?.Source.Trim('\'') ?? "";
+		return Text("field", "notice_cues").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split('=')[^1])
+			.Concat(layout.Screens.Keys.Where(screen => screen.StartsWith("battle_", StringComparison.Ordinal))
+				.SelectMany(screen => Text(screen, "result_advance_sound").Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+	}
 
 	// The files whose size or time differ from what `before` loaded, the manifest included; empty when nothing changed.
 	public IEnumerable<string> ChangedSince(Assets before) =>

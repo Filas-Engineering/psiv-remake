@@ -1,0 +1,24 @@
+# The small example set with `field_interact_faced` (alt/styles_faced.json) on the shipped data: below the stall and
+# facing east, nothing answers, Confirm opens no shop and leaves the leader facing east; facing the stall, it opens.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 400
+fieldinput realtime
+cmd walk 8 3
+cmd face east
+wait 2
+expect state interacttarget none
+expect state interactprompt none
+press Enter
+wait 2
+expect screen Field
+expect actor fighter 8 3 east
+cmd face north
+wait 2
+expect state interacttarget shop at 8 2 facing north
+press Enter
+wait 2
+expect screen Shop
+pressuntil Escape Field 20

@@ -9,8 +9,8 @@ the items docs/ui-layout.md describes under "Late layout flows":
 * menu_items: Confirm on an item opens its actions (`actions` 1) in a window of their own, which a travel list leaves
   drawn and open;
 * battle_front: a defeat shown in a `defeat` step and the result window with `ui.battle.result.defeat` naming the member
-  who fell last (`defeat_message`), no outcome banner; alt/battle_quiet.json the same with `game_over_confirm` 0 and a
-  timed defeat step, and alt/styles_return.json the styles with `game_over_return_ms` 1500;
+  who fell last (`defeat_message`), no outcome banner; alt/battle_quiet.json the same with `game_over_confirm` 0, a
+  timed defeat step and the message naming the leader (`defeat_member` "leader"), and alt/styles_return.json the styles with `game_over_return_ms` 1500;
 * dialogue (alt/dialogue_hold.json): a press never completes a page and holding Confirm reveals it at 200 characters a
   second (`reveal_confirm` "hold", `reveal_hold_cps`), and the box's opening plays `brass_alarm` (`dialogue_open_sound`);
 * broken copies' files under alt/: battle_broken.json (`defeat_message` that is no text key), which the Makefile checks
@@ -72,6 +72,7 @@ def battle(base, quiet):
 	data["result_sequence"] = [{"phase": "victory", "ms": 600}, {"phase": "defeat", "ms": 700 if quiet else 0}, {"phase": "result"}, {"phase": "level_ups"}]
 	if quiet:
 		data["params"]["game_over_confirm"] = 0
+		data["params"]["defeat_member"] = "leader"
 	data["windows"].append({"name": "defeat", "visible": "result_phase == 'defeat'", "anchor": "center", "w": "W * 3 / 4", "h": 108, "frame": "battle",
 		"padding": [24, 24, 24, 24], "elements": [{"type": "text", "value": "defeat_text", "w": "cw", "align": "center", "wrap": True, "lines": 2}]})
 	return data

@@ -97,10 +97,14 @@ const char* op_name(Op op) {
 		return "follower";
 	case Op::vehicle_remove:
 		return "vehicle remove";
+	case Op::vehicle_off:
+		return "vehicle off";
 	case Op::money:
 		return "money";
 	case Op::equip:
 		return "equip";
+	case Op::heal:
+		return "heal";
 	case Op::unequip:
 		return "unequip";
 	case Op::area_music:

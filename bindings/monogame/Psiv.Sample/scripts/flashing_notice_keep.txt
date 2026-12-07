@@ -6,7 +6,7 @@ press Escape
 wait 1
 expect state flashing original
 expect screen Title
-press Down 3
+press Down 4
 expect state selected Options
 press Enter
 expect screen Options

@@ -1,0 +1,18 @@
+expect screen Title
+press Enter
+wait 150
+shot shots/r05_00_150.png
+trace screen,line,reveal,dialogue,windows
+wait 1
+trace off
+wait 150
+shot shots/r05_01_300.png
+press Enter
+wait 30
+shot shots/r05_02_after_enter.png
+press Enter
+wait 90
+shot shots/r05_03.png
+trace screen,line,reveal,dialogue,area
+wait 1
+trace off

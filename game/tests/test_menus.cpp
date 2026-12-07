@@ -279,6 +279,47 @@ TEST(theBagIsListedInFixedOrdersWithoutChangingIt) {
 	CHECK_EQ(serializeSave(s.makeSave(false)), before);
 }
 
+// ItemSort::Acquired: the order things came into the bag, a slot that empties closing up; each copy a slot of its own
+// under bag_stacking single; the save keeps the order.
+TEST(theBagCanBeListedInTheOrderThingsCame) {
+	auto ids = [](const Session& s) {
+		std::vector<std::string> out;
+		for (const BagEntry& e : s.bag(ItemSort::Acquired)) {
+			out.push_back(e.id + (e.equipment ? "*" : "") + std::to_string(e.count));
+		}
+		return out;
+	};
+	Session s(test::data(), SessionOptions());
+	test::placeParty(s, "tidewater", "start", Facing::East);
+	World& w = s.world();
+	w.items = {{"tonic", 1}};
+	w.equipmentBag.clear();
+	w.bagOrder.clear();
+	CHECK(s.devGive("tin_cap", 1).empty());
+	CHECK(s.devGive("clear_gel", 1).empty());
+	CHECK(s.devGive("tonic", 2).empty());
+	CHECK(ids(s) == (std::vector<std::string>{"tonic3", "tin_cap*1", "clear_gel1"}));
+	w.items.erase("tonic");
+	CHECK(ids(s) == (std::vector<std::string>{"tin_cap*1", "clear_gel1"}));
+	CHECK(s.devGive("tonic", 1).empty());
+	CHECK(ids(s) == (std::vector<std::string>{"tin_cap*1", "clear_gel1", "tonic1"}));
+	CHECK(reloaded(s).bagOrder == w.bagOrder);
+	CHECK_EQ(std::string(toString(ItemSort::Acquired)), std::string("acquired"));
+
+	GameData data = test::data();
+	data.config.bagSingle = true;
+	Session single(data, SessionOptions());
+	test::placeParty(single, "tidewater", "start", Facing::East);
+	single.world().items.clear();
+	single.world().equipmentBag.clear();
+	CHECK(single.devGive("tonic", 1).empty());
+	CHECK(single.devGive("clear_gel", 1).empty());
+	CHECK(single.devGive("tonic", 1).empty());
+	CHECK(ids(single) == (std::vector<std::string>{"tonic1", "clear_gel1", "tonic1"}));
+	single.world().items["tonic"] = 1;
+	CHECK(ids(single) == (std::vector<std::string>{"tonic1", "clear_gel1"}));
+}
+
 TEST(difficultyPresetsAreListedAndChangeOnlyInAGameOutsideBattle) {
 	Session s(test::data(), SessionOptions());
 	const std::vector<DifficultyView> presets = s.difficulties();

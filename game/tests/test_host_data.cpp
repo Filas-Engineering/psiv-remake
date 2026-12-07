@@ -184,7 +184,25 @@ TEST(theDataNamesTheDefaultFlashingLevel) {
 	CHECK(hasProblem(loadGameData(root + "/game/data"), "data.bad_flash_default"));
 }
 
-// presentation.map_load_hold_ms and map_load_hold_on_load load, outside the content hash; a hold past a minute is a problem.
+// presentation.sounds.vehicles' move_restart loads (off by default), and a value that is no boolean is a problem.
+TEST(theDataSaysAVehiclesMoveSoundRestarts) {
+	CHECK(std::all_of(test::data().config.presentation.sounds.vehicles.begin(), test::data().config.presentation.sounds.vehicles.end(),
+		[](const auto& v) { return !v.second.moveRestart; }));
+	const std::string root = copyGameAndCore("move_restart");
+	replaceIn(root + "/game/data/game.json", "\"presentation\": {",
+		"\"presentation\": {\"sounds\": {\"vehicles\": {\"reed_skimmer\": {\"move\": \"brass_alarm\", \"move_restart\": true}}}, ");
+	const rules::Result<GameData> loaded = loadGameData(root + "/game/data");
+	CHECK(loaded.ok());
+	if (loaded.ok()) {
+		CHECK(loaded.value->config.presentation.sounds.vehicles.at("reed_skimmer").moveRestart);
+		CHECK_EQ(loaded.value->contentHash, test::data().contentHash);
+	}
+	replaceIn(root + "/game/data/game.json", "\"move_restart\": true", "\"move_restart\": 1");
+	CHECK(!loadGameData(root + "/game/data").ok());
+}
+
+// presentation.map_load_hold_ms and map_load_hold_on_load load, outside the content hash, and an area's load_hold_ms; a hold
+// past a minute is a problem.
 TEST(theDataNamesTheHoldAfterAnAreaChange) {
 	CHECK(test::data().config.presentation.mapLoadHoldMs == 0);
 	CHECK(!test::data().config.presentation.mapLoadHoldOnLoad);
@@ -197,6 +215,17 @@ TEST(theDataNamesTheHoldAfterAnAreaChange) {
 		CHECK(loaded.value->config.presentation.mapLoadHoldOnLoad);
 		CHECK_EQ(loaded.value->contentHash, test::data().contentHash);
 	}
+	// An area's own load_hold_ms, 0 to a minute.
+	replaceIn(root + "/game/data/areas/ashfall_market.json", "\"step_ms\": 250,", "\"step_ms\": 250, \"load_hold_ms\": 120,");
+	const rules::Result<GameData> own = loadGameData(root + "/game/data");
+	CHECK(own.ok());
+	if (own.ok()) {
+		CHECK_EQ(own.value->areas.at("ashfall_market").loadHoldMs, 120);
+		CHECK_EQ(own.value->areas.at("bell_cove").loadHoldMs, -1);
+	}
+	replaceIn(root + "/game/data/areas/ashfall_market.json", "\"load_hold_ms\": 120", "\"load_hold_ms\": 60001");
+	CHECK(!loadGameData(root + "/game/data").ok());
+	replaceIn(root + "/game/data/areas/ashfall_market.json", "\"load_hold_ms\": 60001", "\"load_hold_ms\": 120");
 	replaceIn(root + "/game/data/game.json", "\"map_load_hold_ms\": 450", "\"map_load_hold_ms\": 60001");
 	CHECK(!loadGameData(root + "/game/data").ok());
 }

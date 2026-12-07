@@ -1,0 +1,42 @@
+# The level-ups a level at a time (make_more_flows_assets.py's alt/battle_front_steps.json as the front battle layout,
+# on make_more_flows_data.py's copy): under `level_lines` "steps" each level gained opens on a page of its own, the
+# stats it raised two a page after it (five levels of Strength, Agility, Dexterity, Max HP and Max TP: 20 pages); under
+# `level_advance_sound` "level" only the press that turns to a level's page plays `result_advance_sound`.
+
+cmd set text instant
+pressuntil Enter Field 600
+wait 2
+battlelayout front
+dev battle more_bounty
+waitstate 400 battlephase Command
+dev win
+waitstate 900 battlephase Ended
+waitstate 60 uifield.battle_front.result_phase result
+expect state victory Victory! / Experience 2400 / Money 1 / Test Fighter reached level 4! / Strength +2 / Agility +1 / Dexterity +1 / Max HP +8 / Max TP +1 / Test Fighter reached level 5! / Strength +2 / Agility +1 / Dexterity +1 / Max HP +8 / Max TP +1 / Test Fighter reached level 6! / Strength +2 / Agility +1 / Dexterity +1 / Max HP +8 / Max TP +1 / Test Fighter reached level 7! / Strength +2 / Agility +1 / Dexterity +1 / Max HP +8 / Max TP +1 / Test Fighter reached level 8! / Strength +2 / Agility +1 / Dexterity +1 / Max HP +8 / Max TP +1
+audio mark
+press Enter
+wait 3
+expect state uifield.battle_front.result_phase level_ups
+expect state uifield.battle_front.level_pages 20
+expect state uifield.battle_front.level_page 1
+expect state uifield.battle_front.level_lines 1
+expect audiocount 1 cue confirm
+audio mark
+press Enter
+wait 3
+expect state uifield.battle_front.level_page 2
+expect state uifield.battle_front.level_lines 2
+press Enter
+wait 3
+expect state uifield.battle_front.level_page 3
+expect state uifield.battle_front.level_lines 2
+press Enter
+wait 3
+expect state uifield.battle_front.level_page 4
+expect state uifield.battle_front.level_lines 1
+expect audiocount 0 cue confirm
+press Enter
+wait 3
+expect state uifield.battle_front.level_page 5
+expect state uifield.battle_front.level_lines 1
+expect audiocount 1 cue confirm

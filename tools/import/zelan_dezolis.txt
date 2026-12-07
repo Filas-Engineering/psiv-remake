@@ -1,0 +1,755 @@
+# Continues tools/import/ladea_nurvus.txt after Zio: the Mota spaceport's ship to Zelan, Wren, the Canceller
+# in Zelan's chest (its map update sets story.canceller), the sabotage and the Chaos Sorcerer, and the crash
+# landing at Raja's temple on Dezolis, where Raja joins; Gyuna in Ryuon's pub, silver gear and the inn at
+# Tyler, rounds of battles on the snowfield outside Tyler with a night at its inn after each and a silver helm and
+# mantle from what they paid, Tyler's grave and the Landale in the hangar, the Dezolis spaceport's ship to Kuran,
+# and Kuran down to the first Dark Force on F3. No developer commands.
+#
+# Dark Force (boss_09, 4,540 HP) is fought at the levels the rounds of battles outside the Dezolis spaceport give
+# (26 to 30), with silver shields for Rune and Raja (Chaz's ceramic sword takes both hands) and silver mail for Rika bought at Tyler with what the
+# rounds paid (the old ceramic pieces sold first), and the field menu's macros.
+walk 52 90
+walk 30 20
+face north
+talk
+destinations port
+travel port zelan_ship
+status
+walk 31 18
+face north
+talk
+walk 31 17
+walk 31 14
+face north
+talk
+status
+# The Canceller in Zelan's chest; the map update that marks it (story.canceller) runs when the field settles.
+walk 49 48
+face south
+talk
+menu
+close
+# Back to the ship's deck: Wren finds it sabotaged.
+walk 31 50
+face north
+talk
+walk 31 49
+walk 30 48
+status
+# Dezolis: out of Raja's temple into the snowstorm, Gyuna in Ryuon's pub tells of the Landale.
+walk 95 38
+walk 37 83
+# A townsperson wanders below the pub's door: more tries after waits (inside, it is a walk across the pub).
+walk 40 37
+walk 40 35
+wait 2000
+walk 40 35
+wait 4000
+walk 40 35
+walk 38 30
+face north
+talk
+# No to the storm, Garuberk Tower and Raja; yes to the spaceship.
+choose 1
+choose 1
+choose 1
+choose 0
+status
+# Tyler: the grave of Tyler opens on the hangar, where the Landale waits.
+walk 33 42
+walk 53 36
+walk 15 69
+# Tyler's armor counter: silver mail for Chaz, a silver crown for Rika; a night at the inn.
+walk 50 23
+walk 36 32
+face north
+talk
+sell crmc_mail
+sell crmc_mail
+sell crmc_helm
+sell crmc_sword
+sell grpt_crown
+sell wood_cane
+sell circlet
+buy silv_mail
+buy silv_crown
+leave
+menu
+equip chaz silv_mail
+equip rika silv_crown
+close
+walk 33 40
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+# Battles on the snowfield outside Tyler, each round ended with a night at the Tyler inn.
+walk 50 54
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 14 68
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+walk 50 54
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 14 68
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+walk 50 54
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 14 68
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+walk 50 54
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 14 68
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+walk 50 54
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 14 68
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+walk 50 54
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 20 70
+walk 30 68
+walk 14 68
+walk 48 43
+walk 28 30
+face north
+talk
+rest
+close
+walk 29 40
+# Tyler's armor counter again with what the battles paid: a silver helm for Chaz, a silver mantle for Rune.
+walk 50 23
+walk 36 32
+face north
+talk
+buy silv_helm
+buy silv_mantl
+leave
+menu
+equip chaz silv_helm
+equip rune silv_mantl
+close
+walk 33 40
+walk 20 26
+face north
+talk
+status
+walk 21 24
+walk 26 82
+status
+# The Dezolis spaceport has risen. Rounds of battles on the snowfield outside it, each ended on the spaceport's
+# recovery floor; then macros for Kuran and the ship.
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+walk 30 44
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 38 69
+walk 13 70
+walk 12 73
+walk 26 38
+# Tyler's armor counter with what the rounds paid: silver shields for Rune and Raja (Chaz's ceramic sword takes both hands), silver mail for Rika;
+# then the recovery floor again.
+walk 30 44
+walk 14 69
+walk 50 23
+walk 36 32
+face north
+talk
+buy silvshield 2
+buy silv_mail
+leave
+menu
+equip rune silvshield
+equip raja silvshield
+equip rika silv_mail
+close
+walk 34 40
+walk 46 54
+walk 12 73
+walk 26 38
+status
+menu
+macro create kuran
+macro option kuran policy expected
+macro step kuran 0 chaz attack
+macro step kuran 1 rika attack
+macro step kuran 2 rune item moon_dew
+macro step kuran 3 wren attack
+macro step kuran 4 raja item moon_dew
+macro option kuran on_trouble recover
+macro option kuran recover_who all
+macro option kuran unnamed attack
+macro create df
+macro option df policy expected
+macro step df 0 wren ability barrier_2
+macro step df 1 rika ability deban
+macro step df 2 raja ability blessing
+macro step df 3 rune ability gifoi e0
+macro step df 3 rune ability nawat e0
+macro step df 4 chaz ability githu e0
+macro create df2
+macro option df2 policy expected
+macro step df2 0 wren ability flare e0
+macro step df2 1 raja ability gires
+macro step df2 2 rika ability sar
+macro step df2 2 rika ability gisar
+macro step df2 3 rune ability gifoi e0
+macro step df2 3 rune ability nawat e0
+macro step df2 4 chaz ability githu e0
+close
+autobattle on kuran recover expected
+walk 30 20
+face north
+talk
+travel port kuran_ship
+status
+# Kuran: down to F3 with Chaz, Rika and Wren attacking and Raja and Rune reviving (otherwise auto-battle's choice),
+# so Chaz's and Rika's techniques are left for Dark Force.
+walk 31 18
+face north
+talk
+walk 31 17
+walk 23 51
+walk 13 36
+face north
+talk
+walk 13 35
+walk 44 34
+walk 46 78
+walk 30 34
+face north
+talk
+walk 30 33
+walk 46 12
+face north
+talk
+walk 46 11
+walk 70 51
+walk 18 30
+face north
+talk
+walk 18 29
+walk 18 34
+walk 47 36
+face north
+talk
+walk 47 35
+walk 46 46
+face north
+talk
+walk 46 45
+status
+# Dark Force (weak to anti-evil and efess): Barrier, Deban and Raja's Blessing in the first round, then Githu, Flare,
+# Nawat, Rika's Sar (Gisar once she knows it) and Raja's Gires on whoever is hurt most. Rever and Gires
+# first on whoever Kuran's floors left down or hurt.
+walk 30 34
+face north
+talk
+walk 30 33
+menu
+close
+status
+dev rest  # SCAFFOLD: balance
+autobattle random kuran recover expected
+walk 25 14
+macro df
+round
+macro df
+round
+fight df2
+autobattle on kuran recover expected
+autobattle on expected
+menu
+macro delete kuran
+macro delete df
+macro delete df2
+close
+status
+quests

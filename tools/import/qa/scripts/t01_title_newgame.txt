@@ -1,0 +1,29 @@
+# Title, new game, the first minutes at Piata Academy.
+expect screen Title
+wait 60
+shot shots/t01_title.png
+dump
+press Down
+wait 5
+shot shots/t01_title_down.png
+dump
+press Up
+press Enter
+wait 30
+shot shots/t01_after_enter.png
+dump
+wait 120
+shot shots/t01_after_2s.png
+dump
+press Enter
+wait 60
+shot shots/t01_p1.png
+dump
+press Enter
+wait 60
+shot shots/t01_p2.png
+dump
+press Enter
+wait 60
+shot shots/t01_p3.png
+dump

@@ -36,7 +36,7 @@
 					"lines": 4, "reveal": "revealed", "line_height": "line_step"},
 				{"type": "text", "name": "hint", "value": "hint", "w": "cw - 58", "max_width": "cw - 58 - 26", "align": "right", "y": "ch - t(32)", "style": "hint"},
 				{"type": "role", "role": "dialogue"},
-				{"type": "image", "name": "arrow", "visible": "all_shown", "image": "arrow", "x": "cw - 48", "y": "ch - 40 + clock_ms / max(1, next_arrow_ms) % 2 * 3", "w": 24, "h": 24}
+				{"type": "image", "name": "arrow", "visible": "all_shown && !auto_line", "image": "arrow", "x": "cw - 48", "y": "ch - 40 + clock_ms / max(1, next_arrow_ms) % 2 * 3", "w": 24, "h": 24}
 			]},
 			{"type": "group", "visible": "has_choice", "elements": [
 				{"type": "text", "value": "prompt", "x": 26, "y": "t(22)", "color": "accent"},

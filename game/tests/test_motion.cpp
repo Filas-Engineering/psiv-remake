@@ -3,10 +3,13 @@
 #include "game/check.h"
 #include "game/save.h"
 #include "game/session.h"
+#include "rules/progression.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -244,6 +247,406 @@ TEST(theParalysisRuleShakesItOffBy) {
 	CHECK(test::outputHas(s.drainOutput(), "can move again"));
 	CHECK(s.devWarp("wren_mill", "mill_door").empty());
 	CHECK_EQ(s.world().fieldSteps, 0);
+}
+
+// game.json actors_avoid_party: a patrol keeps off a follower's cell and the cell the leader is stepping into; by default
+// it walks onto both.
+TEST(aPatrolCanKeepOffTheParty) {
+	for (bool avoid : {false, true}) {
+		GameData data = test::motionData();
+		data.config.actorsAvoidParty = avoid;
+		{
+			Session s(data, SessionOptions());
+			inMill(s);
+			s.world().position = {5, 3};
+			s.world().trail = {{4, 3}};
+			s.world().follower = "mill_cat";
+			CHECK(!s.followers().empty() && s.followers()[0].cell == (Cell{4, 3}));
+			s.update(250);
+			CHECK(actorOf(s, "mill_hand").cell == (avoid ? Cell{4, 4} : Cell{4, 3}));
+		}
+		Session s(data, SessionOptions());
+		inMill(s);
+		s.world().position = {3, 3};
+		s.world().trail.clear();
+		s.update(200);
+		CHECK(actorOf(s, "mill_hand").cell == (Cell{4, 4}));
+		s.update(50, FieldInput{true, Facing::East});
+		CHECK(actorOf(s, "mill_hand").cell == (avoid ? Cell{4, 4} : Cell{4, 3}));
+	}
+}
+
+// game.json actors_move_in_view: wanderers and patrols outside the host's view, widened by the margin, stand still, and
+// move again once the view takes them in; without the option or a view they move wherever they are.
+TEST(actorsCanHoldOutsideTheHostsView) {
+	for (int option : {-1, 16}) {
+		GameData data = test::motionData();
+		data.config.actorsMoveInView = option;
+		ActorDef& cat = *std::find_if(data.config.actorDefs.begin(), data.config.actorDefs.end(), [](const ActorDef& a) { return a.id == "mill_cat"; });
+		cat.wander->standPercent = 0;
+		cat.wander->pauseMinMs = cat.wander->pauseMaxMs = 0;
+		Session s(data, SessionOptions());
+		inMill(s);
+		// Two host pixels a cell: a view of cells 6 to 9 across, and the margin of 16 pixels at 16 a cell is one cell, 2 pixels.
+		s.setView(12, 0, 6, 40, 2);
+		s.update(300);
+		const bool held = option >= 0;
+		CHECK_EQ(actorOf(s, "mill_hand").cell == (Cell{4, 4}), held);
+		CHECK_EQ(actorOf(s, "mill_cat").cell == (Cell{3, 1}), held);
+		s.setView(0, 0, 20, 20, 2);
+		s.update(300);
+		CHECK(actorOf(s, "mill_hand").cell != (Cell{4, 4}));
+	}
+}
+
+// game.json actor_steps_first: a patrol or wanderer takes its next cell as its step starts and spends the step's time
+// before the next; by default the cell is taken once that time has passed.
+TEST(actorsCanTakeTheirCellAsTheStepStarts) {
+	for (bool first : {false, true}) {
+		GameData data = test::motionData();
+		data.config.actorStepsFirst = first;
+		ActorDef& cat = *std::find_if(data.config.actorDefs.begin(), data.config.actorDefs.end(), [](const ActorDef& a) { return a.id == "mill_cat"; });
+		cat.wander->standPercent = 0;
+		cat.wander->pauseMinMs = cat.wander->pauseMaxMs = 0;
+		Session s(data, SessionOptions());
+		inMill(s);
+		s.update(50);
+		CHECK(actorOf(s, "mill_hand").cell == (first ? Cell{4, 3} : Cell{4, 4}));
+		CHECK_EQ(actorOf(s, "mill_cat").cell != (Cell{3, 1}), first);
+		s.update(250);
+		CHECK(actorOf(s, "mill_hand").cell == (Cell{4, 3}));
+		CHECK_EQ(std::abs(actorOf(s, "mill_cat").cell.x - 3), 1);
+		s.update(50);
+		CHECK(actorOf(s, "mill_hand").cell == (first ? Cell{4, 2} : Cell{4, 3}));
+		s.update(150);
+		CHECK(actorOf(s, "mill_hand").cell == (Cell{4, 2}));
+	}
+}
+
+// game.json restart_after_battle: a battle's end counts the field steps from 0 again and empties the followers' trail;
+// by default both carry on.
+TEST(aBattleEndCanRestartTheFieldSteps) {
+	for (bool restart : {false, true}) {
+		GameData data = test::motionData();
+		data.areas.at("wren_mill").fieldStatus = true;
+		data.db.battleRules.fieldPoisonEvery = 4;
+		data.config.restartAfterBattle = restart;
+		Session s(data, SessionOptions());
+		inMill(s);
+		s.world().position = {1, 1};
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK_EQ(s.world().fieldSteps, 2);
+		CHECK(!s.world().trail.empty());
+		CHECK(s.devBattle("training").empty());
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK_EQ(s.world().fieldSteps, restart ? 0 : 2);
+		CHECK_EQ(s.world().trail.empty(), restart);
+	}
+}
+
+// game.json event_battle_keeps_trail: under restart_after_battle the end of a script's battle keeps the followers' trail
+// (the field steps still restart); a developer's battle, as any other, empties it.
+TEST(aScriptBattleCanKeepTheFollowersTrail) {
+	for (bool keep : {false, true}) {
+		GameData data = test::withScript("events/bell_cove.ev",
+			"event trail_fight unskippable\n"
+			"\tbattle training\n"
+			"\twin\n"
+			"\tend\n"
+			"end\n");
+		data.config.restartAfterBattle = true;
+		data.config.eventBattleKeepsTrail = keep;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		s.world().lineup = {"fighter", "mystic"};
+		s.world().roster.push_back(rules::makePartyMember(data.db, *data.db.character("mystic"), 3));
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(!s.world().trail.empty());
+		CHECK_EQ(s.devRunEvent("trail_fight").key, std::string());
+		CHECK(s.mode() == Mode::Battle);
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK_EQ(s.world().fieldSteps, 0);
+		CHECK_EQ(s.world().trail.empty(), !keep);
+		CHECK(s.devBattle("training").empty());
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.world().trail.empty());
+	}
+}
+
+// game.json event_battles_stack_trail: a script's battle of a listed encounter stacks the followers on the leader even
+// under event_battle_keeps_trail; the others keep the trail.
+TEST(aListedScriptBattleStacksTheFollowers) {
+	for (bool listed : {false, true}) {
+		GameData data = test::withScript("events/bell_cove.ev",
+			"event trail_fight unskippable\n"
+			"\tbattle training\n"
+			"\twin\n"
+			"\tend\n"
+			"end\n");
+		data.config.restartAfterBattle = true;
+		data.config.eventBattleKeepsTrail = true;
+		if (listed) {
+			data.config.eventBattlesStackTrail = {"training"};
+		}
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		s.world().lineup = {"fighter", "mystic"};
+		s.world().roster.push_back(rules::makePartyMember(data.db, *data.db.character("mystic"), 3));
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(s.walk(Facing::East).empty());
+		CHECK(!s.world().trail.empty());
+		CHECK_EQ(s.devRunEvent("trail_fight").key, std::string());
+		CHECK(s.devEndBattle(true).empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK_EQ(s.world().trail.empty(), listed);
+	}
+}
+
+// game.json scene_leader_moves: a script's moves of the leader's member (by id or party.1) leave the leader on the last
+// goal once the event ends, facing its last step, with the cells walked on the trail; a place stacks the followers, and
+// other members' moves change nothing. Off, the leader stays where it stood.
+TEST(aScenesMovesOfTheLeadersMemberCanMoveTheLeader) {
+	for (bool on : {false, true}) {
+		GameData data = test::withScript("events/bell_cove.ev",
+			"event leader_walk unskippable\n"
+			"\tmove party.2 to 8 0 6\n"
+			"\tmove party.1 to 6 0 4\n"
+			"\tmove fighter to 6 0 6\n"
+			"end\n"
+			"event leader_place unskippable\n"
+			"\tplace fighter 10 0 2 facing west\n"
+			"end\n");
+		data.config.sceneLeaderMoves = on;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		s.devEncounters(false);
+		test::placeParty(s, "tidewater", "start", Facing::East);
+		s.world().lineup = {"fighter", "mystic"};
+		s.world().roster.push_back(rules::makePartyMember(data.db, *data.db.character("mystic"), 3));
+		s.world().trail.clear();
+		CHECK_EQ(s.devRunEvent("leader_walk").key, std::string());
+		for (int i = 0; i < 200 && s.mode() == Mode::Event; ++i) {
+			s.update(50);
+		}
+		CHECK(s.mode() == Mode::Field);
+		if (!on) {
+			CHECK(s.world().position == (Cell{3, 4}));
+			CHECK(s.world().trail.empty());
+			continue;
+		}
+		CHECK(s.world().position == (Cell{6, 6}));
+		CHECK(s.world().facing == Facing::South);
+		CHECK(s.world().trail.size() >= 2);
+		CHECK(s.world().trail[0] == (Cell{6, 5}));
+		CHECK(s.world().trail[1] == (Cell{6, 4}));
+		CHECK_EQ(s.devRunEvent("leader_place").key, std::string());
+		for (int i = 0; i < 200 && s.mode() == Mode::Event; ++i) {
+			s.update(50);
+		}
+		CHECK(s.world().position == (Cell{10, 2}));
+		CHECK(s.world().facing == Facing::West);
+		CHECK(s.world().trail.empty());
+	}
+}
+
+// game.json field_steps_aboard false: steps aboard a vehicle take no field poison; by default they do.
+TEST(stepsAboardCanCountTowardNoFieldStatus) {
+	for (bool aboardCounts : {true, false}) {
+		GameData data = test::data();
+		data.areas.at("cogway").fieldPoison = true;
+		data.db.battleRules.fieldPoisonEvery = 1;
+		data.config.fieldStepsAboard = aboardCounts;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("cogway", {6, 4}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+		s.face(Facing::South);
+		CHECK(s.board().empty());
+		rules::PartyMember& fighter = *s.world().member("fighter");
+		fighter.hp = 5;
+		fighter.statuses = {{"poison", 0}};
+		CHECK(s.walk(Facing::West).empty());
+		CHECK_EQ(s.world().member("fighter")->hp, aboardCounts ? 4 : 5);
+		CHECK_EQ(s.world().fieldSteps, aboardCounts ? 1 : 0);
+	}
+}
+
+// game.json vehicle_menu false: the field menu does not open aboard (the original's menu button steps off); by default it
+// opens.
+TEST(theFieldMenuCanStayShutAboardAVehicle) {
+	for (bool menu : {true, false}) {
+		GameData data = test::data();
+		data.config.vehicleMenu = menu;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("cogway", {6, 4}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+		s.face(Facing::South);
+		CHECK(s.board().empty());
+		CHECK_EQ(s.openMenu().empty(), menu);
+		CHECK(s.mode() == (menu ? Mode::Menu : Mode::Field));
+		if (menu) {
+			CHECK(s.closeMenu().empty());
+		}
+		CHECK(s.leaveVehicle().empty());
+		CHECK(s.openMenu().empty());
+	}
+}
+
+// game.json vehicle_exit_floor: the party steps off only from a vehicle standing on plain floor; by default it steps onto
+// any dry cell beside it.
+TEST(theStepOffCanNeedPlainFloorUnderTheVehicle) {
+	for (bool floorOnly : {false, true}) {
+		GameData data = test::data();
+		data.config.vehicleExitFloor = floorOnly;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {1, 2}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("dune_crawler", "fell_moor", "crawler_bay").empty());
+		s.face(Facing::East);
+		CHECK(s.board().empty());
+		for (int i = 0; i < 5; ++i) {
+			CHECK(s.walk(Facing::East).empty());
+		}
+		CHECK_EQ(s.world().position.x, 7);
+		CHECK_EQ(s.area()->rows[2][7], ':');
+		CHECK_EQ(s.leaveVehicle().empty(), !floorOnly);
+		if (floorOnly) {
+			CHECK(!s.world().aboard.empty());
+			CHECK(s.walk(Facing::West).empty());
+			CHECK(s.leaveVehicle().empty());
+			CHECK(s.world().aboard.empty());
+		}
+	}
+}
+
+// game.json vehicle_body 2: boarding puts the vehicle on the 2-cell grid, the party on the south-west cell of its square;
+// the square reaches east and north of the party's cell and the vehicle stops where it no longer fits; a step of
+// vehicle_step_cells 2 is checked as it starts, at the square it ends on; with vehicle_body_order the square stands on the
+// highest-ranked terrain of its cells. By default the party's cell alone collides.
+TEST(aVehicleCanCollideAsASquareOfCells) {
+	const auto board = [](Session& s) {
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {1, 2}).empty());
+		test::confirmLines(s);
+		CHECK(s.devVehicle("dune_crawler", "fell_moor", "crawler_bay").empty());
+		s.face(Facing::East);
+		CHECK(s.board().empty());
+		CHECK(s.devEncounters(false).empty());
+	};
+	for (auto [body, cells, stop] : {std::tuple{1, 1, 12}, std::tuple{2, 1, 11}, std::tuple{2, 2, 10}}) {
+		GameData data = test::data();
+		data.config.vehicleBody = body;
+		data.config.vehicleStepCells = cells;
+		Session s(data, SessionOptions());
+		board(s);
+		CHECK_EQ(s.world().position.y, body == 1 ? 2 : 3);
+		while (s.walk(Facing::East).empty()) {
+		}
+		CHECK_EQ(s.world().position.x, stop);
+		CHECK(!s.world().aboard.empty());
+	}
+	// A walk aboard plans whole steps of the square: it ends on a cell inside a step and finds no way to a row the square
+	// cannot stand on, where a cell-by-cell plan would wait at the wall.
+	{
+		GameData data = test::data();
+		data.config.vehicleBody = 2;
+		data.config.vehicleStepCells = 2;
+		Session s(data, SessionOptions());
+		board(s);
+		const auto walkTo = [&s](Cell goal) {
+			PathWalk walk = s.beginWalk(goal);
+			WalkStatus status = WalkStatus::Walking;
+			while ((status = s.walkStep(walk)) == WalkStatus::Walking) {
+			}
+			return status;
+		};
+		CHECK(walkTo({9, 3}) == WalkStatus::Arrived);
+		CHECK(s.world().position == (Cell{9, 3}));
+		// The step under way ends on 10; the square has no room for the step past it.
+		CHECK(walkTo({11, 3}) == WalkStatus::NoPath);
+		CHECK(s.world().position == (Cell{10, 3}));
+		CHECK(walkTo({8, 2}) == WalkStatus::NoPath);
+		CHECK(walkTo({4, 3}) == WalkStatus::Arrived);
+	}
+	// A vehicle called from the item list takes the grid square too.
+	{
+		GameData data = test::data();
+		data.config.vehicleBody = 2;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {2, 2}).empty());
+		test::confirmLines(s);
+		s.world().vehicles["dune_crawler"] = VehiclePlace{"fell_moor", {9, 2}, Facing::South, "fell_moor", {9, 2}};
+		s.world().items["dune_horn"] = 1;
+		CHECK(s.openMenu().empty());
+		CHECK(s.useItem("dune_horn", "").empty());
+		CHECK_EQ(s.world().aboard, std::string("dune_crawler"));
+		CHECK(s.world().position == (Cell{2, 3}));
+		CHECK(s.world().vehicles["dune_crawler"].cell == (Cell{2, 3}));
+	}
+	// A call refuses where the square would not fit, and under vehicle_call_off_exits where a cell is an exit; the
+	// default calls the vehicle onto an exit cell.
+	for (auto [body, offExits, at, called] : {std::tuple{2, false, Cell{1, 4}, false}, std::tuple{1, false, Cell{0, 4}, true},
+			std::tuple{1, true, Cell{0, 4}, false}, std::tuple{1, true, Cell{1, 4}, true}}) {
+		GameData data = test::data();
+		data.config.vehicleBody = body;
+		data.config.vehicleCallOffExits = offExits;
+		Session s(data, SessionOptions());
+		CHECK(s.newGame().empty());
+		test::confirmLines(s);
+		CHECK(s.devWarpCell("fell_moor", {2, 2}).empty());
+		test::confirmLines(s);
+		s.world().position = at;
+		s.world().vehicles["dune_crawler"] = VehiclePlace{"fell_moor", {9, 2}, Facing::South, "fell_moor", {9, 2}};
+		s.world().items["dune_horn"] = 1;
+		CHECK(s.openMenu().empty());
+		const rules::Message used = s.useItem("dune_horn", "");
+		CHECK_EQ(used.empty(), called);
+		CHECK_EQ(s.world().aboard.empty(), !called);
+		if (!called) {
+			CHECK_EQ(used.key, std::string("game.refuse.call_outdoors"));
+			CHECK(s.world().position == at);
+		}
+	}
+	// Under the walls of the top row: soft ground ranked above walls lets the square in.
+	for (bool ranked : {false, true}) {
+		GameData data = test::data();
+		data.config.vehicleBody = 2;
+		data.config.vehicleBodyOrder = ranked ? ".#:" : "";
+		Session s(data, SessionOptions());
+		board(s);
+		for (int i = 0; i < 5; ++i) {
+			CHECK(s.walk(Facing::East).empty());
+		}
+		CHECK_EQ(s.world().position.x, 7);
+		CHECK(s.walk(Facing::North).empty());
+		CHECK_EQ(s.walk(Facing::North).empty(), ranked);
+		CHECK_EQ(s.world().position.y, ranked ? 1 : 2);
+	}
 }
 
 // field_poison alone counts poison steps and leaves paralysis to areas that mark it, or to every area under rules.json's

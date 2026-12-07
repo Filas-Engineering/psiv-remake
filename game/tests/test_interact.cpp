@@ -61,6 +61,41 @@ TEST(withTheInteractionRulesOffOnlyTheFacedCellAnswers) {
 	CHECK(!s.interactTarget());
 }
 
+// game.json interact_after_step: interact during the leader's unfinished step waits for the step to land, then reads the
+// notice ahead; by default it acts at once from the cell the leader is leaving, where nothing answers.
+TEST(interactCanWaitForTheLeadersStep) {
+	for (bool waits : {false, true}) {
+		GameData d = cellarWith(InteractReach::Faced);
+		d.config.interactAfterStep = waits;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "wren_cellar", "notice_side", Facing::North);
+		s.world().position = {5, 4};
+		const FieldInput north{true, Facing::North};
+		s.update(100, north);
+		CHECK(s.world().position == (Cell{5, 4}));
+		CHECK_EQ(s.interact().key, std::string(waits ? "" : "game.refuse.nothing_there"));
+		CHECK(!s.linePending());
+		s.update(150, north);
+		CHECK(s.world().position == (Cell{5, 3}));
+		CHECK_EQ(s.linePending(), waits);
+	}
+}
+
+// A scripted walk call finishes its step: under `interact_after_step` an interact after it acts at once, not waiting for a
+// tick that no scripted caller sends.
+TEST(interactAfterAScriptedWalkActsAtOnce) {
+	GameData d = cellarWith(InteractReach::Faced);
+	d.config.interactAfterStep = true;
+	d.config.exactSteps = true;
+	Session s(d, SessionOptions());
+	test::placeParty(s, "wren_cellar", "notice_side", Facing::North);
+	s.world().position = {5, 4};
+	CHECK(s.walk(Facing::North).empty());
+	CHECK(s.world().position == (Cell{5, 3}));
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+}
+
 TEST(nearbyInteractionTurnsTheLeaderToTheFirstNeighborThatAnswers) {
 	GameData d = test::interactData();
 	{

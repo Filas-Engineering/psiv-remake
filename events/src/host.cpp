@@ -136,11 +136,20 @@ std::string describe(const Action& action) {
 				out += " " + w;
 			}
 		}
-		out += action.type == ActionType::move ? " to " : " ";
-		if (action.has_position) {
-			out += num(action.position.x) + " " + num(action.position.y) + " " + num(action.position.z);
-		} else {
-			out += action.target;
+		if (action.has_ahead) {
+			out += " ahead " + num(action.ahead);
+		} else if (action.has_position || !action.target.empty() || !action.has_offset) {
+			out += action.type == ActionType::move ? " to " : " ";
+			out += action.has_position ? num(action.position.x) + " " + num(action.position.y) + " " + num(action.position.z) : action.target;
+		}
+		if (action.has_offset) {
+			out += " by " + num(action.offset.x) + " " + num(action.offset.y) + " " + num(action.offset.z);
+		}
+		if (action.has_fixed_x) {
+			out += " with x " + num(action.fixed_x);
+		}
+		if (action.has_fixed_z) {
+			out += " with z " + num(action.fixed_z);
 		}
 		if (action.speed > 0) {
 			out += " speed " + num(action.speed);
@@ -157,6 +166,9 @@ std::string describe(const Action& action) {
 		out += " " + action.subject + " " + action.target;
 		if (!action.followers.empty()) {
 			out += " followers " + action.followers;
+		}
+		if (action.quiet) {
+			out += " quiet";
 		}
 		break;
 	case ActionType::animate:
@@ -190,14 +202,20 @@ std::string describe(const Action& action) {
 		out += " " + action.subject;
 		break;
 	case ActionType::camera_to:
-		out += " " + (action.has_position ? num(action.position.x) + " " + num(action.position.y) : action.target);
+		out += " " + (action.has_position ? (action.target == "leader" ? std::string("leader") : num(action.position.x)) + " " + num(action.position.y) : action.target);
 		if (action.seconds > 0) {
 			out += " " + num(action.seconds);
+		}
+		if (action.speed > 0) {
+			out += " speed " + num(action.speed);
 		}
 		break;
 	case ActionType::camera_reset:
 		if (action.seconds > 0) {
 			out += " " + num(action.seconds);
+		}
+		if (action.speed > 0) {
+			out += " speed " + num(action.speed);
 		}
 		break;
 	case ActionType::place_leader:
@@ -205,20 +223,40 @@ std::string describe(const Action& action) {
 		if (!action.facing.empty()) {
 			out += " facing " + action.facing;
 		}
+		if (!action.followers.empty()) {
+			out += " followers " + action.followers;
+		}
+		if (action.quiet) {
+			out += " quiet";
+		}
 		break;
 	case ActionType::camera_move:
 		out += " " + action.subject + " " + num(action.seconds);
 		break;
 	case ActionType::fade_in:
 	case ActionType::fade_out:
+	{
+		// A tint's `map` is written after its amount, as the script has it.
+		const bool map = action.subject.size() > 4 && action.subject.rfind("tint ", 0) == 0 && action.subject.compare(action.subject.size() - 4, 4, " map") == 0;
+		out += " " + num(action.seconds) + (action.subject.empty() ? "" : " " + action.subject.substr(0, action.subject.size() - (map ? 4 : 0)));
+		if (action.strength > 0) {
+			out += " to " + num(action.strength);
+		}
+		out += map ? " map" : "";
+		break;
+	}
 	case ActionType::music_fade:
 		out += " " + num(action.seconds);
 		break;
 	case ActionType::shake:
 		out += " " + num(action.seconds) + " strength " + num(action.strength);
 		break;
-	case ActionType::panel_clear:
 	case ActionType::music_stop:
+		if (action.fade_ms == 0) {
+			out += " cut";
+		}
+		break;
+	case ActionType::panel_clear:
 	case ActionType::ambient_stop:
 		break;
 	}
@@ -226,14 +264,15 @@ std::string describe(const Action& action) {
 }
 
 std::string describe(const Line& line) {
+	const std::string automatic = line.auto_advance ? " auto" : "";
 	if (line.speaker.empty()) {
-		return "narrate " + describe(line.text);
+		return "narrate " + describe(line.text) + automatic;
 	}
 	std::string out = "say " + line.speaker + " " + describe(line.text);
 	if (!line.portrait.empty()) {
 		out += " as " + line.portrait;
 	}
-	return out;
+	return out + automatic;
 }
 
 std::string describe(const ChoiceRequest& request) {
@@ -348,6 +387,8 @@ void Host::place_vehicle(const std::string&, const std::string&, const std::stri
 
 void Host::remove_vehicle(const std::string&) {}
 
+void Host::leave_vehicle() {}
+
 bool Host::has_vehicle(const std::string&) {
 	return false;
 }
@@ -380,6 +421,24 @@ void Host::change_money(std::int64_t) {}
 
 void Host::equip_piece(const std::string&, const std::string&) {}
 
+void Host::change_money_silently(std::int64_t delta) {
+	change_money(delta);
+}
+
+void Host::equip_piece_silently(const std::string& member, const std::string& piece) {
+	equip_piece(member, piece);
+}
+
+void Host::replace_piece(const std::string& member, const std::string& piece, bool silent) {
+	if (silent) {
+		equip_piece_silently(member, piece);
+	} else {
+		equip_piece(member, piece);
+	}
+}
+
+void Host::heal_member(const std::string&) {}
+
 void Host::unequip_piece(const std::string&, const std::string&) {}
 
 void Host::set_area_music(const std::string&) {}
@@ -405,6 +464,8 @@ void Host::add_party_member_silently(const std::string& member) {
 void Host::remove_party_member_silently(const std::string& member) {
 	remove_party_member(member);
 }
+
+void Host::add_macro_steps(const std::string&) {}
 
 bool Host::order_party(const std::vector<std::string>& members) {
 	return std::all_of(members.begin(), members.end(), [this](const std::string& member) { return in_party(member); });

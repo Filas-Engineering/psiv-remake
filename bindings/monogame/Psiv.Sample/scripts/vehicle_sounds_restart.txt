@@ -1,0 +1,38 @@
+# A vehicle's move sound under `move_restart` (make_vehicle_sound_data.py --restart, with --dev): one a step as without it,
+# each on the cue's own voice cutting the copy before, and the voice stopped once the vehicle stands a step's time and a
+# half without a step.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev encounters off
+dev vehicle reed_skimmer reed_path skimmer_front
+cmd walk 13 4
+cmd walk 9 6
+cmd walk 16 6
+press Right
+wait 3
+press Enter
+wait 4
+expect state aboard reed_skimmer
+
+# A scripted walk of seven steps: the sound starts over each step and stops after the last.
+audio mark
+cmd walk 10 6
+wait 1
+expect audiocount 1 cue lookout_creak
+expect audiocount 0 cuestop lookout_creak
+wait 40
+expect audiocount 0 cuestop lookout_creak
+wait 40
+expect audiocount 7 cue lookout_creak
+expect audiocount 1 cuestop lookout_creak
+
+# A click-walk path: five steps, five starts, one stop.
+audio mark
+clickcell 15 6
+wait 90
+expect state vehicles reed_skimmer 15 6 aboard
+expect audiocount 5 cue lookout_creak
+expect audiocount 1 cuestop lookout_creak

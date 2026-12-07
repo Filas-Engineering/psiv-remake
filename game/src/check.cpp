@@ -489,6 +489,10 @@ std::vector<rules::Problem> crossCheck(const GameData& data, bool loaderChecked)
 				queue.push_back(e.toArea);
 			}
 		}
+		// A town's return item lands the party in another area: a way in once the town is reached.
+		if (a->returnTo && data.area(a->returnTo->area) && reached.insert(a->returnTo->area).second) {
+			queue.push_back(a->returnTo->area);
+		}
 		if (portAreas.count(a->id)) {
 			for (const std::string& other : portAreas) {
 				if (reached.insert(other).second) {

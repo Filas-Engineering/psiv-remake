@@ -22,8 +22,26 @@ public sealed partial class SampleController
 	}
 
 	private readonly List<Animation> _animations = [];
-	// The screen's darkness after the last fade, 0 to 1.
+	// The screen's darkness after the last black or white fade, 0 to 1.
 	private float _darkness;
+	// The last black or white fade was to or from white (`fade ... white`), so the darkness is drawn white.
+	private bool _fadeWhite;
+	// The color a tint fade (`fade ... tint R G B`) adds over the scene and the darkness, and how much of it stands until
+	// its own fade in or the next black or white fade.
+	private Color _tint;
+	private float _tintAmount;
+	// The standing tint is a `map` one: the field adds it over the map's own pictures and not over what stands on them.
+	private bool _tintMap;
+
+	// A tint fade's color, how far it goes (`to`, 1 without it) and whether it is a `map` tint; null for a black or white
+	// fade.
+	private static (Color Color, float Peak, bool Map)? TintOf(PresentationAction a)
+	{
+		string[] w = a.Subject.Split(' ');
+		return (w.Length == 4 || w.Length == 5 && w[4] == "map") && w[0] == "tint" && byte.TryParse(w[1], out byte r) && byte.TryParse(w[2], out byte g) && byte.TryParse(w[3], out byte b)
+			? (new Color(r, g, b), a.Strength > 0 ? (float)a.Strength : 1f, w.Length == 5)
+			: null;
+	}
 
 	// The labels sliding across the top, one per playing action that has no picture of its own.
 	public IEnumerable<string> Labels => _animations.Where(a => a.Labeled).Select(a => LabelOf(a.Action));
@@ -103,6 +121,7 @@ public sealed partial class SampleController
 		{
 			ActionType.Move or ActionType.Place or ActionType.Face or ActionType.ShowActor or ActionType.HideActor when actor => ActorAction(a, view),
 			ActionType.Move or ActionType.Place or ActionType.Face when member => MemberAction(a, view, lineup),
+			ActionType.ShowActor or ActionType.HideActor when member => _field.HideMember(a.Subject, a.Type == ActionType.HideActor),
 			ActionType.Animate when actor && LibraryAnimationMs(a, view) is int timed => timed,
 			ActionType.Animate when member || actor => PoseAction(a),
 			_ => null,
@@ -141,7 +160,9 @@ public sealed partial class SampleController
 	{
 		if (view is not null)
 		{
-			_field.EnterArea(view, lineup);
+			// The followers' cells the warp gave them, so they are put down there and not glide in from the old ones.
+			_field.SessionFollowers = _s.Followers();
+			_field.EnterArea(view, lineup, warp: true);
 		}
 		return 0;
 	}
@@ -175,37 +196,71 @@ public sealed partial class SampleController
 		// The sprite walks there a cell per step time, along the move's route when the record gives one; the event waits
 		// until it arrives.
 		int cellMs = CellMs(a);
-		int cells;
+		int cells = a.Route is { Count: > 1 } walked && walked[^1] == new RouteCell(actor.X, actor.Y) ? walked.Count - 1
+			: Math.Abs(actor.X - from.X) + Math.Abs(actor.Y - from.Y);
+		// Under sub_cell_moves a move that changes how far off its cell the actor stands lasts the part of a cell time its
+		// exact distance is, the cells walked and the glide to the new nudge sharing it.
+		(float nx, float ny) = (actor.NudgeX / 256f, actor.NudgeY / 256f);
+		(float fx, float fy) = _field.ActorNudge(actor.Id);
+		int totalMs = cells * cellMs;
+		if ((nx, ny) != (fx, fy))
+		{
+			float exact = Math.Abs(actor.X + nx - from.X - fx) + Math.Abs(actor.Y + ny - from.Y - fy);
+			totalMs = (int)MathF.Round(exact * cellMs);
+			_field.NudgePace(actor.Id, totalMs);
+			cellMs = cells > 0 ? Math.Max(1, totalMs / cells) : cellMs;
+		}
 		if (a.Route is { Count: > 1 } route && route[^1] == new RouteCell(actor.X, actor.Y))
 		{
 			_field.Route(actor.Id, route.Select(c => (c.X, c.Y)), cellMs);
-			cells = route.Count - 1;
 		}
 		else
 		{
 			_field.Pace(actor.Id, cellMs);
-			cells = Math.Abs(actor.X - from.X) + Math.Abs(actor.Y - from.Y);
 		}
-		return cells > 0 ? cells * cellMs : ShortestAnimationMs;
+		return totalMs > 0 ? totalMs : ShortestAnimationMs;
 	}
 
 	// A party member's move or turn is presentation the game does not keep (it keeps only the leader's cell, which a
-	// script does not move), so the sample follows it: a move walks the member to the marker or position, a turn faces
-	// it toward a marker, actor or member. Instant records (the rebuild after a skip or a restore) put the end state
+	// script does not move), so the sample follows it: a move walks the member to the marker, position, actor or member,
+	// shifted by its offset (with none of those, from its own cell), a turn faces it toward a marker, actor or member. Instant records (the rebuild after a skip or a restore) put the end state
 	// up at once. Null when the target is not in the area.
 	private int? MemberAction(PresentationAction a, FieldView view, List<string> lineup)
 	{
 		bool move = a.Type is ActionType.Move or ActionType.Place;
-		(int X, int Y)? target = move && a.HasPosition
+		(int X, int Y)? target = move && a.HasOffset && !a.HasPosition && a.Target.Length == 0 ? _field.MemberCell(a.Subject, lineup)
+			: move && a.HasPosition
 			? ((int)Math.Round(a.X, MidpointRounding.AwayFromZero), (int)Math.Round(a.Z, MidpointRounding.AwayFromZero))
 			: a.Type == ActionType.Face && DirectionNamed(a.Target) is { } way && _field.MemberCell(a.Subject, lineup) is { } at ? StepFrom(at.X, at.Y, way)
 			: view.Markers.FirstOrDefault(m => m.Name == a.Target) is { } marker ? (marker.X, marker.Y)
-			: a.Type == ActionType.Face && view.Actors.FirstOrDefault(x => x.Id == a.Target) is { } actor ? _field.ActorCell(actor.Id) ?? (actor.X, actor.Y)
-			: a.Type == ActionType.Face ? _field.MemberCell(a.Target, lineup)
-			: null;
+			: view.Actors.FirstOrDefault(x => x.Id == a.Target) is { } actor ? _field.ActorCell(actor.Id) ?? (actor.X, actor.Y)
+			: _field.MemberCell(a.Target, lineup);
 		if (target is not { } cell)
 		{
 			return null;
+		}
+		// Under sub_cell_moves a shift keeps its fraction of a cell, as the game keeps it for its actors: the member ends on
+		// the cell its exact place rounds to (halves up) and stands off it by the rest. A move with no shift, a position or
+		// a place puts it on a cell.
+		(float X, float Y) nudge = default;
+		bool subCell = move && (_gameInfo ??= _s.GameInfo()).SubCellMoves;
+		(float X, float Y) fromNudge = subCell ? _field.MemberNudge(a.Subject) : default;
+		if (subCell && a.Type == ActionType.Move && a.HasOffset)
+		{
+			bool own = !a.HasPosition && a.Target.Length == 0;
+			(int, float) Exact(int c, float n, double off)
+			{
+				int steps = (int)Math.Round((c + n + off) * 256);
+				int whole = (int)Math.Floor((steps + 128) / 256.0);
+				return (whole, (steps - whole * 256) / 256f);
+			}
+			(int x, float nx) = Exact(cell.X, own ? fromNudge.X : 0f, a.OffsetX);
+			(int y, float ny) = Exact(cell.Y, own ? fromNudge.Y : 0f, a.OffsetZ);
+			(cell, nudge) = ((x, y), (nx, ny));
+		}
+		else if (move && a.HasOffset)
+		{
+			cell = (cell.X + (int)Math.Round(a.OffsetX, MidpointRounding.AwayFromZero), cell.Y + (int)Math.Round(a.OffsetZ, MidpointRounding.AwayFromZero));
 		}
 		if (a.Type == ActionType.Face)
 		{
@@ -214,7 +269,16 @@ public sealed partial class SampleController
 		}
 		// A place puts the member down at once, turned the way it names.
 		int cellMs = a.Instant || a.Type == ActionType.Place ? 0 : CellMs(a);
-		int cells = _field.MoveMember(a.Subject, lineup, cell.X, cell.Y, cellMs);
+		int nudgeMs = 0;
+		if (nudge != fromNudge && cellMs > 0 && _field.MemberCell(a.Subject, lineup) is { } start)
+		{
+			// The move lasts the part of a cell time its exact distance is, the cells walked and the glide sharing it.
+			int whole = Math.Abs(cell.X - start.X) + Math.Abs(cell.Y - start.Y);
+			nudgeMs = (int)MathF.Round((Math.Abs(cell.X + nudge.X - start.X - fromNudge.X) + Math.Abs(cell.Y + nudge.Y - start.Y - fromNudge.Y)) * cellMs);
+			int moved = _field.MoveMember(a.Subject, lineup, cell.X, cell.Y, whole > 0 ? Math.Max(1, nudgeMs / whole) : cellMs, nudge, nudgeMs);
+			return moved > 0 || nudgeMs > 0 ? Math.Max(nudgeMs, 1) : ShortestAnimationMs;
+		}
+		int cells = _field.MoveMember(a.Subject, lineup, cell.X, cell.Y, cellMs, nudge);
 		if (a.Type == ActionType.Place)
 		{
 			if (DirectionNamed(a.Facing) is { } placed)
@@ -290,13 +354,19 @@ public sealed partial class SampleController
 	// The end state of an action, for one that finished or was put up at once.
 	private void EndAnimation(PresentationAction a)
 	{
-		if (a.Type == ActionType.FadeOut)
+		if (a.Type is ActionType.FadeOut or ActionType.FadeIn && TintOf(a) is { } tint)
 		{
-			_darkness = 1f;
+			// A tint stands on its own, over whatever black or white the fades before it left.
+			_tint = tint.Color;
+			_tintAmount = a.Type == ActionType.FadeOut ? tint.Peak : 0f;
+			_tintMap = tint.Map;
 		}
-		else if (a.Type == ActionType.FadeIn)
+		else if (a.Type is ActionType.FadeOut or ActionType.FadeIn)
 		{
-			_darkness = 0f;
+			_darkness = a.Type == ActionType.FadeOut ? 1f : 0f;
+			_fadeWhite = a.Subject == "white";
+			// A black or white fade takes a standing tint away over its time.
+			_tintAmount = 0f;
 		}
 	}
 
@@ -316,38 +386,79 @@ public sealed partial class SampleController
 		}
 	}
 
-	// How dark the scripts' fades leave the screen now, 0 to 1.
-	private float Darkness()
+	// How dark the scripts' black and white fades leave the screen now, 0 to 1.
+	private float Darkness(out bool white)
 	{
 		float darkness = _darkness;
+		white = _fadeWhite;
 		foreach (Animation a in _animations)
 		{
-			darkness = a.Action.Type switch
+			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut && TintOf(a.Action) is null)
 			{
-				ActionType.FadeIn => 1f - a.Progress,
-				ActionType.FadeOut => a.Progress,
-				_ => darkness,
-			};
+				darkness = a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress;
+				white = a.Action.Subject == "white";
+			}
 		}
 		return darkness;
+	}
+
+	// How much of a tint the scripts' tint fades add now, 0 to 1 of its color, and whether it is a `map` tint.
+	private float Tint(out Color color, out bool map)
+	{
+		float amount = _tintAmount;
+		color = _tint;
+		map = _tintMap;
+		foreach (Animation a in _animations)
+		{
+			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut && TintOf(a.Action) is { } tint)
+			{
+				amount = (a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress) * tint.Peak;
+				color = tint.Color;
+				map = tint.Map;
+			}
+			else if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut)
+			{
+				amount = _tintAmount * (1f - a.Progress);
+			}
+		}
+		return amount;
 	}
 
 	// The fade's black, once a frame: over the scene and its panels, under the dialogue box, the name entry and the text
 	// log, which call this before they draw; else, from DrawAnimations, over everything.
 	private bool _darknessDrawn;
-	// The `darkness` probe: how dark the last frame's fade drew and what it lay under, `none` without one.
+	// The `darkness` probe: how dark the last frame's fade drew, the tint it added (`tint R G B AMOUNT`) and what they lay
+	// under, `none` without either.
 	private string _probeDarkness = "none";
 
 	private void DrawDarkness(IDrawSurface s, string under = "nothing")
 	{
 		if (!_darknessDrawn)
 		{
-			float darkness = Darkness();
+			float darkness = Darkness(out bool white);
 			if (darkness > 0f)
 			{
-				s.Fill(0, 0, s.Width, s.Height, Color.Black * darkness);
+				s.Fill(0, 0, s.Width, s.Height, (white ? Color.White : Color.Black) * darkness);
 			}
-			_probeDarkness = darkness > 0f ? $"{darkness.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} under {under}" : "none";
+			float tint = Tint(out Color tintColor, out bool tintMap);
+			// A `map` tint the field drew over its map pictures this frame is not added again over everything.
+			if (tint > 0f && !(tintMap && _mapTintDrawn))
+			{
+				// Alpha 0 adds the color (the surfaces blend premultiplied): each channel rises, clipped at full.
+				Color add = tintColor * tint;
+				s.Fill(0, 0, s.Width, s.Height, new Color(add.R, add.G, add.B, (byte)0));
+			}
+			System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+			List<string> parts = [];
+			if (darkness > 0f)
+			{
+				parts.Add($"{darkness.ToString("0.00", inv)}{(white ? " white" : "")}");
+			}
+			if (tint > 0f)
+			{
+				parts.Add($"tint {tintColor.R} {tintColor.G} {tintColor.B} {tint.ToString("0.00", inv)}{(tintMap ? " map" : "")}");
+			}
+			_probeDarkness = parts.Count > 0 ? $"{string.Join(" and ", parts)} under {under}" : "none";
 		}
 		_darknessDrawn = true;
 	}
@@ -365,7 +476,31 @@ public sealed partial class SampleController
 				break;
 			}
 		}
-		DrawDarkness(s);
+		// A battle takes the screen: a script's fade left on as it starts does not cover it.
+		if (Screen != Screen.Battle)
+		{
+			DrawDarkness(s);
+		}
+		else if (!_darknessDrawn)
+		{
+			_probeDarkness = "none";
+		}
 		_darknessDrawn = false;
+		_mapTintDrawn = false;
+	}
+
+	// The field drew this frame's `map` tint over the map's own pictures (FieldRenderer.MapTint).
+	private bool _mapTintDrawn;
+
+	// The color the field adds over the map's own pictures this frame for a `map` tint (alpha 0: additive), null for none.
+	private Color? MapTintNow()
+	{
+		float tint = Tint(out Color color, out bool map);
+		if (!map || tint <= 0f)
+		{
+			return null;
+		}
+		Color add = color * tint;
+		return new Color(add.R, add.G, add.B, (byte)0);
 	}
 }

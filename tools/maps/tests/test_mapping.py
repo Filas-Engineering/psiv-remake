@@ -126,7 +126,8 @@ VESSEL_AREA = {
 	"ports": [{"id": "berth", "at": [1, 1], "marker": "deck", "flag": "d.flag", "ship": "barge"}],
 	"helms": [{"id": "wheel", "at": [2, 1]}],
 	"gangway": [[0, 1], [1, 0]],
-	"changes": [{"flag": "e.flag", "tile": ".", "cells": [[1, 0], [2, 0]]}, {"flag": "f.flag", "tile": "%", "cells": [[3, 1]]}],
+	"changes": [{"flag": "e.flag", "tile": ".", "cells": [[1, 0], [2, 0]]}, {"flag": "f.flag", "block_flag": "g.flag", "tile": "%", "cells": [[3, 1]]},
+		{"block_flag": "h.flag", "tile": "#", "cells": [[0, 0]]}],
 }
 
 
@@ -138,7 +139,7 @@ class VesselAndChangesTest(TempCase):
 
 	def test_helms_gangway_and_changes_are_objects(self):
 		objs = objects(tiled.area_to_tmj(copy.deepcopy(VESSEL_AREA), "cells.tsj"))
-		self.assertEqual(["marker", "exit", "shop", "port", "helm", "gangway", "gangway", "change", "change"], [o["type"] for o in objs])
+		self.assertEqual(["marker", "exit", "shop", "port", "helm", "gangway", "gangway", "change", "change", "change"], [o["type"] for o in objs])
 		helm, plank = objs[4], objs[6]
 		self.assertEqual(("wheel", 40, 24), (helm["name"], helm["x"], helm["y"]))
 		self.assertEqual((24, 8), (plank["x"], plank["y"]))

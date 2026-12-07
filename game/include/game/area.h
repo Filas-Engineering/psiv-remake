@@ -68,6 +68,12 @@ struct Exit {
 	std::optional<ExitFires> fires = std::nullopt;
 	// Where the followers stand when the party arrives through this exit; unset: game.json's `followers_arrive`.
 	std::optional<FollowersArrive> followers = std::nullopt;
+	// An event that starts once the party has arrived through this exit, after the new area's load hooks (a walk out of
+	// a lift's door, say); empty for none.
+	std::string arrivalEvent = {};
+	// Arriving through this exit, the leader walks a cell this way before the player has control, and then the followers
+	// walk onto the leader's cell, a step's time each (out of a lift's door); unset for none.
+	std::optional<Facing> arrivalStep = std::nullopt;
 };
 
 // A field hook (FLD-023): runs one event script when it fires and its flag conditions hold. A Flag hook fires
@@ -79,6 +85,9 @@ struct Hook {
 	std::string event;
 	std::string requireFlag;
 	std::string blockFlag;
+	// `block_until`: once this flag is set, blockFlag blocks no more (a talk point that stands aside from one story point
+	// until a later one).
+	std::string blockUntil;
 	int line = 0;
 	// Flag hooks: fires once per game, which the save keeps, without a block flag.
 	bool once = false;
@@ -101,6 +110,12 @@ struct Hook {
 	// Interact hooks of an actor and touch hooks: the actor turns toward the leader as interact or a touch starts the event.
 	bool turns = false;
 	TouchFrom touchFrom = TouchFrom::Any;
+	// Step hooks (`enter_only`): fire only on a step from a cell that no step hook of the same event covers, so a floor of
+	// several hooked cells fires once as the leader walks onto it, not again on each cell of it.
+	bool enterOnly = false;
+	// Step hooks (`walk_on`): a path walk the event interrupts goes on to its goal once the event is over, as a held
+	// direction does.
+	bool walkOn = false;
 
 	bool covers(Cell cell) const;
 };
@@ -236,9 +251,11 @@ struct DungeonExitTarget {
 };
 
 // Map cells that become `tile` while the flag is set (F8, F10): a bridge repaired, a barrier removed, a place sealed.
-// Later changes win over earlier ones on the same cell.
+// With `blockFlag` only until that flag is set too; a change may give only `blockFlag`, so it holds until that flag is
+// set. Later changes win over earlier ones on the same cell.
 struct CellChange {
 	std::string flag;
+	std::string blockFlag;
 	char tile = '.';
 	std::vector<Cell> cells;
 	int line = 0;
@@ -277,8 +294,13 @@ struct RandomRules {
 	int vehicleStepChance = 0;
 	// No roll while the leader stands on or next to an exit.
 	bool safeNearExits = false;
+	// `safe_near_exits: "doors_around"`: the eight cells around count as next to it, and exits with their own `fires:
+	// always` and pits do not count.
+	bool safeAroundDoors = false;
 	// The grace steps start again after every battle fought in the zone, as after entering the area.
 	bool graceAfterBattle = false;
+	// `grace_near_exits` false: a step that ends where safe_near_exits holds counts no grace step.
+	bool graceNearExits = true;
 };
 
 struct Zone {
@@ -340,8 +362,16 @@ struct Area {
 	// from an area not listed.
 	std::vector<std::string> arrivalFrom;
 	std::vector<std::string> arrivalNotFrom;
-	// A dungeon's way out for the dungeon-exit item and technique; without one, the cell the party entered from.
+	// A dungeon's way out for the dungeon-exit item and technique, a dungeon area too; without one, the cell the party
+	// entered from (game.json `dungeon_exit_fallback`).
 	std::optional<DungeonExitTarget> dungeonExit;
+	// `town_travel` false: the town-travel item and technique are refused here as in a dungeon.
+	bool townTravel = true;
+	// `saving` false: the field menu's save is refused here (game.refuse.save_here); a script's save prompt still saves.
+	bool saving = true;
+	// `load_hold_ms`: the black hold a host shows on entering this area, in place of game.json's
+	// presentation.map_load_hold_ms; -1 when the area gives none.
+	int loadHoldMs = -1;
 	// `return`: where a return to this town lands, in another area (the field beside it), in place of `arrival`.
 	std::optional<DungeonExitTarget> returnTo;
 	std::vector<std::string> rows;

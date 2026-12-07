@@ -1,0 +1,22 @@
+# A `wave` track on the enemies' figures (make_figure_wave_assets.py), with --dev: the intro step's track shifts the 16
+# rows above each figure's ground line sideways, at its full 8 pixels for 20 frames, then smaller each frame until the
+# track ends, the figure whole again after it (the `figure.LABEL` probe adds `wave A` while it moves).
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+cmd walk guide_front
+press Up
+wait 3
+press Enter
+pressuntil Enter Field 400
+dev encounters off
+
+dev battle training
+wait 1
+expect statehas figure.Rust_Hound wave 8
+waitstatehas 60 figure.Rust_Hound wave 5.5
+waitstatehas 60 figure.Rust_Hound wave 1.9
+wait 20
+expect statenot figure.Rust_Hound wave

@@ -158,10 +158,12 @@ expect audiocount 1 cue victory
 pressuntil Enter Field 300
 expect screen Field
 
-# A defeat in the result window: no outcome banner, the defeat step names the member who fell last, then the result.
+# A defeat in the result window: no outcome banner and no banner for the party's fall, the defeat step names the member
+# who fell last, then the result.
 battlelayout front
 dev battle late_crushers
 waitstate 400 battlephase Command
+watch uifield.battle_front.banner not The party has fallen.
 press Enter
 wait 3
 press Enter
@@ -174,6 +176,8 @@ press Enter
 wait 3
 press Enter
 waitstate 900 battlephase Ended
+watch off
+expect statehas battlelog The party has fallen.
 expect state uifield.battle_front.result_phase defeat
 expect statehas uifield.battle_front.defeat_text fell last
 expect statehas uifield.battle_front.defeat_text Test
@@ -189,7 +193,8 @@ shot build/shots/late_flows/defeat_result.png
 pressuntil Enter Title 200
 expect screen Title
 
-# With Confirm off the timed defeat step goes on by itself, Confirm does nothing and the return time ends it.
+# With Confirm off the timed defeat step goes on by itself, Confirm does nothing and the return time ends it; the
+# message names the leader (`defeat_member` "leader").
 waitstate 300 uifield.title.start true
 press Enter
 wait 3
@@ -209,7 +214,7 @@ waitstate 400 battlephase Command
 dev lose
 waitstate 900 battlephase Ended
 expect state uifield.battle_front.result_phase defeat
-expect state uifield.battle_front.defeat_name Test Medic
+expect state uifield.battle_front.defeat_name Bryn
 expect state uifield.battle_front.result_confirm false
 waitstate 60 uifield.battle_front.result_phase result
 press Enter

@@ -37,6 +37,7 @@ public struct PsivGameInfo
 	public int CellPixels;
 	public int Autosave, BagSlots, BagSingle;
 	public int MapLoadHoldMs, MapLoadHoldOnLoad;
+	public int SubCellMoves;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -110,6 +111,7 @@ public struct PsivFieldInfo
 	public IntPtr ExitSound;
 	public long NextTickUs, StepLandsInUs, RunStepLandsInUs;
 	public IntPtr RidingPlatform, AreaNameKey;
+	public int LoadHoldMs;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -131,6 +133,9 @@ public struct PsivTalkLine { public IntPtr Speaker, SpeakerName, TextId, Text; }
 public struct PsivInteractTarget { public int Kind; public IntPtr Id; public int X, Y, Facing, Ready, Across; public IntPtr Keeper; }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct PsivPendingFind { public IntPtr Id; public int Equipment; public IntPtr ChestFlag; public PsivInventoryEntry Entry; }
+
+[StructLayout(LayoutKind.Sequential)]
 public struct PsivFieldInput { public int Direction, Running; }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -143,6 +148,7 @@ public struct PsivActor
 	public IntPtr SpriteEnemy, Look;
 	public int Wanders;
 	public int Patrols, OnPath, HomeX, HomeY, PathX, PathY, FootprintW, FootprintH;
+	public int NudgeX, NudgeY;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -199,7 +205,7 @@ public struct PsivZone
 public struct PsivTravelDestination { public IntPtr Id, Area, AreaName, Region; public int X, Y; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivLine { public IntPtr SpeakerId, SpeakerName, TextId, Text, Portrait, Display; }
+public struct PsivLine { public IntPtr SpeakerId, SpeakerName, TextId, Text, Portrait, Display; public int AutoAdvance; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivChoice { public IntPtr Prompt; public int YesNo, OptionCount; public IntPtr Options, Header, HeaderId; public int Keep; public IntPtr States; public int Picked, Back; }
@@ -222,10 +228,12 @@ public struct PsivAction
 	public int RouteCount;
 	public IntPtr Route;
 	public int FadeMs;
+	public int HasOffset;
+	public double OffsetX, OffsetY, OffsetZ;
 }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivSceneCamera { public int Held, X, Y, Ms, TotalMs; }
+public struct PsivSceneCamera { public int Held, X, Y, Ms, TotalMs, NudgeX, NudgeY; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivCamera { public IntPtr Id; public int Target; public IntPtr Area, Marker, Follow; public double Zoom; }
@@ -340,7 +348,7 @@ public struct PsivMacroTroubleReport
 }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivStatBonus { public int MaxHp, MaxTp, Strength, Mental, Agility, Dexterity, Defense, Critical, Evasion, MagicDefense; }
+public struct PsivStatBonus { public int MaxHp, MaxTp, Strength, Mental, Agility, Dexterity, Defense, Critical, Evasion, MagicDefense, Attack; }
 
 [InlineArray(Native.SlotCount)]
 public struct PsivSlotBonuses { private PsivStatBonus _first; }
@@ -445,7 +453,8 @@ public struct PsivGlossaryEntry { public IntPtr Id, Restored, Shipped; }
 public struct PsivProblem { public IntPtr File; public int Line; public IntPtr Entry, Key; public int ParamCount; public IntPtr Params, Text; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct PsivLevelUp { public IntPtr Member, Name; public int Level, LearnedCount; public IntPtr Learned; }
+public struct PsivLevelStep { public int Level, MaxHp, MaxTp, Strength, Mental, Agility, Dexterity, LearnedCount; public IntPtr Learned; }
+public struct PsivLevelUp { public IntPtr Member, Name; public int Level, LearnedCount; public IntPtr Learned; public int StepCount; public IntPtr Steps; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct PsivBattleResult
@@ -487,7 +496,7 @@ public struct PsivPacingBoss { public IntPtr Flag, Encounter, Area; public int A
 public static unsafe partial class Native
 {
 	public const string Library = "psiv_session";
-	public const uint AbiVersion = 23;
+	public const uint AbiVersion = 29;
 	// PSIV_SLOT_COUNT: the places a member wears equipment, which the member structs index by psiv_equip_slot.
 	public const int SlotCount = 7;
 
@@ -544,6 +553,7 @@ public static unsafe partial class Native
 
 	[LibraryImport(Library, EntryPoint = "psiv_update")] public static partial int Update(SessionHandle s, int dtMs, int direction);
 	[LibraryImport(Library, EntryPoint = "psiv_update_input")] public static partial int UpdateInput(SessionHandle s, int dtMs, in PsivFieldInput input);
+	[LibraryImport(Library, EntryPoint = "psiv_field_set_view")] public static partial int FieldSetView(SessionHandle s, int x, int y, int width, int height, int cell);
 	[LibraryImport(Library, EntryPoint = "psiv_can_step")] public static partial int CanStep(SessionHandle s, int direction);
 	[LibraryImport(Library, EntryPoint = "psiv_walk")] public static partial int Walk(SessionHandle s, int direction);
 	[LibraryImport(Library, EntryPoint = "psiv_face")] public static partial int Face(SessionHandle s, int direction);
@@ -581,6 +591,7 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_choose_back")] public static partial int ChooseBack(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_can_skip")] public static partial int CanSkip(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_event_next_output")] public static partial int EventNextOutput(SessionHandle s);
+	[LibraryImport(Library, EntryPoint = "psiv_event_walks_on")] public static partial int EventWalksOn(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_followers")] public static partial int Followers(SessionHandle s, out IntPtr list, out int count);
 	[LibraryImport(Library, EntryPoint = "psiv_skip")] public static partial int Skip(SessionHandle s);
 
@@ -630,6 +641,11 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_buy", StringMarshalling = StringMarshalling.Utf8)] public static partial int Buy(SessionHandle s, string id, int count);
 	[LibraryImport(Library, EntryPoint = "psiv_sell", StringMarshalling = StringMarshalling.Utf8)] public static partial int Sell(SessionHandle s, string id, int count);
 	[LibraryImport(Library, EntryPoint = "psiv_discard", StringMarshalling = StringMarshalling.Utf8)] public static partial int Discard(SessionHandle s, string id, int count);
+	[LibraryImport(Library, EntryPoint = "psiv_pending_find_get")] public static partial int PendingFindGet(SessionHandle s, out PsivPendingFind find);
+	[LibraryImport(Library, EntryPoint = "psiv_find_swap", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindSwap(SessionHandle s, string bagThing);
+	[LibraryImport(Library, EntryPoint = "psiv_find_use", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindUse(SessionHandle s, string? member);
+	[LibraryImport(Library, EntryPoint = "psiv_find_leave")] public static partial int FindLeave(SessionHandle s);
+	[LibraryImport(Library, EntryPoint = "psiv_find_use_bag", StringMarshalling = StringMarshalling.Utf8)] public static partial int FindUseBag(SessionHandle s, string bagItem, string? member);
 	[LibraryImport(Library, EntryPoint = "psiv_rest")] public static partial int Rest(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_use_item", StringMarshalling = StringMarshalling.Utf8)] public static partial int UseItem(SessionHandle s, string item, string? member);
 	[LibraryImport(Library, EntryPoint = "psiv_use_ability", StringMarshalling = StringMarshalling.Utf8)] public static partial int UseAbility(SessionHandle s, string user, string ability, string? member);
@@ -661,10 +677,12 @@ public static unsafe partial class Native
 	[LibraryImport(Library, EntryPoint = "psiv_dev_money")] public static partial int DevMoney(SessionHandle s, int amount);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_rest")] public static partial int DevRest(SessionHandle s);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_set_level", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevSetLevel(SessionHandle s, string member, int level);
+	[LibraryImport(Library, EntryPoint = "psiv_dev_experience_to", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevExperienceTo(SessionHandle s, string member, int level);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_battle", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevBattle(SessionHandle s, string encounter);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_end_battle")] public static partial int DevEndBattle(SessionHandle s, int victory, out IntPtr list, out int count);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_combo", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevCombo(SessionHandle s, string recipe);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_vehicle", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevVehicle(SessionHandle s, string vehicle, string area, string marker);
+	[LibraryImport(Library, EntryPoint = "psiv_dev_vehicle_cell", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevVehicleCell(SessionHandle s, string vehicle, string area, int x, int y);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_encounters")] public static partial int DevEncounters(SessionHandle s, int on);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_run_event", StringMarshalling = StringMarshalling.Utf8)] public static partial int DevRunEvent(SessionHandle s, string ev);
 	[LibraryImport(Library, EntryPoint = "psiv_dev_mark")] public static partial int DevMark(SessionHandle s);

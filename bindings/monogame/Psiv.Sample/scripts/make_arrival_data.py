@@ -9,7 +9,9 @@
 * on landing a load hook (`arrival_land`, blocked by the flag `arrival.warped`) runs a scene: a warp with `followers up`,
   a line, a warp with no `followers` word (stacked), a line, a warp with `followers left` against a wall (stacked, the
   cell to the left not walkable), a line;
-* the event `arrival_dialogue` (a line only), for a dialogue over followers placed by the developer's warp;
+* the event `arrival_dialogue` (a line only), for a dialogue over followers placed by the developer's warp, and the
+  event `arrival_scene_warp`, which moves the mystic two cells right and one down, then warps within the field with
+  `followers up` and says a line;
 * game.json's `map_load_hold_ms` 300, the interior playing `field_marsh_reeds` and the field `town_canal_market`,
   Saltgrass's track, so a warp between the field and Saltgrass keeps its music through the hold.
 
@@ -78,6 +80,12 @@ end
 
 event arrival_dialogue unskippable
 	say guide @arrival.talk
+end
+
+event arrival_scene_warp unskippable
+	move mystic by 2 0 1
+	warp arrival_field north_spot followers up
+	say guide @arrival.up
 end
 """
 

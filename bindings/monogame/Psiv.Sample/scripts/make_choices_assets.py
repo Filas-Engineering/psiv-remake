@@ -6,7 +6,8 @@ the export's built-in ones and the choices docs/ui-layout.md describes:
   swaps in;
 * battle_front: the worn pieces before the bag's items in the Item list (`item_order` "equipment_then_items") and the
   auto-battle macro first in the macro list (`macro_auto_first`); alt/battle_front_plain.json the built-in file, which
-  the run swaps in;
+  the run swaps in, and alt/battle_front_acquired.json the built-in file with the bag's rows in the order they came
+  (`bag_order` "acquired");
 * menu_items: an item's actions (`actions`) in a window beside the list, its description in a window when looked at,
   and the uses' outcomes on a line over the description (`result_text`);
 * alt/title_broken.json and alt/menu_items_broken.json: a bad `continue` word and a non-number `actions`, which the
@@ -46,6 +47,7 @@ def main():
 
 	front = load(built_in / "battle_front.json")
 	save(out / "alt/battle_front_plain.json", front)
+	save(out / "alt/battle_front_acquired.json", dict(front, params={**front.get("params", {}), "bag_order": "acquired"}))
 	front["params"].update({"item_order": "equipment_then_items", "macro_auto_first": 1})
 	save(ui / "battle_front.json", front)
 

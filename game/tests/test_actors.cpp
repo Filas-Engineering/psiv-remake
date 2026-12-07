@@ -156,6 +156,64 @@ TEST(theMidEventAutosaveKeepsScriptedActors) {
 	CHECK(at(find(loaded.actorsHere(), "dockhand"), {8, 3}, Facing::West, true, true));
 }
 
+// game.json actors_return_home: what a scene moved stands at its home again once the party enters the area anew; a hide stays.
+TEST(actorsReturnHomeWhenTheirAreaIsEnteredAgain) {
+	const char* scene = R"(event tidewater_arrival skippable
+	set tidewater.arrived
+end
+event tidewater_guide unskippable
+	move guide to stall_front
+	move dockhand to dock_front
+	face dockhand west
+	hide dockhand
+	move peddler to 2 0 6
+end
+)";
+	for (const bool on : {false, true}) {
+		GameData d = test::withScript("events/tidewater.ev", scene);
+		d.config.actorsReturnHome = on;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "tidewater", "guide_front", Facing::North);
+		CHECK(s.interact().empty());
+		test::confirmLines(s);
+		CHECK(s.mode() == Mode::Field);
+		CHECK(at(find(s.actorsHere(), "guide"), {8, 3}, Facing::South, true, true));
+
+		// Entering the same area again keeps every place.
+		CHECK(s.devWarp("tidewater", "start").empty());
+		CHECK(at(find(s.actorsHere(), "guide"), {8, 3}, Facing::South, true, true));
+		CHECK(at(find(s.actorsHere(), "peddler"), {2, 6}, Facing::South, true, true));
+
+		CHECK(s.devWarp("reed_path", "west_gate").empty());
+		std::vector<ActorView> here = s.actorsHere();
+		// The peddler, placed in the other area, stands at its own talk point here only once places do not last.
+		CHECK(on ? at(find(here, "peddler"), {10, 7}, Facing::South, true, false) : !find(here, "peddler"));
+
+		CHECK(s.devWarp("tidewater", "start").empty());
+		here = s.actorsHere();
+		if (on) {
+			CHECK(at(find(here, "guide"), {5, 2}, Facing::South, true, false));
+			CHECK(at(find(here, "dockhand"), {10, 2}, Facing::South, false, true));
+			CHECK(!find(here, "peddler"));
+			CHECK(!s.world().actors.count("guide") && !s.world().actors.count("peddler"));
+		} else {
+			CHECK(at(find(here, "guide"), {8, 3}, Facing::South, true, true));
+			CHECK(at(find(here, "dockhand"), {10, 3}, Facing::West, false, true));
+			CHECK(at(find(here, "peddler"), {2, 6}, Facing::South, true, true));
+		}
+
+		// A save keeps the places as they are and a load restores them unchanged.
+		std::string text;
+		CHECK(s.saveText(text).empty());
+		Session loaded(d, SessionOptions());
+		CHECK(loaded.loadSaveText(text).empty());
+		std::string diff;
+		CHECK(sameWorld(loaded.world(), s.world(), &diff));
+		CHECK_EQ(diff, std::string(""));
+		CHECK(at(find(loaded.actorsHere(), "dockhand"), on ? Cell{10, 2} : Cell{10, 3}, on ? Facing::South : Facing::West, false, true));
+	}
+}
+
 TEST(theArrivalWalksTheDockhandOverAndBack) {
 	Session s(test::data(), SessionOptions());
 	CHECK(s.newGame().empty());
@@ -386,4 +444,166 @@ end
 	s.confirmLine();
 	CHECK(s.mode() == Mode::Field);
 	CHECK(s.world().position == (Cell{1, 4}));
+}
+
+TEST(placeLeaderAtAnActorWithFollowersStayLeavesTheFollowersWhereTheyStood) {
+	const GameData d = test::actorDataWithScript("events/hollow.ev", R"(event hollow_keeper unskippable
+	place hollow_drifter west_post facing east
+	place leader at hollow_drifter facing same followers stay
+	say tallykeeper "Here."
+end
+)");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "wren_hollow", "counter_front", Facing::North);
+	s.world().lineup = {"fighter", "mystic"};
+	s.pollActions();
+	const Cell before = s.world().position;
+	CHECK(s.interact().empty());
+	s.pollActions();
+	CHECK(s.world().position == (Cell{1, 4}));
+	const std::vector<FollowerView> followers = s.followers();
+	CHECK(followers.size() == 1u && followers[0].cell == before);
+}
+
+// `party.<n>` is the lineup's n-th member when the action starts: the leader turns and is faced, and a place nobody holds
+// does nothing.
+TEST(partySlotActorsAreTheLineupsMembers) {
+	const GameData d = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tface party.1 west\n\tface guide party.2\n\tface party.5 north\n\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	s.world().lineup = {"mystic", "fighter"};
+	const std::string leader = "mystic";
+	const std::string second = "fighter";
+	s.drainOutput();
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+	const std::vector<Output> out = s.drainOutput();
+	CHECK(test::outputHas(out, "face " + leader + " west"));
+	CHECK(test::outputHas(out, "face guide " + second));
+	CHECK(!test::outputHas(out, "north"));
+	int n = 0;
+	CHECK(parsePartySlotActor("party.3", n) && n == 3 && !parsePartySlotActor("party.0", n) && !parsePartySlotActor("party.6", n));
+	CHECK(!parsePartySlotActor("party.12", n) && !parsePartySlotActor("partyx1", n) && partySlotActor(2) == "party.2");
+}
+
+// A move to an actor ends on that actor's cell, and to a party member on the leader's; `party.<n>` as the target is the
+// member in that place for the host.
+TEST(moveToAnActorEndsOnItsCell) {
+	const GameData d = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove guide to dockhand\n\tmove party.2 to party.1\n\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	s.world().lineup = {"mystic", "fighter"};
+	s.drainOutput();
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+	const std::vector<Output> out = s.drainOutput();
+	CHECK(test::outputHas(out, "move fighter to mystic"));
+	const std::vector<ActorView> here = s.actorsHere();
+	CHECK(find(here, "guide") && find(here, "guide")->cell == (Cell{10, 2}));
+
+	const GameData toLeader = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove guide to fighter\n\tsay guide \"Hm.\"\nend\n");
+	Session t(toLeader, SessionOptions());
+	test::placeParty(t, "tidewater", "guide_front", Facing::North);
+	CHECK(t.interact().empty());
+	const std::vector<ActorView> walked = t.actorsHere();
+	CHECK(find(walked, "guide") && find(walked, "guide")->cell == t.world().position);
+}
+
+// A move by a shift starts from the actor's own cell (its home before anything moved it), and a move to an actor by one
+// ends that far from the actor's cell.
+TEST(moveByShiftsFromTheActorsCellOrTheTarget) {
+	const GameData d = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tmove dockhand by 1 0 -1\n\tmove guide to dockhand by 0 0 1\n\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	CHECK(s.interact().empty());
+	CHECK(s.linePending());
+	const std::vector<ActorView> here = s.actorsHere();
+	CHECK(find(here, "dockhand") && find(here, "dockhand")->cell == (Cell{5, 3}));
+	CHECK(find(here, "guide") && find(here, "guide")->cell == (Cell{5, 4}));
+
+	const GameData fromHome = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand by -2 0 0\n\tsay guide \"Hm.\"\nend\n");
+	Session t(fromHome, SessionOptions());
+	test::placeParty(t, "tidewater", "guide_front", Facing::North);
+	const std::vector<ActorView> start = t.actorsHere();
+	const ActorView* before = find(start, "dockhand");
+	CHECK(before);
+	const Cell home = before ? before->cell : Cell{};
+	CHECK(t.interact().empty());
+	const std::vector<ActorView> walked = t.actorsHere();
+	CHECK(find(walked, "dockhand") && find(walked, "dockhand")->cell == (Cell{home.x - 2, home.y}));
+}
+
+// game.json sub_cell_moves: a move by a shift keeps its fraction of a cell, and the actor stands that far off the cell
+// the whole shift rounds to; shifts add up, a move to a position puts it on a cell again, a save keeps the nudge. The
+// default rounds each shift to cells.
+// `move <actor> ahead <n>` goes along the actor's facing as the move starts, back for a negative n; `with x` and `with z`
+// take a goal from an actor or the leader on a fixed column or row.
+TEST(aMoveCanGoAheadOrTakeOneAxisFromItsTarget) {
+	const std::string head = "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tface dockhand east\n\tmove dockhand ahead 2\n\tface dockhand south\n\tmove dockhand ahead -1\n";
+	GameData d = test::withScript("events/tidewater.ev", head + "\tsay guide \"Hm.\"\nend\n");
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	CHECK(s.interact().empty());
+	const std::vector<ActorView> here = s.actorsHere();
+	const ActorView* dockhand = find(here, "dockhand");
+	CHECK(dockhand && dockhand->cell == (Cell{6, 3}));
+	test::confirmLines(s);
+	const Cell leader = s.world().position;
+	GameData fixed = test::withScript("events/tidewater.ev", "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to party.1 with z 2\n\tsay guide \"Hm.\"\n\tmove dockhand to party.1 by 1 0 0 with x 3\n\tsay guide \"Hm.\"\nend\n");
+	Session t(fixed, SessionOptions());
+	test::placeParty(t, "tidewater", "guide_front", Facing::North);
+	CHECK(t.interact().empty());
+	const std::vector<ActorView> first = t.actorsHere();
+	const ActorView* onRow = find(first, "dockhand");
+	CHECK(onRow && onRow->cell == (Cell{leader.x, 2}));
+	test::confirmLines(t);
+	const std::vector<ActorView> second = t.actorsHere();
+	const ActorView* onColumn = find(second, "dockhand");
+	CHECK(onColumn && onColumn->cell == (Cell{3, leader.y}));
+}
+
+TEST(subCellMovesKeepTheFractionOfAShift) {
+	const std::string head = "event tidewater_arrival skippable\nend\n"
+		"event tidewater_guide unskippable\n\tmove dockhand to 4 0 4\n\tmove dockhand by 0.25 0 -0.5\n\tmove dockhand by 0.375 0 0\n";
+	for (bool sub : {false, true}) {
+		GameData d = test::withScript("events/tidewater.ev", head + "\tsay guide \"Hm.\"\nend\n");
+		d.config.subCellMoves = sub;
+		Session s(d, SessionOptions());
+		test::placeParty(s, "tidewater", "guide_front", Facing::North);
+		CHECK(s.interact().empty());
+		CHECK(s.linePending());
+		const std::vector<ActorView> here = s.actorsHere();
+		const ActorView* dockhand = find(here, "dockhand");
+		CHECK(dockhand);
+		if (!dockhand) {
+			continue;
+		}
+		// 4.25 then 4.625 across (5, 0.375 short of it), 3.5 down (4, half a cell short of it: halves round up).
+		CHECK(dockhand->cell == (sub ? Cell{5, 4} : Cell{4, 3}));
+		CHECK_EQ(dockhand->nudgeX, sub ? -96 : 0);
+		CHECK_EQ(dockhand->nudgeY, sub ? -128 : 0);
+		test::confirmLines(s);
+		std::string text;
+		CHECK(s.saveText(text).empty());
+		Session loaded(d, SessionOptions());
+		CHECK(loaded.loadSaveText(text).empty());
+		CHECK_EQ(loaded.world().actors["dockhand"].nudgeX, sub ? -96 : 0);
+		CHECK_EQ(loaded.world().actors["dockhand"].nudgeY, sub ? -128 : 0);
+	}
+	// A move to a position puts the actor on a cell again.
+	GameData d = test::withScript("events/tidewater.ev", head + "\tmove dockhand to 2 0 2\n\tsay guide \"Hm.\"\nend\n");
+	d.config.subCellMoves = true;
+	Session s(d, SessionOptions());
+	test::placeParty(s, "tidewater", "guide_front", Facing::North);
+	CHECK(s.interact().empty());
+	const std::vector<ActorView> after = s.actorsHere();
+	const ActorView* placed = find(after, "dockhand");
+	CHECK(placed && placed->cell == (Cell{2, 2}) && placed->nudgeX == 0 && placed->nudgeY == 0);
 }

@@ -187,6 +187,9 @@ std::string inventoryChunk(const World& w) {
 	for (const auto& [id, n] : w.equipmentBag) {
 		o.key("bag").text(id).num(n).end();
 	}
+	for (const std::string& id : w.bagOrder) {
+		o.key("order").text(id).end();
+	}
 	return o.str();
 }
 
@@ -226,7 +229,12 @@ std::string worldChunk(const World& w) {
 		o.key("picture").text(picture).end();
 	}
 	if (w.sceneCamera.held || w.sceneCamera.ms > 0) {
-		o.key("scene_camera").num(w.sceneCamera.held ? 1 : 0).num(w.sceneCamera.cell.x).num(w.sceneCamera.cell.y).num(w.sceneCamera.ms).num(w.sceneCamera.totalMs).end();
+		o.key("scene_camera").num(w.sceneCamera.held ? 1 : 0).num(w.sceneCamera.cell.x).num(w.sceneCamera.cell.y).num(w.sceneCamera.ms).num(w.sceneCamera.totalMs);
+		// The fraction of a cell past it (sub_cell_moves), written only when there is one.
+		if (w.sceneCamera.nudgeX != 0 || w.sceneCamera.nudgeY != 0) {
+			o.num(w.sceneCamera.nudgeX).num(w.sceneCamera.nudgeY);
+		}
+		o.end();
 	}
 	for (const auto& [id, place] : w.platforms) {
 		o.key("platform").text(id).num(place.positionUs).num(place.heading).num(place.pauseMs).num(place.boarded ? 1 : 0).end();
@@ -283,6 +291,9 @@ std::string actorsChunk(const World& w) {
 		}
 		if (place.pathTick != 0) {
 			o.key("path").text(id).num(place.pathTick).end();
+		}
+		if (place.nudgeX != 0 || place.nudgeY != 0) {
+			o.key("nudge").text(id).num(place.nudgeX).num(place.nudgeY).end();
 		}
 	}
 	return o.str();
@@ -545,6 +556,7 @@ bool readInventory(const std::string& payload, World& w, std::string& error) {
 	Lines in("inventory", payload);
 	w.items.clear();
 	w.equipmentBag.clear();
+	w.bagOrder.clear();
 	for (const auto& l : in.lines()) {
 		const std::string& k = l[0];
 		if (k == "money" && in.need(l, 1)) {
@@ -553,6 +565,8 @@ bool readInventory(const std::string& payload, World& w, std::string& error) {
 			w.items[in.text(l[1])] = in.integer(l[2]);
 		} else if (k == "bag" && in.need(l, 2)) {
 			w.equipmentBag[in.text(l[1])] = in.integer(l[2]);
+		} else if (k == "order" && in.need(l, 1)) {
+			w.bagOrder.push_back(in.text(l[1]));
 		} else {
 			in.fail("unknown line '" + k + "'");
 		}
@@ -616,12 +630,17 @@ bool readWorld(const std::string& payload, World& w, std::string& error) {
 			w.areaMusic = in.text(l[1]);
 		} else if (k == "picture" && in.need(l, 1)) {
 			w.pictures.push_back(in.text(l[1]));
-		} else if (k == "scene_camera" && in.need(l, 5)) {
+		} else if (k == "scene_camera" && in.need(l, l.size() == 8 ? 7 : 5)) {
 			w.sceneCamera.held = in.integer(l[1]) == 1;
 			w.sceneCamera.cell = {in.integer(l[2]), in.integer(l[3])};
 			w.sceneCamera.ms = in.integer(l[4]);
 			w.sceneCamera.totalMs = in.integer(l[5]);
-			if (w.sceneCamera.ms < 0 || w.sceneCamera.totalMs < w.sceneCamera.ms) {
+			if (l.size() >= 8) {
+				w.sceneCamera.nudgeX = in.integer(l[6]);
+				w.sceneCamera.nudgeY = in.integer(l[7]);
+			}
+			if (w.sceneCamera.nudgeX <= -256 || w.sceneCamera.nudgeX >= 256 || w.sceneCamera.nudgeY <= -256 || w.sceneCamera.nudgeY >= 256 ||
+				w.sceneCamera.ms < 0 || w.sceneCamera.totalMs < w.sceneCamera.ms) {
 				in.fail("bad scene_camera line");
 			}
 		} else if (k == "platform" && in.need(l, 5)) {
@@ -855,8 +874,9 @@ bool readActors(const std::string& payload, World& w, std::string& error) {
 			}
 			place.visible = in.num(l[6]) != 0;
 			w.actors[in.text(l[1])] = place;
-		} else if ((l[0] == "vanish" || l[0] == "anim" || l[0] == "removed" || l[0] == "look" || l[0] == "wander" || l[0] == "patrol" || l[0] == "path") &&
-			in.need(l, l[0] == "anim" ? 4 : l[0] == "look" || l[0] == "wander" || l[0] == "patrol" ? 3 : 2)) {
+		} else if ((l[0] == "vanish" || l[0] == "anim" || l[0] == "removed" || l[0] == "look" || l[0] == "wander" || l[0] == "patrol" || l[0] == "path" ||
+					l[0] == "nudge") &&
+			in.need(l, l[0] == "anim" ? 4 : l[0] == "look" || l[0] == "wander" || l[0] == "patrol" || l[0] == "nudge" ? 3 : 2)) {
 			auto actor = w.actors.find(in.text(l[1]));
 			if (actor == w.actors.end()) {
 				in.fail("'" + l[0] + "' for an actor with no 'actor' line");
@@ -879,6 +899,9 @@ bool readActors(const std::string& payload, World& w, std::string& error) {
 				actor->second.patrolWalked = in.integer(l[3]);
 			} else if (l[0] == "path") {
 				actor->second.pathTick = in.integer(l[2]);
+			} else if (l[0] == "nudge") {
+				actor->second.nudgeX = in.integer(l[2]);
+				actor->second.nudgeY = in.integer(l[3]);
 			}
 		} else {
 			in.fail("unknown line '" + l[0] + "'");
@@ -904,7 +927,7 @@ struct KnownChunk {
 const KnownChunk kWorldChunks[] = {
 	{"location", 1, locationChunk, readLocation, 1},
 	{"party", 5, partyChunk, readParty, 2},
-	{"inventory", 1, inventoryChunk, readInventory, 1},
+	{"inventory", 2, inventoryChunk, readInventory, 1},
 	{"world", 3, worldChunk, readWorld, 1},
 	{"battle", 3, battleChunk, readBattle, 2},
 	{"random", 1, randomChunk, readRandom, 1},

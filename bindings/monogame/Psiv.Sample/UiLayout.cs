@@ -26,7 +26,9 @@ public sealed class UiElement
 }
 
 // Step: a growing window's size changes in whole multiples of this many logical pixels (0: smoothly).
-public sealed record UiTransition(string Kind, int Ms, string From, int Step = 0);
+// StepMs: with Step, a growing window gains one step every this many milliseconds from one step on its first frame (and a
+// closing one loses one), `ms` then unused; 0: the size follows `ms`.
+public sealed record UiTransition(string Kind, int Ms, string From, int Step = 0, int StepMs = 0, int Cell = 0);
 
 public sealed class UiWindow
 {
@@ -145,7 +147,25 @@ public sealed record UiTextStyle(UiExpr? Size, string? Color, TextRole? Role);
 // Skin: which of the UI skin's frames a generated frame takes, `menu` (ui.frame) or `battle` (ui.battle_frame, else ui.frame).
 public sealed record UiFrameStyle(string Type, string? Image, int Border, int Scale, string? Color, int Thickness, string Skin = "menu");
 
-public sealed record UiCursorStyle(string Type, string? Image, int Size, string Color, int BlinkMs);
+// `blink_ms` hides the cursor every other period (0: steady); `blink_shown_ms` gives the shown part its own length;
+// `blink_origin` "window" times the blink from when the cursor's window showed, the hidden part first.
+public sealed record UiCursorStyle(string Type, string? Image, int Size, string Color, int BlinkMs, int BlinkShownMs = 0, bool FromWindow = false)
+{
+	// Whether the blink hides the cursor at `clockMs`, its window shown since `shownMs`.
+	public bool Hidden(int clockMs, int shownMs)
+	{
+		if (BlinkMs <= 0)
+		{
+			return false;
+		}
+		int shown = BlinkShownMs > 0 ? BlinkShownMs : BlinkMs;
+		if (FromWindow)
+		{
+			return Math.Max(0, clockMs - shownMs) % (BlinkMs + shown) < BlinkMs;
+		}
+		return clockMs % (BlinkMs + shown) >= shown;
+	}
+}
 
 public sealed record UiScaling(string Mode, float SafeLeft, float SafeTop, float SafeRight, float SafeBottom, string Filter);
 
@@ -352,7 +372,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["styles.scaling"] = ["mode", "safe_area", "filter"],
 		["styles.text_styles{}"] = ["size", "color", "role"],
 		["styles.frames{}"] = ["type", "image", "border", "scale", "color", "thickness", "skin"],
-		["styles.cursors{}"] = ["type", "image", "size", "color", "blink_ms"],
+		["styles.cursors{}"] = ["type", "image", "size", "color", "blink_ms", "blink_shown_ms", "blink_origin"],
 		["screen"] = ["version", "windows", "params", "tags", "statuses", "start", "options", "places", "profile", "entries", "rows", "command_rows", "flow", "intro", "result_sequence", "one_destination_for", "option_states", "macro_slots"],
 		["screen.result_sequence[]"] = ["phase", "ms"],
 		["screen.intro[]"] = ["name", "ms"],
@@ -364,7 +384,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["screen.tags{}"] = ["action", "id", "slot", "values", "default", "cases"],
 		["screen.tags{}.cases[]"] = ["value", "from", "to", "action", "id", "ids", "slot"],
 		["screen.statuses{}"] = ["color", "icon", "priority"],
-		["transition"] = ["kind", "ms", "from", "step"],
+		["transition"] = ["kind", "ms", "from", "step", "step_ms", "cell"],
 		["window"] = ["name", "x", "y", "w", "h", "anchor", "relative_to", "z", "frame", "opacity", "title", "padding", "visible", "open", "close", "blocks_clicks", "elements"],
 	};
 
@@ -641,7 +661,13 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					Problem(entry, "an image cursor needs 'image'");
 				}
 				string color = (p.Value.TryGetProperty("color", out JsonElement cv) ? reader.Color(cv, entry, "color", out _) : null) ?? "accent";
-				st.Cursors[p.Name] = new UiCursorStyle(type, image, Int(p.Value, "size", entry, 12, 1, 256), color, Int(p.Value, "blink_ms", entry, 0, 0, 10000));
+				string origin = Str(p.Value, "blink_origin", entry) ?? "clock";
+				if (origin is not ("clock" or "window"))
+				{
+					Problem(entry + ".blink_origin", "must be \"clock\" or \"window\"");
+				}
+				st.Cursors[p.Name] = new UiCursorStyle(type, image, Int(p.Value, "size", entry, 12, 1, 256), color, Int(p.Value, "blink_ms", entry, 0, 0, 10000),
+					Int(p.Value, "blink_shown_ms", entry, 0, 0, 10000), origin == "window");
 			}
 		}
 		if (root.TryGetProperty("timings", out JsonElement timings) && Object(timings, "timings"))
@@ -689,6 +715,8 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					"field_cell" => Int(ps, p.Name, "params", Art.Tile, 8, 256),
 					"dev_scale" => Int(ps, p.Name, "params", 100, 10, 100),
 					"dev_draw" or "dev_scale_bitmap" => Int(ps, p.Name, "params", p.Name == "dev_draw" ? 1 : 0, 0, 1),
+					"field_camera_pull" => Int(ps, p.Name, "params", 0, 0, 1),
+					"field_interact_faced" => Int(ps, p.Name, "params", 0, 0, 1),
 					"dev_badge_x" => Int(ps, p.Name, "params", -1, -1, 4096),
 					_ => Int(ps, p.Name, "params", 0, 0, 4096),
 				};
@@ -704,20 +732,45 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 	// Screen params that take one of two words, the first being what the screen does without the param.
 	private static readonly Dictionary<string, (string A, string B, string What)> WordParams = new()
 	{
+		["bag_order"] = ("sort", "acquired", "whether the Items page, the battle's Item list and the shop's sell list show the bag in the sort turned with a key (the session's order in battle and the shop) or in the order things came into it"),
+		["ability_order"] = ("learned", "latest_first", "whether the technique and skill lists put the abilities in the order learned or the last learned first"),
+		["attack_unarmed"] = ("attack", "none", "whether a member with no weapon in either hand attacks bare-handed or has a blank attack row that does nothing"),
 		["click_actor"] = ("walk", "interact", "whether a click on an actor walks up to it and faces it, or also interacts"),
+		["command_cursor"] = ("first", "kept", "whether each round's main options and each member's command row open on their first entry or where that cursor was last in the battle"),
 		["continue"] = ("newest", "choose", "whether Continue loads the newest save or opens the Load list"),
+		["defeat_member"] = ("fell_last", "leader", "whether defeat_message names the party member who fell last or the one who led the party"),
+		["escape_member"] = ("runner", "leader", "whether escape_message names the party member whose escape succeeded or the first one still standing"),
+		["event_battle_music"] = ("scene", "encounter", "whether an event's battle goes on with the music its script plays, or plays its encounter's own track when the data names one"),
+		["discard_flow"] = ("count", "yes_no", "whether Discard asks how many and then for a confirm, or throws one copy away after a YES / NO that starts on NO"),
+		["item_list"] = ("usable", "all", "whether the Item list shows only the worn pieces that have a use, or every worn piece and the bag's unworn pieces as well"),
+		["level_advance_sound"] = ("every", "level", "whether every press that turns a level-up page plays result_advance_sound, or only one that turns to a page opening a level"),
+		["level_lines"] = ("members", "steps", "whether the level-ups are one line a member, or a level line for each level gained with its stat gains and abilities after it"),
+		["scripted_end_music"] = ("victory", "battle", "whether a battle the script ends (rounds survived, the enemy it names beaten) plays the victory music when it ends or goes on with the battle's music"),
 		["item_order"] = ("items_then_equipment", "equipment_then_items", "whether the Item list puts the bag's items or the worn pieces first"),
+		["lone_target"] = ("ask", "auto", "whether a command for one enemy or ally asks for its target when only one can be chosen, or takes it at once"),
 		["map_hold_events"] = ("show", "wait", "whether an event's lines and actions go on under the dark screen after an area change or wait for the hold and its fade-in"),
+		["chest_events"] = ("show", "wait", "whether an event that starts as a chest is opened goes on over the chest's notices or waits until they are confirmed"),
+		["scene_end_music"] = ("area", "keep", "whether the area's track comes back when an event ends or the event's music goes on until an area of another track or a battle"),
 		["macro_flow"] = ("reset", "remember", "whether the menus open at their first row after a macro's round or on Macro and the macro played last"),
+		["narration_press"] = ("advance", "ignore", "whether a press hurries and ends a narration line that goes on by itself, or the line plays out its reveal and hold"),
 		["navigation"] = ("tabs", "list", "whether the field menu's entries are tabs turned with Left and Right or a list chosen with Up, Down and Confirm"),
 		["one_destination"] = ("list", "go", "whether a travel use with one place to go lists it or goes at once"),
+		["playback_confirm"] = ("hurry", "ignore", "whether Confirm during a round's playback finishes the step playing or does nothing"),
+		["reveal_start"] = ("after", "at_once", "whether a line's first character shows once a character's time has passed or as its reveal starts, each next one a character's time later"),
 		["prompt_pages"] = ("page", "together", "whether a choice's prompt of several pages shows its earlier pages first, the options with its last, or all in one box"),
+		["battle_members"] = ("keep", "line", "whether party members a scene placed keep their places after a battle the scene starts or are back in the line when the field returns"),
+		["scene_members"] = ("return", "stay", "whether party members a scene moved walk back into line when it ends or stand where it left them until the leader sets off"),
 		["picker_confirm"] = ("rows", "close", "whether choosing in a settings picker returns to the rows or closes the menu"),
 		["refusal"] = ("toast", "page", "whether a travel item's or technique's refusal shows as a notice or in the page it was used from"),
+		["result_back"] = ("end", "page", "whether Back on a battle's result screen ends it or turns its pages and steps as Confirm does"),
 		["reveal_confirm"] = ("complete", "hold", "whether a press shows the whole page or holding Confirm only speeds the reveal"),
 		["row_value"] = ("show", "hide", "whether a settings row shows its value beside its label"),
+		["screen_cues"] = ("screens", "press", "whether a menu screen opening or closing plays menu_open or menu_close, or the cue of the press that changed the screen"),
 		["settings"] = ("step", "picker", "whether Confirm on a settings row steps its value or opens a list of its levels"),
-		["stack_rows"] = ("stacked", "single", "whether the Items page lists one row per item with its count or one row per copy"),
+		["stack_rows"] = ("stacked", "single", "whether the Items page, the find's bag and the shop's sell list show one row per item with its count or one row per copy"),
+		["question_press"] = ("advance", "ignore", "whether Confirm during the shop's question opens the YES/NO at once and Back leaves it, or both do nothing until question_ms opens it"),
+		["sale_result"] = ("result", "list", "whether a sale goes to the shop's result step or straight back to the list's first row with the keeper's thanks"),
+		["use_refusal"] = ("keep", "close_menu", "whether an item use the field refuses leaves the menu as it was or shows its refusal over the item's actions until a press closes the menu"),
 		["unusable"] = ("dim", "hide", "whether abilities not usable in the field show dimmed or not at all"),
 	};
 
@@ -836,7 +889,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{p.Value.GetString()}'", out _)!;
 					}
 				}
-				else if (p.Name is "leave_key" or "arrive_key" or "defeat_message")
+				else if (p.Name is "leave_key" or "arrive_key" or "defeat_message" or "escape_message")
 				{
 					string? key = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					if (key is null || key.Length == 0 || !key.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.'))
@@ -848,7 +901,45 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{key}'", out _)!;
 					}
 				}
-				else if (p.Name == "dialogue_open_sound")
+				else if (p.Name == "silent_steps" && fields!.Screen is "shop" or "inn")
+				{
+					string[] steps = fields.Screen == "shop" ? UiFields.ShopFlowSteps : UiFields.InnFlowSteps;
+					string? names = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (names is null || names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(n => !steps.Contains(n)))
+					{
+						Problem($"params.{p.Name}", $"must be flow steps split by spaces: {string.Join(", ", steps)}");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
+					}
+				}
+				else if (p.Name is "music_loops" or "music_kept")
+				{
+					string? pairs = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					static bool Id(string t) => t.Length > 0 && t.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.');
+					if (pairs is null || !pairs.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(x => x.Split('=') is [string a, string b] && Id(a) && Id(b)))
+					{
+						Problem($"params.{p.Name}", $"must be {(p.Name == "music_loops" ? "track=loop" : "track=kept")} pairs of music ids split by spaces (lowercase letters, digits, '_' and '.')");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{pairs}'", out _)!;
+					}
+				}
+				else if (p.Name == "unnamed_enemies")
+				{
+					string? ids = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (ids is null || !ids.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or ' '))
+					{
+						Problem($"params.{p.Name}", "must be enemy ids split by spaces (lowercase letters, digits and '_')");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{ids}'", out _)!;
+					}
+				}
+				else if (p.Name is "dialogue_open_sound" or "open_sound")
 				{
 					string? cue = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					if (cue is null || !cue.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_'))
@@ -858,6 +949,74 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 					else
 					{
 						screen.Params[p.Name] = UiExpr.Parse($"'{cue}'", out _)!;
+					}
+				}
+				else if (p.Name == "result_advance_sound")
+				{
+					string? cues = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (cues is null || !cues.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or ' '))
+					{
+						Problem($"params.{p.Name}", "must be cue ids (lowercase letters, digits and '_') split by spaces, or \"\" for none");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{cues}'", out _)!;
+					}
+				}
+				else if (p.Name == "worn_order")
+				{
+					string[] slots = ["weapon", "head", "body", "arms", "accessory", "shield", "left_hand"];
+					string? names = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (names is null || names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(n => !slots.Contains(n)))
+					{
+						Problem($"params.{p.Name}", "must be equipment slot names split by spaces (weapon left_hand head body), or \"\" for the slot order");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{names}'", out _)!;
+					}
+				}
+				else if (p.Name == "notice_cues")
+				{
+					string? pairs = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (pairs is null || pairs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(pair => pair.Split('=') is not [{ Length: > 0 } key, { Length: > 0 } cue]
+						|| !key.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.') || !cue.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
+					{
+						Problem($"params.{p.Name}", "must be notice key=cue id pairs split by spaces (game.saved=save), or \"\" for the built-in table");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{pairs}'", out _)!;
+					}
+				}
+				else if (p.Name == "quiet_notices")
+				{
+					string? keys = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (keys is null || !keys.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.' or ' '))
+					{
+						Problem($"params.{p.Name}", "must be notice keys split by spaces (game.loaded ui.field.no_way)");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{keys}'", out _)!;
+					}
+				}
+				else if (UiFields.DialogueCues.ContainsKey(p.Name) && fields!.Screen == "dialogue")
+				{
+					// Several cues play together; kept as one string, the ids split by spaces.
+					List<string?> cues = p.Value.ValueKind switch
+					{
+						JsonValueKind.String => [p.Value.GetString()],
+						JsonValueKind.Array => [.. p.Value.EnumerateArray().Select(c => c.ValueKind == JsonValueKind.String ? c.GetString() : null)],
+						_ => [null],
+					};
+					if (cues.Any(c => c is null || c.Length == 0 && cues.Count > 1 || !c.All(ch => ch is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
+					{
+						Problem($"params.{p.Name}", "must be a cue id (lowercase letters, digits and '_'), \"\" for none, or a list of cue ids played together");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{string.Join(" ", cues)}'", out _)!;
 					}
 				}
 				else if (p.Name is "count_format" or "count_format_one")
@@ -872,7 +1031,30 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{format}'", out _)!;
 					}
 				}
-				else if (p.Name == "intro_end_music")
+				else if (p.Name == "intro_skip_to")
+				{
+					if (p.Value.ValueKind != JsonValueKind.String || p.Value.GetString() is not ("start" or "menu"))
+					{
+						Problem($"params.{p.Name}", "must be \"start\" or \"menu\": where a key that skips the intro lands");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{p.Value.GetString()}'", out _)!;
+					}
+				}
+				else if (p.Name == "intro_logo_step")
+				{
+					string? step = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+					if (step is null || step.Length == 0 || !step.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_'))
+					{
+						Problem($"params.{p.Name}", "must be the name of an intro step: a press during it skips only that step");
+					}
+					else
+					{
+						screen.Params[p.Name] = UiExpr.Parse($"'{step}'", out _)!;
+					}
+				}
+				else if (p.Name == "intro_end_music" || p.Name == "intro_skip_music" || p.Name == "start_music")
 				{
 					string? music = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
 					if (music is null || music.Length == 0 || !music.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_'))
@@ -884,11 +1066,11 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 						screen.Params[p.Name] = UiExpr.Parse($"'{music}'", out _)!;
 					}
 				}
-				else if (p.Name == "after_defeat")
+				else if (p.Name == "after_defeat" || p.Name == "after_quit")
 				{
 					if (p.Value.ValueKind != JsonValueKind.String || p.Value.GetString() is not ("menu" or "start" or "intro") && !p.Value.GetString()!.StartsWith("intro:", StringComparison.Ordinal))
 					{
-						Problem($"params.{p.Name}", "must be \"menu\", \"start\", \"intro\" or \"intro:STEP\": where the title opens after a defeat");
+						Problem($"params.{p.Name}", $"must be \"menu\", \"start\", \"intro\" or \"intro:STEP\": where the title opens after {(p.Name == "after_defeat" ? "a defeat" : "a quit")}");
 					}
 					else
 					{
@@ -1111,20 +1293,24 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 				}
 			}
 		}
-		if (root.TryGetProperty("params", out JsonElement ps) && ps.ValueKind == JsonValueKind.Object && ps.TryGetProperty("after_defeat", out JsonElement after)
-			&& after.ValueKind == JsonValueKind.String && fields!.Title)
+		foreach (string param in new[] { "after_defeat", "after_quit" })
 		{
+			if (!(root.TryGetProperty("params", out JsonElement ps) && ps.ValueKind == JsonValueKind.Object && ps.TryGetProperty(param, out JsonElement after)
+				&& after.ValueKind == JsonValueKind.String && fields!.Title))
+			{
+				continue;
+			}
 			if (after.GetString() == "start" && !(root.TryGetProperty("start", out JsonElement start) && start.ValueKind == JsonValueKind.True))
 			{
-				Problem("params.after_defeat", "\"start\" needs the file's 'start' true");
+				Problem($"params.{param}", "\"start\" needs the file's 'start' true");
 			}
 			else if (after.GetString()!.StartsWith("intro", StringComparison.Ordinal) && !root.TryGetProperty("intro", out _))
 			{
-				Problem("params.after_defeat", $"\"{after.GetString()}\" needs the file's 'intro'");
+				Problem($"params.{param}", $"\"{after.GetString()}\" needs the file's 'intro'");
 			}
 			else if (after.GetString()!.StartsWith("intro:", StringComparison.Ordinal) && screen.Intro is { } steps && steps.All(st => $"intro:{st.Name}" != after.GetString()))
 			{
-				Problem("params.after_defeat", $"\"{after.GetString()}\" names no step of the file's 'intro'");
+				Problem($"params.{param}", $"\"{after.GetString()}\" names no step of the file's 'intro'");
 			}
 		}
 	}
@@ -1650,7 +1836,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 				}
 			}
 			string? fallback = Str(p.Value, "default", entry);
-			if ((values is not null || fallback is not null) && action is "music_stop" or "music_pause" or "music_resume" or "panel_clear" or "picture_clear" or "portrait_off" or "log")
+			if ((values is not null || fallback is not null) && action is "music_stop" or "music_cut" or "music_pause" or "music_resume" or "panel_clear" or "picture_clear" or "portrait_off" or "log")
 			{
 				Problem(entry, $"fields 'values' and 'default' are for an action that takes an id, not {action}");
 			}
@@ -1662,7 +1848,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		}
 	}
 
-	private static readonly string[] NoIdActions = ["music_stop", "music_pause", "music_resume", "panel_clear", "picture_clear", "portrait_off", "log"];
+	private static readonly string[] NoIdActions = ["music_stop", "music_cut", "music_pause", "music_resume", "panel_clear", "picture_clear", "portrait_off", "log"];
 
 	private List<UiTagCase> TagCases(JsonElement list, string entry)
 	{
@@ -1773,7 +1959,17 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		{
 			Problem(tEntry, "field 'step' is for grow, grow_x and grow_y only");
 		}
-		return new UiTransition(kind, Int(t, "ms", tEntry, 200, 0, 10000), Str(t, "from", tEntry, Edges) ?? "bottom", step);
+		int stepMs = Int(t, "step_ms", tEntry, 0, 0, 10000);
+		if (t.TryGetProperty("step_ms", out _) && step == 0)
+		{
+			Problem(tEntry, "field 'step_ms' needs a 'step'");
+		}
+		int cell = Int(t, "cell", tEntry, 0, 0, 1024);
+		if (t.TryGetProperty("cell", out _) && step == 0)
+		{
+			Problem(tEntry, "field 'cell' needs a 'step'");
+		}
+		return new UiTransition(kind, Int(t, "ms", tEntry, 200, 0, 10000), Str(t, "from", tEntry, Edges) ?? "bottom", step, stepMs, cell);
 	}
 
 	private UiWindow? Window(JsonElement w, string entry)

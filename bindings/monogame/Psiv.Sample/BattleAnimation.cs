@@ -25,7 +25,7 @@ public sealed partial class BattleAnimation
 		"weapon_classes", "placements"];
 	public static readonly string[] TurnPhases = ["forward", "banner", "animate", "effect", "result", "back"];
 	public static readonly string[] BattlePhases = ["cover", "hold", "reveal"];
-	public static readonly string[] TrackTypes = ["backdrop", "call", "color", "flash", "move", "name_window", "pose", "react", "release", "shake", "sound", "sprite", "state", "transition"];
+	public static readonly string[] TrackTypes = ["backdrop", "call", "color", "flash", "move", "name_window", "pose", "react", "release", "shake", "sound", "sprite", "state", "transition", "wave"];
 	public static readonly string[] Eases = ["linear", "in", "out", "in_out", "smooth", "sine", "step"];
 	public static readonly string[] Conditions = ["hit", "miss", "critical", "weak", "resisted", "immune", "defeat", "multi", "single", "party_actor", "enemy_actor", "vehicle", "combo",
 		"escaped", "layout:front", "layout:side", "result_step", "transition_playing"];
@@ -54,6 +54,12 @@ public sealed partial class BattleAnimation
 	public HashSet<string> EventCuesOff { get; } = new(StringComparer.Ordinal);
 	// The kinds of step that draw only the member choosing or acting (settings.solo).
 	public HashSet<string> Solo { get; } = new(StringComparer.Ordinal);
+	// The kinds of step the battle speed scales (settings.speed_steps, BattlePresentation.Steps names); null scales every
+	// step, the default.
+	public HashSet<string>? SpeedSteps { get; private set; }
+	// The enemies' idle runs in step with each other, reading this many milliseconds as the battle's first command menu
+	// opens (settings.enemy_idle_menu_ms); null keeps each figure on the controller's clock, 137 ms after the one before.
+	public int? EnemyIdleMenuMs { get; private set; }
 	// Some select key takes a `/layout:` qualifier, so every lookup tries the stage's layout first.
 	public bool LayoutKeys { get; private set; }
 	public Dictionary<string, string> Select { get; } = new(StringComparer.Ordinal);
@@ -228,6 +234,14 @@ public sealed partial class BattleAnimation
 				Solo.Clear();
 				Solo.UnionWith(SoloOf(solo));
 			}
+			if (settings["speed_steps"] is JsonNode speed)
+			{
+				SpeedSteps = BattleAnimationRun.Bool(speed) == true ? null : [.. SpeedStepsOf(speed)];
+			}
+			if (settings["enemy_idle_menu_ms"] is JsonNode idleMenu)
+			{
+				EnemyIdleMenuMs = (int?)BattleAnimationRun.Num(idleMenu);
+			}
 		}
 		void Section(string name, Dictionary<string, JsonObject> into, bool count = false)
 		{
@@ -327,6 +341,9 @@ public sealed partial class BattleAnimation
 	// A `solo` value: true for every kind of step, false for none, or the list of them.
 	public static IEnumerable<string> SoloOf(JsonNode? n) => BattleAnimationRun.Bool(n) is bool all ? all ? SoloSteps : []
 		: n is JsonArray a ? a.Select(BattleAnimationRun.Str).OfType<string>() : [];
+
+	// A `speed_steps` value: true for every kind of step, or the list of them.
+	public static IEnumerable<string> SpeedStepsOf(JsonNode? n) => n is JsonArray a ? a.Select(BattleAnimationRun.Str).OfType<string>() : [];
 
 	// The whole set as one file, for the placeholder export: every key, script, fragment, effect, state, style and
 	// transition, so the export plays as the built-in set does.

@@ -1,0 +1,29 @@
+title: Piata Academy: Alys found in the west corridor, walking as two, the principal's office and his request
+resume: academy
+setup:
+	wait 30
+	press Enter
+	wait 30
+	press Down
+	wait 4
+	press Enter
+	wait 30
+	pressuntil Enter Field 8000
+	wait 30
+end
+mark start
+goto 38 17                 # Alys waits in the west corridor
+clear 3000 120
+mark alys_joined
+watch walk_right 80 R      # two in the party: the follower's trail
+watch walk_left 80 L
+wait 40
+mark after_walk
+goto 31 10                 # the stairs to the principal's office
+settle
+clear 3000 120
+mark office
+goto 15 13
+face D
+talk 8000 200
+mark principal_done

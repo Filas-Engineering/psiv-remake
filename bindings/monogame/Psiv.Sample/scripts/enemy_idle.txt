@@ -1,0 +1,22 @@
+# `settings.enemy_idle_menu_ms` 250 (make_enemy_idle_assets.py), with --dev: before the first command menu the enemies'
+# idle runs read what is left of the opening counted down to 250 (0 at first), 250 as the menu opens, then on with the
+# clock (frames of 16 ms).
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+cmd walk guide_front
+press Up
+wait 3
+press Enter
+pressuntil Enter Field 400
+dev encounters off
+
+dev battle training
+wait 1
+expect state enemyidle 0
+waitstate 300 battlephase Command
+expect state enemyidle 250
+wait 10
+expect state enemyidle 410

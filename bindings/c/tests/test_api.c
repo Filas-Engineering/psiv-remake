@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 23,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 29,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -624,7 +624,7 @@ static void testPresentation(void) {
 	psiv_line line;
 	CHECK_OK(psiv_line_get(s, &line));
 	CHECK(strcmp(line.speaker_id, "") == 0);
-	CHECK(strcmp(line.text, line.display) == 0);
+	CHECK(strcmp(line.text, line.display) == 0 && line.auto_advance == 0);
 	CHECK_OK(psiv_line_confirm(s));
 	/* The dockhand walks over and turns before speaking; each step waits for the engine, while psiv_field_actors
 	 * already reports where it ends. */
@@ -1286,6 +1286,7 @@ static void testBackground(void) {
 	CHECK(strcmp(stall.name_key, "place.yard_stall") == 0 && strcmp(stall.name, "Yard Stall") == 0);
 	CHECK_OK(psiv_close_menu(s));
 	CHECK(psiv_event_next_output(s) == PSIV_NEXT_NONE && psiv_event_next_output(NULL) == PSIV_NEXT_NONE);
+	CHECK(psiv_event_walks_on(s) == 0 && psiv_event_walks_on(NULL) == 0);
 	const psiv_follower_cell* followers;
 	CHECK(psiv_followers(s, NULL, &count) == PSIV_INVALID_ARGUMENT);
 	CHECK_OK(psiv_followers(s, &followers, &count));
@@ -1636,7 +1637,9 @@ static void testEquipPreview(void) {
 	CHECK(p.wearer_count == 1 && strcmp(p.wearers[0], "fighter") == 0 && strcmp(p.wearer_names[0], "Bryn") == 0);
 	psiv_member_detail detail;
 	CHECK_OK(psiv_member_detail_get(s, "fighter", &detail));
-	CHECK(detail.critical == p.before.stats.critical);
+	CHECK(detail.critical == p.before.stats.critical && detail.attack == p.before.stats.attack && p.after.stats.attack == p.before.stats.attack);
+	CHECK_OK(psiv_equip_preview_get(s, "fighter", "kelp_cleaver", &p));
+	CHECK(p.bonus.attack == 12 && p.after.stats.attack - p.before.stats.attack == 12 - 4);
 
 	CHECK_OK(psiv_equip_preview_get(s, "mystic", "spark_ring", &p));
 	CHECK(p.granted_count == 1 && strcmp(p.granted_names[0], "Glint") == 0 && strcmp(p.replaces, "calm_charm") == 0);
@@ -1695,8 +1698,19 @@ static void testInventorySort(void) {
 	CHECK(count == 3 && strcmp(items[0].id, "tonic") == 0 && items[0].count == 3);
 	CHECK_OK(psiv_inventory_sorted(s, PSIV_SORT_KIND, &items, &count));
 	CHECK(count == 3 && !items[0].equipment && items[1].targeting_or_slot == PSIV_SLOT_WEAPON && items[2].targeting_or_slot == PSIV_SLOT_HEAD);
+	CHECK_OK(psiv_inventory_sorted(s, PSIV_SORT_ACQUIRED, &items, &count));
+	CHECK(count == 3 && strcmp(items[0].id, "tonic") == 0 && strcmp(items[1].id, "copper_blade") == 0 && strcmp(items[2].id, "tin_cap") == 0);
+	CHECK(strcmp(psiv_name_of(PSIV_NAME_ITEM_SORT, PSIV_SORT_ACQUIRED), "acquired") == 0);
 	CHECK(psiv_inventory_sorted(s, 7, &items, &count) == PSIV_INVALID_ARGUMENT);
 	CHECK(strcmp(psiv_name_of(PSIV_NAME_ITEM_SORT, PSIV_SORT_KIND), "kind") == 0);
+	psiv_pending_find find;
+	CHECK(psiv_pending_find_get(s, &find) == PSIV_NOT_FOUND);
+	CHECK(psiv_pending_find_get(s, NULL) == PSIV_INVALID_ARGUMENT);
+	CHECK(psiv_find_swap(s, NULL) == PSIV_INVALID_ARGUMENT);
+	CHECK(psiv_find_leave(s) == PSIV_REFUSED);
+	CHECK(psiv_find_use(s, NULL) == PSIV_REFUSED);
+	CHECK(psiv_find_use_bag(s, NULL, NULL) == PSIV_INVALID_ARGUMENT);
+	CHECK(psiv_find_use_bag(s, "tonic", NULL) == PSIV_REFUSED);
 	psiv_session_destroy(s);
 }
 
@@ -2157,6 +2171,11 @@ static void testDevTools(void) {
 	const psiv_member* party = NULL;
 	CHECK_OK(psiv_party(s, &party, &count));
 	CHECK(count >= 1 && party[0].level == 9 && party[0].hp == party[0].max_hp);
+	CHECK_OK(psiv_dev_experience_to(s, "fighter", 11));
+	CHECK_OK(psiv_party(s, &party, &count));
+	CHECK(count >= 1 && party[0].level == 9);
+	CHECK(psiv_dev_experience_to(s, "fighter", 0) != PSIV_OK);
+	CHECK(psiv_dev_experience_to(s, NULL, 11) != PSIV_OK);
 	CHECK_OK(psiv_dev_set_flag(s, "reed.lookout_seen", 1));
 	CHECK(psiv_flag(s, "reed.lookout_seen"));
 	CHECK_OK(psiv_dev_vehicle(s, "reed_skimmer", "reed_path", "skimmer_front"));
@@ -2471,11 +2490,12 @@ static void testScene(void) {
 	CHECK_OK(psiv_pictures(s, &pictures, &count));
 	CHECK(count == 2 && strcmp(pictures[0], "harbor_dawn") == 0 && strcmp(pictures[1], "beacon") == 0);
 	CHECK_OK(psiv_scene_camera_get(s, &camera));
-	CHECK(camera.held && camera.x == 6 && camera.y == 1 && camera.ms == 1500 && camera.total_ms == 1500);
+	CHECK(camera.held && camera.x == 6 && camera.y == 1 && camera.ms == 1500 && camera.total_ms == 1500 && camera.nudge_x == 0 && camera.nudge_y == 0);
 	int fades = 0;
 	int cameras = 0;
 	CHECK_OK(psiv_actions_poll(s, &actions, &count));
 	for (int32_t i = 0; i < count; ++i) {
+		CHECK(actions[i].has_offset == 0 && actions[i].offset_x == 0 && actions[i].offset_z == 0);
 		if (actions[i].type == PSIV_ACTION_MUSIC_PLAY) {
 			CHECK(actions[i].fade_ms == (fades == 0 ? 800 : 0));
 			++fades;
@@ -2702,7 +2722,7 @@ static void testMotion(void) {
 	for (int32_t i = 0; i < count; ++i) {
 		sawPatrol = sawPatrol || (strcmp(actors[i].id, "mill_hand") == 0 && actors[i].patrols && !actors[i].on_path);
 		sawPath = sawPath || (strcmp(actors[i].id, "mill_wheel") == 0 && actors[i].on_path && actors[i].home_x == 11 && actors[i].home_y == 4 &&
-			actors[i].footprint_w == 1 && actors[i].footprint_h == 1 && actors[i].path_x == 0);
+			actors[i].footprint_w == 1 && actors[i].footprint_h == 1 && actors[i].path_x == 0 && actors[i].nudge_x == 0 && actors[i].nudge_y == 0);
 	}
 	CHECK(sawPatrol && sawPath);
 	CHECK_OK(psiv_update(s, 100, PSIV_DIRECTION_NONE));
@@ -2716,7 +2736,7 @@ static void testMotion(void) {
 	CHECK_OK(psiv_walk(s, PSIV_DIRECTION_EAST));
 	psiv_field_info field;
 	CHECK_OK(psiv_field_info_get(s, &field));
-	CHECK(strcmp(field.riding_platform, "raft") == 0 && field.step_mask == 0 && strcmp(field.area_name_key, "area.wren_mill") == 0);
+	CHECK(strcmp(field.riding_platform, "raft") == 0 && field.step_mask == 0 && strcmp(field.area_name_key, "area.wren_mill") == 0 && field.load_hold_ms == 0);
 	CHECK_OK(psiv_update(s, 1000, PSIV_DIRECTION_NONE));
 	CHECK_OK(psiv_platforms(s, &platforms, &count));
 	CHECK(platforms[0].end == 1 && platforms[0].carrying && platforms[0].x == 9);

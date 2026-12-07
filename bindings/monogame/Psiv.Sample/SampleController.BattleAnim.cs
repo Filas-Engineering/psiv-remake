@@ -18,6 +18,8 @@ public sealed partial class SampleController
 	// The battle's looping backdrop script and the clock it started on.
 	private AnimRun? _backdropRun;
 	private int _backdropStartMs;
+	// The controller's clock as the battle's first command menu opened; -1 until it does.
+	private int _firstMenuMs = -1;
 	// A swapped backdrop that stays for the rest of the battle.
 	private int? _persistBackdrop;
 
@@ -100,6 +102,11 @@ public sealed partial class SampleController
 		}
 		if (t.Escape)
 		{
+			// A failed escape's own script, else the escape's.
+			if (!t.Escaped)
+			{
+				Q("turn:escape.failed");
+			}
 			Q("turn:escape");
 			return keys;
 		}
@@ -931,7 +938,7 @@ public sealed partial class SampleController
 		{
 			CutStep(before, from, fast, fast ? "skip" : "hurry");
 		}
-		List<BattleStep> started = fast ? _timeline.SkipAll() : hurry ? _timeline.Hurry() : _timeline.Advance(dtMs, SpeedPercent());
+		List<BattleStep> started = fast ? _timeline.SkipAll() : hurry ? _timeline.Hurry() : _timeline.Advance(dtMs, StepSpeedPercent);
 		if (before is not null && !fast && !hurry)
 		{
 			if (_timeline.Current == before && started.Count == 0)

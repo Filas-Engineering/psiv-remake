@@ -155,7 +155,8 @@ private:
 				name(NameKind::marker, waypoint, line);
 				on_map(waypoint, map, line, ", where the party is at this point");
 			}
-			if (!a.has_position) {
+			// The target is a marker, or else an actor (its cell); `move <actor> by` has none.
+			if (!a.has_position && !a.has_ahead && !(a.has_offset && a.target.empty()) && (registry_.has(NameKind::marker, a.target) || !registry_.has(NameKind::actor, a.target))) {
 				name(NameKind::marker, a.target, line);
 				on_map(a.target, map, line, ", where the party is at this point");
 			}
@@ -297,6 +298,9 @@ private:
 		case Op::vehicle_remove:
 			name(NameKind::vehicle, ins.name, s.line);
 			break;
+		case Op::heal:
+			name(NameKind::member, ins.name, s.line);
+			break;
 		case Op::learn:
 			name(NameKind::member, ins.name, s.line);
 			name(NameKind::ability, ins.action.subject, s.line);
@@ -321,7 +325,7 @@ private:
 			name(NameKind::item, ins.action.subject, s.line);
 			break;
 		case Op::area_music:
-			if (!ins.name.empty()) {
+			if (!ins.name.empty() && ins.name != kAreaMusicNone) {
 				name(NameKind::audio, ins.name, s.line);
 			}
 			break;

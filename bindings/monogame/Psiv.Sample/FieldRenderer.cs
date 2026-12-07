@@ -122,6 +122,12 @@ public sealed class FieldRenderer
 		public float PX { get; private set; }
 		public float PY { get; private set; }
 		public int Frame { get; private set; }
+		// How far off its cell it stands (GameInfo.SubCellMoves), in cells: gliding from one nudge to the next over its own time.
+		private (float X, float Y) _nudgeFrom;
+		private (float X, float Y) _nudgeTo;
+		private int _nudgeMs;
+		private int _nudgeElapsedMs;
+		public (float X, float Y) Nudge => _nudgeTo;
 
 		public ActorWalk(int x, int y)
 		{
@@ -167,24 +173,42 @@ public sealed class FieldRenderer
 		public void Advance(int dtMs)
 		{
 			_elapsedMs += dtMs;
+			_nudgeElapsedMs += dtMs;
 			Place();
+		}
+
+		// Glides from where the nudge is drawn now to (x, y) cells off the cell over `ms` (0 puts it there at once).
+		public void NudgeTo(float x, float y, int ms)
+		{
+			_nudgeFrom = NudgeNow();
+			_nudgeTo = (x, y);
+			_nudgeMs = Math.Max(0, ms);
+			_nudgeElapsedMs = 0;
+			Place();
+		}
+
+		private (float X, float Y) NudgeNow()
+		{
+			float k = _nudgeMs <= 0 ? 1f : Math.Min(1f, _nudgeElapsedMs / (float)_nudgeMs);
+			return (_nudgeFrom.X + (_nudgeTo.X - _nudgeFrom.X) * k, _nudgeFrom.Y + (_nudgeTo.Y - _nudgeFrom.Y) * k);
 		}
 
 		private void Place()
 		{
 			int last = _cells.Count - 1;
 			int segment = Math.Min(_elapsedMs / _cellMs, last);
+			(float nx, float ny) = NudgeNow();
 			if (segment >= last)
 			{
-				(PX, PY) = _cells[last];
+				(PX, PY) = (_cells[last].X + nx, _cells[last].Y + ny);
 				Frame = 0;
 				return;
 			}
 			float t = (_elapsedMs - segment * _cellMs) / (float)_cellMs;
 			(int ax, int ay) = _cells[segment];
 			(int bx, int by) = _cells[segment + 1];
-			PX = ax + (bx - ax) * t;
-			PY = ay + (by - ay) * t;
+			PX = ax + (bx - ax) * t + nx;
+			PY = ay + (by - ay) * t + ny;
 			Facing = bx > ax ? Direction.East : bx < ax ? Direction.West : by > ay ? Direction.South : Direction.North;
 			Frame = t < 0.5f ? 1 + segment % 2 : 0;
 		}
@@ -205,6 +229,14 @@ public sealed class FieldRenderer
 	private int _enteredMs;
 	private int _entryFocusMs = int.MinValue;
 	private (float X, float Y) _entryFocus;
+	// The styles' `field_camera_pull`: the camera stays where it is unless the leader moves past the view's center.
+	public bool CameraPull { get; set; }
+	// The pulled camera (pixels, inside the area) and the leader it last framed, until the area or the pull changes.
+	private (int X, int Y)? _pullCamera;
+	private (float X, float Y) _pullLeader;
+	private int _pullEnteredMs = int.MinValue;
+	// What the pulled camera centers, in cells, for a scene camera to start from; null while the camera centers the focus.
+	public (float X, float Y)? PulledFocus { get; private set; }
 	private int _lastClock = -1;
 	private readonly Glide _leader = new();
 	private readonly Glide[] _followers = [new(), new(), new(), new(), new()];
@@ -225,11 +257,15 @@ public sealed class FieldRenderer
 	private readonly Dictionary<string, ActorWalk> _actors = [];
 	// Milliseconds per cell for each actor's next walk, from its move's speed.
 	private readonly Dictionary<string, int> _paces = [];
+	// Milliseconds the next change of each actor's nudge glides over.
+	private readonly Dictionary<string, int> _nudgePaces = [];
 	// The cells of each actor's next walk, from its move's record (PresentedAction::route), starting where it stood.
 	private readonly Dictionary<string, List<(int X, int Y)>> _routes = [];
 	// Party members a script moved or turned during the current scene, drawn there instead of in the walking line,
 	// and members outside the lineup a script moved, turned or posed, drawn until the scene ends.
 	private readonly Dictionary<string, MemberPlace> _members = [];
+	// Party members a script hid during the current scene (`hide <member>`), not drawn until shown or the scene ends.
+	private readonly HashSet<string> _hiddenMembers = [];
 	// Members a scene left out of the line, walking back to their places in it once the scene is over.
 	private readonly Dictionary<string, ActorWalk> _returns = [];
 	// The pose each person is playing, from a script's `anim`.
@@ -242,6 +278,8 @@ public sealed class FieldRenderer
 	public string BannerTitle => _bannerTitle;
 	public AreaKind BannerKind => _bannerKind;
 	public int BannerLeftMs => _bannerLeftMs;
+	// Takes the banner down at once (the field layout's `banner_skip_ms`).
+	public void EndBanner() => _bannerLeftMs = 0;
 
 	// Whether a story flag is set, and an area's map as written, for the cells a whole-area picture shows changed.
 	public Func<string, bool> Flag { get; set; } = _ => false;
@@ -269,6 +307,9 @@ public sealed class FieldRenderer
 	// The moving platforms of the area (GameSession.Platforms), set before each Track, and the cell size their pixel places
 	// are given at (GameInfo.CellPixels).
 	public IReadOnlyList<Platform> Platforms { get; set; } = [];
+	// A color added (alpha 0) over the map's own pictures, the ground and the above picture, and not over anything standing
+	// on the map (a script's `fade ... tint ... map`); the field's own view only, not a panel's. Null for none.
+	public Color? MapTint { get; set; }
 	public int CellPixels { get; set; } = 16;
 	// The platform carrying the party by the last Track, null on foot.
 	private Platform? _ride;
@@ -330,8 +371,14 @@ public sealed class FieldRenderer
 	// The cell an actor is drawn at or walking to, if it is on screen in this area.
 	public (int X, int Y)? ActorCell(string id) => _actors.TryGetValue(id, out ActorWalk? w) ? w.Target : null;
 
+	// How far off its cell an actor is drawn or gliding to, in cells (GameInfo.SubCellMoves); (0, 0) when not on screen.
+	public (float X, float Y) ActorNudge(string id) => _actors.TryGetValue(id, out ActorWalk? w) ? w.Nudge : (0f, 0f);
+
 	// The time per cell of the actor's next walk; without one the actor is put at its new cell at once.
 	public void Pace(string id, int cellMs) => _paces[id] = cellMs;
+
+	// How long the actor's next change of nudge glides; without one it takes the new nudge at once.
+	public void NudgePace(string id, int ms) => _nudgePaces[id] = ms;
 
 	// The actor's next walk goes along these cells (the move's record), a cell per `cellMs`.
 	public void Route(string id, IEnumerable<(int X, int Y)> cells, int cellMs)
@@ -391,11 +438,12 @@ public sealed class FieldRenderer
 	// A script moves a party member: it walks there along x, then along y, a cell per `cellMs` (0 puts it there at
 	// once), and ends facing its last leg, as the game does for actors. A member outside the lineup that has no cell
 	// yet is put there at once, as the game puts an actor without a talk point. Returns the cells walked.
-	public int MoveMember(string id, IReadOnlyList<string> lineup, int x, int y, int cellMs)
+	// `nudge` (GameInfo.SubCellMoves) is how far off the cell it ends, in cells, glided to over `nudgeMs`.
+	public int MoveMember(string id, IReadOnlyList<string> lineup, int x, int y, int cellMs, (float X, float Y) nudge = default, int nudgeMs = 0)
 	{
 		if (MemberCell(id, lineup) is not (int fx, int fy))
 		{
-			Place(id, lineup, x, y);
+			Place(id, lineup, x, y).Walk.NudgeTo(nudge.X, nudge.Y, 0);
 			return 0;
 		}
 		MemberPlace m = Place(id, lineup, fx, fy);
@@ -406,13 +454,18 @@ public sealed class FieldRenderer
 		if (cellMs > 0)
 		{
 			m.Walk.WalkTo(x, y, cellMs);
+			m.Walk.NudgeTo(nudge.X, nudge.Y, nudgeMs);
 		}
 		else
 		{
 			m.Walk = new ActorWalk(x, y);
+			m.Walk.NudgeTo(nudge.X, nudge.Y, 0);
 		}
 		return Math.Abs(x - fx) + Math.Abs(y - fy);
 	}
+
+	// How far off its cell a party member a scene moved is drawn or gliding to, in cells; (0, 0) for the rest.
+	public (float X, float Y) MemberNudge(string id) => _members.TryGetValue(id, out MemberPlace? m) ? m.Walk.Nudge : (0f, 0f);
 
 	// A script turns a party member toward a cell, along the longer axis (a tie turns it north or south), as the
 	// game turns actors. Nothing happens when the cell is its own.
@@ -597,12 +650,36 @@ public sealed class FieldRenderer
 			}
 		}
 		_members.Clear();
+		_hiddenMembers.Clear();
+	}
+
+	// A script's `hide` or `show` of a party member: it is drawn or not, wherever it stands, at once.
+	public int HideMember(string id, bool hide)
+	{
+		if (hide)
+		{
+			_hiddenMembers.Add(id);
+		}
+		else
+		{
+			_hiddenMembers.Remove(id);
+		}
+		return 0;
+	}
+
+	// A battle's end under the field layout's `battle_members` "line": the members a scene placed take their places in the
+	// line at once, as after a script's warp, instead of standing or walking back from where the scene left them.
+	public void LineUpMembers()
+	{
+		_members.Clear();
+		_returns.Clear();
 	}
 
 	// A new area or the title: nothing a scene did is drawn any more.
 	public void ClearScene()
 	{
 		_members.Clear();
+		_hiddenMembers.Clear();
 		_returns.Clear();
 		_poseRuns.Clear();
 	}
@@ -632,6 +709,10 @@ public sealed class FieldRenderer
 	// "behind") puts each follower a cell behind the one before on arrival, against the leader's facing, while those cells
 	// can be walked, the rest stacked; the session's trail then grows in front of those cells.
 	public bool FollowersBehind { get; set; }
+
+	// The field layout's `scene_members` "stay": a member a scene left out of its place in the line stands there after the
+	// scene until the leader sets off, when the trail takes it over, instead of walking back at once.
+	public bool MembersStayAfterScene { get; set; }
 
 	private void Arrive(FieldView view, IReadOnlyList<string> lineup)
 	{
@@ -680,13 +761,23 @@ public sealed class FieldRenderer
 	}
 
 	// A new area: what the old one showed goes, the leader stands on its cell and the followers arrive. The controller
-	// calls it as a script's warp is presented, so a place or pose later in the same event step lands in the new area
-	// instead of being cleared by the next Track; Track calls it for every other way in.
-	public void EnterArea(FieldView view, IReadOnlyList<string> lineup)
+	// calls it as a script's warp is presented (`warp`), so a place or pose later in the same event step lands in the new
+	// area instead of being cleared by the next Track; Track calls it for every other way in. A script's warp within the
+	// area puts the party down as well: the members the scene placed take their places in the line at once.
+	public void EnterArea(FieldView view, IReadOnlyList<string> lineup, bool warp = false)
 	{
 		FieldInfo f = view.Info;
 		if (f.AreaId == _area)
 		{
+			if (warp)
+			{
+				_members.Clear();
+				_returns.Clear();
+				_leader.Snap(f.LeaderX, f.LeaderY);
+				Arrive(view, lineup);
+				// A warp loads the area again, so the pulled camera starts centered as on any way in.
+				_pullCamera = null;
+			}
 			return;
 		}
 		_area = f.AreaId;
@@ -698,6 +789,7 @@ public sealed class FieldRenderer
 		_enemyRoutes.Clear();
 		_actors.Clear();
 		_routes.Clear();
+		_nudgePaces.Clear();
 		ClearScene();
 		// The banner follows the session's arrival announcement (game.json's arrive_notice and the area's own).
 		_bannerLeftMs = f.AnnounceArrival ? BannerMs : 0;
@@ -775,6 +867,7 @@ public sealed class FieldRenderer
 			_scriptedLeaderCell = null;
 			_scriptTrail.Clear();
 		}
+		bool leaderStill = _leader.X == oldX && _leader.Y == oldY;
 		for (int i = 0; i < _followers.Length; i++)
 		{
 			Glide g = _followers[i];
@@ -784,7 +877,10 @@ public sealed class FieldRenderer
 			{
 				continue;
 			}
-			if (i >= lineup.Count - 1 || (tx, ty) == head || !g.Go(tx, ty, glideMs, glideGone))
+			// A follower a cell from a leader standing still walks onto it (the party gathering on the leader); one the
+			// leader left behind otherwise lands on it at once.
+			bool gathers = (tx, ty) == head && leaderStill && Math.Abs(g.X - tx) + Math.Abs(g.Y - ty) == 1;
+			if (i >= lineup.Count - 1 || ((tx, ty) == head && !gathers) || !g.Go(tx, ty, glideMs, glideGone))
 			{
 				g.Snap(tx, ty);
 				g.Facing = _leader.Facing;
@@ -816,6 +912,10 @@ public sealed class FieldRenderer
 				// Back in line, it turns the way the leader faces.
 				g.Facing = _leader.Facing;
 				_returns.Remove(id);
+			}
+			else if (!w.Walking && MembersStayAfterScene)
+			{
+				continue;
 			}
 			else if (!w.Walking)
 			{
@@ -900,6 +1000,12 @@ public sealed class FieldRenderer
 					}
 				}
 			}
+			(float nx, float ny) = (a.NudgeX / 256f, a.NudgeY / 256f);
+			if (w.Nudge != (nx, ny))
+			{
+				// A move the controller timed glides to the new nudge; anything else puts it there.
+				w.NudgeTo(nx, ny, _nudgePaces.Remove(a.Id, out int nudgeMs) ? nudgeMs : 0);
+			}
 			if (!w.Walking)
 			{
 				w.Facing = a.Facing;
@@ -925,16 +1031,41 @@ public sealed class FieldRenderer
 	public void Draw(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, (float X, float Y)? focus, Point shake, int cell)
 	{
 		Cell = cell;
-		Render(s, art, view, clockMs, lineup, new Rectangle(0, 0, s.Width, s.Height), focus ?? Leader(lineup), cell, shake, record: true);
+		Render(s, art, view, clockMs, lineup, new Rectangle(0, 0, s.Width, s.Height), focus ?? Leader(lineup), cell, shake, record: true,
+			pull: CameraPull && focus is null);
+	}
+
+	// The camera of field_camera_pull, per axis: it follows the leader only while the leader moves away from the view's
+	// center, so a leader placed off center (by a scene, or by the area's edge) walks back to the center before the camera
+	// moves again. A jump of a cell or more is a placement and moves no camera. An area starts centered, and so do a
+	// script's warp within it and a leader left outside the view.
+	private (int X, int Y) Pull((float X, float Y) leader, int tile, Rectangle viewport, int centeredX, int centeredY)
+	{
+		float dx = leader.X - _pullLeader.X, dy = leader.Y - _pullLeader.Y;
+		_pullLeader = leader;
+		if (_pullEnteredMs != _enteredMs || _pullCamera is not { } cam)
+		{
+			_pullEnteredMs = _enteredMs;
+			return (_pullCamera = (centeredX, centeredY)).Value;
+		}
+		bool placed = Math.Abs(dx) >= 1f || Math.Abs(dy) >= 1f;
+		int x = placed || dx == 0 ? cam.X : dx > 0 ? Math.Max(cam.X, centeredX) : Math.Min(cam.X, centeredX);
+		int y = placed || dy == 0 ? cam.Y : dy > 0 ? Math.Max(cam.Y, centeredY) : Math.Min(cam.Y, centeredY);
+		float sx = leader.X * tile - x, sy = leader.Y * tile - y;
+		if (sx < 0 || sy < 0 || sx > viewport.Width - tile || sy > viewport.Height - tile)
+		{
+			(x, y) = (centeredX, centeredY);
+		}
+		return (_pullCamera = (x, y)).Value;
 	}
 
 	// The same live scene inside `viewport`, `tile` pixels a cell, around `focus`: what a panel's camera sees. Nothing
 	// is tracked or recorded, so a panel never moves anyone.
 	public void DrawView(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, Rectangle viewport, (float X, float Y) focus,
-		int tile, Point shake) => Render(s, art, view, clockMs, lineup, viewport, focus, tile, shake, record: false);
+		int tile, Point shake) => Render(s, art, view, clockMs, lineup, viewport, focus, tile, shake, record: false, pull: false);
 
 	private void Render(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, Rectangle viewport, (float X, float Y) focus,
-		int tile, Point shake, bool record)
+		int tile, Point shake, bool record, bool pull)
 	{
 		FieldInfo f = view.Info;
 		Art.TileSet tiles = art.Tiles(f.AreaKind, f.AreaId);
@@ -942,8 +1073,16 @@ public sealed class FieldRenderer
 		float leaderY = Leader(lineup).Y;
 		// Pixels at the field's own scale, scaled to this view's cell size.
 		int Px(int pixels) => pixels * tile / Tile;
-		int cameraX = Axis(focus.X, tile, f.Width * tile, viewport.Width) + shake.X;
-		int cameraY = Axis(focus.Y, tile, f.Height * tile, viewport.Height) + shake.Y;
+		int cameraX = Axis(focus.X, tile, f.Width * tile, viewport.Width);
+		int cameraY = Axis(focus.Y, tile, f.Height * tile, viewport.Height);
+		if (record)
+		{
+			_pullCamera = pull ? _pullCamera : null;
+			(cameraX, cameraY) = pull ? Pull(focus, tile, viewport, cameraX, cameraY) : (cameraX, cameraY);
+			PulledFocus = pull ? ((cameraX + viewport.Width / 2f - tile / 2f) / tile, (cameraY + viewport.Height / 2f - tile / 2f) / tile) : null;
+		}
+		cameraX += shake.X;
+		cameraY += shake.Y;
 		// Where the camera stood on the first frame drawn after the party entered, for layers aligned with the ground there.
 		if (_entryFocusMs != _enteredMs)
 		{
@@ -998,14 +1137,16 @@ public sealed class FieldRenderer
 		}
 		if (picture is not null && written is not null && written.Width == f.Width && written.Height == f.Height)
 		{
-			// The picture shows the map as written. A cell whose flag's change has a picture of its own shows that, the
+			// The picture shows the map as written. A cell whose holding change has a picture of its own shows that, the
 			// latest set change winning as in the game; any other cell whose terrain is not as written (a change without
-			// a picture, a broken barrier) shows its tile.
+			// a picture, a broken barrier) shows its tile. A change holds while its flag is set (one with only a block
+			// flag, keyed "!" and that flag, needs none) and its block flag is not.
 			s.Image(Paint(picture.Ground), ox, oy, f.Width * tile, f.Height * tile, Color.White);
 			var patched = new Dictionary<(int X, int Y), int>();
-			foreach ((string flag, IReadOnlyDictionary<(int X, int Y), int> cells) in picture.Patches.Where(p => Flag(p.Flag)))
+			bool Holds(string key, string? block) => (key.StartsWith('!') || Flag(key)) && (block is null || !Flag(block));
+			foreach ((string flag, IReadOnlyDictionary<(int X, int Y), int> cells) in picture.Patches)
 			{
-				foreach ((string _, (int X, int Y)[] changed) in written.Changes.Where(c => c.Flag == flag))
+				foreach ((string _, string? _, (int X, int Y)[] changed) in written.Changes.Where(c => c.Flag == flag && Holds(c.Flag, c.Block)))
 				{
 					foreach ((int X, int Y) c in changed.Where(cells.ContainsKey))
 					{
@@ -1057,6 +1198,10 @@ public sealed class FieldRenderer
 			DrawRuns(s, motion, above: false, ox, oy, tile, clockMs, image => paintRuns?.Invoke(image) ?? image, runFrames);
 		}
 
+		if (record && MapTint is { } groundTint)
+		{
+			s.Fill(viewport.X, viewport.Y, viewport.Width, viewport.Height, groundTint);
+		}
 		float pulse = 0.6f + 0.4f * MathF.Sin(clockMs / 260f);
 		var exitsDrawn = new List<string>();
 		foreach (FieldExit e in view.Exits)
@@ -1148,6 +1293,10 @@ public sealed class FieldRenderer
 		void Person(string id, float px, float py, Direction facing, int frame, bool walking, float sortBias = 0f, Action<int, int>? extra = null, ActorLook? look = null,
 			int raise = 0, string? figure = null, string? creatureKey = null, (string Animation, float T)? played = null)
 		{
+			if (_hiddenMembers.Contains(id))
+			{
+				return;
+			}
 			string who = figure ?? id;
 			bool creature = look is null && (creatureKey is not null || (figure is null && CreatureLook(id)));
 			int image = creature ? art.FieldEnemy(creatureKey ?? id, clockMs, 0) : look is null ? art.PersonFrame(who, facing, frame) : art.ActorFrame(look, facing, frame);
@@ -1481,6 +1630,11 @@ public sealed class FieldRenderer
 				Person(id, back.PX, back.PY, back.Facing, back.Frame, back.Walking, -0.01f);
 				continue;
 			}
+			if (f.Aboard.Length > 0)
+			{
+				// Aboard, the followers ride inside the vehicle: only the vehicle and its driver are drawn.
+				continue;
+			}
 			Glide g = _followers[i];
 			if (RideAt() is { } riding)
 			{
@@ -1491,7 +1645,7 @@ public sealed class FieldRenderer
 			}
 			if ((g.X, g.Y) == (_scriptedLeaderCell ?? (_leader.X, _leader.Y)))
 			{
-				if (record)
+				if (record && !_hiddenMembers.Contains(id))
 				{
 					DrawnActors[id] = new DrawnPerson(g.PX, g.PY, false, g.Facing, Pose.None, false, true);
 				}
@@ -1530,6 +1684,10 @@ public sealed class FieldRenderer
 		{
 			above = paintAbove?.Invoke(above) ?? above;
 			s.Image(above, ox, oy, f.Width * tile, f.Height * tile, Color.White);
+			if (record && MapTint is { } aboveTint)
+			{
+				s.ImageEx(s.Derive(above, "silhouette", SampleController.Silhouette), ox, oy, f.Width * tile, f.Height * tile, aboveTint, false);
+			}
 			if (record)
 			{
 				DrawnAbove = (above, new Rectangle(ox, oy, f.Width * tile, f.Height * tile));

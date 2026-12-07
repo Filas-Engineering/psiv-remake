@@ -1,0 +1,18 @@
+# The field layout's `battle_members` "line" (make_battle_members_data.py's scene on a copy of the export with the
+# param): a scene moves the scout a cell north of the leader and starts a battle; when the field comes back while the
+# scene still runs, the scout stands in the line again, on the leader's cell, not a cell north where the scene left it
+# (without the param it is still there).
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+expect actor fighter 3 4
+dev event battle_members
+pressuntil Enter Battle 600
+waitstate 600 battlephase Command
+dev win
+waitstate 1200 battlephase Ended
+pressuntil Enter Dialogue 1200
+wait 2
+expect actor scout 3 4

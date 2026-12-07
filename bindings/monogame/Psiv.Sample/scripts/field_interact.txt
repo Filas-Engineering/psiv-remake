@@ -86,9 +86,9 @@ press Down 2
 expect state selected Controls
 press Enter
 expect state page controls
-press Up 2
+press Down 15
 expect state selected Extras
-press Up
+press Up 10
 expect state selected Toggle run
 press Up
 expect state selected Run

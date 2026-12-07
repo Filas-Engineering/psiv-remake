@@ -5,8 +5,8 @@
 # starts five flashes inside a second of which the limit keeps three, shakes 6 logical pixels, and turns its release
 # cues off; the felled enemy fades on into the next turn (`outlast`). Then the layout's slots out of marching order
 # with and without the step-aside, the effectiveness, critical and miss marks turned off, reduced flash dropping a
-# sprite and replacing a flash, and a worn piece's `item:` key. With --window the shot lines save screenshots under
-# build/shots/more/.
+# sprite and replacing a flash, a worn piece's `item:` key, and a vehicle battle's rippling backdrop loop. With
+# --window the shot lines save screenshots under build/shots/more/.
 
 cmd set text instant
 expect screen Title
@@ -88,7 +88,8 @@ waitstate 900 battlephase Command
 expect statehas battlesync all match
 
 # The same technique with the layout's effectiveness, critical and miss marks off: the resisted damage floats as a
-# plain number in the plain style; the log's lines read as before.
+# plain number in the plain style; the log's lines read as before. Confirm during the playback cuts no step
+# (`playback_confirm` "ignore").
 assets swap ui/battle_front.json alt/battle_front_plain.json
 wait 6
 press Down 4
@@ -103,6 +104,9 @@ press Enter
 # The fighter's defend takes the shape key with its character.
 waitstatehas 600 anim more.defend
 expect statehas animkey shape:defend/character:fighter more.defend
+waitstatehas 600 step effect
+press Enter
+expect statehas step effect
 waitstatehas 600 step result Gel Mite B
 wait 4
 expect statehas numbers Gel Mite B
@@ -183,6 +187,8 @@ waitstatehas 60 transition split reveal 6/
 shot build/shots/more/split_reveal.png
 waitstate 300 battlephase Command
 expect animloghas start more.intro (battle:transition_in/vehicle) @0
+# The vehicle battle's backdrop loop: a 36-step palette cycle and a wave whose bands wrap past the picture's margin.
+expect state backdropfx wave, tint, wave wraps
 press Enter
 press Enter
 waitstatehas 900 anim more.vehicle

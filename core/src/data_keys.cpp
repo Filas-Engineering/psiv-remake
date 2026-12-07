@@ -7,7 +7,7 @@ namespace rules {
 const std::vector<DataKeySet>& coreDataKeys() {
 	static const std::vector<DataKeySet> sets = {
 		DataKeySet("abilities.json", "", {"abilities"}),
-		DataKeySet("abilities.json", "abilities[]", {"id", "name", "kind", "cost", "uses", "target", "effects", "field", "family", "attack_stat", "variance", "auto"}),
+		DataKeySet("abilities.json", "abilities[]", {"id", "name", "kind", "cost", "uses", "target", "effects", "field", "battle", "family", "attack_stat", "variance", "auto"}),
 		DataKeySet("combos.json", "", {"combos", "enemy_combos"}),
 		DataKeySet("combos.json", "combos[]", {"id", "abilities", "ordered", "result", "orders"}),
 		DataKeySet("combos.json", "combos[].abilities[]", {"ability", "character"}),
@@ -26,7 +26,7 @@ const std::vector<DataKeySet>& coreDataKeys() {
 		DataKeySet("enemies.json", "enemies[].overrides[] condition part", {"when", "all", "any", "enemy", "turns", "count", "compare"}),
 		DataKeySet("enemies.json", "enemies[].overrides[]", {"when", "all", "any", "ability", "target", "target_status", "enemy", "turns", "count", "compare"}),
 		DataKeySet("equipment.json", "", {"equipment"}),
-		DataKeySet("equipment.json", "equipment[]", {"id", "name", "slot", "category", "stats", "element", "attack", "abilities", "status_resist", "use", "hands", "use_from_bag", "affinities", "use_power"}),
+		DataKeySet("equipment.json", "equipment[]", {"id", "name", "slot", "category", "stats", "element", "attack", "abilities", "status_resist", "use", "hands", "use_from_bag", "affinities", "use_power", "discardable"}),
 		DataKeySet("equipment.json", "equipment[].affinities set", {"set"}),
 		DataKeySet("items.json", "", {"items"}),
 		DataKeySet("items.json", "items[]", {"id", "name", "target", "effects", "field", "consumed", "consume_when_no_effect", "discardable"}),
@@ -38,7 +38,7 @@ const std::vector<DataKeySet>& coreDataKeys() {
 		DataKeySet("party.json", "macros[].steps[]", {"member", "command", "id", "target", "piece"}),
 		DataKeySet("party.json", "macros[].steps[].target", {"enemy", "member"}),
 		DataKeySet("party.json", "vehicles[]", {"id", "name", "stats", "basic_attack", "abilities", "affinities", "status_resist"}),
-		DataKeySet("rules.json", "", {"surprise_rounds", "rest_revives", "machine_recover_hp", "affinity_divisor", "magic_defense", "instant_defeat_kinds", "ambush_opening", "elements", "neutral_affinity", "defend_affinity", "defend_elemental", "defend_elements", "damage_variance", "defend_timing", "immune_min_damage", "critical_bonus", "damage_wraparound", "escape_party_first_round", "target_weights", "stat_wraparound", "macro_ally_pick", "auto_policy", "effectiveness_baseline", "element_baselines", "field_poison_every", "field_poison_status", "field_paralysis", "auto_macro_on_trouble", "named_macro_on_trouble", "macro_recover_who", "macro_unnamed", "consume_when_no_effect", "item_no_reach"}),
+		DataKeySet("rules.json", "", {"surprise_rounds", "rest_revives", "machine_recover_hp", "affinity_divisor", "magic_defense", "instant_defeat_kinds", "ambush_opening", "elements", "neutral_affinity", "defend_affinity", "defend_elemental", "defend_elements", "damage_variance", "defend_timing", "immune_min_damage", "critical_bonus", "damage_wraparound", "escape_party_first_round", "run_phase", "escape_forbidden_rating", "combo_roll", "combo_fallen_enemy", "cured_loses_turn", "defend_rolls", "dual_wield", "unarmed_affinity", "unarmed_attack", "target_weights", "stat_wraparound", "macro_ally_pick", "auto_policy", "effectiveness_baseline", "element_baselines", "field_poison_every", "field_poison_status", "field_paralysis", "auto_macro_on_trouble", "named_macro_on_trouble", "macro_recover_who", "macro_unnamed", "consume_when_no_effect", "item_no_reach", "field_ability_no_reach", "field_living_target", "battle_any_item"}),
 		DataKeySet("rules.json", "field_paralysis", {"status", "from", "chance", "by", "everywhere"}),
 		DataKeySet("rules.json", "elements[]", {"id", "normal"}),
 		DataKeySet("shared", "effects[] apply_status", {"type", "kinds", "status", "threshold", "user_stat", "target_stat", "user_power", "element", "always_lands"}),
@@ -47,7 +47,7 @@ const std::vector<DataKeySet>& coreDataKeys() {
 		DataKeySet("shared", "effects[] heal", {"type", "kinds", "power", "stat_value"}),
 		DataKeySet("shared", "effects[] instant_defeat", {"type", "kinds", "threshold", "element", "user_stat", "target_stat", "user_power", "always_lands"}),
 		DataKeySet("shared", "effects[] merge", {"type"}),
-		DataKeySet("shared", "effects[] modify_stat", {"type", "kinds", "stat", "direction", "threshold", "power", "user_stat", "target_stat", "user_power", "element", "always_lands"}),
+		DataKeySet("shared", "effects[] modify_stat", {"type", "kinds", "stat", "direction", "stacks", "threshold", "power", "user_stat", "target_stat", "user_power", "element", "always_lands"}),
 		DataKeySet("shared", "effects[] physical_damage", {"type", "kinds", "power", "element", "stat_percent", "stat_permille", "stat_value"}),
 		DataKeySet("shared", "effects[] remove_beside", {"type", "rewards"}),
 		DataKeySet("shared", "effects[] reset_stat", {"type", "kinds", "stat"}),
@@ -65,7 +65,7 @@ const std::vector<DataKeySet>& coreDataKeys() {
 		DataKeySet("shared", "stats", {"hp", "tp", "strength", "mental", "agility", "dexterity", "defense", "level", "critical", "evasion", "magic_defense", "attack"}),
 		DataKeySet("shared", "variance", {"percent", "distribution"}),
 		DataKeySet("statuses.json", "", {"statuses"}),
-		DataKeySet("statuses.json", "statuses[]", {"id", "name", "action", "forced_target", "blocks_techniques", "wakes_on_damage", "stats_to_one", "removes", "duration", "enemy_duration", "recover_chance", "stacking", "persists_outside_battle", "counts_toward_defeat", "survives_defeat", "rest_cures", "damage_cap"}),
+		DataKeySet("statuses.json", "statuses[]", {"id", "name", "action", "forced_target", "blocks_techniques", "wakes_on_damage", "stats_to_one", "removes", "blocked_by", "duration", "enemy_duration", "recover_chance", "stacking", "persists_outside_battle", "counts_toward_defeat", "survives_defeat", "rest_cures", "damage_cap"}),
 
 	};
 	return sets;

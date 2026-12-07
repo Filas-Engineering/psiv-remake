@@ -48,3 +48,31 @@ wait 2
 expect state voice voice.hall_stall.thanks_sell
 expect state uifield.shop.voice_line 8 for 2 Tonic. A fair trade.
 shot build/shots/shop_voice/thanks_sell.png
+# The sell list under alt/shop_sell.json: the keeper's `list_sell` line, the bag in the order things came a row a copy
+# in pages of one row, Right to the next page; a sale goes back to the first row on the first page with the thanks.
+press Escape
+wait 2
+press Escape
+wait 2
+assets swap ui/shop.json alt/shop_sell.json
+wait 30
+press Enter
+wait 2
+expect state uifield.shop.flow_step list
+expect state voice voice.hall_stall.list_sell
+expect state uifield.shop.voice_line What will you part with?
+expect state uifield.shop.page 0
+expect state uifield.shop.rows.0.name Tonic
+press Right
+wait 2
+expect state uifield.shop.page 1
+expect state uifield.shop.rows.0.name Tonic
+press Enter
+wait 2
+press Enter
+wait 2
+expect state uifield.shop.flow_step list
+expect state uifield.shop.page 0
+expect state voice voice.hall_stall.thanks_sell
+expect state uifield.shop.voice_line 4 for 1 Tonic. A fair trade.
+shot build/shots/shop_voice/sold_to_list.png

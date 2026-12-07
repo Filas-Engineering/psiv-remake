@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 
 using namespace game;
@@ -128,6 +130,29 @@ TEST(areaMusicFromAScriptIsSavedUntilTheAreaChanges) {
 	CHECK(s.interact().empty());
 	test::confirmLines(s);
 	CHECK_EQ(s.areaMusic(), std::string("dungeon_kiln_halls"));
+}
+
+// A script's `music area none` silences the area as a track would play there: "-" (events::kAreaMusicNone), saved, until
+// the party leaves.
+TEST(areaMusicNoneFromAScriptIsSavedUntilTheAreaChanges) {
+	std::ifstream in("data/events/cogway.ev");
+	std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	const std::string::size_type at = text.find("music area dungeon_firing_floor");
+	CHECK(at != std::string::npos);
+	text.replace(at, std::string("music area dungeon_firing_floor").size(), "music area none");
+	const GameData d = test::withScript("events/cogway.ev", text);
+	Session s(d, SessionOptions());
+	cogway(s, {10, 1}, Facing::North);
+	CHECK(s.interact().empty());
+	test::confirmLines(s);
+	CHECK_EQ(s.areaMusic(), std::string(events::kAreaMusicNone));
+	std::string saved;
+	CHECK(s.saveText(saved).empty());
+	Session loaded(d, SessionOptions());
+	CHECK(loaded.loadSaveText(saved).empty());
+	CHECK_EQ(loaded.areaMusic(), std::string("-"));
+	CHECK(loaded.devWarp("fell_moor", "town_gate").empty());
+	CHECK(loaded.areaMusic() != "-");
 }
 
 // R100: game.json's music.areas gives the area's track by the first listed flag that is set, read again as flags change in
@@ -411,6 +436,70 @@ bool paceAndEnd(Session& s, int y, bool escape) {
 
 }
 
+// game.json belt_steps false: a ride on a belt counts no step, so no battle starts on the way; by default each cell rolls.
+TEST(aBeltRideCanCountNoSteps) {
+	for (bool beltSteps : {true, false}) {
+		GameData d = cogwayRolls(0, 1, 1, 0);
+		d.config.beltSteps = beltSteps;
+		Session s(d, SessionOptions());
+		cogway(s, {2, 3}, Facing::South, true);
+		for (int i = 0; i < 40 && s.mode() == Mode::Field && s.world().position != Cell{6, 3}; ++i) {
+			s.update(d.config.tickMs);
+		}
+		CHECK_EQ(s.mode() == Mode::Battle, beltSteps);
+		CHECK_EQ(s.world().areaSteps, beltSteps ? 1 : 0);
+	}
+}
+
+// safe_near_exits "doors_around": no roll on the eight cells around an exit, counting no exit of its own fires always.
+TEST(theSafeCellsCanBeTheEightAroundADoor) {
+	GameData d = test::data();
+	RandomRules& r = d.areas.at("cogway").zones.at(0).random;
+	r.graceSteps = 0;
+	const std::vector<rules::PartyMember> party;
+	const auto rolls = [&](Cell cell) {
+		World w;
+		w.encounterStream = rules::Rng(9);
+		const std::uint64_t before = w.encounterStream.state();
+		randomStep(w, d.areas.at("cogway"), cell, d.db, party);
+		return w.encounterStream.state() != before;
+	};
+	CHECK(!rolls({6, 5}) && rolls({5, 5}) && rolls({7, 5}));
+	r.safeAroundDoors = true;
+	CHECK(!rolls({6, 5}) && !rolls({5, 5}) && !rolls({7, 5}) && rolls({4, 5}) && rolls({6, 4}));
+	d.areas.at("cogway").exits.at(0).fires = ExitFires::Always;
+	CHECK(rolls({6, 5}) && rolls({5, 5}));
+	const std::string zone = "{\"id\": \"a\", \"kind\": \"field\", \"map\": [\"...\"], \"markers\": {\"m\": [0, 0]}, \"zones\": [{\"id\": \"z\", \"from\": [0, 0], \"to\": [2, 0], "
+		"\"table\": [{\"encounter\": \"training\", \"weight\": 1}], \"random\": {\"safe_near_exits\": ";
+	const rules::Result<Area> around = parseArea("a.json", zone + "\"doors_around\"}}]}");
+	CHECK(around.ok() && around.value->zones[0].random.safeNearExits && around.value->zones[0].random.safeAroundDoors);
+	const rules::Result<Area> refused = parseArea("a.json", zone + "\"near\"}}]}");
+	CHECK(!refused.ok() && refused.problems.size() == 1 && refused.problems[0].message.key == "data.bad_safe_near_exits");
+}
+
+// Zone random `grace_near_exits` false: a step that ends where safe_near_exits holds counts no grace step.
+TEST(stepsBesideAnExitCanCountNoGraceStep) {
+	for (bool count : {true, false}) {
+		GameData d = cogwayRolls(5, 0, 0, 0);
+		RandomRules& r = d.areas.at("cogway").zones.at(0).random;
+		r.stepChance = 1000;
+		r.safeNearExits = r.safeAroundDoors = true;
+		r.graceNearExits = count;
+		Session s(d, SessionOptions());
+		cogway(s, {4, 5}, Facing::East, true);
+		CHECK_EQ(s.world().areaSteps, 0);
+		CHECK(!stepFor(s, Facing::East));
+		CHECK(!stepFor(s, Facing::East));
+		CHECK(!stepFor(s, Facing::East));
+		CHECK(!stepFor(s, Facing::East));
+		CHECK_EQ(s.world().areaSteps, count ? 4 : 1);
+	}
+	const std::string zone = "{\"id\": \"a\", \"kind\": \"field\", \"map\": [\"...\"], \"markers\": {\"m\": [0, 0]}, \"zones\": [{\"id\": \"z\", \"from\": [0, 0], \"to\": [2, 0], "
+		"\"table\": [{\"encounter\": \"training\", \"weight\": 1}], \"random\": {\"grace_near_exits\": false}}]}";
+	const rules::Result<Area> parsed = parseArea("a.json", zone);
+	CHECK(parsed.ok() && !parsed.value->zones[0].random.graceNearExits);
+}
+
 // R45: with grace_after_battle (on the zone, or for every zone in game.json) the grace steps start again after every
 // battle, won or escaped, on foot and aboard; without it the next step rolls at once.
 TEST(theGraceStepsCanStartAgainAfterEveryBattle) {
@@ -491,6 +580,51 @@ TEST(randomBattlesComeAtTheirChancePerStepOverSeeds) {
 		}
 		CHECK_EQ(steps, 1920);
 	}
+}
+
+// game.json vehicle_step_cells 2: aboard, a battle roll comes every second cell, as the original's vehicle steps a chunk of
+// two cells; by default each cell rolls.
+TEST(aVehicleStepCanSpanSeveralCells) {
+	for (int cells : {1, 2}) {
+		GameData d = cogwayRolls(0, 1, 1, 0);
+		d.config.vehicleStepCells = cells;
+		Session s(d, SessionOptions());
+		cogway(s, {6, 4}, Facing::South, true);
+		CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+		CHECK(s.board().empty());
+		CHECK_EQ(stepFor(s, Facing::East), cells == 1);
+		if (cells == 2) {
+			CHECK_EQ(s.world().areaSteps, 0);
+			CHECK(stepFor(s, Facing::East));
+			CHECK_EQ(s.world().areaSteps, 1);
+		}
+	}
+}
+
+// vehicle_step_cells 2 with a move sound and no move_ms: one sound a vehicle step, on its second cell.
+TEST(aVehicleMoveSoundComesOnceAStep) {
+	GameData d = cogwayRolls(100, 0, 0, 0);
+	d.config.vehicleStepCells = 2;
+	d.config.presentation.sounds.vehicles["reed_skimmer"] = {"battle_marsh_ambush", 0, "", ""};
+	Session s(d, SessionOptions());
+	cogway(s, {6, 4}, Facing::South, true);
+	CHECK(s.devVehicle("reed_skimmer", "cogway", "entry").empty());
+	CHECK(s.board().empty());
+	const auto sounds = [&] {
+		int n = 0;
+		for (const PresentedAction& a : s.pollActions()) {
+			n += a.action.type == events::ActionType::sound;
+		}
+		return n;
+	};
+	sounds();
+	stepFor(s, Facing::East);
+	CHECK_EQ(sounds(), 0);
+	stepFor(s, Facing::East);
+	CHECK_EQ(sounds(), 1);
+	stepFor(s, Facing::East);
+	stepFor(s, Facing::East);
+	CHECK_EQ(sounds(), 1);
 }
 
 // R22: sand is the soft ground ':' already: only a vehicle that crosses soft ground goes over it.

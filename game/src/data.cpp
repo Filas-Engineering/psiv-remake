@@ -5,6 +5,7 @@
 
 #include "events/compiler.h"
 #include "events/glossary.h"
+#include "rules/battle.h"
 #include "rules/formulas.h"
 #include "rules/loader.h"
 
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <set>
 
 namespace game {
@@ -355,6 +357,7 @@ void readActors(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 			reader.boolean(entry, "solid", actor.solid, false);
 			reader.text(entry, "require_flag", actor.requireFlag, false);
 			reader.text(entry, "block_flag", actor.blockFlag, false);
+			reader.boolean(entry, "flags_on_entry", actor.flagsOnEntry, false);
 			if (const JsonValue* wander = reader.field(entry, "wander", JsonValue::Type::Object, false)) {
 				reader.only(*wander, gameKeys("game.json", "actors[].wander"));
 				ActorWander w;
@@ -637,6 +640,7 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 				reader.only(v->values[i], gameKeys("game.json", "presentation.sounds.vehicles entry"));
 				reader.text(v->values[i], "move", vs.move, false);
 				reader.integer(v->values[i], "move_ms", vs.moveMs, false, 0, 60000);
+				reader.boolean(v->values[i], "move_restart", vs.moveRestart, false);
 				reader.text(v->values[i], "board", vs.board, false);
 				reader.text(v->values[i], "leave", vs.leave, false);
 			}
@@ -806,6 +810,21 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	} else {
 		reader.fail(json, "data.bad_bag_stacking", {stacking});
 	}
+	reader.boolean(json, "bag_counts_equipment", c.bagCountsEquipment, false);
+	reader.boolean(json, "join_macro_steps", c.joinMacroSteps, false);
+	reader.boolean(json, "leave_macro_steps", c.leaveMacroSteps, false);
+	std::string restHeals = "roster";
+	reader.text(json, "rest_heals", restHeals, false);
+	if (const int index = gameEnumIndex("rest_heals", restHeals); index >= 0) {
+		c.restHeals = static_cast<RestHeals>(index);
+	} else {
+		reader.fail(json, "data.bad_rest_heals", {restHeals});
+	}
+	reader.boolean(json, "restart_on_load", c.restartOnLoad, false);
+	reader.boolean(json, "actors_return_home", c.actorsReturnHome, false);
+	reader.boolean(json, "field_use_summary", c.fieldUseSummary, false);
+	reader.boolean(json, "bag_full_choice", c.bagFullChoice, false);
+	reader.boolean(json, "dungeon_exit_fallback", c.dungeonExitFallback, false);
 	reader.integer(json, "manual_slots", c.manualSlots, false, 1, 99);
 	reader.integer(json, "machine_step_heal", c.machineStepHeal, false, 0, 999);
 	// A boolean is the key's first form: true stands machines up.
@@ -828,6 +847,36 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	}
 	reader.boolean(json, "random_encounters_everywhere", c.randomEncountersEverywhere, false);
 	reader.boolean(json, "grace_after_battle", c.graceAfterBattle, false);
+	reader.boolean(json, "restart_after_battle", c.restartAfterBattle, false);
+	reader.boolean(json, "field_steps_aboard", c.fieldStepsAboard, false);
+	reader.boolean(json, "belt_steps", c.beltSteps, false);
+	reader.integer(json, "vehicle_step_cells", c.vehicleStepCells, false, 1, 4);
+	reader.boolean(json, "vehicle_menu", c.vehicleMenu, false);
+	reader.boolean(json, "vehicle_exit_floor", c.vehicleExitFloor, false);
+	reader.boolean(json, "vehicle_call_off_exits", c.vehicleCallOffExits, false);
+	reader.boolean(json, "scene_camera_from_view", c.sceneCameraFromView, false);
+	reader.boolean(json, "sub_cell_moves", c.subCellMoves, false);
+	reader.boolean(json, "event_battle_keeps_trail", c.eventBattleKeepsTrail, false);
+	reader.texts(json, "event_battles_stack_trail", c.eventBattlesStackTrail, false);
+	reader.boolean(json, "scene_leader_moves", c.sceneLeaderMoves, false);
+	reader.integer(json, "vehicle_body", c.vehicleBody, false, 1, 4);
+	{
+		std::vector<std::string> order;
+		reader.texts(json, "vehicle_body_order", order, false);
+		for (const std::string& t : order) {
+			static const std::map<std::string, char> kTerrains{{"floor", '.'}, {"wall", '#'}, {"water", '~'}, {"soft", ':'}, {"barrier", '%'}, {"counter", '='}};
+			const auto it = kTerrains.find(t);
+			if (it == kTerrains.end() || c.vehicleBodyOrder.find(it->second) != std::string::npos) {
+				reader.fail(json, "data.bad_vehicle_body_order", {t});
+			} else {
+				c.vehicleBodyOrder += it->second;
+			}
+		}
+	}
+	reader.boolean(json, "interact_after_step", c.interactAfterStep, false);
+	reader.boolean(json, "actors_avoid_party", c.actorsAvoidParty, false);
+	reader.boolean(json, "actor_steps_first", c.actorStepsFirst, false);
+	reader.integer(json, "actors_move_in_view", c.actorsMoveInView, false, 0, 1024);
 	std::string reach = "faced";
 	reader.text(json, "interact", reach, false);
 	if (const int index = gameEnumIndex("interact", reach); index >= 0) {
@@ -897,6 +946,9 @@ void readConfig(JsonReader& reader, const JsonValue& json, GameConfig& c) {
 	} else {
 		reader.fail(json, "data.bad_arrive_notice", {arrive});
 	}
+	reader.integer(json, "arrive_hold_ms", c.arriveHoldMs, false, 0, 60000);
+	reader.integer(json, "arrive_hold_skip_ms", c.arriveHoldSkipMs, false, 0, 60000);
+	reader.boolean(json, "wait_carry", c.waitCarry, false);
 	reader.boolean(json, "party_talk_ambient", c.partyTalkAmbient, false);
 	const auto arrival = [&](const char* key, FollowersArrive& out) {
 		std::string arriving;
@@ -1079,6 +1131,9 @@ events::Registry buildRegistry(const GameData& data, Problems& problems) {
 		r.add(events::NameKind::actor, id);
 		r.add(events::NameKind::member, id);
 	}
+	for (int n = 1; n <= rules::kMaxPartySize; ++n) {
+		r.add(events::NameKind::actor, partySlotActor(n));
+	}
 	for (const auto& [id, item] : data.db.items) {
 		r.add(events::NameKind::item, id);
 	}
@@ -1247,6 +1302,11 @@ void checkReferences(const GameData& data, Problems& problems) {
 	for (const auto& [id, price] : c.prices) {
 		if (!knownThing(db, id)) {
 			problems.add("game.json", "data.unknown_item_prices", {id});
+		}
+	}
+	for (const std::string& e : c.eventBattlesStackTrail) {
+		if (!db.encounter(e)) {
+			problems.add("game.json", "data.unknown_trail_battle", {e});
 		}
 	}
 	for (const Boss& b : c.bosses) {
@@ -1527,8 +1587,6 @@ void checkReferences(const GameData& data, Problems& problems) {
 			const Area* to = data.area(way->area);
 			if (!to) {
 				at(way->line, "data.dungeon_exit_unknown_area", {way->area});
-			} else if (to->kind == AreaKind::Dungeon) {
-				at(way->line, "data.dungeon_exit_into_dungeon", {way->area});
 			} else if (!way->marker.empty() && !to->markers.count(way->marker)) {
 				at(way->line, "data.dungeon_exit_missing_marker", {way->area, way->marker});
 			} else if (way->marker.empty() && !to->walkable(way->at)) {
@@ -1549,6 +1607,7 @@ void checkReferences(const GameData& data, Problems& problems) {
 			}
 			flagAt(h.line, h.requireFlag);
 			flagAt(h.line, h.blockFlag);
+			flagAt(h.line, h.blockUntil);
 			if (h.actorAt && std::find(c.actors.begin(), c.actors.end(), h.id) == c.actors.end()) {
 				at(h.line, "data.actor_at_not_actor", {h.id});
 			}
@@ -1578,6 +1637,9 @@ void checkReferences(const GameData& data, Problems& problems) {
 			if (!e.sound.empty() && std::find(shown.audio.begin(), shown.audio.end(), e.sound) == shown.audio.end()) {
 				at(e.line, "data.exit_sound_not_audio", {e.sound});
 			}
+			if (!e.arrivalEvent.empty() && data.program.find_event(e.arrivalEvent) < 0) {
+				at(e.line, "data.exit_runs_unknown_event", {e.arrivalEvent});
+			}
 		}
 		for (const RestPoint& r : area.rests) {
 			keeperKnown(r.line, r.id, r.keeper);
@@ -1604,6 +1666,7 @@ void checkReferences(const GameData& data, Problems& problems) {
 		}
 		for (const CellChange& change : area.changes) {
 			flagAt(change.line, change.flag);
+			flagAt(change.line, change.blockFlag);
 		}
 		for (const Chest& ch : area.chests) {
 			for (const auto& [id, n] : ch.items) {
@@ -1955,6 +2018,18 @@ bool parseVisibleEnemyActor(const std::string& actor, std::string& zone, int& n)
 	zone = actor.substr(6, dot - 6);
 	n = std::stoi(actor.substr(dot + 1));
 	return n >= 1;
+}
+
+std::string partySlotActor(int n) {
+	return "party." + std::to_string(n);
+}
+
+bool parsePartySlotActor(const std::string& actor, int& n) {
+	if (actor.size() != 7 || actor.rfind("party.", 0) != 0 || actor[6] < '1' || actor[6] > '9') {
+		return false;
+	}
+	n = actor[6] - '0';
+	return n <= rules::kMaxPartySize;
 }
 
 std::string registryText(const events::Registry& registry) {

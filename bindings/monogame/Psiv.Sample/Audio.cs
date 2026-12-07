@@ -21,6 +21,9 @@ public interface IAudioOut
 	void PlayAmbient(string sound, int fadeMs);
 	void StopAmbient(int fadeMs);
 	void PlayCue(string cue);
+	// A cue on a voice of its own: playing it again cuts the copy still sounding and starts it over, and StopCue silences it.
+	void RestartCue(string cue);
+	void StopCue(string cue);
 	// Percentages, from the profile's music, ambient and effects volumes.
 	void SetVolumes(int music, int ambient, int effects);
 	void Update(int dtMs);
@@ -115,6 +118,23 @@ public class RecordingAudio : IAudioOut
 	}
 
 	public virtual void PlayCue(string cue) => Record("cue " + cue);
+
+	// The cues on a voice of their own (RestartCue) that are sounding.
+	private readonly HashSet<string> _restarted = [];
+
+	public virtual void RestartCue(string cue)
+	{
+		_restarted.Add(cue);
+		Record("cue " + cue);
+	}
+
+	public virtual void StopCue(string cue)
+	{
+		if (_restarted.Remove(cue))
+		{
+			Record("cuestop " + cue);
+		}
+	}
 
 	public virtual void SetVolumes(int music, int ambient, int effects)
 	{
@@ -320,6 +340,44 @@ public sealed class MonoGameAudio : RecordingAudio, IDisposable
 		}
 	}
 
+	// The voices of RestartCue, by cue.
+	private readonly Dictionary<string, SoundEffectInstance> _voices = [];
+
+	public override void RestartCue(string cue)
+	{
+		base.RestartCue(cue);
+		StopVoice(cue);
+		if (Volumes.Effects > 0)
+		{
+			Guard(() =>
+			{
+				(SoundEffect effect, float gain) = Sound(SoundKind.Cue, cue);
+				SoundEffectInstance voice = effect.CreateInstance();
+				voice.Volume = Math.Clamp(Volumes.Effects / 100f * gain, 0f, 1f);
+				voice.Play();
+				_voices[cue] = voice;
+			});
+		}
+	}
+
+	public override void StopCue(string cue)
+	{
+		base.StopCue(cue);
+		StopVoice(cue);
+	}
+
+	private void StopVoice(string cue)
+	{
+		if (_voices.Remove(cue, out SoundEffectInstance? voice))
+		{
+			Guard(() =>
+			{
+				voice.Stop();
+				voice.Dispose();
+			});
+		}
+	}
+
 	public override void Update(int dtMs)
 	{
 		Guard(() =>
@@ -353,6 +411,11 @@ public sealed class MonoGameAudio : RecordingAudio, IDisposable
 		{
 			loop.Instance.Dispose();
 		}
+		foreach (SoundEffectInstance voice in _voices.Values)
+		{
+			voice.Dispose();
+		}
+		_voices.Clear();
 		foreach (SoundEffect effect in _sounds.Values.Select(s => s.Effect).Concat(_retired))
 		{
 			effect.Dispose();

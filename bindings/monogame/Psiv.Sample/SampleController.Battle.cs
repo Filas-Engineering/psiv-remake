@@ -23,6 +23,10 @@ public sealed partial class SampleController
 
 	private int SpeedPercent() => (int)MathF.Round(BattleSpeedFactor() * 100);
 
+	// The battle speed for a step: the speed when the animation set's `speed_steps` scales the step's kind, else 1x.
+	private int StepSpeedPercent(BattleStep? step) =>
+		Anim.SpeedSteps is not { } kinds || step is not null && kinds.Contains(step.Kind.ToString().ToLowerInvariant()) ? SpeedPercent() : 100;
+
 	private enum BattlePhase { Command, Option, Target, Macro, Playback, Ended, Top, AutoChoice }
 
 	// The phases with a menu to choose from.
@@ -34,6 +38,15 @@ public sealed partial class SampleController
 	private bool MacroFlowRemember => Ui.ParamText(BattleScreen, "macro_flow", UiData(), "reset") == "remember";
 	private string _lastMacro = "";
 	private string _probeMacroLines = "-";
+
+	// The battle layout's `command_cursor` "kept": the main options and each member's command row open where their cursor
+	// was last in this battle (one place for the main options, one per party combatant); "first" (the default) opens both
+	// at their first row.
+	private bool CommandCursorKept => Ui.ParamText(BattleScreen, "command_cursor", UiData(), "first") == "kept";
+	private int _topCursor;
+	private readonly Dictionary<int, int> _commandCursors = [];
+
+	private int KeptCommandCursor(int actor) => CommandCursorKept ? _commandCursors.GetValueOrDefault(actor) : 0;
 	private bool _macroRound;
 
 	// The battle layout's `macro_failed`: what a macro picked from the menu does with a step that cannot run (`automatic`,
@@ -107,6 +120,8 @@ public sealed partial class SampleController
 		public int LevelPage;
 		// The name of the member whose defeat came last in the battle's final round, "" without one.
 		public string LastFallen = "";
+		// The name `escape_message` gives after an escape (`escape_member`), "" without one.
+		public string Runner = "";
 		// Time the first command window has waited (`command_open_delay`), and whether it has opened.
 		public int CommandWaitMs;
 		public bool CommandsOpened;
@@ -127,7 +142,9 @@ public sealed partial class SampleController
 			bool shows = steps[i].Phase switch
 			{
 				"defeat" => Defeated,
-				"victory" => !Defeated || DefeatKey.Length == 0,
+				"victory" => (!Defeated || DefeatKey.Length == 0) && !EscapeShown,
+				"escape" => EscapeShown,
+				"result" => !EscapeShown,
 				"level_ups" => LevelLines(ResultLines(_s.BattleInfo())).Count > 0,
 				_ => true,
 			};
@@ -141,6 +158,30 @@ public sealed partial class SampleController
 
 	private bool Defeated => _s.BattleInfo() is { } info && (info.GameOver || info.Outcome == Outcome.Defeat);
 
+	// The battle layout's `escape_message`: a text key whose {0} is the runner (`escape_member`), shown by the
+	// `result_sequence` phase `escape` after an escape in place of the outcome banner, the victory and the result steps;
+	// without that phase the escape ends as it did.
+	private string EscapeKey => Ui.ParamText(BattleScreen, "escape_message", UiData(), "");
+
+	private bool EscapeStep => EscapeKey.Length > 0 && ResultSequence?.Any(s => s.Phase == "escape") == true;
+
+	private bool EscapeShown => EscapeStep && _s.BattleInfo() is { Outcome: Outcome.Escaped };
+
+	private string EscapeText => EscapeShown ? T(EscapeKey, _battle.Runner) : "";
+
+	// The member `escape_message` names: the one whose escape succeeded, or under the battle file's `escape_member`
+	// "leader" the first party member still standing.
+	private string RunnerMember()
+	{
+		IReadOnlyList<Combatant> all = _s.Combatants();
+		if (Ui.ParamText(BattleScreen, "escape_member", UiData(), "runner") == "leader")
+		{
+			return all.FirstOrDefault(c => c.Side == Side.Party && c.Alive)?.Name ?? "";
+		}
+		BattleEvent? ran = _s.LastEvents().LastOrDefault(e => e.Type == BattleEventType.EscapeAttempted && e.Succeeded);
+		return ran is not null && all.ElementAtOrDefault(ran.Actor) is { } runner ? runner.Name : all.FirstOrDefault(c => c.Side == Side.Party)?.Name ?? "";
+	}
+
 	// The battle layout's `defeat_message`: a text key whose {0} is the member who fell last, shown in the result window
 	// (and the `defeat` step) in place of the outcome banner after a defeat; "" leaves the defeat as it was.
 	private string DefeatKey => Ui.ParamText(BattleScreen, "defeat_message", UiData(), "");
@@ -152,6 +193,11 @@ public sealed partial class SampleController
 	private string LastFallenMember()
 	{
 		IReadOnlyList<Combatant> all = _s.Combatants();
+		// The battle file's `defeat_member` "leader": the message names the member who led the party into the battle.
+		if (Ui.ParamText(BattleScreen, "defeat_member", UiData(), "fell_last") == "leader")
+		{
+			return all.FirstOrDefault(c => c.Side == Side.Party)?.Name ?? "";
+		}
 		BattleEvent? fell = _s.LastEvents().LastOrDefault(e => e.Type == BattleEventType.CombatantDefeated && all.ElementAtOrDefault(e.Target)?.Side == Side.Party);
 		return fell is not null ? all[fell.Target].Name : all.LastOrDefault(c => c.Side == Side.Party && !c.Alive)?.Name ?? "";
 	}
@@ -189,9 +235,23 @@ public sealed partial class SampleController
 		}
 	}
 
+	// The battle layout's `result_back` "page": Back turns the result screen's pages and steps as Confirm does; "end" (the
+	// default) ends the battle at once.
+	private bool ResultBackPages => Ui.ParamText(BattleScreen, "result_back", UiData(), "end") == "page";
+
+	// The battle layout's `result_advance_sound` (cue ids split by spaces, default none): played when a press turns a result
+	// page or step and the screen stays up.
+	private void PlayResultAdvance()
+	{
+		foreach (string cue in Ui.ParamText(BattleScreen, "result_advance_sound", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+		{
+			_audio.PlayCue(cue);
+		}
+	}
+
 	// The result sequence's steps: each goes on with Confirm or after its `ms` (above 0); the result step turns its pages
 	// first on Confirm, the level-ups step on Confirm or after `ms` each; Back ends the battle at once, as on the result
-	// window.
+	// window, unless `result_back` is "page".
 	private void UpdateResultSequence(int dtMs, ActionInput input)
 	{
 		BattleUi b = _battle;
@@ -202,22 +262,34 @@ public sealed partial class SampleController
 		}
 		(string phase, int ms) = ResultSequence![b.ResultStep];
 		b.ResultStepMs += dtMs;
-		if (input.Back)
+		bool press = input.Confirm || input.Back && ResultBackPages;
+		if (input.Back && !ResultBackPages)
 		{
 			EndBattleScreen();
 		}
-		else if (phase == "result" && input.Confirm && b.ResultPage + 1 < ResultPages())
+		else if (phase == "result" && press && b.ResultPage + 1 < ResultPages())
 		{
 			b.ResultPage++;
+			PlayResultAdvance();
 		}
-		else if (phase == "level_ups" && (input.Confirm || ms > 0 && b.ResultStepMs >= ms) && b.LevelPage + 1 < LevelPages())
+		else if (phase == "level_ups" && (press || ms > 0 && b.ResultStepMs >= ms) && b.LevelPage + 1 < LevelPages())
 		{
 			b.LevelPage++;
 			b.ResultStepMs = 0;
+			// `level_advance_sound` "level": only a press that turns to a page opening a level plays the advance sound.
+			if (press && (Ui.ParamText(BattleScreen, "level_advance_sound", UiData(), "every") == "every"
+				|| LevelPagesOf(LevelLines(ResultLines(_s.BattleInfo())), BattleScreen)[b.LevelPage] is [{ } first, ..] && (string)first.Get("kind")! == "level_up"))
+			{
+				PlayResultAdvance();
+			}
 		}
-		else if (input.Confirm || ms > 0 && b.ResultStepMs >= ms)
+		else if (press || ms > 0 && b.ResultStepMs >= ms)
 		{
 			NextResultStep();
+			if (press && b.ResultStep >= 0)
+			{
+				PlayResultAdvance();
+			}
 		}
 	}
 
@@ -245,9 +317,41 @@ public sealed partial class SampleController
 	private IEnumerable<string> CommandMenu => LayoutSwitch("command_top") ? Layout.Screen(BattleScreen).MemberCommands ?? [.. UiFields.MemberCommands] : UiFields.MemberCommands;
 
 	// A row of the command menu: a command, or in a vehicle battle one of the vehicle's skills.
-	private sealed record CommandRow(string Command, string Text, BattleOption? Option = null)
+	private sealed record CommandRow(string Command, string Text, BattleOption? Option = null, bool Blank = false)
 	{
-		public bool Usable => Option?.Usable ?? true;
+		public bool Usable => !Blank && (Option?.Usable ?? true);
+	}
+
+	// The battle layout's `attack_unarmed` "none": a member with no weapon in either hand has its attack row blank (no
+	// icon, unusable) and choosing it does nothing, with no sound; default "attack".
+	private bool AttackBlank(int actor) => Ui.ParamText(BattleScreen, "attack_unarmed", UiData(), "attack") == "none" && Unarmed(actor);
+
+	// No piece of the weapon slot in the member's weapon or left hand.
+	private bool Unarmed(int actor)
+	{
+		IReadOnlyList<Combatant> all = StageCombatants();
+		string id = actor >= 0 && actor < all.Count && all[actor].Side == Side.Party ? all[actor].Id : "";
+		Member? m = _s.Party().FirstOrDefault(x => x.Id == id);
+		return m is not null && !new[] { 0, 6 }.Any(i => i < m.Equipment.Count && _data.EquipmentCategories.ContainsKey(m.Equipment[i]));
+	}
+
+	// The battle layout's `ability_order` "latest_first": the technique and skill lists put the abilities known last first;
+	// default "learned" keeps the order they were learned in.
+	private bool LatestFirst => Ui.ParamText(BattleScreen, "ability_order", UiData(), "learned") == "latest_first";
+
+	// The battle layout's `lone_target` "auto": a command for one enemy takes the only enemy standing, and one for one ally
+	// the only member, without the target step; default "ask".
+	private bool LoneTargetAuto => Ui.ParamText(BattleScreen, "lone_target", UiData(), "ask") == "auto";
+
+	// Under `lone_target` "auto", the target a one-target command takes at once, else -1.
+	private int LoneTarget(Targeting targeting)
+	{
+		if (!LoneTargetAuto || _battle.Targets.Count != 1 || _battle.Refused.Count > 0)
+		{
+			return -1;
+		}
+		int party = StageCombatants().Count(c => c.Side == Side.Party);
+		return targeting == Targeting.OneEnemy || targeting is Targeting.OneAlly or Targeting.OneFallenAlly && party == 1 ? _battle.Targets[0] : -1;
 	}
 
 	// A vehicle has its attack, its skills and escape, or the battle layout's `command_rows.vehicle`; the members have the
@@ -262,25 +366,46 @@ public sealed partial class SampleController
 				? _s.BattleOptions(_battle.Actor).Where(o => o.AbilityKind == AbilityKind.Skill).Select(o => new CommandRow("skill", OptionText(o), o))
 				: [new CommandRow(c, T("ui.battle.command." + c))])];
 		}
-		return [.. CommandMenu.Select(c => new CommandRow(c, T("ui.battle.command." + c)))];
+		bool blank = AttackBlank(_battle.Actor);
+		return [.. CommandMenu.Select(c => new CommandRow(c, T("ui.battle.command." + c), null, blank && c == "attack"))];
 	}
 
 	private string OptionText(BattleOption o) => _battle.Worn.Contains(o.Id) ? T("ui.battle.worn_row", o.Name)
 		: o.Name + (o.Cost > 0 ? " " + T("ui.battle.cost", o.Cost) : "") + (o.Uses >= 0 ? " " + T("ui.common.count", o.MaxUses >= 0 ? $"{o.Uses}/{o.MaxUses}" : o.Uses) : "");
 
 	// The actor's worn pieces that have a battle use, as Item options: nothing is paid and the piece stays on.
+	// The battle layout's `item_list` "all" (with rules.json battle_any_item): every worn piece, those without a use
+	// too, which then need no target; "usable" (the default) only those with a use.
+	private bool ItemListAll => Ui.ParamText(BattleScreen, "item_list", UiData(), "usable") == "all";
+
 	private IEnumerable<BattleOption> WornOptions(int actor)
 	{
 		string member = actor < StageCombatants().Count ? StageCombatants()[actor].Id : "";
 		Member? m = _s.Party().FirstOrDefault(x => x.Id == member);
-		foreach (string piece in m?.Equipment.Where(e => e.Length > 0) ?? [])
+		// The battle layout's `worn_order` (slot names split by spaces, those it leaves out after them in slot order) orders
+		// the worn pieces; default the slot order.
+		string[] slots = ["weapon", "head", "body", "arms", "accessory", "shield", "left_hand"];
+		List<string> order = [.. Ui.ParamText(BattleScreen, "worn_order", UiData(), "").Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+		IEnumerable<int> places = Enumerable.Range(0, m?.Equipment.Count ?? 0)
+			.OrderBy(i => i < slots.Length && order.Contains(slots[i]) ? order.IndexOf(slots[i]) : order.Count + i);
+		foreach (string piece in places.Select(i => m!.Equipment[i]).Where(e => e.Length > 0))
 		{
 			if (_data.PieceUses.TryGetValue(piece, out string? use))
 			{
 				yield return new BattleOption(piece, _s.DisplayName(piece), CommandKind.Item, null, _data.AbilityTargeting.GetValueOrDefault(use), 0, -1, CancelReason.None);
 			}
+			else if (ItemListAll)
+			{
+				yield return new BattleOption(piece, _s.DisplayName(piece), CommandKind.Item, null, Targeting.Self, 0, -1, CancelReason.None);
+			}
 		}
 	}
+
+	// Under `item_list` "all", the unworn pieces in the bag after its items, each a row, used to no effect unless it has a use.
+	private IEnumerable<BattleOption> BagPieceOptions() => ItemListAll
+		? _s.Inventory().Where(e => e.IsEquipment && e.Count > 0).Select(e => new BattleOption(e.Id, e.Name, CommandKind.Item, null,
+			_data.PieceUses.TryGetValue(e.Id, out string? use) ? _data.AbilityTargeting.GetValueOrDefault(use) : Targeting.Self, 0, e.Count, CancelReason.None))
+		: [];
 
 	private BattleContext Context()
 	{
@@ -291,9 +416,15 @@ public sealed partial class SampleController
 	private void StartBattle()
 	{
 		_battle.Active = true;
+		// The battle takes the screen: the dialogue tags' pictures a scene left up before it go (the script's own pictures
+		// are not drawn in battle and stay with the session).
+		_picture = "";
+		_pictureStack.Clear();
 		_battle.CommandWaitMs = 0;
 		_battle.CommandsOpened = false;
 		_battle.Labels = _s.Combatants().Select(c => c.Label).ToList();
+		_topCursor = 0;
+		_commandCursors.Clear();
 		_battle.Log.Clear();
 		_battle.Auto = false;
 		_timeline.Clear();
@@ -310,6 +441,7 @@ public sealed partial class SampleController
 		_backdropRun = BattleRun("backdrop");
 		_persistBackdrop = null;
 		_backdropStartMs = _clockMs;
+		_firstMenuMs = -1;
 		string enemies = ListText(_s.Combatants().Where(c => c.Side == Side.Enemy).Select(c => c.Label));
 		BattleStep intro = Context().Step(StepKind.Intro, enemies, "intro " + enemies, []);
 		intro.Lines.Add(T("ui.battle.log.enemies", enemies));
@@ -333,6 +465,16 @@ public sealed partial class SampleController
 			_battle.Log.Add(n.Text);
 			return;
 		}
+		// Under `defeat_message` the result window says the defeat: the party's fall is no step of its own, only its cue.
+		if (n.Key == "game.fallen" && DefeatKey.Length > 0)
+		{
+			_battle.Log.Add(n.Text);
+			if (NoticeCue(n) is { } fallCue)
+			{
+				_audio.PlayCue(fallCue);
+			}
+			return;
+		}
 		BattleStep step = Context().Step(StepKind.Notice, n.Text, "notice " + n.Text, []);
 		step.Lines.Add(n.Text);
 		step.LineEvents.Add(-1);
@@ -354,7 +496,7 @@ public sealed partial class SampleController
 			if (from == 0 && _battle.Phase != BattlePhase.Top && LayoutSwitch("command_top"))
 			{
 				_battle.Phase = BattlePhase.Top;
-				_cursor = _macroRound && MacroFlowRemember ? Math.Max(0, Array.IndexOf(TopMenu, "macro")) : 0;
+				_cursor = _macroRound && MacroFlowRemember ? Math.Max(0, Array.IndexOf(TopMenu, "macro")) : CommandCursorKept ? _topCursor : 0;
 				_macroRound = false;
 				return;
 			}
@@ -365,7 +507,7 @@ public sealed partial class SampleController
 				{
 					_battle.Actor = i;
 					_battle.Phase = BattlePhase.Command;
-					_cursor = from == 0 && _macroRound && MacroFlowRemember ? Math.Max(0, CommandRows().FindIndex(r => r.Command == "macro")) : 0;
+					_cursor = from == 0 && _macroRound && MacroFlowRemember ? Math.Max(0, CommandRows().FindIndex(r => r.Command == "macro")) : KeptCommandCursor(i);
 					_macroRound = false;
 					return;
 				}
@@ -460,6 +602,35 @@ public sealed partial class SampleController
 		}
 	}
 
+	private void NoteFirstMenu()
+	{
+		if (_battle.Active && _firstMenuMs < 0 && Choosing(_battle.Phase))
+		{
+			_firstMenuMs = _clockMs;
+		}
+	}
+
+	// With settings.enemy_idle_menu_ms, the time every enemy's idle run reads: that many milliseconds as the first command
+	// menu opens, counting on from there; before it, what is left of the opening steps counts down to it, and the run
+	// holds its first frame until then. Null without the setting.
+	private int? EnemyIdleMs()
+	{
+		if (Anim.EnemyIdleMenuMs is not { } atMenu)
+		{
+			return null;
+		}
+		if (_firstMenuMs >= 0)
+		{
+			return atMenu + _clockMs - _firstMenuMs;
+		}
+		long left = _timeline.Current is { } current ? Math.Max(0, current.Length - _timeline.Elapsed) : 0;
+		foreach (BattleStep step in _timeline.Pending)
+		{
+			left += Math.Max(0, step.Length);
+		}
+		return Math.Max(0, atMenu - (int)(left / Math.Max(1, _timeline.RateMilli)));
+	}
+
 	private void UpdateBattle(int dtMs, ActionInput input)
 	{
 		BattleUi b = _battle;
@@ -485,7 +656,8 @@ public sealed partial class SampleController
 				_s.CancelAuto();
 				b.Log.Add(T("ui.battle.log.auto_stops"));
 			}
-			PlaybackTimeline(dtMs, input.Down(GameAction.FastForward), input.Confirm);
+			// The battle file's `playback_confirm` "ignore": Confirm cuts no step of the round's playback.
+			PlaybackTimeline(dtMs, input.Down(GameAction.FastForward), input.Confirm && Ui.ParamText(BattleScreen, "playback_confirm", UiData(), "hurry") == "hurry");
 			// The battle file's `command_open_delay`: after the intro the first command window waits that long.
 			if (_timeline.Done && !b.CommandsOpened && _s.Mode == Mode.Battle && !b.Auto && b.CommandWaitMs < Ui.Param(BattleScreen, "command_open_delay", UiData(), 0))
 			{
@@ -505,6 +677,7 @@ public sealed partial class SampleController
 				if (_s.Mode != Mode.Battle)
 				{
 					b.LastFallen = LastFallenMember();
+					b.Runner = RunnerMember();
 					b.Phase = BattlePhase.Ended;
 					b.ResultPage = 0;
 					b.EndedMs = 0;
@@ -544,9 +717,10 @@ public sealed partial class SampleController
 			{
 				UpdateTimedResultSteps(dtMs);
 			}
-			else if (_outro is null && confirms && input.Confirm && b.ResultPage + 1 < ResultPages())
+			else if (_outro is null && confirms && (input.Confirm || input.Back && ResultBackPages) && b.ResultPage + 1 < ResultPages())
 			{
 				b.ResultPage++;
+				PlayResultAdvance();
 			}
 			else if (_outro is null && confirms && (input.Confirm || input.Back))
 			{
@@ -556,6 +730,7 @@ public sealed partial class SampleController
 		case BattlePhase.Top:
 			string[] top = TopMenu;
 			Move(input, top.Length);
+			_topCursor = _cursor;
 			if (!input.Confirm)
 			{
 				break;
@@ -591,10 +766,11 @@ public sealed partial class SampleController
 			{
 				Move(input, rows.Count);
 			}
+			_commandCursors[b.Actor] = _cursor;
 			if (input.Back && LayoutSwitch("command_top") && FirstActor() == b.Actor)
 			{
 				b.Phase = BattlePhase.Top;
-				_cursor = 0;
+				_cursor = CommandCursorKept ? _topCursor : 0;
 				break;
 			}
 			if (!input.Confirm)
@@ -611,11 +787,28 @@ public sealed partial class SampleController
 				ChooseOption(skill);
 				break;
 			}
+			if (row.Blank)
+			{
+				_silentPress = true;
+				_cursor = b.MenuIndex;
+				break;
+			}
 			switch (b.MenuChoice)
 			{
 			case "attack":
-				ChooseTargets(Targeting.OneEnemy);
 				b.Option = null;
+				// An attack that reaches every enemy (a weapon's own attack) is not aimed: no target step.
+				if (AttackReachesAll(b.Actor))
+				{
+					SetAndAdvance(CommandKind.Attack, null, -1);
+					break;
+				}
+				ChooseTargets(Targeting.OneEnemy);
+				if (LoneTarget(Targeting.OneEnemy) is >= 0 and int lone)
+				{
+					SetAndAdvance(CommandKind.Attack, null, lone);
+					break;
+				}
 				b.Phase = BattlePhase.Target;
 				break;
 			case "technique":
@@ -627,6 +820,10 @@ public sealed partial class SampleController
 					"skill" => o.AbilityKind == AbilityKind.Skill,
 					_ => o.Command == CommandKind.Item,
 				}).ToList();
+				if (b.MenuChoice != "item" && LatestFirst)
+				{
+					b.Options.Reverse();
+				}
 				b.Worn.Clear();
 				if (b.MenuChoice == "item")
 				{
@@ -634,11 +831,25 @@ public sealed partial class SampleController
 					b.Worn.UnionWith(worn.Select(o => o.Id));
 					bool wornFirst = Ui.ParamText(BattleScreen, "item_order", UiData(), "items_then_equipment") == "equipment_then_items";
 					b.Options.InsertRange(wornFirst ? 0 : b.Options.Count, worn);
+					b.Options.AddRange(BagPieceOptions().Where(o => b.Options.All(x => x.Id != o.Id)));
+					// The battle layout's `bag_order` "acquired": the bag's rows (items and unworn pieces together) in the order
+					// things came into the bag, the worn pieces where `item_order` puts them.
+					if (Ui.ParamText(BattleScreen, "bag_order", UiData(), "sort") == "acquired")
+					{
+						Dictionary<string, int> came = [];
+						foreach (InventoryEntry e in _s.Inventory(ItemSort.Acquired))
+						{
+							came.TryAdd(e.Id, came.Count);
+						}
+						List<BattleOption> bag = [.. b.Options.Where(o => !worn.Contains(o)).OrderBy(o => came.GetValueOrDefault(o.Id, int.MaxValue))];
+						b.Options = wornFirst ? [.. worn, .. bag] : [.. bag, .. worn];
+					}
 				}
 				b.Phase = b.Options.Count > 0 ? BattlePhase.Option : BattlePhase.Command;
 				if (b.Options.Count == 0)
 				{
 					b.Log.Add(T("ui.battle.log.nothing_to_use." + b.MenuChoice));
+					_cursor = KeptCommandCursor(b.Actor);
 				}
 				break;
 			// A vehicle's grouped row (`command_rows.vehicle` "weapons" or "options"): its skills as a list of their own.
@@ -687,11 +898,25 @@ public sealed partial class SampleController
 			break;
 		case BattlePhase.Option:
 			Move(input, b.Options.Count);
+			// The battle layout's `option_page` (rows a page, default 0: none): Left and Right go to the first row of the page
+			// before or after, when it has a row.
+			if (Ui.Param(BattleScreen, "option_page", UiData(), 0) is > 0 and int page)
+			{
+				int first = _cursor / page * page;
+				if (input.Pressed(GameAction.Right) && first + page < b.Options.Count)
+				{
+					_cursor = first + page;
+				}
+				else if (input.Pressed(GameAction.Left) && first > 0)
+				{
+					_cursor = first - page;
+				}
+			}
 			if (input.Back)
 			{
 				b.Phase = BattlePhase.Command;
-				// Back from a vehicle's grouped list lands on its row.
-				if (b.MenuChoice is "weapons" or "options")
+				// Back from a vehicle's grouped list lands on its row, as from any list under `command_cursor` "kept".
+				if (b.MenuChoice is "weapons" or "options" || CommandCursorKept)
 				{
 					_cursor = b.MenuIndex;
 				}
@@ -706,6 +931,10 @@ public sealed partial class SampleController
 			if (input.Back || b.Targets.Count == 0)
 			{
 				b.Phase = BattlePhase.Command;
+				if (CommandCursorKept)
+				{
+					_cursor = KeptCommandCursor(b.Actor);
+				}
 			}
 			else if (input.Confirm && b.Refused.Contains(b.Targets[_cursor]))
 			{
@@ -730,6 +959,10 @@ public sealed partial class SampleController
 			if (input.Back || macros.Count == 0)
 			{
 				b.Phase = b.FromTop ? BattlePhase.Top : BattlePhase.Command;
+				if (CommandCursorKept)
+				{
+					_cursor = b.FromTop ? _topCursor : KeptCommandCursor(b.Actor);
+				}
 			}
 			else if (input.Confirm && macros[_cursor].Length == 0)
 			{
@@ -824,11 +1057,7 @@ public sealed partial class SampleController
 	}
 
 	// The level-ups step's pages: one, or as many as the battle layout's `level_page_lines` lines a page make.
-	private int LevelPages()
-	{
-		int per = Ui.Param(BattleScreen, "level_page_lines", UiData(), 0);
-		return per <= 0 ? 1 : Math.Max(1, (LevelLines(ResultLines(_s.BattleInfo())).Count + per - 1) / per);
-	}
+	private int LevelPages() => LevelPagesOf(LevelLines(ResultLines(_s.BattleInfo())), BattleScreen).Count;
 
 	// Left and Right walk the command rows laid out as one row.
 	private void MoveAcross(ActionInput input, int count)
@@ -883,6 +1112,29 @@ public sealed partial class SampleController
 		Resolve();
 	}
 
+	// Whether a member's Attack reaches every enemy, as the session arms it: the weapons' own attacks in the right hand,
+	// then the left, one that reaches all enemies taking over one that does not; a hand that keeps a one-enemy attack of
+	// its own still needs a target.
+	private bool AttackReachesAll(int actor)
+	{
+		IReadOnlyList<Combatant> all = _s.Combatants();
+		if (actor < 0 || actor >= all.Count || all[actor].Side != Side.Party || _s.Party().FirstOrDefault(m => m.Id == all[actor].Id) is not { } member)
+		{
+			return false;
+		}
+		bool reaches = false, aimed = false;
+		foreach (EquipSlot hand in new[] { EquipSlot.Weapon, EquipSlot.LeftHand })
+		{
+			if (member.Equipment.ElementAtOrDefault((int)hand) is { Length: > 0 } piece && _data.WeaponAttacks.TryGetValue(piece, out string? attack))
+			{
+				bool many = _data.AbilityTargeting.GetValueOrDefault(attack, Targeting.OneEnemy) == Targeting.AllEnemies;
+				reaches |= many;
+				aimed |= !many;
+			}
+		}
+		return reaches && !aimed;
+	}
+
 	private void ChooseOption(BattleOption option)
 	{
 		_battle.Option = option;
@@ -891,6 +1143,10 @@ public sealed partial class SampleController
 		if (_battle.Targets.Count == 0 && option.Targeting is not (Targeting.OneEnemy or Targeting.OneAlly or Targeting.OneFallenAlly))
 		{
 			SetAndAdvance(option.Command, option.Id, -1);
+		}
+		else if (LoneTarget(option.Targeting) is >= 0 and int lone)
+		{
+			SetAndAdvance(option.Command, option.Id, lone);
 		}
 		else
 		{
@@ -905,6 +1161,7 @@ public sealed partial class SampleController
 	private string BattleState(string key) => key switch
 	{
 		"timescale" => SpeedPercent().ToString(CultureInfo.InvariantCulture),
+		"steptimescale" => StepSpeedPercent(_timeline.Current).ToString(CultureInfo.InvariantCulture),
 		"step" => _timeline.Current?.Description ?? "-",
 		"battlephase" => _battle.Active ? _battle.Phase.ToString() : "-",
 		"battlelog" => string.Join(" | ", _battle.Log),
@@ -916,6 +1173,8 @@ public sealed partial class SampleController
 		"battlejolt" => _probeJolt,
 		// Each enemy standing, front to back: its label, x, foot row and size.
 		"enemyplaces" => _probeEnemyPlaces,
+		// The milliseconds the enemies' idle runs read under settings.enemy_idle_menu_ms, `-` without it.
+		"enemyidle" => EnemyIdleMs()?.ToString(CultureInfo.InvariantCulture) ?? "-",
 		// Each sprite instance the last frame drew: `TRACK frame N [flip] [trail]`.
 		"animsprites" => _probeSprites.Count == 0 ? "none" : string.Join(", ", _probeSprites),
 		"screenlight" => _probeLight.ToString("0.00", CultureInfo.InvariantCulture),

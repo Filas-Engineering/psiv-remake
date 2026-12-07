@@ -9,7 +9,7 @@
 cmd set text instant
 expect screen Title
 wait 2
-expect state windows title/scene 0 0 320x224, title/box 12 52 184x108, title/corner 0 0 320x224, title/hint 0 212 320x12
+expect state windows title/scene 0 0 320x224, title/box 12 46 184x120, title/corner 0 0 320x224, title/hint 0 212 320x12
 shot build/shots/small/title.png
 press Enter
 waitstatehas 200 line The ferry bumps

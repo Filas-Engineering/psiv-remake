@@ -1,0 +1,932 @@
+# The original's opening on the imported game (source-material/import/game_full, built by build_all.py):
+# the intro, Chaz alone at Piata Academy, Alys found, the principal, Hahn, the academy basement and the
+# Igglanova, the principal's confession, Zema and Professor Holt in Birth Valley, Rune at Molcum, the
+# valley maze to Tonoe, Grandfather Dorin (Rune leaves, Gryz joins and opens the storage room door), the
+# Alshline four floors down, the Alshline used at Zema, the Zema Igglanova, and the Bio-plant, where Rika
+# joins. Battles are auto-battle. The party plays to the original's own demands: rounds of battles near Piata
+# and outside Tonoe (with Rune, then with Gryz before and after Tonoe's basement), each ended at an inn,
+# titanium and carbon gear from Tonoe's stalls, graphite and carbon gear from Zema, and an Escapipe out of
+# Tonoe's basement. Monomates between walks in Tonoe's basement and the Bio-plant on whoever the last battles hurt
+# (on a member at full health the original spends the Monomate too).
+#
+#   game/build/game_cli --data source-material/import/game_full --seed 2 --auto-battle \
+#       --script tools/import/opening.txt --saves EMPTY_DIR
+#
+# Seeds 1 to 16 clear it (tools/import/PLAYTHROUGH.md).
+# It does not enter Mile: its sand worm (boss_02) is a side quest.
+autobattle on expected
+new
+# Piata Academy F1: Alys stands in the west corridor.
+walk 38 17
+# The principal's office.
+walk 31 10
+walk 15 13
+face south
+talk
+walk 15 20
+s
+# A night at the Piata inn.
+walk 16 19
+walk 31 20
+walk 22 31
+walk 41 32
+face north
+talk
+rest
+close
+walk 41 38
+walk 31 7
+# Hahn guards the basement corridor and joins.
+walk 30 8
+walk 13 18
+face north
+talk
+status
+# The basement: two chests, then the Igglanova in B2.
+walk 18 13
+walk 40 10
+face north
+talk
+walk 32 9
+walk 24 14
+face north
+talk
+walk 14 19
+walk 15 11
+face north
+talk
+status
+# Back up to the principal.
+walk 16 18
+walk 48 8
+walk 48 8
+walk 14 22
+walk 16 18
+walk 31 10
+walk 15 13
+face south
+talk
+status
+# Across Motavia to Zema and Birth Valley, where Professor Holt is stone.
+walk 15 21
+walk 17 19
+walk 31 20
+walk 31 48
+# Battles on the plain south of Piata, each round ended with a night at the Piata inn.
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 46 143
+walk 22 31
+walk 41 32
+face north
+talk
+rest
+close
+walk 41 38
+walk 31 48
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 46 143
+walk 22 31
+walk 41 32
+face north
+talk
+rest
+close
+walk 41 38
+walk 31 48
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 60 128
+walk 46 145
+walk 46 143
+walk 22 31
+walk 41 32
+face north
+talk
+rest
+close
+walk 41 38
+walk 31 48
+walk 98 83
+walk 30 11
+walk 32 15
+walk 22 17
+face north
+talk
+status
+# Zema's inn stays locked until the cure (the original's); on to Rune at Molcum.
+walk 30 50
+walk 82 158
+walk 30 22
+face north
+talk
+status
+# The valley maze to Tonoe, a night at its inn, and the Alshline four floors down.
+walk 30 56
+walk 128 121
+walk 31 31
+walk 17 11
+walk 17 15
+walk 19 15
+walk 33 15
+walk 31 36
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+# Battles in the valley outside Tonoe while Rune is along, each round ended with a night at the Tonoe inn.
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+# Tonoe's stalls: a titanium sword and slasher, carbon suits, a carbon shield and a circlet.
+walk 38 38
+face north
+talk
+buy titn_sword
+buy titnslashr
+leave
+walk 38 44
+face north
+talk
+buy crbn_suit 2
+buy crbnshield
+buy circlet
+leave
+walk 42 44
+face north
+talk
+buy escapipe
+leave
+menu
+equip chaz titn_sword
+equip alys titnslashr
+equip chaz crbn_suit
+equip hahn crbn_suit
+equip alys crbnshield
+equip hahn circlet
+close
+status
+# Grandfather Dorin: no, no, then yes to Alys's measurements. Rune leaves and Gryz joins.
+walk 45 21
+walk 30 32
+face north
+talk
+choose 1
+choose 1
+choose 0
+status
+# Battles in the valley outside Tonoe with Gryz, each round ended with a night at the Tonoe inn; then Gryz opens
+# the rusted basement door in the storage room.
+walk 30 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 42 44
+face north
+talk
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 32 11
+walk 30 28
+face north
+talk
+walk 31 27
+walk 32 15
+walk 30 49
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 48 53
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 40 33
+face north
+talk
+wait 200
+status
+# The Escapipe leads back up to the storage room.
+menu
+travel dungeon_exit escapipe
+walk 31 40
+# Back to Zema: the Alshline, the Zema Igglanova.
+# Battles in the valley outside Tonoe with Gryz, each round ended with a night at the Tonoe inn.
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 10 48
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 146 84
+walk 155 86
+walk 150 89
+walk 20 41
+walk 20 32
+face north
+talk
+rest
+close
+walk 22 40
+walk 46 6
+walk 149 93
+walk 31 31
+walk 32 49
+walk 30 49
+walk 46 49
+walk 33 53
+walk 31 36
+walk 98 83
+wait 200
+status
+# The Zema weapon shop: a graphite suit and a carbon shield for Hahn, a carbon suit for Alys.
+walk 26 32
+face north
+talk
+walk 26 31
+walk 35 32
+face east
+talk
+buy grpt_suit
+buy crbn_suit
+buy crbnshield
+leave
+menu
+equip hahn grpt_suit
+equip alys crbn_suit
+equip hahn crbnshield
+close
+walk 31 40
+walk 42 44
+face north
+talk
+walk 42 43
+walk 26 30
+face north
+talk
+buy monomate 5
+buy monomate 5
+buy monomate 5
+buy monomate 5
+leave
+walk 27 40
+# A night at Zema's inn, open since the cure.
+walk 36 32
+face north
+talk
+walk 36 31
+walk 33 34
+face north
+talk
+rest
+close
+walk 33 40
+# Birth Valley again and the Bio-plant, where Rika joins, with two rounds of Monomates between walks on whoever the last
+# battles hurt (on a member at full health the original spends the Monomate too).
+status
+walk 30 11
+walk 33 15
+walk 23 16
+face north
+talk
+walk 23 15
+walk 32 21
+wait 200
+walk 32 17
+walk 32 18
+face north
+talk
+walk 32 17
+walk 40 44
+face north
+talk
+walk 40 43
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 60 40
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 70 12
+face north
+talk
+walk 70 11
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 26 28
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 32 50
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 29 28
+face north
+talk
+walk 29 27
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 25 23
+menu
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+item monomate chaz
+item monomate alys
+item monomate hahn
+item monomate gryz
+close
+walk 32 27
+wait 200
+status
+quests

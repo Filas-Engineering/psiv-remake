@@ -7,7 +7,7 @@
 # With --window, the shot lines save screenshots under build/shots/ (run from bindings/); headless runs write nothing.
 
 expect screen Title
-press Down 3
+press Down 4
 expect state selected Options
 press Enter
 expect screen Options
@@ -17,7 +17,7 @@ expect state text_speed slow
 press Escape
 expect screen Title
 expect state selected Options
-press Up 3
+press Up 4
 press Enter
 
 # Slow: 25 characters a second, so 25 frames (400 ms) show ten more.
@@ -148,14 +148,14 @@ press Enter
 press K
 expect binding Menu K | Start, Y
 shot build/shots/options_controls.png
-press Down 2
+press Down 5
 expect state selected PartyTalk
 press Enter
 press Down
 expect state selected Clear
 press Enter
 expect binding PartyTalk - | -
-press Up 4
+press Up 7
 expect state selected Confirm
 press Enter
 press Down

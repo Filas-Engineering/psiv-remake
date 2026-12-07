@@ -18,13 +18,46 @@ public sealed partial class SampleController
 		})];
 	}
 
+	// The session's own refusals for a member who cannot use field techniques or skills (fallen, or held by a cannot_act
+	// status), told when the member is picked rather than after the target.
+	private string? FieldAbilityRefusal(Member m) =>
+		m.Hp <= 0 ? T("field.user_down", m.Name)
+		: m.Statuses.FirstOrDefault(st => _data.HoldingStatuses.Contains(st.Id)) is { } held ? T("field.user_paralyzed", m.Name, held.Name)
+		: null;
+
+	// TP or uses short for the technique or skill, told when it is picked rather than after the target.
+	private string? CostRefusal(Member m, AbilityInfo a) =>
+		a.Kind == AbilityKind.Technique && m.Tp < a.Cost ? T("field.not_enough_tp", m.Name, a.Name)
+		: a.Kind == AbilityKind.Skill && a.Uses == 0 ? T("field.no_uses_left", m.Name, a.Name)
+		: null;
+
 	private void UpdateAbilitiesPage(ActionInput input)
 	{
 		List<Member> lineup = LineupMembers();
+		if (_pickMember is null && Alone)
+		{
+			if (FieldAbilityRefusal(lineup[0]) is { } alone)
+			{
+				Say(alone);
+				_refused = true;
+				LeaveAlonePage();
+			}
+			else
+			{
+				_pickMember = lineup[0].Id;
+				_sub.Reset();
+			}
+			return;
+		}
 		if (_pickMember is null)
 		{
 			_list.Move(input, lineup.Count);
-			if (input.Confirm && lineup.Count > 0)
+			if (input.Confirm && lineup.Count > 0 && FieldAbilityRefusal(lineup[_list.Cursor]) is { } refusal)
+			{
+				Say(refusal);
+				_refused = true;
+			}
+			else if (input.Confirm && lineup.Count > 0)
 			{
 				_pickMember = lineup[_list.Cursor].Id;
 				_sub.Reset();
@@ -52,6 +85,10 @@ public sealed partial class SampleController
 		if (input.Back)
 		{
 			_pickMember = null;
+			if (Alone)
+			{
+				LeaveAlonePage();
+			}
 			return;
 		}
 		List<AbilityInfo> abilities = PageAbilities(_pickMember);
@@ -60,9 +97,19 @@ public sealed partial class SampleController
 		{
 			_abilityResult = "";
 			AbilityInfo ability = abilities[_sub.Cursor];
-			if (ability.Travel is { } kind)
+			Member? user = lineup.FirstOrDefault(m => m.Id == _pickMember);
+			if (ability.Field && user is not null && CostRefusal(user, ability) is { } refusal)
+			{
+				Say(refusal);
+				_refused = true;
+			}
+			else if (ability.Travel is { } kind)
 			{
 				PickTravel(kind, _pickMember, ability.Id);
+			}
+			else if (ability.Field && ability.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly && Alone)
+			{
+				Report(_s.UseAbility(_pickMember, ability.Id, lineup[0].Id));
 			}
 			else if (ability.Field && ability.Targeting is Targeting.OneAlly or Targeting.OneFallenAlly)
 			{
@@ -100,6 +147,7 @@ public sealed partial class SampleController
 			.Set("result_ok", false)
 			.Set("view", "list")
 			.Set("name", member.Name)
+			.Set("none_text", T("ui.abilities.none." + MenuPage, member.Name))
 			.Set("picking", _pickAction is not null)
 			.Set("abilities", abilities.Select(a => new UiContext(data)
 				.Set("text", a.Name)
@@ -183,14 +231,10 @@ public sealed partial class SampleController
 		switch (rows[_sub.Cursor])
 		{
 		case "controls":
-			OpenOptions();
-			_controlsPage = true;
-			_controlsOnly = true;
-			_optSub.Reset();
+			OpenControls();
 			break;
 		case "save":
-			_saveMode = "save";
-			_list.Reset();
+			OpenSaveSlots();
 			break;
 		case "quit":
 			_confirm.Ask(T("ui.pause.quit_confirm"), () => Report(_s.QuitToTitle()));
