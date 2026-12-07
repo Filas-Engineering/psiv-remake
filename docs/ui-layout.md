@@ -80,6 +80,7 @@ Milliseconds unless said. Defaults are the sample's values.
 | `text_tick_ms` | 70 | the text cue's interval while a line reveals |
 | `next_arrow_ms` | 260 | the dialogue arrow's bob period |
 | `wait_unit_ms` | 16 | the unit of `{wait:N}` |
+| `wait_unit_us` | 0 | above 0, the unit of `{wait:N}` in microseconds in place of `wait_unit_ms` (a frame of a 59.92 Hz original is 16688) |
 | `caret_ms` | 400 | the text entry caret's blink |
 | `cursor_blink_ms` | 0 | every menu cursor blinks with this period (0: steady) |
 | `toast_ms`, `toast_fade_ms` | 4000, 400 | how long a notice stays, and its fade at the end |
@@ -1030,7 +1031,7 @@ Windows the code places by (`Ui.WindowRect`): front `command` (its width for the
 
 Item fields (`party`, `members`, `vehicle`): `name`, `level` (the member's level, 0 for the vehicle), `alive`, `acting`, `targeted`, `hit` (damaged this step), `hp`, `max_hp`, `hp_low` (at most a quarter), `tp`, `max_tp`, `state` (fallen, defending, statuses), `next` (the command already chosen, as `ui.battle.next`, or `''`), `icon_count` (status icons shown, for their width), `portrait` (image), and the item slots `icons` (the status icons at x, y) and `anchor` (records where effects land on that member). `menu_items`: `text`, `usable`, `name` (an option's name without its cost and uses, else the row's text), `cost` (int, an option's TP cost, 0 for none), `uses` (int, a skill's uses left, -1 for none); a row also reads the screen's fields (`cursor`, `phase`), so a repeater over `menu_items` can draw a column of costs beside a `rows` element's page. `log_lines`: `text`, `newest`. `result_lines`: `kind`, `text`.
 
-Item fields `command` and `command_icon` (`party`, `members`, `vehicle`): what the combatant chose for the round as one of `attack`, `technique`, `skill`, `combo`, `item`, `defend`, `escape`, or `''` before it chooses; and its picture, from the assets' `command_icons` or generated ([`assets.md`](assets.md), "command_icons"), -1 before it chooses. The built-in files draw neither. The state probe `commands` reads them: `Test Fighter attack, Test Mystic -`.
+Item fields `command` and `command_icon` (`party`, `members`, `vehicle`): what the combatant chose for the round as one of `attack`, `technique`, `skill`, `combo`, `item`, `defend`, `escape`, or `''` before it chooses; and its picture, from the assets' `command_icons` or generated ([`assets.md`](assets.md), "command_icons"), -1 before it chooses. The built-in files draw neither. The state probe `commands` reads them: `Test Fighter attack, Test Mystic -`. Item fields `chosen_command` and `chosen_icon` (`party`, `members`): on the member choosing, the command row it picked (one of the same names) and its picture while the list or target step that row opened is up, before the command is set; `''` and -1 otherwise and on the other members. Battle field `chosen_command` reads the same.
 
 ```json
 {"type": "image", "visible": "alive && command_icon >= 0", "image": "command_icon", "x": 120, "y": 35, "w": 12, "h": 12}
@@ -1337,7 +1338,7 @@ The script's story pictures (`picture show|hide|clear` in events, `GameSession.P
 
 ### Draw order: the scripts' fades
 
-A script's `fade out` and `fade in` paint black over the screen, or white for `fade ... white`; `fade ... tint R G B` adds that color over the scene and that black or white (each channel rises, clipped at full), as far as its `to` amount; the `darkness` probe reads `AMOUNT [white]`, `tint R G B AMOUNT` or both joined by `and`, then `under` and what lay over them. The order, back to front: the field (map, people, overlays) and its comic panels; the fade; then, on the dialogue, name entry and text log screens, those screens' layouts (box, speaker plate, portrait, choices, the area banner, the entry grid, the log); then the confirm prompt and the developer tools. On every other screen (field HUD and notices, menus, shop, battle) the fade covers the whole screen as before. A fade of 0 seconds applies at once (before, at least 150 ms). Probe: `darkness` (`1.00 under dialogue`, `1.00 white under nothing`, `none`).
+A script's `fade out` and `fade in` paint black over the screen, or white for `fade ... white`; `fade ... tint R G B` adds that color over the scene and that black or white (each channel rises, clipped at full), as far as its `to` amount; a `map` tint (`fade ... tint R G B map`) goes over the field's ground and above picture only, under the people, objects, vehicles and exits drawn on it (a panel's view of the scene takes none), and over the whole screen where no field is drawn; the `darkness` probe reads `AMOUNT [white]`, `tint R G B AMOUNT [map]` or both joined by `and`, then `under` and what lay over them. The order, back to front: the field (map, people, overlays) and its comic panels; the fade; then, on the dialogue, name entry and text log screens, those screens' layouts (box, speaker plate, portrait, choices, the area banner, the entry grid, the log); then the confirm prompt and the developer tools. On every other screen (field HUD and notices, menus, shop, battle) the fade covers the whole screen as before. A fade of 0 seconds applies at once (before, at least 150 ms). Probe: `darkness` (`1.00 under dialogue`, `1.00 white under nothing`, `none`).
 
 ### Field: arrival notice and banner
 
@@ -1592,7 +1593,7 @@ Each of these is optional, as the flows above are: a set without them behaves an
 
 `command_rows.vehicle` may list `weapons` or `options`: one row (the sample's words `Weapons`, `Options`; keys `ui.battle.command.weapons`, `.options`) that opens the vehicle's skills as a list (phase `option`, `list_kind` the row's id, `menu_title` the row's words), in place of `skills`' one row per skill. Back from the list returns to the row. The list's rows are `menu_items` with `name`, `uses`, `max_uses` and `cost`, as every option list's. Listing more than one of `skills`, `weapons` and `options` is a problem.
 
-Battle field `command_items` (items: `text`, `usable`, `command`): the command rows of the member or vehicle choosing, in the command phase and kept while a list one of them opened (or its target choice) is up, `[]` otherwise; with `list_index` (the row whose list is open) a layout keeps the first menu in its window and draws the list in a window of its own.
+Battle field `command_items` (items: `text`, `usable`, `command`, `icon` as `menu_items` gives it on the command rows): the command rows of the member or vehicle choosing, in the command phase and kept while a list one of them opened (or its target choice) is up, `[]` otherwise; with `list_index` (the row whose list is open) a layout keeps the first menu in its window and draws the list in a window of its own.
 
 ```json
 {"version": 1, "command_rows": {"vehicle": ["attack", "weapons", "escape"]}, "windows": [...,

@@ -235,11 +235,16 @@ std::string describe(const Action& action) {
 		break;
 	case ActionType::fade_in:
 	case ActionType::fade_out:
-		out += " " + num(action.seconds) + (action.subject.empty() ? "" : " " + action.subject);
+	{
+		// A tint's `map` is written after its amount, as the script has it.
+		const bool map = action.subject.size() > 4 && action.subject.rfind("tint ", 0) == 0 && action.subject.compare(action.subject.size() - 4, 4, " map") == 0;
+		out += " " + num(action.seconds) + (action.subject.empty() ? "" : " " + action.subject.substr(0, action.subject.size() - (map ? 4 : 0)));
 		if (action.strength > 0) {
 			out += " to " + num(action.strength);
 		}
+		out += map ? " map" : "";
 		break;
+	}
 	case ActionType::music_fade:
 		out += " " + num(action.seconds);
 		break;

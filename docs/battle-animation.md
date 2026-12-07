@@ -440,6 +440,30 @@ Plays a fragment ([Selection and chaining](#selection-and-chaining)) from `at`, 
 
 Battle-level scripts only: draws a transition from `transitions` over its script's `cover`, `hold` and `reveal` phases ([Battle intro and outro](#battle-intro-and-outro)).
 
+### `wave`
+
+Shifts rows of the figures of `on` sideways along a sine, as a raster wave does: the picture is drawn in bands of its own rows, each band moved by the sine of its first row. Amplitude, wavelength and rows are in the picture's own pixels (scaled with the figure).
+
+| Field | Default | What |
+| --- | --- | --- |
+| `on` | required | the figures that wave |
+| `amplitude` | 3 | the largest shift each way, 0 to 512 |
+| `wavelength` | 48 | rows per wave |
+| `period` | 60 frames | the time the wave takes to move one wavelength (a row's shift is `amplitude * sin(2 pi * (row / wavelength + phase + time / period))`) |
+| `phase` | 0 | where the wave starts, in waves (0.25 starts on a cosine) |
+| `band` | 2 | rows a band, 1 to 32 |
+| `rows` | the whole picture | a list of up to 16 `[from, to]` row ranges measured from the figure's ground line (negative above it), each its own wave counted from its `from` row; the rows outside them stay where they are |
+| `decay` | `none` | `linear`: the amplitude stays full for `hold`, then falls to nothing at the track's end |
+| `hold` | 0 | with `linear` decay, the time at full amplitude |
+| `length` | to the step's end | |
+
+A defeat kind of the figure draws instead of the wave. The `figure.LABEL` probe adds `wave A`, the amplitude now, while it moves. A boss that opens with its upper half and the body below the ground line waving apart and then settling over two seconds:
+
+```json
+{"type": "wave", "on": "actor", "at": 0, "length": 120, "amplitude": 40, "wavelength": 64, "period": 128, "phase": 0.25, "band": 1,
+	"decay": "linear", "hold": 40, "rows": [[-56, 0], [0, 72]]}
+```
+
 ### `name_window`
 
 The action name's plate on the turn's timeline. A turn script with any `name_window` track shows the plate only while one plays, opening and closing over `fade` (TIME); a script without one leaves the plate to the layout, as before.

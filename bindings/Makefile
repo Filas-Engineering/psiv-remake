@@ -462,6 +462,11 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/scene_extras_data/game/data --dev --saves $(BUILD)/sample_tint_fade_saves --assets $(BUILD)/small_assets \
 		--script $(SAMPLE_SCRIPTS)/tint_fade.txt --frames 800 > $(BUILD)/sample_tint_fade_headless.txt || (cat $(BUILD)/sample_tint_fade_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_tint_fade_headless.txt
+	# A `map` tint over the map's own pictures, the people on it left as they are (`fade ... tint R G B map`).
+	rm -rf $(BUILD)/sample_tint_map_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/scene_extras_data/game/data --dev --saves $(BUILD)/sample_tint_map_saves --assets $(BUILD)/small_assets \
+		--script $(SAMPLE_SCRIPTS)/tint_map.txt --frames 800 > $(BUILD)/sample_tint_map_headless.txt || (cat $(BUILD)/sample_tint_map_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_tint_map_headless.txt
 	# Confirm and the prompt only on the faced cell (field_interact_faced), beside the shipped data's stall.
 	rm -rf $(BUILD)/sample_small_interact_faced_saves $(BUILD)/small_interact_faced_assets
 	cp -R $(BUILD)/small_assets $(BUILD)/small_interact_faced_assets
@@ -541,6 +546,12 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_reveal_start_saves --assets $(BUILD)/reveal_start_assets \
 		--script $(SAMPLE_SCRIPTS)/reveal_start.txt --frames 400 > $(BUILD)/sample_reveal_start_headless.txt || (cat $(BUILD)/sample_reveal_start_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_reveal_start_headless.txt
+	# The timing `wait_unit_us`: a {wait:N} in microseconds in place of wait_unit_ms.
+	python3 -I $(SAMPLE_SCRIPTS)/make_wait_unit_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/wait_unit_assets
+	rm -rf $(BUILD)/sample_wait_unit_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/tag_data/game/data --dev --saves $(BUILD)/sample_wait_unit_saves --assets $(BUILD)/wait_unit_assets \
+		--script $(SAMPLE_SCRIPTS)/wait_unit.txt --frames 400 > $(BUILD)/sample_wait_unit_headless.txt || (cat $(BUILD)/sample_wait_unit_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_wait_unit_headless.txt
 	# A cursor style's `blink_origin` "window": the blink timed from its window's showing, hidden first, `blink_shown_ms` shown.
 	python3 -I $(SAMPLE_SCRIPTS)/make_blink_origin_assets.py $(BUILD)/export $(BUILD)/test_assets $(BUILD)/blink_origin_assets
 	rm -rf $(BUILD)/sample_blink_origin_saves
@@ -1307,6 +1318,13 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_enemy_idle_saves --assets $(BUILD)/enemy_idle_assets --script $(SAMPLE_SCRIPTS)/enemy_idle.txt --frames 3000 \
 		> $(BUILD)/sample_enemy_idle_headless.txt || (cat $(BUILD)/sample_enemy_idle_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_enemy_idle_headless.txt
+	# A `wave` track on the enemies' figures, rows above the ground line shifted sideways and smaller after a hold (make_figure_wave_assets.py).
+	python3 -I $(SAMPLE_SCRIPTS)/make_figure_wave_assets.py $(BUILD)/export $(BUILD)/figure_wave_assets
+	$(SAMPLE_RUN) --check-assets --assets $(BUILD)/figure_wave_assets
+	rm -rf $(BUILD)/sample_figure_wave_saves
+	$(SAMPLE_RUN) --dev --saves $(BUILD)/sample_figure_wave_saves --assets $(BUILD)/figure_wave_assets --script $(SAMPLE_SCRIPTS)/figure_wave.txt --frames 3000 \
+		> $(BUILD)/sample_figure_wave_headless.txt || (cat $(BUILD)/sample_figure_wave_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_figure_wave_headless.txt
 	# Flashes by their effect (make_flash_assets.py): a stepped stage strobe past the limit is dropped, a two-step whiteout
 	# is held to a fifth under reduced flash, a slow tint is untouched.
 	python3 -I $(SAMPLE_SCRIPTS)/make_flash_assets.py $(BUILD)/export $(BUILD)/flash_assets

@@ -68,6 +68,8 @@ wait 2
 expect state battlephase Command
 expect state uifield.battle_front.list_kind command
 expect state uifield.battle_front.list_index -1
+expect state uifield.battle_front.chosen_command
+expect state uifield.battle_front.command_items.1.command technique
 expect state uifield.battle_front.actor_slot 0
 expect state uifield.battle_front.menu_items 8
 expect state uifield.battle_front.menu_items.1.command technique
@@ -90,6 +92,10 @@ press Enter
 expect state battlephase Option
 expect state uifield.battle_front.list_kind item
 expect state uifield.battle_front.list_index 3
+# The command row picked stays named while its list is up, on the member choosing only.
+expect state uifield.battle_front.chosen_command item
+expect state uifield.battle_front.members.0.chosen_command item
+expect state uifield.battle_front.members.1.chosen_command
 expect state window.command battle_front/command 216 416 360x160
 shot build/shots/items/item_list.png
 press Escape
@@ -102,7 +108,9 @@ press Escape
 # The fighter attacks, the mystic casts Spark, the others defend.
 press Enter
 expect state uifield.battle_front.list_kind target
+expect state uifield.battle_front.chosen_command attack
 press Enter
+expect state uifield.battle_front.chosen_command
 expect state uifield.battle_front.actor_slot 1
 press Right
 press Enter

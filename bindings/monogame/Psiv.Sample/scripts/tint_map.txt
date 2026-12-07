@@ -1,0 +1,22 @@
+# A `map` tint (make_scene_extras_data.py's `tint_map`): blue added over the map's own pictures at once and held a second,
+# the leader standing on the map drawn as before; then taken away. The probe names the tint and `map`; the leader's pixel
+# keeps its color while a ground cell's blue rises to full.
+
+cmd set text instant
+expect screen Title
+press Enter
+waitstatehas 200 line The ferry bumps
+pressuntil Enter Field 400
+dev encounters off
+wait 30
+expect state darkness none
+expect statehas cellpixel.3.4 85e567
+expect statehas cellpixel.5.4 66746c
+dev event tint_map
+wait 2
+expect state darkness tint 0 0 255 1.00 map under dialogue
+expect statehas cellpixel.3.4 85e567
+expect statehas cellpixel.3.4.0.3 b75bb2
+expect statehas cellpixel.5.4 6674ff
+waitstate 90 darkness none
+expect statehas cellpixel.5.4 66746c

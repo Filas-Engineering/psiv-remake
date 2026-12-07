@@ -58,7 +58,7 @@ public sealed partial class SampleController
 
 	private static string PaletteKey(IReadOnlyList<(Color From, Color To)> palette) => "palette:" + string.Join(",", palette.Select(p => $"{p.From.PackedValue:x}>{p.To.PackedValue:x}"));
 
-	private static Color[] Silhouette(Color[] pixels, int w, int h) => [.. pixels.Select(p => new Color(p.A, p.A, p.A, p.A))];
+	internal static Color[] Silhouette(Color[] pixels, int w, int h) => [.. pixels.Select(p => new Color(p.A, p.A, p.A, p.A))];
 
 	// A figure's picture: whole, cut into vanishing bands or sinking under its ground line, and its added color drawn
 	// over it additively as its silhouette.
@@ -110,13 +110,88 @@ public sealed partial class SampleController
 			}
 			return;
 		}
-		pictures.Add(() => s.Image(image, body.X, body.Y, body.Width, body.Height, color));
-		if (fl.Add.R > 0 || fl.Add.G > 0 || fl.Add.B > 0)
+		bool lit = fl.Add.R > 0 || fl.Add.G > 0 || fl.Add.B > 0;
+		int sil = lit ? s.Derive(image, "silhouette", Silhouette) : -1;
+		float alpha = color.A / 255f;
+		var add = new Color((byte)(fl.Add.R * alpha), (byte)(fl.Add.G * alpha), (byte)(fl.Add.B * alpha), (byte)0);
+		if (fl.Wave is { } wave && wave.Amplitude > 0f)
 		{
-			int sil = s.Derive(image, "silhouette", Silhouette);
-			float a = color.A / 255f;
-			var add = new Color((byte)(fl.Add.R * a), (byte)(fl.Add.G * a), (byte)(fl.Add.B * a), (byte)0);
+			// A wave: the picture in bands of its own rows, each shifted sideways (`FigureWave.Bands`).
+			(int _, int ih) = s.ImageSize(image);
+			float scale = body.Height / (float)Math.Max(1, ih);
+			foreach ((int from, int to, float dx) in wave.Bands(ih, (footLine - body.Y) / scale))
+			{
+				int y0 = body.Y + (int)MathF.Round(from * scale), y1 = body.Y + (int)MathF.Round(to * scale), x = body.X + (int)MathF.Round(dx * scale);
+				if (y1 > y0)
+				{
+					pictures.Add(() =>
+					{
+						s.Clip(0, y0, s.Width, y1 - y0);
+						s.Image(image, x, body.Y, body.Width, body.Height, color);
+						if (lit)
+						{
+							s.ImageEx(sil, x, body.Y, body.Width, body.Height, add, false);
+						}
+						s.Unclip();
+					});
+				}
+			}
+			return;
+		}
+		pictures.Add(() => s.Image(image, body.X, body.Y, body.Width, body.Height, color));
+		if (lit)
+		{
 			pictures.Add(() => s.ImageEx(sil, body.X, body.Y, body.Width, body.Height, add, false));
+		}
+	}
+
+	// A `wave` track on a figure as it stands at a frame: the amplitude (in the picture's pixels, after its decay), the
+	// wavelength in rows, the phase (the track's `phase` and the time's share of a `period`), the band height and the rows
+	// it moves, each [from, to] measured from the ground line (none: the whole picture, from its top).
+	internal sealed record FigureWave(float Amplitude, float Wavelength, float Phase, int Band, IReadOnlyList<(float From, float To)>? Rows)
+	{
+		public static FigureWave Of(JsonObject def, long local, long length, AnimRun run)
+		{
+			float amplitude = (float)(BattleAnimationRun.Num(def["amplitude"]) ?? 3);
+			if (BattleAnimationRun.Str(def["decay"]) == "linear")
+			{
+				// Full until `hold`, then down to nothing at the track's end.
+				long hold = def["hold"] is JsonNode h ? BattleAnimationRun.Time(h, run) : 0;
+				amplitude *= local <= hold || length <= hold ? 1f : Math.Max(0f, 1f - BattleClock.Ratio(local - hold, length - hold));
+			}
+			long period = Math.Max(1, BattleAnimationRun.Time(def["period"], run, 60 * BattleClock.Frame));
+			float phase = (float)(BattleAnimationRun.Num(def["phase"]) ?? 0) + BattleClock.Ratio(local % period, period);
+			List<(float, float)>? rows = def["rows"] is JsonArray a
+				? [.. a.OfType<JsonArray>().Select(r => ((float)(BattleAnimationRun.Num(r[0]) ?? 0), (float)(BattleAnimationRun.Num(r[1]) ?? 0)))]
+				: null;
+			return new FigureWave(amplitude, (float)(BattleAnimationRun.Num(def["wavelength"]) ?? 48), phase, (int)(BattleAnimationRun.Num(def["band"]) ?? 2), rows);
+		}
+
+		// The picture's rows (`height` of them, its ground line `foot` rows from the top) as bands with their shifts: inside a
+		// moving part, `Band` rows each, shifted by the sine of the band's first row counted from the part's first row; the
+		// rows between parts unshifted, in one band each.
+		public IEnumerable<(int From, int To, float Dx)> Bands(int height, float foot)
+		{
+			IEnumerable<(int From, int To)> parts = Rows is null ? [(0, height)]
+				: Rows.Select(r => ((int)MathF.Round(foot + r.From), (int)MathF.Round(foot + r.To))).Select(p => (Math.Max(0, p.Item1), Math.Min(height, p.Item2))).Where(p => p.Item2 > p.Item1).OrderBy(p => p.Item1);
+			int y = 0;
+			foreach ((int from, int to) in parts)
+			{
+				int start = Math.Max(from, y);
+				if (start > y)
+				{
+					yield return (y, start, 0f);
+				}
+				for (int b = start; b < to; b += Band)
+				{
+					yield return (b, Math.Min(to, b + Band), Amplitude * MathF.Sin(2f * MathF.PI * ((b - from) / Wavelength + Phase)));
+				}
+				y = Math.Max(y, to);
+			}
+			if (y < height)
+			{
+				yield return (y, height, 0f);
+			}
 		}
 	}
 

@@ -322,7 +322,7 @@ public sealed partial class SampleController
 			FigurePicture(s, hideFigure ? hidden : pictures, image, body, tint * alpha, fl, foot + (int)MathF.Round(dy) + jolt.Y + figureShift.Y, i);
 			_probeFigureLooks[c.Label] = $"pose {animation} frame {(fl.Frame >= 0 ? fl.Frame : cell)} offset {(int)MathF.Round(dx)},{(int)MathF.Round(dy)}" +
 				$" color #{tint.R:x2}{tint.G:x2}{tint.B:x2} alpha {alpha.ToString("0.00", CultureInfo.InvariantCulture)}" + (fl.Life.Length > 0 ? " " + fl.Life : "")
-					+ (recolored > 0 ? $" palette {recolored}" : "");
+					+ (recolored > 0 ? $" palette {recolored}" : "") + (fl.Wave is { Amplitude: > 0f } wave ? " wave " + wave.Amplitude.ToString("0.#", CultureInfo.InvariantCulture) : "");
 		}
 		hideFigure = false;
 		_lastBodies = new Dictionary<int, Rectangle>(bodies);
@@ -512,6 +512,8 @@ public sealed partial class SampleController
 			List<string> iconed = [.. Iconed(sc.Statuses, looks)];
 			partyStatus.Add($"{c.Name}: {(statusColor.Length > 0 ? statusColor : "-")} {(iconed.Count > 0 ? string.Join(" ", iconed) : "none")}");
 			string command = CommandName(c.CommandKind, c.CommandId);
+			// The command the member choosing picked from its command row, while the list or target step it opened is up.
+			string chosen = c.Index == b.Actor ? ChosenCommand(b) : "";
 			commands.Add($"{c.Name} {(command.Length > 0 ? command : "-")}");
 			UiContext member = new UiContext(ui)
 				.Set("name", c.Name)
@@ -533,6 +535,8 @@ public sealed partial class SampleController
 				.Set("anchor", (UiSlot)((x, y, w, h) => anchors.TryAdd(c.Index, new Rectangle(x, y, w, h))))
 				.Set("command", command)
 				.Set("command_icon", command.Length > 0 ? art.CommandIcon(command) : -1)
+				.Set("chosen_command", chosen)
+				.Set("chosen_icon", chosen.Length > 0 ? art.CommandIcon(chosen) : -1)
 				.Set("level", levels.GetValueOrDefault(c.Id))
 				.Set("fallen", !sc.Alive)
 				.Set("slot", c.Index);
@@ -684,7 +688,9 @@ public sealed partial class SampleController
 		// The command rows of the member or vehicle choosing, kept while a list one of them opened is up, so a layout can
 		// draw that list in a window of its own beside them.
 		bool choosing = b.Phase is BattlePhase.Command or BattlePhase.Option or BattlePhase.Target or BattlePhase.Macro or BattlePhase.AutoChoice && !b.FromTop;
-		ui.Set("command_items", choosing ? CommandRows().Select(r => new UiContext(ui).Set("text", r.Text).Set("usable", r.Usable).Set("command", r.Command)).ToList() : []);
+		ui.Set("command_items", choosing ? CommandRows().Select(r => new UiContext(ui).Set("text", r.Text).Set("usable", r.Usable).Set("command", r.Command)
+			.Set("icon", _art is { } rowIcons && !(r.Command == "attack" && AttackBlank(b.Actor)) ? rowIcons.CommandIcon(r.Command) : -1)).ToList() : []);
+		ui.Set("chosen_command", ChosenCommand(b));
 		// The enemies standing, by name in the order they first stand, each with how many share it and the first one's level.
 		// The enemies the layout's `unnamed_enemies` lists stay out (a front end that names no such enemy).
 		string[] unnamed = Ui.ParamText(screen, "unnamed_enemies", ui, "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -741,6 +747,11 @@ public sealed partial class SampleController
 	}
 
 	// A command as the layouts' `command` fields name it: attack, technique, skill, combo, item, defend, escape, or "".
+	// The command row the member choosing picked (one of AssetManifest.CommandNames), while the list or target step it
+	// opened is up; '' otherwise.
+	private static string ChosenCommand(BattleUi b) => b.Phase is BattlePhase.Option or BattlePhase.Target && !b.FromTop && AssetManifest.CommandNames.Contains(b.MenuChoice)
+		? b.MenuChoice : "";
+
 	private string CommandName(CommandKind kind, string id) => kind switch
 	{
 		CommandKind.None => "",

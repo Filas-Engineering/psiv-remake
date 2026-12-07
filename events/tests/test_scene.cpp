@@ -542,6 +542,24 @@ TEST(tint_fade_reaches_the_host_and_is_not_saved) {
 	CHECK(!it.save().presentation.fade_set);
 }
 
+// `fade ... tint R G B [to N] map` adds `map` to the subject: the tint goes over the map's own pictures only.
+TEST(map_tint_fade_carries_map_in_its_subject) {
+	Program p = test::compile_ok("event a unskippable\n\tfade out 0.25 tint 146 146 0 to 0.5 map\n\tfade in 0.25 tint 146 146 0 map\nend\n");
+	CHECK(p.code[0].action.subject == "tint 146 146 0 map" && p.code[0].action.strength == 0.5);
+	CHECK(p.code[1].action.type == ActionType::fade_in && p.code[1].action.subject == "tint 146 146 0 map");
+	CHECK(!compile_with(events::Registry(), "event a unskippable\n\tfade out 0.25 map\nend\n").empty());
+	CHECK(!compile_with(events::Registry(), "event a unskippable\n\tfade out 0.25 white map\nend\n").empty());
+	RecordingHost host;
+	Interpreter it(p, host);
+	CHECK(it.start("a"));
+	for (int i = 0; i < 3; ++i) {
+		it.step(0);
+		host.advance(0.25);
+		it.step(0.25);
+	}
+	CHECK(with_prefix(host.trace, "action fade ") == (std::vector<std::string>{"action fade out 0.25 tint 146 146 0 to 0.5 map", "action fade in 0.25 tint 146 146 0 map"}));
+}
+
 // `fade ... white` fades to or from white: the action carries `white` as its subject, and a save while the screen is
 // white is written as events-save 7 and rebuilt as a white fade.
 TEST(white_fade_reaches_the_host_and_survives_a_save) {

@@ -18,7 +18,7 @@ const std::vector<CommandInfo>& script_commands() {
 		{"end", {"end game"}, false, false},
 		{"equip", {"equip <member> <piece> [replace] [silent]"}, false, false},
 		{"face", {"face <actor> <actor|marker|north|east|south|west> [nowait]"}, true, true},
-		{"fade", {"fade out [seconds] [white|tint <r> <g> <b> [to <amount>]] [nowait]", "fade in [seconds] [white|tint <r> <g> <b> [to <amount>]] [nowait]"}, false, true},
+		{"fade", {"fade out [seconds] [white|tint <r> <g> <b> [to <amount>] [map]] [nowait]", "fade in [seconds] [white|tint <r> <g> <b> [to <amount>] [map]] [nowait]"}, false, true},
 		{"follower", {"follower <actor>", "follower none"}, false, false},
 		{"give", {"give <item> [count]"}, false, false},
 		{"goto", {"goto <label>"}, true, false},

@@ -106,6 +106,10 @@ bool Interpreter::run_thread(Thread& thread) {
 	while (status_ == Status::running && thread.alive) {
 		if (thread.wait != WaitKind::none) {
 			if (!resolve_wait(thread)) {
+				// Only a wait that follows a wait takes over its carry: anything else the thread stops on ends it.
+				if (thread.wait != WaitKind::timer) {
+					thread.carry = 0;
+				}
 				return progressed;
 			}
 			progressed = true;
@@ -130,6 +134,7 @@ bool Interpreter::resolve_wait(Thread& thread) {
 		if (thread.timer > time_epsilon) {
 			return false;
 		}
+		thread.carry = wait_carry_ ? std::min(0.0, thread.timer) : 0;
 		thread.wait = WaitKind::none;
 		thread.pc++;
 		return true;
@@ -308,7 +313,8 @@ void Interpreter::execute(Thread& thread) {
 		return;
 	case Op::wait:
 		if (ins.seconds > 0 && !skipping) {
-			thread.timer = ins.seconds;
+			thread.timer = ins.seconds + thread.carry;
+			thread.carry = 0;
 			thread.wait = WaitKind::timer;
 			return;
 		}

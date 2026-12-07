@@ -1,0 +1,18 @@
+# The timing `wait_unit_us` 32000 (make_tag_data.py's copy, make_wait_unit_assets.py's set, with --dev): each {wait:20}
+# after the guide's "Listen" holds the reveal 640 ms (40 frames of 16 ms), not wait_unit_ms's 320.
+
+expect screen Title
+press Enter
+pressuntil Enter Field 800
+dev event dialogue_tags
+wait 2
+expect screen Dialogue
+waitstate 30 lineportrait guide
+press Enter
+press Enter
+press Enter
+press Enter
+waitstate 40 reveal 6/86
+wait 30
+expect state reveal 6/86
+waitstate 15 reveal 7/86

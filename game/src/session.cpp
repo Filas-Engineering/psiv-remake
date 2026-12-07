@@ -2753,6 +2753,7 @@ void Session::spawnBackground(const std::string& event) {
 	run.event = event;
 	run.host = std::make_unique<BackgroundHost>(*this, event);
 	run.interpreter = std::make_unique<events::Interpreter>(data_.program, *run.host);
+	run.interpreter->set_wait_carry(data_.config.waitCarry);
 	if (!run.interpreter->start(event)) {
 		warn("background event '" + event + "' cannot start: " + run.interpreter->error());
 		return;
@@ -2800,6 +2801,7 @@ bool Session::restoreBackground(const std::string& event, const std::string& tex
 	run.event = event;
 	run.host = std::make_unique<BackgroundHost>(*this, event);
 	run.interpreter = std::make_unique<events::Interpreter>(data_.program, *run.host);
+	run.interpreter->set_wait_carry(data_.config.waitCarry);
 	if (!backgroundEvent(event) || !events::save_state_from_text(text, state) || !run.interpreter->restore(state, error)) {
 		warn("background event '" + event + "' cannot resume" + (error.empty() ? std::string() : ": " + error));
 		return false;
@@ -3708,6 +3710,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	}
 	modes_.transition(Mode::Event);
 	interpreter_ = std::make_unique<events::Interpreter>(data_.program, *host_);
+	interpreter_->set_wait_carry(data_.config.waitCarry);
 	eventChangedFlag_ = false;
 	if (!interpreter_->restore(state, error)) {
 		emit(OutputKind::Warning, "game.event_cannot_resume");
@@ -5682,6 +5685,7 @@ bool Session::startEvent(const std::string& event) {
 		return false;
 	}
 	interpreter_ = std::make_unique<events::Interpreter>(data_.program, *host_);
+	interpreter_->set_wait_carry(data_.config.waitCarry);
 	eventChangedFlag_ = false;
 	eventWalksOn_ = false;
 	if (!interpreter_->start(event)) {

@@ -1193,6 +1193,10 @@ private:
 					a.error("script.fade_amount", {});
 				}
 			}
+			// `map`: the tint goes over the map's own pictures only, what stands on the map left as it is.
+			if (s.ins.action.subject.rfind("tint ", 0) == 0 && a.keyword("map")) {
+				s.ins.action.subject += " map";
+			}
 			action_options(ctx, a, s, false, false, false);
 		} else if (cmd == "shake") {
 			s = action(ActionType::shake);

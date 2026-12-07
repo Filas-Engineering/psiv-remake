@@ -114,7 +114,7 @@ Handles. `start_action`, `show_line`, `present_choice`, `start_battle`, `open_sh
 | panel_clear | | | | all panels gone |
 | camera_cut | camera | | | immediately |
 | camera_move | camera | | `seconds` | blend finished |
-| fade_in, fade_out | `white` for a white fade, `tint R G B` for a color added over the scene (`strength`: how far it goes, 0 for all the way), else empty (black) | | `seconds` | fade finished |
+| fade_in, fade_out | `white` for a white fade, `tint R G B` for a color added over the scene, `tint R G B map` for one over the map's own pictures only (`strength`: how far it goes, 0 for all the way), else empty (black) | | `seconds` | fade finished |
 | shake | | | `seconds`, `strength` | shake finished |
 | music_play | track | | | playback started |
 | music_stop | | | | stopped |

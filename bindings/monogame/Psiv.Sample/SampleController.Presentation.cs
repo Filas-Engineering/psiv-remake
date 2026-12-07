@@ -30,13 +30,16 @@ public sealed partial class SampleController
 	// its own fade in or the next black or white fade.
 	private Color _tint;
 	private float _tintAmount;
+	// The standing tint is a `map` one: the field adds it over the map's own pictures and not over what stands on them.
+	private bool _tintMap;
 
-	// A tint fade's color and how far it goes (`to`, 1 without it); null for a black or white fade.
-	private static (Color Color, float Peak)? TintOf(PresentationAction a)
+	// A tint fade's color, how far it goes (`to`, 1 without it) and whether it is a `map` tint; null for a black or white
+	// fade.
+	private static (Color Color, float Peak, bool Map)? TintOf(PresentationAction a)
 	{
 		string[] w = a.Subject.Split(' ');
-		return w.Length == 4 && w[0] == "tint" && byte.TryParse(w[1], out byte r) && byte.TryParse(w[2], out byte g) && byte.TryParse(w[3], out byte b)
-			? (new Color(r, g, b), a.Strength > 0 ? (float)a.Strength : 1f)
+		return (w.Length == 4 || w.Length == 5 && w[4] == "map") && w[0] == "tint" && byte.TryParse(w[1], out byte r) && byte.TryParse(w[2], out byte g) && byte.TryParse(w[3], out byte b)
+			? (new Color(r, g, b), a.Strength > 0 ? (float)a.Strength : 1f, w.Length == 5)
 			: null;
 	}
 
@@ -356,6 +359,7 @@ public sealed partial class SampleController
 			// A tint stands on its own, over whatever black or white the fades before it left.
 			_tint = tint.Color;
 			_tintAmount = a.Type == ActionType.FadeOut ? tint.Peak : 0f;
+			_tintMap = tint.Map;
 		}
 		else if (a.Type is ActionType.FadeOut or ActionType.FadeIn)
 		{
@@ -398,17 +402,19 @@ public sealed partial class SampleController
 		return darkness;
 	}
 
-	// How much of a tint the scripts' tint fades add now, 0 to 1 of its color.
-	private float Tint(out Color color)
+	// How much of a tint the scripts' tint fades add now, 0 to 1 of its color, and whether it is a `map` tint.
+	private float Tint(out Color color, out bool map)
 	{
 		float amount = _tintAmount;
 		color = _tint;
+		map = _tintMap;
 		foreach (Animation a in _animations)
 		{
 			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut && TintOf(a.Action) is { } tint)
 			{
 				amount = (a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress) * tint.Peak;
 				color = tint.Color;
+				map = tint.Map;
 			}
 			else if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut)
 			{
@@ -434,8 +440,9 @@ public sealed partial class SampleController
 			{
 				s.Fill(0, 0, s.Width, s.Height, (white ? Color.White : Color.Black) * darkness);
 			}
-			float tint = Tint(out Color tintColor);
-			if (tint > 0f)
+			float tint = Tint(out Color tintColor, out bool tintMap);
+			// A `map` tint the field drew over its map pictures this frame is not added again over everything.
+			if (tint > 0f && !(tintMap && _mapTintDrawn))
 			{
 				// Alpha 0 adds the color (the surfaces blend premultiplied): each channel rises, clipped at full.
 				Color add = tintColor * tint;
@@ -449,7 +456,7 @@ public sealed partial class SampleController
 			}
 			if (tint > 0f)
 			{
-				parts.Add($"tint {tintColor.R} {tintColor.G} {tintColor.B} {tint.ToString("0.00", inv)}");
+				parts.Add($"tint {tintColor.R} {tintColor.G} {tintColor.B} {tint.ToString("0.00", inv)}{(tintMap ? " map" : "")}");
 			}
 			_probeDarkness = parts.Count > 0 ? $"{string.Join(" and ", parts)} under {under}" : "none";
 		}
@@ -479,5 +486,21 @@ public sealed partial class SampleController
 			_probeDarkness = "none";
 		}
 		_darknessDrawn = false;
+		_mapTintDrawn = false;
+	}
+
+	// The field drew this frame's `map` tint over the map's own pictures (FieldRenderer.MapTint).
+	private bool _mapTintDrawn;
+
+	// The color the field adds over the map's own pictures this frame for a `map` tint (alpha 0: additive), null for none.
+	private Color? MapTintNow()
+	{
+		float tint = Tint(out Color color, out bool map);
+		if (!map || tint <= 0f)
+		{
+			return null;
+		}
+		Color add = color * tint;
+		return new Color(add.R, add.G, add.B, (byte)0);
 	}
 }
