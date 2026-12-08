@@ -1,0 +1,37 @@
+name: Validate full Windows release
+on:
+  push:
+    branches: [ci/validate-full-game-v0.30.0]
+permissions:
+  contents: read
+jobs:
+  packaged-game:
+    runs-on: windows-latest
+    steps:
+    - name: Download and run the release
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $true
+        gh release download v0.30.0 --repo Filas-Engineering/psiv-remake --pattern PSIV-Windows-x64.zip
+        if ((Get-FileHash PSIV-Windows-x64.zip).Hash -ne '8ad0185e3794e262f443c80cafb142c3f2d3546c642d05a90f871846ac6df431') { throw 'Checksum mismatch' }
+        7z x PSIV-Windows-x64.zip -oextracted -bso0
+        $exe = Resolve-Path extracted/PSIV/Psiv.Sample.exe
+        & $exe --version
+        & $exe --check-assets
+        @'
+        wait 120
+        press Enter
+        wait 60
+        press Enter
+        wait 60
+        pressuntil Enter Field 9000
+        expect screen Field
+        expect state area Piata Academy
+        dev event cut.profound_darkness
+        pressuntil Enter Battle 12000
+        expect screen Battle
+        '@ | Set-Content play.txt
+        & $exe --dev --saves saves --seed 3 --frames 20000 --script play.txt
