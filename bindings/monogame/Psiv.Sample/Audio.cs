@@ -206,7 +206,7 @@ public sealed class MonoGameAudio : RecordingAudio, IDisposable
 		}
 	}
 
-	// The manifest's file for the id, with its loop points and gain, else the generated sound.
+	// One-shot files and generated sounds can use a static OpenAL buffer.
 	private (SoundEffect Effect, float Gain) Sound(SoundKind kind, string id)
 	{
 		if (!_sounds.TryGetValue((kind, id), out var sound))
@@ -216,9 +216,7 @@ public sealed class MonoGameAudio : RecordingAudio, IDisposable
 				PcmSound pcm = SoundFile.Read(_assets.Full(file.Path));
 				byte[] bytes = MemoryMarshal.AsBytes(pcm.Samples.AsSpan()).ToArray();
 				AudioChannels channels = pcm.Channels == 2 ? AudioChannels.Stereo : AudioChannels.Mono;
-				sound = (kind == SoundKind.Cue
-					? new SoundEffect(bytes, pcm.Rate, channels)
-					: new SoundEffect(bytes, 0, bytes.Length, pcm.Rate, channels, file.LoopStart, file.LoopEnd - file.LoopStart), file.Gain);
+				sound = (new SoundEffect(bytes, pcm.Rate, channels), file.Gain);
 			}
 			else
 			{
@@ -271,12 +269,67 @@ public sealed class MonoGameAudio : RecordingAudio, IDisposable
 		}
 	}
 
+	// DesktopGL loops an entire static buffer. Queue PCM across the file's loop boundary so the intro plays once.
+	private static DynamicSoundEffectInstance FileLoop(PcmSound pcm, AudioEntry file)
+	{
+		var channels = pcm.Channels == 2 ? AudioChannels.Stereo : AudioChannels.Mono;
+		var stream = new DynamicSoundEffectInstance(pcm.Rate, channels);
+		int frameBytes = pcm.Channels * sizeof(short);
+		int start = checked(file.LoopStart * frameBytes);
+		int end = checked(file.LoopEnd * frameBytes);
+		int position = 0;
+		byte[] buffer = new byte[(pcm.Rate / 4) * frameBytes];
+
+		void Refill(object? sender, EventArgs args)
+		{
+			while (stream.PendingBufferCount < 3)
+			{
+				int written = 0;
+				while (written < buffer.Length)
+				{
+					int count = Math.Min(end - position, buffer.Length - written);
+					Buffer.BlockCopy(pcm.Samples, position, buffer, written, count);
+					written += count;
+					position += count;
+					if (position == end)
+					{
+						position = start;
+					}
+				}
+				stream.SubmitBuffer(buffer);
+			}
+		}
+
+		try
+		{
+			Refill(null, EventArgs.Empty);
+			stream.BufferNeeded += Refill;
+			return stream;
+		}
+		catch
+		{
+			stream.Dispose();
+			throw;
+		}
+	}
+
 	private void Start(List<Loop> loops, SoundKind kind, string id, int fadeMs)
 	{
 		FadeOutAll(loops, fadeMs);
-		(SoundEffect effect, float scale) = Sound(kind, id);
-		SoundEffectInstance instance = effect.CreateInstance();
-		instance.IsLooped = true;
+		SoundEffectInstance instance;
+		float scale;
+		if (_assets?.Audio.FirstOrDefault(a => a.Kind == kind && a.Id == id) is { } file)
+		{
+			instance = FileLoop(SoundFile.Read(_assets.Full(file.Path)), file);
+			scale = file.Gain;
+		}
+		else
+		{
+			(SoundEffect effect, float gainScale) = Sound(kind, id);
+			instance = effect.CreateInstance();
+			instance.IsLooped = true;
+			scale = gainScale;
+		}
 		float gain = fadeMs <= 0 ? 1f : 0f;
 		instance.Volume = 0f;
 		instance.Play();
