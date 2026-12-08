@@ -1,0 +1,14 @@
+cmd set text instant
+press Enter
+pressuntil Enter Field 400
+dev encounters off
+fieldinput realtime
+dev warp wren_hollow 6 4
+wait 60
+expect actor hollow_sentinel 7 4 west
+hold Right 20
+expect actor fighter 6 4 east
+expect state walkstep -
+press Down
+wait 24
+expect actor fighter 6 5 south

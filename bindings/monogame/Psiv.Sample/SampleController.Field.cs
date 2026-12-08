@@ -261,11 +261,6 @@ public sealed partial class SampleController
 		_ => (x - 1, y),
 	};
 
-	// Whether the session will take the leader onto the cell on foot: the map's walkable cells, never a parked vehicle or
-	// a visible enemy (walking into one is the session's to answer: a battle or a turn).
-	private bool Enterable(FieldView view, int x, int y) =>
-		!view.Vehicles.Any(v => !v.Aboard && v.X == x && v.Y == y) && !view.Enemies.Any(e => e.X == x && e.Y == y) && view.Cell(x, y).HasFlag(CellFlags.Walkable);
-
 	// The real-time walk for one frame, which gives the session the frame's time itself. A step starts the moment a
 	// direction is wanted and its cell can be entered, and is drawn from then over the session's step time; the session
 	// is held that way on the same clock, so it puts the leader there by the time the drawn step ends, and gets no
@@ -318,6 +313,12 @@ public sealed partial class SampleController
 				left -= part;
 				f = _s.FieldInfo()!;
 				walk.Arrived |= (f.LeaderX, f.LeaderY) == (walk.X, walk.Y);
+				if (!walk.Arrived && (f.StepMask & (1 << (int)walk.Direction)) == 0)
+				{
+					EndWalk();
+					Carry(left);
+					return;
+				}
 				if (!walk.Arrived)
 				{
 					LandWith(walk, f);
@@ -348,7 +349,7 @@ public sealed partial class SampleController
 			_bufferedDirection = Direction.None;
 			// A running belt takes no input.
 			bool onBelt = SessionRun ? f.ConveyorStepMs > 0 : _data.BeltMsAt(f.AreaId, f.LeaderX, f.LeaderY, _s.Flag) is not null;
-			if (next == Direction.None || !f.PlayerControl || onBelt || _s.Field() is not { } view)
+			if (next == Direction.None || !f.PlayerControl || onBelt)
 			{
 				Carry(left);
 				return;
@@ -358,16 +359,12 @@ public sealed partial class SampleController
 				_s.Face(next);
 			}
 			(int x, int y) = StepFrom(f.LeaderX, f.LeaderY, next);
-			// A docked platform is entered though its cell is not walkable, so where there are platforms the session's step
-			// mask says where a step goes; while one carries the party the mask is 0 and the held input waits for the dock.
-			// Aboard, the mask holds what the vehicle crosses and the square its body fits on.
-			bool masked = SessionRun || f.RidingPlatform.Length > 0 || _s.Platforms().Count > 0 || f.Aboard.Length > 0;
 			if (f.RidingPlatform.Length > 0 && (f.StepMask & (1 << (int)next)) == 0)
 			{
 				Carry(left);
 				return;
 			}
-			if (masked ? (f.StepMask & (1 << (int)next)) == 0 : !Enterable(view, x, y))
+			if ((f.StepMask & (1 << (int)next)) == 0)
 			{
 				// Blocked, or a visible enemy there: the session turns the leader, or starts the battle.
 				Feed(next, left);

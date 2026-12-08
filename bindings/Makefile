@@ -669,6 +669,10 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(BUILD)/field_data/game/data --saves $(BUILD)/sample_field_actors_saves \
 		--script $(SAMPLE_SCRIPTS)/field_actors.txt --frames 900 > $(BUILD)/sample_field_actors_headless.txt || (cat $(BUILD)/sample_field_actors_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_field_actors_headless.txt
+	rm -rf $(BUILD)/sample_field_npc_collision_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(ACTOR_DATA) --dev --saves $(BUILD)/sample_field_npc_collision_saves \
+		--script $(SAMPLE_SCRIPTS)/field_npc_collision.txt --frames 600 > $(BUILD)/sample_field_npc_collision.txt || (cat $(BUILD)/sample_field_npc_collision.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_field_npc_collision.txt
 	# The library's newer field state (scripts/make_rules_data.py's copy of the interaction data and of the test assets):
 	# actors drawn from its state, the nearby prompt, running, closed exits, arrival notices, exact step times, music by
 	# flag and by vehicle, the macro editor's vehicle and piece steps and battle options, the title's Erase; the keepers' copy
