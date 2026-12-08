@@ -3,7 +3,7 @@ on:
   push:
     branches: [ci/validate-full-game-v0.30.0]
 permissions:
-  contents: read
+  contents: write
 jobs:
   packaged-game:
     runs-on: windows-latest
@@ -30,6 +30,21 @@ jobs:
         pressuntil Enter Field 9000
         expect screen Field
         expect state area Piata Academy
+        fieldinput realtime
+        dev encounters off
+        dev warp piata_academy 41 9
+        wait 60
+        dev overlay actors on
+        trace overlay.actors,leader
+        wait 1
+        trace off
+        expect actor obj.piata_academy.4 42 9
+        hold Right 20
+        expect actor chaz 41 9 east
+        expect state walkstep -
+        press Left
+        wait 24
+        expect actor chaz 40 9 west
         dev event cut.profound_darkness
         pressuntil Enter Battle 12000
         expect screen Battle
