@@ -558,3 +558,14 @@ Ten rounds before: `PSIV_ABI_VERSION` 2. The binding now calls the game for ever
 * The pacing bot and the events tools have no C entry points.
 * One session per data load: two sessions load the data twice.
 * The mouse only walks (a click on the field); menus take the keyboard and the gamepad. Resizing and fullscreen were tried on macOS only, and fullscreen only by hand (the scripted runs resize the window but never go fullscreen). The gamepad has run only through scripted buttons, never with a device. Shows and hides of party members still show as a label sliding across the top. Sound has been heard by no one: the generated audio was checked by its call log, its self-check and the WAV files' headers, lengths and peaks, and it played through MonoGame on macOS without errors. Tracks the data does not name are still derived from ids. A panel's camera is framed by the sample, not the session: the session reports camera data and panel actions, not where each panel looks. Ambient party talk shows as toasts, not over the speakers. Poses are procedural, and every animation name the sample does not know plays the same bounce. After a skip or a load, a party member's facing that only a move's last leg set follows from where it stood when the rebuild ran, as for actors in the game. Asset files: Ogg Vorbis decoding (through NVorbis) and per-language TrueType fonts have not been run, since nothing in the repo produces an Ogg file or ships a font (bitmap fonts have, from the export's placeholders); WAV files, loop points and gains, every picture kind and the UI frame have. Loop points rely on OpenAL's loop-point extension, which MonoGame uses when the device has it. The battle screen keeps its text size at every profile text size, in both layouts (only the description strip's line spacing follows it). The front layout's two ranks are checked only on a copy of the data with an encounter of six enemies, since the placeholder's have at most three; no data marks flying enemies, so none floats.
+
+The playable web host lives in `browser/`. It uses the same game session and C# controller as the desktop player, with Canvas 2D and Web Audio. To build locally, install the .NET 10 wasm-tools workload, ffmpeg and Python 3, then run these commands from the repository root. Supply the extracted desktop release directory containing `game/assets`, `game/data` and `core/data`.
+
+```sh
+make -C bindings -j4 browser-native
+dotnet publish bindings/browser -c Release -o dist/browser-runtime
+python3 bindings/browser/stage.py /path/to/PSIV dist/browser-runtime/wwwroot
+python3 -m http.server --directory dist/browser-runtime/wwwroot
+```
+
+Open `http://localhost:8000/`. The GitHub Pages workflow checks the desktop archive checksum, builds the site, and runs an opening, menu and save/load check in Chrome before deployment.

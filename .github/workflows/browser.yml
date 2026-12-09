@@ -1,0 +1,74 @@
+name: Browser player
+
+on:
+  push:
+    branches: [feat/browser-player, main]
+    paths:
+      - '.github/workflows/browser.yml'
+      - 'bindings/**'
+      - 'core/**'
+      - 'events/**'
+      - 'game/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.403'
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      - name: Install build tools
+        run: |
+          dotnet workload install wasm-tools
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+      - name: Build and test the browser runtime
+        run: |
+          make -C bindings -j4 browser-native DOTNET="$(realpath "$(command -v dotnet)")"
+          dotnet publish bindings/browser -c Release -o "$RUNNER_TEMP/player"
+          node --test bindings/browser/audio.test.mjs
+      - name: Stage the assets from the desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          gh release download v0.30.0 --repo "$GITHUB_REPOSITORY" -p PSIV-Windows-x64.zip
+          echo '8ad0185e3794e262f443c80cafb142c3f2d3546c642d05a90f871846ac6df431  PSIV-Windows-x64.zip' | sha256sum -c
+          unzip -q PSIV-Windows-x64.zip 'PSIV/core/data/*' 'PSIV/game/data/*' 'PSIV/game/assets/*'
+          mkdir site
+          rsync -a --exclude='*.gz' --exclude='*.br' player/wwwroot/ site/
+          python3 "$GITHUB_WORKSPACE/bindings/browser/stage.py" PSIV site
+      - name: Play the opening and reload a saved game in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright-core@1.65.2
+          python3 -m http.server 8888 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill "$!"' EXIT
+          NODE_PATH="$RUNNER_TEMP/qa/node_modules" BROWSER_BIN="$(command -v google-chrome)" node bindings/browser/smoke.cjs http://127.0.0.1:8888/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
