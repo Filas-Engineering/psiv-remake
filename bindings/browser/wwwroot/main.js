@@ -68,6 +68,7 @@ play.onclick = async () => {
 				const held = Array.from(new Set([...keys.values(), ...tapped]));
 				const point = click ?? [-1,-1];
 				tapped.clear(); click = null;
+				surface.beginFrame();
 				if (!player.Update(dt, held, buttons, Boolean(pad), ...point)) { save(); location.reload(); return; }
 				const fade = player.Draw();
 				canvas.style.filter = fade > 0 ? 'brightness('+(1-fade)+')' : '';

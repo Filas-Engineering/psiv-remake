@@ -103,17 +103,22 @@ const regions = new Map();
 const requests = new Map();
 const sheets = new Map();
 const crops = new Map();
+const frameSheets = new Set();
+
+export function beginFrame() { frameSheets.clear(); }
 let sheetBytes = 0, cropBytes = 0;
 
 export function addRegion(id, path, x, y, w, h, mirror) {
 	regions.set(id, { path, x, y, w, h, mirror });
 }
 
-function keep(cache, key, value, bytes) {
+function keep(cache, key, value, bytes, pinned) {
 	cache.set(key, value);
 	bytes += value.width * value.height * 4;
-	while (bytes > 96 * 1024 * 1024 && cache.size > 1) {
-		const oldest = cache.keys().next().value;
+	for (const oldest of cache.keys()) {
+		if (bytes <= 96 * 1024 * 1024 || cache.size === 1) break;
+		// Both 4096px overworld layers must survive until the frame is redrawn.
+		if (pinned?.has(oldest)) continue;
 		const image = cache.get(oldest);
 		bytes -= image.width * image.height * 4;
 		cache.delete(oldest);
@@ -134,12 +139,13 @@ function pictureFor(handle) {
 	const region = regions.get(handle);
 	if (!region) throw new Error('Unknown image ' + handle);
 	const {path, x, y, w, h, mirror} = region;
+	frameSheets.add(path);
 	const sheet = touch(sheets, path);
 	if (!sheet) {
 		if (!requests.has(path)) {
 			const image = new Image();
 			image.src = new URL('game/assets/' + path.split('/').map(encodeURIComponent).join('/'), document.baseURI);
-			requests.set(path, image.decode().then(() => { sheetBytes = keep(sheets, path, image, sheetBytes); }));
+			requests.set(path, image.decode().then(() => { sheetBytes = keep(sheets, path, image, sheetBytes, frameSheets); }));
 		}
 		return null;
 	}
