@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+		<PublishTrimmed>false</PublishTrimmed>
+		<ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+		<OutputType>Exe</OutputType>
+		<JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+		<WasmBuildNative>true</WasmBuildNative>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="../monogame/Psiv.Sample/Psiv.Sample.csproj" />
+		<Content Include="surface.js;audio.js" Link="wwwroot/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+	<Import Project="../csharp/Psiv.Session/Psiv.Session.Browser.targets" />
+</Project>

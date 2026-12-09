@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Phantasy Star IV</title><script type="importmap"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b13;color:#e3e7f2;font:16px system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
+main{width:min(100%,1080px);padding:16px;text-align:center}canvas{display:block;width:100%;height:auto;max-height:82svh;object-fit:contain;image-rendering:pixelated;outline:none}
+canvas:focus-visible,button:focus-visible{outline:2px solid #ffdb86}button{font:inherit;padding:.65rem 1.4rem;background:#232c44;color:inherit;border:1px solid #8392ae;border-radius:4px;cursor:pointer}
+p{color:#b4bfd2;font-size:.88rem}#stage{position:relative}#panel{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:#101624}#panel[hidden]{display:none}
+</style></head>
+<body><main><div id="stage"><canvas id="game" tabindex="0" width="320" height="224" aria-label="Phantasy Star IV game"></canvas>
+<section id="panel"><h1>Phantasy Star IV</h1><button id="play">Play</button><p id="status" role="status"></p></section></div>
+<p>Arrow keys to move · Enter or Z to confirm · X to go back · M for menu</p><p id="save-status" role="status"></p></main>
+<script type="module" src="main.js"></script></body></html>

@@ -40,6 +40,12 @@ public interface IDrawSurface
 	void ImagePart(int image, int sx, int sy, int sw, int sh, int x, int y, int w, int h, Color tint);
 }
 
+// A renderer can retain a region of the source sheet and decode it on first use.
+public interface IFileImageSurface
+{
+	int ImageRegion(string file, int x, int y, int width, int height, bool mirror);
+}
+
 public static class Style
 {
 	public const int Small = 16;

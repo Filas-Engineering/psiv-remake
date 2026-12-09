@@ -192,10 +192,43 @@ public sealed partial class Art
 		return file;
 	}
 
+	private (int W, int H) Dimensions(string file)
+	{
+		if (_s is IFileImageSurface && Png.ReadHeader(Path.Combine(_assetDir, file), out _) is { } h)
+		{
+			return (h.Width, h.Height);
+		}
+		var source = File(file);
+		return (source.W, source.H);
+	}
+
+	private int Region(string file, int x, int y, int width, int height, bool mirror = false)
+	{
+		if (_s is IFileImageSurface files)
+		{
+			return files.ImageRegion(file, x, y, width, height, mirror);
+		}
+		var source = File(file);
+		if (!mirror && x == 0 && y == 0 && width == source.W && height == source.H)
+		{
+			return _s.CreateImage(width, height, source.Pixels);
+		}
+		var pixels = new Color[width * height];
+		for (int row = 0; row < height; row++)
+		{
+			Array.Copy(source.Pixels, (y + row) * source.W + x, pixels, row * width, width);
+			if (mirror)
+			{
+				Array.Reverse(pixels, row * width, width);
+			}
+		}
+		return _s.CreateImage(width, height, pixels);
+	}
+
 	private int Whole(string relative)
 	{
-		(int w, int h, Color[] pixels) = File(relative);
-		int image = _s.CreateImage(w, h, pixels);
+		var (w, h) = Dimensions(relative);
+		int image = Region(relative, 0, 0, w, h);
 		_sizes[image] = (w, h);
 		return image;
 	}
@@ -206,22 +239,13 @@ public sealed partial class Art
 	// `indexed`: a person's sheet, whose frames from an indexed PNG keep their palette indexes (IndexPlane).
 	private int[] Cut(GridImage grid, bool natural = false, bool mirrored = false, bool indexed = false)
 	{
-		(int w, _, Color[] pixels) = File(grid.Path);
-		byte[]? plane = indexed ? Png.ReadIndexes(Path.GetFullPath(Path.Combine(_assetDir, grid.Path)), out _, out _) : null;
+		int w = 0;
+		byte[]? plane = indexed ? Png.ReadIndexes(Path.GetFullPath(Path.Combine(_assetDir, grid.Path)), out w, out _) : null;
 		var images = new int[grid.Cells];
 		for (int cell = 0; cell < grid.Cells; cell++)
 		{
 			int cx = cell % grid.Columns * grid.FrameWidth, cy = cell / grid.Columns * grid.FrameHeight;
-			var frame = new Color[grid.FrameWidth * grid.FrameHeight];
-			for (int y = 0; y < grid.FrameHeight; y++)
-			{
-				Array.Copy(pixels, (cy + y) * w + cx, frame, y * grid.FrameWidth, grid.FrameWidth);
-				if (mirrored)
-				{
-					Array.Reverse(frame, y * grid.FrameWidth, grid.FrameWidth);
-				}
-			}
-			images[cell] = _s.CreateImage(grid.FrameWidth, grid.FrameHeight, frame);
+			images[cell] = Region(grid.Path, cx, cy, grid.FrameWidth, grid.FrameHeight, mirrored);
 			_sizes[images[cell]] = (grid.FrameWidth, grid.FrameHeight);
 			if (plane is not null)
 			{
@@ -474,21 +498,15 @@ public sealed partial class Art
 			var patches = new List<(string, IReadOnlyDictionary<(int X, int Y), int>)>();
 			foreach (MapPatch p in a.Patches)
 			{
-				(int w, _, Color[] pixels) = File(p.Path);
 				var cells = new Dictionary<(int X, int Y), int>();
 				foreach ((int x, int y) in p.Cells)
 				{
-					var part = new Color[a.Cell * a.Cell];
-					for (int row = 0; row < a.Cell; row++)
-					{
-						Array.Copy(pixels, (y * a.Cell + row) * w + x * a.Cell, part, row * a.Cell, a.Cell);
-					}
-					cells[(x, y)] = _s.CreateImage(a.Cell, a.Cell, part);
+					cells[(x, y)] = Region(p.Path, x * a.Cell, y * a.Cell, a.Cell, a.Cell);
 				}
 				patches.Add((p.Flag, cells));
 				_fromFile[$"map:{a.Area}@{p.Flag}"] = p.Path;
 			}
-			(int gw, int gh, _) = File(a.Ground);
+			(int gw, int gh) = Dimensions(a.Ground);
 			_areaPictures[a.Area] = new AreaPicture(Whole(a.Ground), a.Above is null ? null : Whole(a.Above), a.Cell, gw / a.Cell, gh / a.Cell, patches);
 			_fromFile["map:" + a.Area] = a.Ground;
 			if (a.Above is not null)
@@ -501,15 +519,15 @@ public sealed partial class Art
 			var layers = new List<LoadedLayer>();
 			foreach (AreaLayer l in motion.Layers)
 			{
-				(int w, int h, Color[] pixels) = File(l.Image);
+				var (w, h) = Dimensions(l.Image);
 				int[] strips = [];
 				if (l.Wave is { Columns: true })
 				{
-					strips = [.. Enumerable.Range(0, w).Select(x => _s.CreateImage(1, h, [.. Enumerable.Range(0, h).Select(y => pixels[y * w + x])]))];
+					strips = [.. Enumerable.Range(0, w).Select(x => Region(l.Image, x, 0, 1, h))];
 				}
 				else if (l.Wave is not null || l.Bands.Count > 0)
 				{
-					strips = [.. Enumerable.Range(0, h).Select(y => _s.CreateImage(w, 1, pixels[(y * w)..((y + 1) * w)]))];
+					strips = [.. Enumerable.Range(0, h).Select(y => Region(l.Image, 0, y, w, 1))];
 				}
 				layers.Add(new LoadedLayer(l, Whole(l.Image), strips));
 				_fromFile[$"layer:{area}:{layers.Count - 1}"] = l.Image;
