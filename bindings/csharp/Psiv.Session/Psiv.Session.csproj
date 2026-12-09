@@ -11,7 +11,8 @@
 		<PsivNativeDir Condition="'$(PsivNativeDir)' == ''">$(MSBuildThisFileDirectory)../../build/</PsivNativeDir>
 	</PropertyGroup>
 
-	<ItemGroup>
+	<!-- The browser has no shared library to copy: an app there imports Psiv.Session.Browser.targets to link the static archive. -->
+	<ItemGroup Condition="'$(RuntimeIdentifier)' != 'browser-wasm'">
 		<None Include="$(PsivNativeDir)libpsiv_session.dylib" Condition="Exists('$(PsivNativeDir)libpsiv_session.dylib')" Link="libpsiv_session.dylib" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="$(PsivNativeDir)libpsiv_session.so" Condition="Exists('$(PsivNativeDir)libpsiv_session.so')" Link="libpsiv_session.so" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="$(PsivNativeDir)psiv_session.dll" Condition="Exists('$(PsivNativeDir)psiv_session.dll')" Link="psiv_session.dll" CopyToOutputDirectory="PreserveNewest" />

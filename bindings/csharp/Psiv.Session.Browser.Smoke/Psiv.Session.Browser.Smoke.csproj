@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<WasmMainJSPath>main.mjs</WasmMainJSPath>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<WasmExtraFilesToDeploy Include="main.mjs" />
+		<ProjectReference Include="../Psiv.Session/Psiv.Session.csproj" />
+	</ItemGroup>
+
+	<!-- The game's data, the battle data game.json points at (../../core/data) and the golden transcript, in the browser runtime's
+	     in-memory file system. -->
+	<ItemGroup>
+		<WasmFilesToIncludeInFileSystem Include="../../../core/data/**" TargetPath="/core/data/%(RecursiveDir)%(Filename)%(Extension)" />
+		<WasmFilesToIncludeInFileSystem Include="../../../game/data/**" TargetPath="/game/data/%(RecursiveDir)%(Filename)%(Extension)" />
+		<WasmFilesToIncludeInFileSystem Include="../../../game/tests/expected/playthrough.txt" TargetPath="/game/tests/expected/playthrough.txt" />
+	</ItemGroup>
+
+	<Import Project="../Psiv.Session/Psiv.Session.Browser.targets" />
+
+</Project>

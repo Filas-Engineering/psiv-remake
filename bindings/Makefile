@@ -1387,4 +1387,6 @@ clean:
 package:
 	DOTNET="$(DOTNET)" ../tools/package.sh
 
+include browser-native.mk
+
 -include $(LIB_OBJS:.o=.d) $(PLAYTHROUGH_OBJS:.o=.d) $(TEST_OBJS:.o=.d)

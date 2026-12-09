@@ -1,0 +1,25 @@
+<Project>
+
+	<!-- Import this from a .NET browser-wasm app that uses Psiv.Session. It links the engine in statically, as the archive
+	     that `make browser-native` in bindings/ builds (PsivNativeDir overrides where to find it). A NativeFileReference
+	     in the library's own project does not reach the app, so the app has to carry it.
+
+	     The runtime matches a P/Invoke's library name against the reference's file name without its extension, and
+	     Native imports "psiv_session", so the archive is linked under that name (libpsiv_session.a is what the build names
+	     it, for the other linkers). -->
+	<PropertyGroup>
+		<PsivNativeDir Condition="'$(PsivNativeDir)' == ''">$(MSBuildThisFileDirectory)../../build/</PsivNativeDir>
+	</PropertyGroup>
+
+	<Target Name="PsivBrowserNativeReference" BeforeTargets="PrepareForBuild">
+		<PropertyGroup>
+			<_PsivBrowserArchive>$(IntermediateOutputPath)psiv-browser/psiv_session.a</_PsivBrowserArchive>
+		</PropertyGroup>
+		<Error Condition="!Exists('$(PsivNativeDir)browser-native/libpsiv_session.a')" Text="$(PsivNativeDir)browser-native/libpsiv_session.a is missing: run 'make browser-native' in bindings/" />
+		<Copy SourceFiles="$(PsivNativeDir)browser-native/libpsiv_session.a" DestinationFiles="$(_PsivBrowserArchive)" SkipUnchangedFiles="true" />
+		<ItemGroup>
+			<NativeFileReference Include="$(_PsivBrowserArchive)" />
+		</ItemGroup>
+	</Target>
+
+</Project>
