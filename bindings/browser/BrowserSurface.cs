@@ -330,4 +330,7 @@ internal static partial class SurfaceJs
 
 	[JSImport("flush", "surface")]
 	internal static partial int Flush([JSMarshalAs<JSType.MemoryView>] Span<int> ops);
+
+	[JSImport("deviceClass", "surface")]
+	internal static partial string DeviceClass();
 }

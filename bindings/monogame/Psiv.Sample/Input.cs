@@ -194,6 +194,10 @@ public sealed class Bindings
 	// The real-time field's interaction prompt, kept beside the bindings; Always run is the profile's.
 	public bool InteractPrompt { get; set; } = true;
 
+	// The window's picture, kept beside the bindings. Auto and strength 70 are the defaults and are left out of the file.
+	public DisplayLook DisplayLook { get; set; } = DisplayLook.Auto;
+	public int DisplayStrength { get; set; } = 70;
+
 	// The battle's macro options, kept beside them and written only when set: the macro auto-battle plays every round
 	// (GameSession.SetAutoPlayMacro; "" for the save's auto macro through StartAuto, as before), and whether a macro used
 	// from the battle menu gives each member whose step cannot run core's automatic choice (MacroFallback.Automatic).
@@ -322,6 +326,12 @@ public sealed class Bindings
 					bindings.InteractPrompt = options["interact_prompt"]?.GetValue<bool>() ?? true;
 					continue;
 				}
+				if (name == "display" && entry is JsonObject display)
+				{
+					bindings.DisplayLook = ParseLook(display["look"]?.GetValue<string>());
+					bindings.DisplayStrength = Math.Clamp((display["strength"]?.GetValue<int>() ?? 70) / 10 * 10, 0, 100);
+					continue;
+				}
 				if (name == "battle" && entry is JsonObject battle)
 				{
 					bindings.AutoPlayMacro = battle["auto_play_macro"]?.GetValue<string>() ?? "";
@@ -375,6 +385,16 @@ public sealed class Bindings
 		return values;
 	}
 
+	private static DisplayLook ParseLook(string? name) => name switch
+	{
+		null or "" or "auto" => DisplayLook.Auto,
+		"off" => DisplayLook.Off,
+		"soft" => DisplayLook.Soft,
+		"crt" => DisplayLook.Crt,
+		"lcd" => DisplayLook.Lcd,
+		_ => throw new FormatException($"unknown display look {name}"),
+	};
+
 	// Only the exact enum name: no numbers, no other case.
 	private static bool TryName<T>(string name, out T value) where T : struct, Enum =>
 		Enum.TryParse(name, ignoreCase: false, out value) && Enum.GetName(value) == name;
@@ -415,6 +435,13 @@ public sealed class Bindings
 					json.WriteString("auto_trouble", GameSession.NameOf(NameKind.MacroTrouble, (int)AutoTrouble));
 					json.WriteString("auto_policy", GameSession.NameOf(NameKind.MacroPolicy, (int)AutoPolicy));
 				}
+				json.WriteEndObject();
+			}
+			if (DisplayLook != DisplayLook.Auto || DisplayStrength != 70)
+			{
+				json.WriteStartObject("display");
+				json.WriteString("look", DisplayDevices.Name(DisplayLook));
+				json.WriteNumber("strength", DisplayStrength);
 				json.WriteEndObject();
 			}
 			json.WriteEndObject();

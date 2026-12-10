@@ -19,6 +19,7 @@ public static partial class Player
 
 	public static void Main()
 	{
+		DisplayDevices.Hint = SurfaceJs.DeviceClass();
 		const string data = "/game/data";
 		const string saves = "/saves";
 		SampleController.NewProfile = !File.Exists(saves + "/profile.cfg");
@@ -38,6 +39,12 @@ public static partial class Player
 		controller.Update(elapsed, Input);
 		return !controller.QuitRequested;
 	}
+
+	[JSExport]
+	public static string Look() => DisplayDevices.Name(DisplayDevices.Resolve(controller.DisplayChoice));
+
+	[JSExport]
+	public static int LookStrength() => controller.DisplayStrength;
 
 	[JSExport]
 	public static float Draw()

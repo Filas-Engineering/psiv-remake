@@ -244,9 +244,10 @@ public sealed class SampleGame : Game
 		GraphicsDevice.Clear(Color.Black);
 		_box = Fit();
 		bool point = _controller.Scaling.Filter switch { "point" => true, "linear" => false, _ => _box.Scale >= 1f };
-		_batch!.Begin(samplerState: point ? SamplerState.PointClamp : SamplerState.LinearClamp);
-		_batch.Draw(shown, new Rectangle(_box.X, _box.Y, _box.Width, _box.Height), leftFade >= 0 ? Color.White * (1f - leftFade) : Color.White);
-		_batch.End();
+		Color tint = leftFade >= 0 ? Color.White * (1f - leftFade) : Color.White;
+		// A script's screenshots are this back buffer, so the picture look stays off and the frame stays the one the script checks.
+		DisplayLook look = _player is null ? _controller.DisplayChoice : DisplayLook.Off;
+		DisplayPresenter.Present(GraphicsDevice, _batch!, shown, new Rectangle(_box.X, _box.Y, _box.Width, _box.Height), tint, look, _controller.DisplayStrength, point);
 		if (_pacing is not null)
 		{
 			long now = _wall.ElapsedTicks;
@@ -295,6 +296,7 @@ public sealed class SampleGame : Game
 		_surface?.Dispose();
 		_target?.Dispose();
 		_lastFrame?.Dispose();
+		DisplayPresenter.Dispose();
 		(_audio as IDisposable)?.Dispose();
 		_fonts?.Dispose();
 		_batch?.Dispose();

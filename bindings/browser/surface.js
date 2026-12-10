@@ -395,3 +395,14 @@ export function flush(view) {
 	}
 	return epoch;
 }
+
+// What kind of screen the page is on, so Auto can pick a picture look.
+export function deviceClass() {
+	const ua = navigator.userAgent || '';
+	if (/Steam Deck|SteamDeck/i.test(ua)) return 'handheld';
+	const coarse = window.matchMedia('(pointer: coarse)').matches;
+	const shortSide = Math.min(screen.width, screen.height);
+	if (coarse && shortSide <= 900) return 'phone';
+	if (coarse) return 'handheld';
+	return 'desktop';
+}

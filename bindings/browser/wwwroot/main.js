@@ -67,6 +67,19 @@ canvas.addEventListener('pointerdown', e => {
 	const y = Math.floor((e.clientY-r.top-(r.height-canvas.height*scale)/2)/scale);
 	if (x>=0 && y>=0 && x<canvas.width && y<canvas.height) click=[x,y];
 });
+function applyLook(look, strength, fade) {
+	const amount = Math.max(0, Math.min(1, strength / 100));
+	const parts = [];
+	if (look === 'crt') parts.push('contrast(' + (1 + 0.08 * amount) + ') saturate(' + (1 + 0.22 * amount) + ')');
+	else if (look === 'soft') parts.push('contrast(' + (1 + 0.04 * amount) + ') saturate(' + (1 + 0.08 * amount) + ')');
+	else if (look === 'lcd') parts.push('contrast(' + (1 + 0.06 * amount) + ')');
+	if (fade > 0) parts.push('brightness(' + (1 - fade) + ')');
+	canvas.style.filter = parts.join(' ');
+	canvas.style.imageRendering = look === 'soft' ? 'auto' : 'pixelated';
+	const overlay = document.querySelector('#look');
+	overlay.dataset.look = look;
+	overlay.style.opacity = look === 'crt' || look === 'lcd' ? String(amount) : '0';
+}
 function fail(error) {
 	console.error(error);
 	panel.hidden = false;
@@ -113,7 +126,7 @@ play.onclick = async () => {
 				surface.beginFrame();
 				if (!player.Update(dt, Array.from(held), buttons, Boolean(pad), ...point)) { save(); location.reload(); return; }
 				const fade = player.Draw();
-				canvas.style.filter = fade > 0 ? 'brightness('+(1-fade)+')' : '';
+				applyLook(player.Look(), player.LookStrength(), fade);
 				if (surface.hasPendingImages()) {
 					await surface.imagesReady();
 					player.Draw();
