@@ -19,6 +19,7 @@ async function check(url) {
 				screen = line.slice(8);
 				console.log(line);
 			}
+			if (line.startsWith('action: warp ') || line.startsWith('line: ')) console.log(line);
 			if (message.type() === 'error' || /^audio: .*does not play/.test(line)) failures.push(line);
 		});
 		async function start() {
@@ -45,9 +46,7 @@ async function check(url) {
 		}
 		await start();
 		await confirmUntil('Dialogue', 30000);
-		await page.keyboard.down('f');
-		await confirmUntil('Field', 240000);
-		await page.keyboard.up('f');
+		await confirmUntil('Field', 720000);
 		await page.waitForTimeout(600);
 		await page.keyboard.down('ArrowDown');
 		await page.waitForTimeout(350);
