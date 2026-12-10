@@ -131,6 +131,9 @@ std::string locationChunk(const World& w) {
 	o.key("facing").text(toString(w.facing)).end();
 	o.key("camera").text("").end();
 	o.key("vehicle").text("").end();
+	if (w.guest) {
+		o.key("guest").num(w.guest->x).num(w.guest->y).text(toString(w.guestFacing)).end();
+	}
 	return o.str();
 }
 
@@ -471,6 +474,11 @@ bool readLocation(const std::string& payload, World& w, std::string& error) {
 			}
 		} else if (k == "camera" || k == "vehicle") {
 			// No camera volumes or vehicles exist yet; the fields are kept so the chunk matches SAV-001.
+		} else if (k == "guest" && in.need(l, 3)) {
+			w.guest = Cell{in.integer(l[1]), in.integer(l[2])};
+			if (!parseFacing(in.text(l[3]), w.guestFacing)) {
+				in.fail("bad guest facing");
+			}
 		} else {
 			in.fail("unknown line '" + k + "'");
 		}

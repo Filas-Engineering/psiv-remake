@@ -78,7 +78,7 @@ public sealed partial class SampleController
 				_clickWalk = started.Ok ? queued : null;
 			}
 		}
-		if (_clickWalk is null || input.Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
+		if (_clickWalk is null || MoveInput(input).Held != Direction.None || input.Confirm || input.Back || input.Pressed(GameAction.Menu))
 		{
 			_clickWalk = null;
 			_clickWalkHeld = false;
@@ -403,16 +403,23 @@ public sealed partial class SampleController
 
 	// The session's update for part of the frame; false once the field is left (an event, a battle, another area), which
 	// ends the walk.
+	// Player 1's directions move the leader. Player 2's move the guest walker. Alone, the shared input is the leader's.
+	private ActionInput MoveInput(ActionInput shared) =>
+		_seat1 is { } seat ? new ActionInput(seat, _bindings) : shared;
+
+	private Direction GuestHeld() =>
+		_seat2 is { } seat ? new ActionInput(seat, _bindings).Held : Direction.None;
+
 	private bool Feed(Direction held, int ms)
 	{
 		string area = _s.FieldInfo()?.AreaId ?? "";
 		if (ms > 0 && SessionRun)
 		{
-			_s.Update(ms, held, _running);
+			_s.Update(ms, held, _running, GuestHeld());
 		}
 		else if (ms > 0)
 		{
-			_s.Update(ms, held);
+			_s.Update(ms, held, false, GuestHeld());
 		}
 		if (_s.Mode == Mode.Field && _s.FieldInfo()?.AreaId == area)
 		{
@@ -620,6 +627,7 @@ public sealed partial class SampleController
 			EndWalk();
 			return;
 		}
+		ActionInput move = MoveInput(input);
 		if (_realtimeField)
 		{
 			UpdateRealtimeField(dtMs, input);
@@ -655,7 +663,7 @@ public sealed partial class SampleController
 		{
 			_logOverlay = true;
 		}
-		_s.Update(dtMs, input.Held);
+		_s.Update(dtMs, move.Held, false, GuestHeld());
 	}
 
 	private void UpdateRealtimeField(int dtMs, ActionInput input)
@@ -711,7 +719,7 @@ public sealed partial class SampleController
 			_s.Update(dtMs);
 			return;
 		}
-		RealtimeWalk(dtMs, input);
+		RealtimeWalk(dtMs, MoveInput(input));
 		if (_walk is null && _bindings.InteractPrompt && _s.Mode == Mode.Field && _s.Field() is { } view)
 		{
 			_promptTarget = FindInteractTarget(view);

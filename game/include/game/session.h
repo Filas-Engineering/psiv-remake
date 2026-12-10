@@ -190,6 +190,10 @@ struct FieldInput {
 	// The host's run input. The leader runs on foot while it is held, or while it is not with the profile's always_run,
 	// when game.json gives a run_speed_percent; otherwise it changes nothing.
 	bool running = false;
+	// The second player's held direction. The first one puts the guest walker (World::guest) beside the leader, and it then
+	// steps one cell per walking step while a direction is held; it starts no battle and fires no hook or exit. Empty
+	// moves no guest.
+	std::optional<Facing> guest = std::nullopt;
 };
 
 enum class BattleSource { Visible, Random, Event };
@@ -1051,8 +1055,8 @@ private:
 	void enterArea(const std::string& areaId, const std::string& marker, std::optional<Cell> standing = std::nullopt);
 	// `standing` is where the party stood before, when it is not World::position (an exit cell it stepped onto).
 	void enterAreaAt(const std::string& areaId, Cell cell, std::optional<Cell> standing = std::nullopt);
-	// Whether the leader can move onto `cell`: on foot floor that nothing stands on, including the party's vehicles;
-	// aboard, terrain the vehicle crosses that nothing stands on.
+	// Whether the leader can move onto `cell`: on foot floor that nothing stands on, including the party's vehicles and the
+	// guest walker; aboard, terrain the vehicle crosses that nothing stands on.
 	bool canEnter(const Area& area, Cell cell) const;
 	// The same with the cells solid actors stand on given (actorCells()), for many cells at a time.
 	bool canEnter(const Area& area, Cell cell, const std::set<Cell>& standing) const;
@@ -1112,6 +1116,9 @@ private:
 	void movePlatforms(int ms);
 	bool fieldStatusStep();
 	void placeFollowers();
+	// Puts the guest walker on the first cell beside the leader it can enter, behind the leader first, else on the leader's
+	// cell.
+	void placeGuest();
 	// The area the party was in before, kept while it walks (World::cameFrom holds it for areas with `name` variants).
 	std::string previousArea_;
 	// Set by a return to a town that lands outside it: the next entry counts as coming from that town.
@@ -1257,6 +1264,8 @@ private:
 	// milliseconds under `step_timing` `ticks`).
 	std::int64_t stepProgressUs_ = 0;
 	std::int64_t conveyorUs_ = 0;
+	// Held guest input spent toward the guest walker's next cell, as stepProgressUs_ is for the leader.
+	std::int64_t guestStepUs_ = 0;
 	// The area where interact waits for the leader's step to end (game.json `interact_after_step`); empty for none.
 	std::string interactQueuedArea_;
 	// The last update held a direction: only then is a step in progress for `interact_after_step` to wait for.

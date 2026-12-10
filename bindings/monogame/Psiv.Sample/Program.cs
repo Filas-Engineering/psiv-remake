@@ -18,6 +18,9 @@ public static class Program
 		"              [--assets DIR] [--watch-assets] [--dev] [--battle-layout front|side] [--language CODE]\n" +
 		"              [--host PORT]   wait for one other player, then play the same game from the same seed\n" +
 		"              [--join HOST:PORT]   connect to a host and play; the host's seed is used\n" +
+		"              [--serve PORT]   pair two players who both connect out; prints a room code to the host\n" +
+		"              [--host-at HOST:PORT]   connect out to a relay and wait; the room code is printed\n" +
+		"              [--join-at HOST:PORT CODE]   connect out to a relay's room; the host's seed is used\n" +
 		"  Psiv.Sample --window --script FILE ...   the window, with keys from the script instead of the keyboard\n" +
 		"              [--realtime]   the real-time field input and the window's own clock instead of 16 ms frames\n" +
 		"              [--play-defaults]   a scripted run starts a new profile as normal play does: flashing reduced, with the title's notice\n" +
@@ -80,6 +83,9 @@ public static class Program
 		bool strictText = false;
 		int? hostPort = null;
 		string? joinAddress = null;
+		int? servePort = null;
+		string? hostRelay = null;
+		(string Address, string Code)? joinRelay = null;
 		for (int i = 0; i < args.Length; i++)
 		{
 			string? Next() => i + 1 < args.Length ? args[++i] : null;
@@ -116,6 +122,9 @@ public static class Program
 			case "--seed" when ulong.TryParse(Next(), CultureInfo.InvariantCulture, out ulong n): seed = n; break;
 			case "--host" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int port) && port is > 0 and < 65536: hostPort = port; break;
 			case "--join": joinAddress = Next(); break;
+			case "--serve" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int relayPort) && relayPort is > 0 and < 65536: servePort = relayPort; break;
+			case "--host-at": hostRelay = Next(); break;
+			case "--join-at" when Next() is string at && Next() is string code: joinRelay = (at, code); break;
 			case "--help" or "-h":
 				Console.Write(Usage);
 				return 0;
@@ -131,6 +140,17 @@ public static class Program
 		{
 			return DumpAudio(dumpAudio);
 		}
+		if (servePort is int serving)
+		{
+			if (hostPort is not null || joinAddress is not null || hostRelay is not null || joinRelay is not null)
+			{
+				Console.Error.WriteLine("--serve does not play");
+				return 2;
+			}
+			Console.WriteLine($"relay on port {serving}");
+			PartyRelay.Serve(serving);
+			return 0;
+		}
 		data ??= FindData();
 		if (data is null)
 		{
@@ -143,24 +163,25 @@ public static class Program
 			Console.Error.WriteLine("no asset directory to check: pass --assets DIR");
 			return 2;
 		}
-		if (hostPort is not null && joinAddress is not null)
+		int ways = (hostPort is not null ? 1 : 0) + (joinAddress is not null ? 1 : 0) + (hostRelay is not null ? 1 : 0) + (joinRelay is not null ? 1 : 0);
+		if (ways > 1)
 		{
-			Console.Error.WriteLine("pass --host or --join, not both");
+			Console.Error.WriteLine("pass one of --host, --join, --host-at, --join-at");
 			return 2;
 		}
-		if (joinAddress is not null && script is not null)
+		if ((joinAddress is not null || joinRelay is not null) && script is not null)
 		{
 			Console.Error.WriteLine("--join plays in the window; it does not take a script");
 			return 2;
 		}
 		PartyLink? link = null;
-		if (joinAddress is not null)
+		if (joinAddress is not null || joinRelay is not null)
 		{
 			try
 			{
-				link = PartyLink.Connect(joinAddress);
+				link = joinRelay is { } via ? PartyLink.JoinRelay(via.Address, via.Code) : PartyLink.Connect(joinAddress!);
 				seed = link.Seed;
-				Console.WriteLine($"joined {joinAddress}, seed {seed}");
+				Console.WriteLine(joinRelay is { } room ? $"joined room {room.Code}, seed {seed}" : $"joined {joinAddress}, seed {seed}");
 			}
 			catch (Exception e) when (e is SocketException or IOException)
 			{
@@ -189,7 +210,7 @@ public static class Program
 		GameSession session;
 		try
 		{
-			session = GameSession.Create(new SessionOptions { DataDirectory = data, SaveDirectory = saves, Seed = seed, WallClock = script is null && link is null && hostPort is null, Presentation = Presentation.Wait });
+			session = GameSession.Create(new SessionOptions { DataDirectory = data, SaveDirectory = saves, Seed = seed, WallClock = script is null && link is null && hostPort is null && hostRelay is null, Presentation = Presentation.Wait });
 		}
 		catch (PsivException e)
 		{
@@ -253,6 +274,12 @@ public static class Program
 					Console.WriteLine($"hosting on port {port}, waiting for the other player");
 					link = PartyLink.Listen(port, seed);
 					Console.WriteLine("the other player joined");
+				}
+				else if (hostRelay is { } at)
+				{
+					Console.WriteLine($"asking {at} for a room");
+					link = PartyLink.HostRelay(at, seed);
+					Console.WriteLine($"room {link.RoomCode}, waiting for the other player");
 				}
 				using var game = new SampleGame(session, gameData, font, exitAfterMs, saves, script, screenshot, mute, windowSize, fullscreen, assets, watchAssets, dev, data, battleLayout,
 					realtime, pacingLog, link);

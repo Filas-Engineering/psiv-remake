@@ -175,7 +175,7 @@ TEST(saveSummariesGiveMoneyAndPointsFromTheHeader) {
 
 	std::string old = text;
 	old.replace(0, 11, "PSR-SAVE 15");
-	old.replace(old.find("schema 16\n"), 10, "schema 15\n");
+	old.replace(old.find("schema 17\n"), 10, "schema 15\n");
 	const std::size_t header = old.find('\n', old.find("chunk header 1 ")) + 1;
 	std::size_t removed = 0;
 	for (const char* key : {"money ", "member "}) {
@@ -213,7 +213,7 @@ TEST(damagedAndNewerSavesAreRefused) {
 	CHECK(r.error.find("damaged") != std::string::npos);
 
 	std::string newer = text;
-	newer.replace(0, std::string("PSR-SAVE 16").size(), "PSR-SAVE 17");
+	newer.replace(0, std::string("PSR-SAVE 17").size(), "PSR-SAVE 18");
 	r = parseSave(resign(newer));
 	CHECK(!r.ok());
 	CHECK(r.error.find("newer build") != std::string::npos);
@@ -393,7 +393,7 @@ TEST(schemaOneSavesMigrateToTheCurrentSchema) {
 	CHECK_EQ(w.encounterStream.state(), 7u);
 
 	const std::string again = serializeSave(*save.value);
-	CHECK(again.compare(0, 12, "PSR-SAVE 16\n") == 0);
+	CHECK(again.compare(0, 12, "PSR-SAVE 17\n") == 0);
 	CHECK(again.find("chunk battle 3 ") != std::string::npos);
 	CHECK(again.find("chunk quests 1 ") != std::string::npos);
 	CHECK(again.find("chunk actors 2 ") != std::string::npos);
@@ -504,6 +504,7 @@ TEST(damagedSavesAreRefusedBeforeAnythingIndexesWithThem) {
 		{"actor outside its area", [](World& w) { w.actors["peddler"] = {w.area, {-1, -1}, Facing::South, true}; }},
 		{"way out outside its area", [](World& w) { w.dungeonExitArea = w.area; w.dungeonExitCell = {0, -7}; }},
 		{"follower outside the area", [](World& w) { w.trail = {{0, -7}}; }},
+		{"guest outside the area", [](World& w) { w.guest = Cell{0, -7}; }},
 		{"unknown ship port", [](World& w) { w.shipPort = "atlantis"; }},
 		{"unknown job", [](World& w) { w.jobs["imaginary"] = JobState::Accepted; }},
 		{"negative grace", [](World& w) { w.graceMs = -1; }},

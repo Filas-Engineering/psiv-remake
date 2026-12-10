@@ -214,6 +214,8 @@ bool sameWorld(const World& a, const World& b, std::string* diff) {
 	if (a.area != b.area) return differs("area");
 	if (a.position != b.position) return differs("position");
 	if (a.facing != b.facing) return differs("facing");
+	if (a.guest != b.guest) return differs("guest");
+	if (a.guest && a.guestFacing != b.guestFacing) return differs("guestFacing");
 	if (a.visitedAreas != b.visitedAreas) return differs("visitedAreas");
 	if (a.playerControl != b.playerControl) return differs("playerControl");
 	if (!sameList(a.enemies, b.enemies, sameEnemy)) return differs("enemies");

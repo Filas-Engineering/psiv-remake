@@ -246,6 +246,9 @@ std::string invalidWorld(const GameData& data, const World& w) {
 			return "a follower's cell is outside the area";
 		}
 	}
+	if (w.guest && !cellIn(w.area, *w.guest)) {
+		return "the guest stands outside the area";
+	}
 	if (!w.dungeonExitArea.empty() && !cellIn(w.dungeonExitArea, w.dungeonExitCell)) {
 		return "the way out of the dungeon is outside its area";
 	}
@@ -2463,7 +2466,7 @@ void Session::wanderActors(int ms, TickViews& views) {
 			continue;
 		}
 		const auto distance = [&](Cell c) { return std::abs(c.x - home.x) + std::abs(c.y - home.y); };
-		if (actorMayEnter(*here, rules.terrain, next, standing) && (rules.covers(home, next) || distance(next) < distance(from))) {
+		if (world_.guest != next && actorMayEnter(*here, rules.terrain, next, standing) && (rules.covers(home, next) || distance(next) < distance(from))) {
 			place.cell = next;
 			if (data_.config.actorStepsFirst) {
 				place.wanderPauseMs += wanderStep / std::max(1, rules.speedPercent);
@@ -2553,7 +2556,7 @@ void Session::patrolActors(int ms, TickViews& views) {
 			}
 			continue;
 		}
-		if (!actorMayEnter(*here, def.patrol->terrain, *next, standing)) {
+		if (world_.guest == *next || !actorMayEnter(*here, def.patrol->terrain, *next, standing)) {
 			continue;
 		}
 		place.cell = *next;
@@ -3670,6 +3673,7 @@ rules::Message Session::loadText(const std::string& text, const std::string& slo
 	arriveHoldMs_ = 0;
 	stepProgressUs_ = 0;
 	conveyorUs_ = 0;
+	guestStepUs_ = 0;
 	tickRemainderMs_ = 0;
 	if (data_.config.exactSteps) {
 		stepProgressUs_ = world_.stepCarryUs;
@@ -3890,6 +3894,29 @@ void Session::tickField(const FieldInput& input) {
 		}
 	} else {
 		stepProgressUs_ = 0;
+	}
+	// The guest walker steps after the leader at the leader's walking pace, and only moves: no bump, hook or exit answers it.
+	if (input.guest && world_.playerControl && world_.aboard.empty() && world_.ridingPlatform.empty()) {
+		if (!world_.guest) {
+			placeGuest();
+		}
+		world_.guestFacing = *input.guest;
+		const Area& here = *area();
+		const Cell target = stepFrom(*world_.guest, *input.guest);
+		const bool blockedByEnemy = std::any_of(world_.enemies.begin(), world_.enemies.end(), [&](const VisibleEnemy& e) { return e.position == target; });
+		refreshViews(views, here);
+		if (target != world_.position && !blockedByEnemy && canEnter(here, target, actorCells(views.views, ""))) {
+			const std::int64_t stepUs = data_.config.exactSteps ? leaderStepUs(false) : leaderStepMs(false) * 1000LL;
+			guestStepUs_ += tick * 1000LL;
+			if (guestStepUs_ >= stepUs) {
+				guestStepUs_ = data_.config.exactSteps ? std::min(guestStepUs_ - stepUs, stepUs - 1) : 0;
+				world_.guest = target;
+			}
+		} else {
+			guestStepUs_ = 0;
+		}
+	} else {
+		guestStepUs_ = 0;
 	}
 	if (!interactQueuedArea_.empty() && stepProgressUs_ == 0) {
 		const bool sameArea = interactQueuedArea_ == world_.area;
@@ -4251,6 +4278,7 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	latchEntryFlags();
 	resetPlatforms(false);
 	stepProgressUs_ = 0;
+	guestStepUs_ = 0;
 	if (encounterMode() == EncounterMode::Visible) {
 		spawnVisibleEnemies(world_, *a);
 	} else {
@@ -4285,6 +4313,9 @@ void Session::enterAreaAt(const std::string& areaId, Cell cell, std::optional<Ce
 	arrivalFollowers_ = walkedFollowers_.value_or(data_.config.followersArriveOther);
 	walkedFollowers_.reset();
 	placeFollowers();
+	if (world_.guest) {
+		placeGuest();
+	}
 	arriveHoldMs_ = arrivalAnnounced_ ? data_.config.arriveHoldMs : 0;
 	if (arrivalAnnounced_) {
 		emit(OutputKind::Notice, "game.arrive", {a->id});
@@ -4327,6 +4358,25 @@ void Session::placeFollowers() {
 		}
 		c = n;
 		world_.trail.push_back(c);
+	}
+}
+
+void Session::placeGuest() {
+	world_.guest = world_.position;
+	const Area* a = area();
+	// Aboard, canEnter answers for the vehicle's terrain, so the guest rides on the leader's cell.
+	if (!a || !world_.aboard.empty()) {
+		return;
+	}
+	const std::set<Cell> standing = actorCells();
+	const Facing behind = static_cast<Facing>((static_cast<int>(world_.facing) + 2) % 4);
+	for (Facing f : {behind, Facing::North, Facing::East, Facing::South, Facing::West}) {
+		const Cell c = stepFrom(world_.position, f);
+		const bool enemyThere = std::any_of(world_.enemies.begin(), world_.enemies.end(), [&](const VisibleEnemy& e) { return e.position == c; });
+		if (!enemyThere && canEnter(*a, c, standing)) {
+			world_.guest = c;
+			return;
+		}
 	}
 }
 
@@ -4430,6 +4480,9 @@ void Session::arrivalStepPhaseDone() {
 			world_.trail.insert(world_.trail.begin(), from);
 			if (world_.trail.size() > kTrailCells) {
 				world_.trail.resize(kTrailCells);
+			}
+			if (world_.guest == to) {
+				placeGuest();
 			}
 		}
 		arrivalStepPhase_ = 1;
@@ -5078,7 +5131,7 @@ bool Session::canEnter(const Area& area, Cell cell) const {
 }
 
 bool Session::canEnter(const Area& area, Cell cell, const std::set<Cell>& standing) const {
-	if (!vehicleAt(cell).empty() || standing.count(cell)) {
+	if (!vehicleAt(cell).empty() || standing.count(cell) || world_.guest == cell) {
 		return false;
 	}
 	// A cell no object can stand on is walkable when it is floor and no exit is closed there.

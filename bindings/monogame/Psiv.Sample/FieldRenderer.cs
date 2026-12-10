@@ -269,6 +269,8 @@ public sealed class FieldRenderer
 	public (float X, float Y)? PulledFocus { get; private set; }
 	private int _lastClock = -1;
 	private readonly Glide _leader = new();
+	private readonly Glide _guest = new();
+	private bool _guestOn;
 	private readonly Glide[] _followers = [new(), new(), new(), new(), new()];
 	// Whether a follower past the end of FollowerLine stands on the leader (the fallback arrival) or on the line's last cell.
 	private bool _lineEndsOnLeader;
@@ -827,6 +829,30 @@ public sealed class FieldRenderer
 		_bannerKind = f.AreaKind;
 	}
 
+	// The guest walker glides a cell at the leader's step time. An area change or a first appearance puts it down.
+	private void TrackGuest(FieldInfo f, int dt, bool entered, int step)
+	{
+		_guest.Advance(dt);
+		if (!f.Guest)
+		{
+			_guestOn = false;
+			return;
+		}
+		if (entered || !_guestOn)
+		{
+			_guest.Snap(f.GuestX, f.GuestY);
+			_guestOn = true;
+		}
+		else if ((_guest.X != f.GuestX || _guest.Y != f.GuestY) && !_guest.Go(f.GuestX, f.GuestY, step))
+		{
+			_guest.Snap(f.GuestX, f.GuestY);
+		}
+		if (f.GuestFacing != Direction.None && _guest.Progress >= 1f)
+		{
+			_guest.Facing = f.GuestFacing;
+		}
+	}
+
 	// Follows the view's positions; `clockMs` is the controller's clock, so the glides advance with the
 	// frame time the session got. `lineup` is the party in walking order (the leader first).
 	public void Track(FieldView view, int clockMs, IReadOnlyList<string> lineup)
@@ -863,6 +889,7 @@ public sealed class FieldRenderer
 			Arrive(view, lineup);
 		}
 		_leader.Facing = f.Facing;
+		TrackGuest(f, dt, entered, step);
 		foreach (MemberPlace m in _members.Values)
 		{
 			m.Walk.Advance(dt);
@@ -1720,6 +1747,10 @@ public sealed class FieldRenderer
 			{
 				Person(id, m.Walk.PX, m.Walk.PY, m.Walk.Walking ? m.Walk.Facing : m.Facing, m.Walk.Frame, m.Walk.Walking);
 			}
+		}
+		if (_guestOn)
+		{
+			Person("guest", _guest.PX, _guest.PY, _guest.Facing, _guest.Frame, _guest.Progress < 1f, look: Art.Hero);
 		}
 		string leaderId = lineup.Count > 0 ? lineup[0] : "";
 		ActorLook? noLeader = lineup.Count > 0 ? null : Art.Hero;

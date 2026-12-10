@@ -281,6 +281,8 @@ public sealed class SampleGame : Game
 		}
 		int port = link.Port;
 		ulong seed = link.Seed;
+		string? relay = link.RelayAddress;
+		string? room = link.RoomCode;
 		(Psiv.Session.PsivResult saved, string text) = _session.SaveText();
 		link.Dispose();
 		_link = null;
@@ -290,8 +292,10 @@ public sealed class SampleGame : Game
 		{
 			Console.WriteLine("could not hand the game to a new player (" + saved.Error?.Text + ")");
 		}
-		_rejoin = Task.Run(() => PartyLink.Listen(port, seed, resume));
-		Console.WriteLine($"waiting on port {port} for the other player to join again");
+		_rejoin = relay is not null
+			? Task.Run(() => PartyLink.HostRelay(relay, seed, resume, room))
+			: Task.Run(() => PartyLink.Listen(port, seed, resume));
+		Console.WriteLine(relay is not null ? $"waiting in room {room} for the other player to join again" : $"waiting on port {port} for the other player to join again");
 	}
 
 	private Letterbox Fit() => Letterbox.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight,

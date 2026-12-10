@@ -105,7 +105,7 @@ static void settle(psiv_session* s) {
 static void testVersion(void) {
 	const char* capabilities = psiv_capabilities();
 	CHECK(capabilities && capabilities == psiv_capabilities() && strncmp(capabilities, "{\"capabilities_schema\": 1, \"versions\": {\"library\": \"", 52) == 0);
-	CHECK(strstr(capabilities, "\"abi\": 29,") && strstr(capabilities, "\"save_schema\": 16,") && strstr(capabilities, "\"picture show <picture>\""));
+	CHECK(strstr(capabilities, "\"abi\": 30,") && strstr(capabilities, "\"save_schema\": 17,") && strstr(capabilities, "\"picture show <picture>\""));
 	CHECK(psiv_abi_version() == PSIV_ABI_VERSION);
 	CHECK(strstr(psiv_version(), "psiv-bindings") != NULL);
 	CHECK(strstr(psiv_version(), "game-0.2") != NULL);
@@ -1197,10 +1197,11 @@ static void testInteraction(void) {
 	/* Running: the run input halves the step; always_run turns it around. */
 	CHECK_OK(psiv_field_info_get(s, &field));
 	CHECK(field.leader_step_ms == 250 && field.run_step_ms == 125);
-	psiv_field_input input = {PSIV_DIRECTION_WEST, 1};
+	psiv_field_input input = {PSIV_DIRECTION_WEST, 1, PSIV_DIRECTION_NONE};
 	CHECK_OK(psiv_update_input(s, 150, &input));
 	CHECK_OK(psiv_field_info_get(s, &field));
 	CHECK(field.leader_x == 8 && field.leader_y == 5);
+	CHECK(!field.guest && field.guest_x == -1 && field.guest_y == -1 && field.guest_facing == PSIV_DIRECTION_NONE);
 	input.running = 0;
 	CHECK_OK(psiv_update_input(s, 150, &input));
 	CHECK_OK(psiv_field_info_get(s, &field));
@@ -1209,6 +1210,9 @@ static void testInteraction(void) {
 	CHECK_OK(psiv_field_info_get(s, &field));
 	CHECK(field.leader_x == 7);
 	input.direction = 7;
+	CHECK(psiv_update_input(s, 50, &input) == PSIV_INVALID_ARGUMENT);
+	input.direction = PSIV_DIRECTION_NONE;
+	input.guest_direction = 7;
 	CHECK(psiv_update_input(s, 50, &input) == PSIV_INVALID_ARGUMENT);
 	CHECK_OK(psiv_update_input(s, 50, NULL));
 	psiv_profile profile;

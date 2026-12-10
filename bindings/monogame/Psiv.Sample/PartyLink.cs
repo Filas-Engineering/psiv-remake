@@ -15,6 +15,8 @@ public sealed class PartyLink : IDisposable
 	public int Port { get; private set; }
 	public ulong Seed { get; private set; }
 	public string? ResumeText { get; private set; }
+	public string? RelayAddress { get; private set; }
+	public string? RoomCode { get; private set; }
 
 	private PartyLink(TcpClient client, bool host, ulong seed)
 	{
@@ -41,21 +43,87 @@ public sealed class PartyLink : IDisposable
 		var client = new TcpClient();
 		client.Connect(host, port);
 		var link = new PartyLink(client, false, 0);
-		byte version = link.ReadByte();
-		if (version != 1)
+		link.ReadHello();
+		return link;
+	}
+
+	// Connects out to a relay, which answers with a room code, then sends the same hello Listen sends.
+	public static PartyLink HostRelay(string address, ulong seed, string? resume = null, string? room = null)
+	{
+		(string host, int port) = Split(address);
+		var client = new TcpClient();
+		client.Connect(host, port);
+		var link = new PartyLink(client, true, seed) { RelayAddress = address };
+		link.WriteAscii(room is { Length: > 0 } kept ? "host " + kept + "\n" : "host\n");
+		string answer = link.ReadAsciiLine();
+		if (!answer.StartsWith("code ", StringComparison.Ordinal) || answer.Length < 6)
 		{
 			link.Dispose();
+			throw new IOException("the relay did not give a room");
+		}
+		link.RoomCode = answer[5..].Trim();
+		link.WriteHello(resume);
+		return link;
+	}
+
+	// Connects out to a relay's room, then reads the host's hello.
+	public static PartyLink JoinRelay(string address, string code)
+	{
+		(string host, int port) = Split(address);
+		var client = new TcpClient();
+		client.Connect(host, port);
+		var link = new PartyLink(client, false, 0) { RelayAddress = address, RoomCode = code.Trim() };
+		link.WriteAscii("join " + link.RoomCode + "\n");
+		if (link.ReadAsciiLine() != "ok")
+		{
+			link.Dispose();
+			throw new IOException("there is no room " + code);
+		}
+		link.ReadHello();
+		return link;
+	}
+
+	private void ReadHello()
+	{
+		byte version = ReadByte();
+		if (version != 1)
+		{
+			Dispose();
 			throw new IOException($"party link version {version} is not 1");
 		}
-		link.Seed = link.ReadUInt64();
-		if (link.ReadByte() == 1)
+		Seed = ReadUInt64();
+		if (ReadByte() == 1)
 		{
-			int count = link.ReadInt32();
+			int count = ReadInt32();
 			var bytes = new byte[count];
-			link.ReadExact(bytes);
-			link.ResumeText = System.Text.Encoding.UTF8.GetString(bytes);
+			ReadExact(bytes);
+			ResumeText = System.Text.Encoding.UTF8.GetString(bytes);
 		}
-		return link;
+	}
+
+	private void WriteAscii(string text)
+	{
+		byte[] bytes = System.Text.Encoding.ASCII.GetBytes(text);
+		_stream.Write(bytes);
+		_stream.Flush();
+	}
+
+	private string ReadAsciiLine()
+	{
+		var bytes = new List<byte>();
+		while (bytes.Count < 32)
+		{
+			byte value = ReadByte();
+			if (value == (byte)'\n')
+			{
+				return System.Text.Encoding.ASCII.GetString(bytes.ToArray()).Trim();
+			}
+			if (value != (byte)'\r')
+			{
+				bytes.Add(value);
+			}
+		}
+		throw new IOException("the relay's answer was too long");
 	}
 
 	private void WriteHello(string? resume)

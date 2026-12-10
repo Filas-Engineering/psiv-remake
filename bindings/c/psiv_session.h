@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 29
+#define PSIV_ABI_VERSION 30
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -589,8 +589,8 @@ PSIV_API int32_t psiv_flag(const psiv_session* session, const char* name);
 /* Frame loop and field                                                                                   */
 
 /* MUTATES. Advances the active mode by dt_ms. In the field `direction` is the held direction (a
- * psiv_direction; NONE when nothing is held). In an event it steps the interpreter. Battle and title ignore
- * it. */
+ * psiv_direction; NONE when nothing is held), with no guest direction. In an event it steps the interpreter. Battle and
+ * title ignore it. */
 PSIV_API psiv_status psiv_update(psiv_session* session, int32_t dt_ms, int32_t direction);
 
 /* The field input of one frame, for psiv_update_input. */
@@ -600,6 +600,10 @@ typedef struct psiv_field_input {
 	/* 1 while the run input is held: the leader runs on foot, or walks with the profile's always_run, when game.json gives
 	 * run_speed_percent; otherwise it changes nothing. */
 	int32_t running;
+	/* The second player's held direction, a psiv_direction; NONE moves no guest. The first one puts the guest walker beside
+	 * the leader (psiv_field_info.guest), and it then steps one cell per walking step while a direction is held, onto cells
+	 * the leader could enter and never the leader's; it starts no battle and fires no hook or exit. 0 is NORTH, so a zeroed struct holds a guest direction. */
+	int32_t guest_direction;
 } psiv_field_input;
 
 /* MUTATES. psiv_update with the whole field input: a NULL input holds nothing and does not run. */
@@ -749,6 +753,13 @@ typedef struct psiv_field_info {
 	/* The black hold after entering this area: the area's load_hold_ms, else psiv_game_info.map_load_hold_ms. A host
 	 * that holds the screen dark after an area change holds it this long. */
 	int32_t load_hold_ms;
+	/* The second player's walker (psiv_field_input.guest_direction): 1 while it stands in the party's area, on guest_x,
+	 * guest_y, facing guest_facing (a psiv_direction); 0, -1, -1 and NONE before any guest direction. The leader cannot
+	 * enter its cell. An area change puts it beside the leader, and saves keep it. */
+	int32_t guest;
+	int32_t guest_x;
+	int32_t guest_y;
+	int32_t guest_facing;
 } psiv_field_info;
 
 typedef struct psiv_enemy {

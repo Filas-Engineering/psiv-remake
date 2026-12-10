@@ -3,6 +3,7 @@
 #include "game/check.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 using namespace game;
 
@@ -117,6 +118,71 @@ TEST(exactStepTimingSavesTheCarry) {
 	CHECK(t.saveText(text).empty());
 	CHECK(text.find("step_carry") == std::string::npos);
 	CHECK(text.find("tick_carry") == std::string::npos);
+}
+
+// The second player's walker joins behind the leader on its first direction, then steps onto free floor at the walking
+// pace; a wall and the leader's cell refuse it, and the leader cannot step onto it. Without a guest direction there is
+// no guest.
+TEST(aGuestWalkerStepsOntoFreeCellsOnly) {
+	const GameData d = openKiln(250, false);
+	const auto guest = [](Facing direction) {
+		FieldInput input;
+		input.guest = direction;
+		return input;
+	};
+	Session s(d, SessionOptions());
+	onKiln(s, {5, 1}, Facing::East);
+	CHECK(!s.world().guest);
+	s.update(d.config.tickMs, guest(Facing::North));
+	CHECK(s.world().guest == (Cell{4, 1}) && s.world().guestFacing == Facing::North);
+	s.update(500, guest(Facing::North));
+	CHECK(s.world().guest == (Cell{4, 1}));
+	s.update(500, guest(Facing::East));
+	CHECK(s.world().guest == (Cell{4, 1}) && s.world().guestFacing == Facing::East);
+	s.update(200, guest(Facing::West));
+	CHECK(s.world().guest == (Cell{4, 1}));
+	s.update(50, guest(Facing::West));
+	CHECK(s.world().guest == (Cell{3, 1}) && s.world().position == (Cell{5, 1}));
+	s.update(250, {true, Facing::West});
+	CHECK(s.world().position == (Cell{4, 1}));
+	CHECK(!s.canStep(Facing::West));
+	CHECK_EQ(s.walk(Facing::West).key, std::string("game.refuse.blocked"));
+
+	Session alone(d, SessionOptions());
+	onKiln(alone, {5, 1}, Facing::East);
+	alone.update(250, {true, Facing::West});
+	CHECK(alone.world().position == (Cell{4, 1}) && !alone.world().guest);
+	std::string text;
+	CHECK(alone.saveText(text).empty());
+	CHECK(text.find("\nguest ") == std::string::npos);
+}
+
+// The guest walker is saved, stands on an exit without taking it, and comes along beside the leader through one.
+TEST(aGuestWalkerIsSavedAndFollowsTheLeaderThroughAnExit) {
+	const GameData d = openKiln(250, false);
+	FieldInput north;
+	north.guest = Facing::North;
+	Session s(d, SessionOptions());
+	onKiln(s, {36, 37}, Facing::West);
+	s.update(d.config.tickMs, north);
+	CHECK(s.world().guest == (Cell{37, 37}) && s.world().area == "kiln_lower");
+	s.update(250, north);
+	CHECK(s.world().guest == (Cell{37, 36}) && s.world().area == "kiln_lower");
+	std::string text;
+	CHECK(s.saveText(text).empty());
+	CHECK(text.find("\nguest 37 36 north\n") != std::string::npos);
+
+	Session loaded(d, SessionOptions());
+	CHECK(loaded.loadSaveText(text).empty());
+	CHECK(loaded.world().guest == (Cell{37, 36}) && loaded.world().guestFacing == Facing::North);
+	CHECK(loaded.walk(Facing::East).empty());
+	test::confirmLines(loaded);
+	CHECK_EQ(loaded.world().area, std::string("kiln_upper"));
+	const Cell leader = loaded.world().position;
+	const Cell beside = loaded.world().guest.value_or(Cell{-1, -1});
+	CHECK_EQ(std::abs(beside.x - leader.x) + std::abs(beside.y - leader.y), 1);
+	CHECK(loaded.saveText(text).empty());
+	CHECK(text.find("\nguest " + std::to_string(beside.x) + " " + std::to_string(beside.y) + " ") != std::string::npos);
 }
 
 // R107: arrive_notice walked announces an area only when the party walks in through an exit; never announces none; an

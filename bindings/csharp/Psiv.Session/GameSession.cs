@@ -354,11 +354,12 @@ public sealed unsafe class GameSession : IDisposable
 
 	public void Update(int dtMs, Direction held = Direction.None) => Must(Native.Update(_handle, dtMs, (int)held));
 	// With the run input: the leader runs on foot while it is held (walks with the profile's AlwaysRun) when game.json
-	// gives run_speed_percent.
+	// gives run_speed_percent. `guest` is the second player's held direction (FieldInfo.Guest); None moves no guest.
 	// The part of the area the host shows, in its pixels, `cell` of them a cell; game.json actors_move_in_view holds the
 	// wanderers and patrols outside it.
 	public void SetFieldView(int x, int y, int width, int height, int cell) => Must(Native.FieldSetView(_handle, x, y, width, height, cell));
-	public void Update(int dtMs, Direction held, bool running) => Must(Native.UpdateInput(_handle, dtMs, new PsivFieldInput { Direction = (int)held, Running = running ? 1 : 0 }));
+	public void Update(int dtMs, Direction held, bool running, Direction guest = Direction.None) =>
+		Must(Native.UpdateInput(_handle, dtMs, new PsivFieldInput { Direction = (int)held, Running = running ? 1 : 0, GuestDirection = (int)guest }));
 	// Whether a step that way would move the leader now (player control, no belt, a cell it can enter, no enemy on it).
 	public bool CanStep(Direction direction) => Native.CanStep(_handle, (int)direction) != 0;
 	public PsivResult Walk(Direction direction) => Result(Native.Walk(_handle, (int)direction));
@@ -448,7 +449,8 @@ public sealed unsafe class GameSession : IDisposable
 			f.LeaderX, f.LeaderY, (Direction)f.Facing, f.PlayerControl != 0, f.GraceMs, Native.Str(f.Music), Native.Str(f.Region), Native.Str(f.Aboard), f.LeaderStepMs,
 			Native.Str(f.ShipPort), f.RunStepMs, f.StepProgressMs, f.ConveyorStepMs, f.ConveyorProgressMs, f.StepMask,
 			f.AnnounceArrival != 0, f.LeaderStepUs, f.RunStepUs, f.StepProgressUs, f.ConveyorStepUs, f.ConveyorProgressUs, Native.Str(f.ExitSound), f.NextTickUs,
-			f.StepLandsInUs, f.RunStepLandsInUs, Native.Str(f.RidingPlatform), Native.Str(f.AreaNameKey), f.LoadHoldMs);
+			f.StepLandsInUs, f.RunStepLandsInUs, Native.Str(f.RidingPlatform), Native.Str(f.AreaNameKey), f.LoadHoldMs, f.Guest != 0, f.GuestX, f.GuestY,
+			(Direction)f.GuestFacing);
 	}
 
 	public IReadOnlyList<string> FieldRows()

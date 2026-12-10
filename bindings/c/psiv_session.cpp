@@ -1398,7 +1398,7 @@ psiv_status psiv_update(psiv_session* session, int32_t dt_ms, int32_t direction)
 }
 
 psiv_status psiv_update_input(psiv_session* session, int32_t dt_ms, const psiv_field_input* input) {
-	const psiv_field_input in = input ? *input : psiv_field_input{PSIV_DIRECTION_NONE, 0};
+	const psiv_field_input in = input ? *input : psiv_field_input{PSIV_DIRECTION_NONE, 0, PSIV_DIRECTION_NONE};
 	return guard(session, true, [&] {
 		if (dt_ms < 0) {
 			return outOfRange(session, "dt_ms", dt_ms);
@@ -1406,10 +1406,16 @@ psiv_status psiv_update_input(psiv_session* session, int32_t dt_ms, const psiv_f
 		if (!validDirection(in.direction)) {
 			return outOfRange(session, "input->direction", in.direction);
 		}
+		if (!validDirection(in.guest_direction)) {
+			return outOfRange(session, "input->guest_direction", in.guest_direction);
+		}
 		game::FieldInput field;
 		field.held = in.direction != PSIV_DIRECTION_NONE;
 		field.direction = field.held ? static_cast<game::Facing>(in.direction) : game::Facing::South;
 		field.running = in.running != 0;
+		if (in.guest_direction != PSIV_DIRECTION_NONE) {
+			field.guest = static_cast<game::Facing>(in.guest_direction);
+		}
 		session->session->update(dt_ms, field);
 		return PSIV_OK;
 	});
@@ -1598,6 +1604,10 @@ psiv_status psiv_field_info_get(psiv_session* session, psiv_field_info* out) {
 		out->riding_platform = session->arena.str(session->session->ridingPlatform());
 		out->area_name_key = session->arena.str(session->session->areaNameKey(a->id));
 		out->load_hold_ms = session->session->mapLoadHoldMs();
+		out->guest = w.guest.has_value();
+		out->guest_x = w.guest ? w.guest->x : -1;
+		out->guest_y = w.guest ? w.guest->y : -1;
+		out->guest_facing = w.guest ? static_cast<int32_t>(w.guestFacing) : PSIV_DIRECTION_NONE;
 		return PSIV_OK;
 	});
 }

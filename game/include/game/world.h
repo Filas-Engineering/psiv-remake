@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -169,6 +170,10 @@ struct World {
 	std::string area;
 	Cell position;
 	Facing facing = Facing::South;
+	// The second player's walker (FieldInput::guest) on its own cell of the party's area; empty until a guest direction is
+	// first held (location chunk line `guest`, written only when present).
+	std::optional<Cell> guest;
+	Facing guestFacing = Facing::South;
 	std::set<std::string> visitedAreas;
 	bool playerControl = true;
 

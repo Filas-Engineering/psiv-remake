@@ -221,12 +221,14 @@ public sealed record Zone(string Id, int FromX, int FromY, int ToX, int ToY, IRe
 // 2 east, 4 south, 8 west. AnnounceArrival: the last area entry announced itself (game.json's arrive_notice and the area's
 // own), for a host's banner. The ...Us values: the step times and progress in microseconds, exact under game.json's
 // step_timing exact (fractional step_ms, the time past each step carried into the next). LoadHoldMs: the black hold after
-// entering the area, its own load_hold_ms, else GameInfo.MapLoadHoldMs.
+// entering the area, its own load_hold_ms, else GameInfo.MapLoadHoldMs. Guest: the second player's walker (Update's
+// guest) stands on GuestX, GuestY facing GuestFacing; false, -1, -1 and None before any guest direction.
 public sealed record FieldInfo(string AreaId, string AreaName, AreaKind AreaKind, EncounterMode EncounterMode, int Width, int Height, int StepMs,
 	int LeaderX, int LeaderY, Direction Facing, bool PlayerControl, int GraceMs, string Music, string Region, string Aboard, int LeaderStepMs, string ShipPort = "", int RunStepMs = 0,
 	int StepProgressMs = 0, int ConveyorStepMs = 0, int ConveyorProgressMs = 0, int StepMask = 0, bool AnnounceArrival = true, long LeaderStepUs = 0,
 	long RunStepUs = 0, long StepProgressUs = 0, long ConveyorStepUs = 0, long ConveyorProgressUs = 0, string ExitSound = "", long NextTickUs = 0,
-	long StepLandsInUs = 0, long RunStepLandsInUs = 0, string RidingPlatform = "", string AreaNameKey = "", int LoadHoldMs = 0);
+	long StepLandsInUs = 0, long RunStepLandsInUs = 0, string RidingPlatform = "", string AreaNameKey = "", int LoadHoldMs = 0, bool Guest = false,
+	int GuestX = -1, int GuestY = -1, Direction GuestFacing = Direction.None);
 
 // Actor: the reserved name scripts address it by ("enemy.<zone>.<n>"); an action with that subject moves or turns this enemy.
 public sealed record FieldEnemy(int Id, string Encounter, string Zone, int X, int Y, Direction Facing, EnemyState State, string Actor = "");
