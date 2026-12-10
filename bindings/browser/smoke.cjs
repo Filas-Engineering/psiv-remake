@@ -4,7 +4,11 @@ const { chromium } = require('playwright-core');
 async function check(url) {
 	const browser = await chromium.launch({ executablePath: process.env.BROWSER_BIN || 'google-chrome', headless: true });
 	try {
-		const page = await browser.newPage();
+		const phone = process.argv.includes('--phone');
+		const page = await browser.newPage(phone ? {
+			hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }
+		} : {});
+		const labels = { Enter: 'Confirm', m: 'Menu', x: 'Back', s: 'System' };
 		let screen = '';
 		const failures = [];
 		const resources = new Set();
@@ -35,7 +39,8 @@ async function check(url) {
 			assert.equal(screen, 'Title');
 		}
 		async function tap(key) {
-			await page.keyboard.press(key);
+			if (phone) await page.getByRole('button', { name: labels[key], exact: true }).tap();
+			else await page.keyboard.press(key);
 			await page.waitForTimeout(300);
 			assert.deepEqual(failures, []);
 		}
@@ -48,9 +53,18 @@ async function check(url) {
 		await confirmUntil('Dialogue', 30000);
 		await confirmUntil('Field', 720000);
 		await page.waitForTimeout(600);
-		await page.keyboard.down('ArrowDown');
-		await page.waitForTimeout(350);
-		await page.keyboard.up('ArrowDown');
+		if (phone) {
+			await page.setViewportSize({ width: 844, height: 390 });
+			const down = page.getByRole('button', { name: 'Down', exact: true });
+			await down.tap();
+			const bounds = await down.boundingBox();
+			assert.ok(bounds.width >= 44 && bounds.height >= 44 && bounds.y + bounds.height <= 390);
+			assert.ok(await page.locator('#keyboard-hint').isHidden());
+		} else {
+			await page.keyboard.down('ArrowDown');
+			await page.waitForTimeout(350);
+			await page.keyboard.up('ArrowDown');
+		}
 		await tap('m');
 		assert.equal(screen, 'Menu');
 		await tap('x');

@@ -17,7 +17,48 @@ canvas.addEventListener('keydown', e => {
 	keys.set(e.code, key);
 });
 canvas.addEventListener('keyup', e => { keys.delete(e.code); });
-canvas.addEventListener('blur', () => { keys.clear(); tapped.clear(); click = null; });
+const controls = document.querySelector('#touch-controls');
+const touches = new Map();
+function pressTouch(id, button) {
+	const previous = touches.get(id);
+	if (previous === button) return;
+	touches.set(id, button);
+	if (previous && !Array.from(touches.values()).includes(previous)) previous.removeAttribute('data-held');
+	if (button) {
+		button.setAttribute('data-held', '');
+		tapped.add(Number(button.dataset.key));
+	}
+}
+controls.addEventListener('pointerdown', e => {
+	const button = e.target.closest('button');
+	if (!button || e.button !== 0) return;
+	e.preventDefault();
+	canvas.focus({ preventScroll: true });
+	controls.setPointerCapture(e.pointerId);
+	pressTouch(e.pointerId, button);
+});
+controls.addEventListener('pointermove', e => {
+	if (!touches.has(e.pointerId)) return;
+	const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('#touch-controls button');
+	pressTouch(e.pointerId, target ?? null);
+});
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+	controls.addEventListener(event, e => {
+		pressTouch(e.pointerId, null);
+		touches.delete(e.pointerId);
+	});
+}
+controls.addEventListener('click', e => {
+	const button = e.target.closest('button');
+	if (button && e.detail === 0) tapped.add(Number(button.dataset.key));
+});
+function resetInput() {
+	keys.clear(); tapped.clear(); touches.clear(); click = null;
+	for (const button of controls.querySelectorAll('[data-held]')) button.removeAttribute('data-held');
+}
+canvas.addEventListener('blur', resetInput);
+window.addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
 canvas.addEventListener('pointerdown', e => {
 	canvas.focus();
 	const r = canvas.getBoundingClientRect();
@@ -65,11 +106,12 @@ play.onclick = async () => {
 				const dt = Math.floor(carry);
 				last = now;
 				carry -= dt;
-				const held = Array.from(new Set([...keys.values(), ...tapped]));
+				const held = new Set([...keys.values(), ...tapped]);
+				for (const button of touches.values()) if (button) held.add(Number(button.dataset.key));
 				const point = click ?? [-1,-1];
 				tapped.clear(); click = null;
 				surface.beginFrame();
-				if (!player.Update(dt, held, buttons, Boolean(pad), ...point)) { save(); location.reload(); return; }
+				if (!player.Update(dt, Array.from(held), buttons, Boolean(pad), ...point)) { save(); location.reload(); return; }
 				const fade = player.Draw();
 				canvas.style.filter = fade > 0 ? 'brightness('+(1-fade)+')' : '';
 				if (surface.hasPendingImages()) {

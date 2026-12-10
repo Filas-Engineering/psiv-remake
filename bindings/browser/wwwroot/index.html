@@ -6,8 +6,41 @@
 main{width:min(100%,1080px);padding:16px;text-align:center}canvas{display:block;width:100%;height:auto;max-height:82svh;object-fit:contain;image-rendering:pixelated;outline:none}
 canvas:focus-visible,button:focus-visible{outline:2px solid #ffdb86}button{font:inherit;padding:.65rem 1.4rem;background:#232c44;color:inherit;border:1px solid #8392ae;border-radius:4px;cursor:pointer}
 p{color:#b4bfd2;font-size:.88rem}#stage{position:relative}#panel{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:#101624}#panel[hidden]{display:none}
+#touch-controls{display:none}
+@media(any-pointer:coarse){
+	#keyboard-hint{display:none}
+	main{padding:10px}
+	main:has(#panel[hidden]) #touch-controls{display:flex;justify-content:space-between;align-items:center;gap:6px;max-width:540px;margin:12px auto}
+	#touch-controls{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+	#touch-controls button{min-width:44px;min-height:44px;padding:0 6px;border-radius:10px;font-weight:600;touch-action:none}
+	#touch-controls button[data-held]{background:#516482;box-shadow:inset 0 2px 6px #101624}
+	.dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-areas:". up ." "left . right" ". down .";gap:2px}
+	.dpad button{font-size:20px}
+	.actions{display:grid;grid-template-columns:repeat(2,minmax(48px,72px));gap:7px}
+	.actions [data-key="13"]{background:#324968;border-color:#acc4e4}
+	#save-status:empty{display:none}
+}
+@media(any-pointer:coarse) and (orientation:landscape) and (min-width:560px){
+	main:has(#panel[hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+	main:has(#panel[hidden]) #touch-controls{display:contents}
+	#stage{grid-column:2;grid-row:1}
+	canvas{max-height:calc(100svh - 20px)}
+	.dpad{grid-column:1;grid-row:1}
+	.actions{grid-column:3;grid-row:1}
+	#save-status{grid-column:1/-1}
+}
 </style></head>
 <body><main><div id="stage"><canvas id="game" tabindex="0" width="320" height="224" aria-label="Phantasy Star IV game"></canvas>
 <section id="panel"><h1>Phantasy Star IV</h1><button id="play">Play</button><p id="status" role="status"></p></section></div>
-<p>Arrow keys to move · Enter or Z to confirm · X to go back · M for menu</p><p id="save-status" role="status"></p></main>
+<div id="touch-controls" role="group" aria-label="Game controls">
+<div class="dpad">
+<button data-key="38" style="grid-area:up" aria-label="Up">▲</button>
+<button data-key="37" style="grid-area:left" aria-label="Left">◀</button>
+<button data-key="39" style="grid-area:right" aria-label="Right">▶</button>
+<button data-key="40" style="grid-area:down" aria-label="Down">▼</button>
+</div><div class="actions">
+<button data-key="77">Menu</button><button data-key="83">System</button>
+<button data-key="88">Back</button><button data-key="13">Confirm</button>
+</div></div>
+<p id="keyboard-hint">Arrow keys to move · Enter or Z to confirm · X to go back · M for menu</p><p id="save-status" role="status"></p></main>
 <script type="module" src="main.js"></script></body></html>
