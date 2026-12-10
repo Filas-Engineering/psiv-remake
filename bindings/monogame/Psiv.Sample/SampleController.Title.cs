@@ -88,7 +88,17 @@ public sealed partial class SampleController
 				options.Add((id, T("ui.title.retry"), _s.RetryBattle));
 				break;
 			case "new_game":
-				options.Add((id, T("ui.title.new_game"), _s.NewGame));
+				options.Add((id, T("ui.title.new_game"), () =>
+				{
+					PsivResult r = _s.NewGame();
+					if (r == PsivResult.Success && _s.Mode == Mode.Event)
+					{
+						_darkness = 1f;
+						_fadeWhite = false;
+						_mapHoldArea = _s.FieldInfo()?.AreaId ?? "";
+					}
+					return r;
+				}));
 				break;
 			// The title layout's `continue` "choose" opens the Load list in place of loading the newest save; with no save
 			// the session's refusal still shows.

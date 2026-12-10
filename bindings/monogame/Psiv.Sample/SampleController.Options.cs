@@ -118,6 +118,8 @@ public sealed partial class SampleController
 				by => _s.SetProfile(p with { AmbientVolume = Volume(p.AmbientVolume, by) })),
 			new(T("ui.options.effects_volume"), $"{p.EffectsVolume}", T("ui.options.effects_volume_help"),
 				by => _s.SetProfile(p with { EffectsVolume = Volume(p.EffectsVolume, by) })),
+			DisplayLookRow(),
+			DisplayStrengthRow(),
 			DifficultyRow(settings),
 			new(T("ui.options.reward"), RewardName(settings.RewardMultiplier), T("ui.options.reward_help"),
 				_s.Difficulties().CanChange ? by => _s.SetSettings(settings.Difficulty, Step(settings.RewardMultiplier, by)) : null),
@@ -179,29 +181,12 @@ public sealed partial class SampleController
 	private bool OriginalOffered => _s.GameInfo().FlashOriginal && Ui.Param("options", "flashing_original", UiData(), 1) != 0;
 
 	// A new profile's level in normal play: game.json's `presentation.flash_default`, reduced when it names original and
-	// the data hides original. Original shows the photosensitivity notice before anything else; reduced says on the title
-	// that the option exists.
+	// the data hides original.
 	private void ApplyNewProfileFlashing()
 	{
 		GameInfo info = _s.GameInfo();
 		FlashLevel level = info.FlashDefault == FlashLevel.Original && !info.FlashOriginal ? FlashLevel.Reduced : info.FlashDefault;
-		if (level == FlashLevel.Original)
-		{
-			Report(_s.SetProfile(_s.Profile() with { Flashing = FlashLevel.Original, ReducedFlash = false, FlashNoticeSeen = false }));
-			_flashNotice = true;
-			_confirm.Choose(T("ui.options.flashing_notice"),
-			[
-				(T("ui.options.flashing.reduced"), () => NoticeAnswer(FlashLevel.Reduced)),
-				(T("ui.options.flashing.standard"), () => NoticeAnswer(FlashLevel.Standard)),
-				(T("ui.options.flashing_keep"), () => NoticeAnswer(FlashLevel.Original)),
-			], start: 0, back: 2);
-			return;
-		}
-		Report(SetFlashing(level));
-		if (level == FlashLevel.Reduced)
-		{
-			Say(T("ui.title.flashing_notice"));
-		}
+		Report(SetFlashing(level, confirmed: true));
 	}
 
 	// The notice was seen: that stands for the warning `original` asks once.
@@ -226,6 +211,47 @@ public sealed partial class SampleController
 			return PsivResult.Success;
 		}
 		return _s.SetProfile(p with { Flashing = level, ReducedFlash = level == FlashLevel.Reduced, FlashNoticeSeen = p.FlashNoticeSeen || confirmed && level == FlashLevel.Original });
+	}
+
+	public DisplayLook DisplayChoice => _bindings.DisplayLook;
+
+	public int DisplayStrength => _bindings.DisplayStrength;
+
+	private string LookText(DisplayLook look) => T("ui.options.display." + DisplayDevices.Name(look));
+
+	private PsivResult SetDisplayLook(DisplayLook look)
+	{
+		_bindings.DisplayLook = look;
+		SaveControls();
+		return PsivResult.Success;
+	}
+
+	private PsivResult SetDisplayStrength(int strength)
+	{
+		_bindings.DisplayStrength = Math.Clamp(strength, 0, 100);
+		SaveControls();
+		return PsivResult.Success;
+	}
+
+	private OptionRow DisplayLookRow()
+	{
+		DisplayLook[] looks = [DisplayLook.Auto, DisplayLook.Off, DisplayLook.Soft, DisplayLook.Crt, DisplayLook.Lcd];
+		DisplayLook chosen = _bindings.DisplayLook;
+		int at = Math.Max(0, Array.IndexOf(looks, chosen));
+		string value = chosen == DisplayLook.Auto
+			? $"{LookText(DisplayLook.Auto)} ({LookText(DisplayDevices.Resolve(chosen))})"
+			: LookText(chosen);
+		return new(T("ui.options.display"), value, T("ui.options.display_help"),
+			by => SetDisplayLook(looks[(at + by + looks.Length) % looks.Length]),
+			[.. looks.Select(LookText)], at, i => SetDisplayLook(looks[i]));
+	}
+
+	private OptionRow DisplayStrengthRow()
+	{
+		int at = _bindings.DisplayStrength;
+		return new(T("ui.options.display_strength"), $"{at}", T("ui.options.display_strength_help"),
+			by => SetDisplayStrength(at + 10 * by),
+			[.. Enumerable.Range(0, 11).Select(i => $"{i * 10}")], at / 10, i => SetDisplayStrength(i * 10));
 	}
 
 	private OptionRow FlashingRow()

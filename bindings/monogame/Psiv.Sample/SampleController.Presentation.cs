@@ -395,8 +395,11 @@ public sealed partial class SampleController
 		{
 			if (a.Action.Type is ActionType.FadeIn or ActionType.FadeOut && TintOf(a.Action) is null)
 			{
-				darkness = a.Action.Type == ActionType.FadeIn ? 1f - a.Progress : a.Progress;
-				white = a.Action.Subject == "white";
+				bool nextWhite = a.Action.Subject == "white";
+				darkness = a.Action.Type == ActionType.FadeIn
+					? 1f - a.Progress
+					: nextWhite == white ? MathF.Max(darkness, a.Progress) : a.Progress;
+				white = nextWhite;
 			}
 		}
 		return darkness;
