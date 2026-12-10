@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Sockets;
 
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -15,6 +16,8 @@ public static class Program
 		"\n" +
 		"  Psiv.Sample [--data DIR] [--saves DIR] [--seed N] [--font FILE] [--exit-after-ms N] [--screenshot FILE.png] [--mute] [--window-size WxH] [--fullscreen]\n" +
 		"              [--assets DIR] [--watch-assets] [--dev] [--battle-layout front|side] [--language CODE]\n" +
+		"              [--host PORT]   wait for one other player, then play the same game from the same seed\n" +
+		"              [--join HOST:PORT]   connect to a host and play; the host's seed is used\n" +
 		"  Psiv.Sample --window --script FILE ...   the window, with keys from the script instead of the keyboard\n" +
 		"              [--realtime]   the real-time field input and the window's own clock instead of 16 ms frames\n" +
 		"              [--play-defaults]   a scripted run starts a new profile as normal play does: flashing reduced, with the title's notice\n" +
@@ -75,6 +78,8 @@ public static class Program
 		BattleLayout? battleLayout = null;
 		string? language = null;
 		bool strictText = false;
+		int? hostPort = null;
+		string? joinAddress = null;
 		for (int i = 0; i < args.Length; i++)
 		{
 			string? Next() => i + 1 < args.Length ? args[++i] : null;
@@ -109,6 +114,8 @@ public static class Program
 			case "--frames" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int n): frames = n; break;
 			case "--exit-after-ms" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int n): exitAfterMs = n; break;
 			case "--seed" when ulong.TryParse(Next(), CultureInfo.InvariantCulture, out ulong n): seed = n; break;
+			case "--host" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int port) && port is > 0 and < 65536: hostPort = port; break;
+			case "--join": joinAddress = Next(); break;
 			case "--help" or "-h":
 				Console.Write(Usage);
 				return 0;
@@ -136,6 +143,31 @@ public static class Program
 			Console.Error.WriteLine("no asset directory to check: pass --assets DIR");
 			return 2;
 		}
+		if (hostPort is not null && joinAddress is not null)
+		{
+			Console.Error.WriteLine("pass --host or --join, not both");
+			return 2;
+		}
+		if (joinAddress is not null && script is not null)
+		{
+			Console.Error.WriteLine("--join plays in the window; it does not take a script");
+			return 2;
+		}
+		PartyLink? link = null;
+		if (joinAddress is not null)
+		{
+			try
+			{
+				link = PartyLink.Connect(joinAddress);
+				seed = link.Seed;
+				Console.WriteLine($"joined {joinAddress}, seed {seed}");
+			}
+			catch (Exception e) when (e is SocketException or IOException)
+			{
+				Console.Error.WriteLine("could not join: " + e.Message);
+				return 1;
+			}
+		}
 		if (script is not null && !window && frames <= 0)
 		{
 			Console.Error.WriteLine("--script needs --frames N");
@@ -157,7 +189,7 @@ public static class Program
 		GameSession session;
 		try
 		{
-			session = GameSession.Create(new SessionOptions { DataDirectory = data, SaveDirectory = saves, Seed = seed, WallClock = script is null, Presentation = Presentation.Wait });
+			session = GameSession.Create(new SessionOptions { DataDirectory = data, SaveDirectory = saves, Seed = seed, WallClock = script is null && link is null && hostPort is null, Presentation = Presentation.Wait });
 		}
 		catch (PsivException e)
 		{
@@ -178,6 +210,11 @@ public static class Program
 					Console.Error.WriteLine(error.Text);
 					return 1;
 				}
+			}
+			if (link?.ResumeText is { Length: > 0 } resume)
+			{
+				PsivResult caughtUp = session.LoadText(resume);
+				Console.WriteLine(caughtUp.Ok ? "caught up to the host" : "could not catch up: " + caughtUp.Error?.Text);
 			}
 			GameData gameData = GameData.Load(session, data);
 			if (newProfile && (script is null || playDefaults))
@@ -211,8 +248,14 @@ public static class Program
 			}
 			try
 			{
+				if (hostPort is int port)
+				{
+					Console.WriteLine($"hosting on port {port}, waiting for the other player");
+					link = PartyLink.Listen(port, seed);
+					Console.WriteLine("the other player joined");
+				}
 				using var game = new SampleGame(session, gameData, font, exitAfterMs, saves, script, screenshot, mute, windowSize, fullscreen, assets, watchAssets, dev, data, battleLayout,
-					realtime, pacingLog);
+					realtime, pacingLog, link);
 				game.Run();
 				return game.Failures == 0 ? 0 : 1;
 			}

@@ -9,6 +9,7 @@ const status = document.querySelector('#status');
 const keys = new Map(), tapped = new Set();
 const special = { ShiftLeft:160, ShiftRight:161, ControlLeft:162, ControlRight:163, AltLeft:164, AltRight:165 };
 let click = null;
+let lastRumble = 0;
 canvas.addEventListener('keydown', e => {
 	if (e.metaKey || e.ctrlKey || e.code === 'F11') return;
 	e.preventDefault();
@@ -125,6 +126,9 @@ play.onclick = async () => {
 				tapped.clear(); click = null;
 				surface.beginFrame();
 				if (!player.Update(dt, Array.from(held), buttons, Boolean(pad), ...point)) { save(); location.reload(); return; }
+				const rumble = player.Rumble();
+				if (rumble > lastRumble + 0.05 && rumble > 0.2 && navigator.vibrate) navigator.vibrate(Math.round(30 + rumble * 70));
+				lastRumble = rumble;
 				const fade = player.Draw();
 				applyLook(player.Look(), player.LookStrength(), fade);
 				if (surface.hasPendingImages()) {

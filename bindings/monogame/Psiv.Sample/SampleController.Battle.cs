@@ -507,6 +507,10 @@ public sealed partial class SampleController
 				{
 					_battle.Actor = i;
 					_battle.Phase = BattlePhase.Command;
+					if (_seat2 is not null)
+					{
+						_log(i == 0 ? "player 1 commands" : $"player 2 commands {all[i].Name}");
+					}
 					_cursor = from == 0 && _macroRound && MacroFlowRemember ? Math.Max(0, CommandRows().FindIndex(r => r.Command == "macro")) : KeptCommandCursor(i);
 					_macroRound = false;
 					return;
@@ -629,6 +633,18 @@ public sealed partial class SampleController
 			left += Math.Max(0, step.Length);
 		}
 		return Math.Max(0, atMenu - (int)(left / Math.Max(1, _timeline.RateMilli)));
+	}
+
+	public string LinkSeatLabel
+	{
+		get
+		{
+			if (_seat2 is null || Screen != Screen.Battle || _stage is not null || _battle.Phase is BattlePhase.Playback or BattlePhase.Ended)
+			{
+				return "";
+			}
+			return _battle.Phase == BattlePhase.Top || _battle.Actor <= 0 ? "player 1" : "player 2";
+		}
 	}
 
 	private void UpdateBattle(int dtMs, ActionInput input)

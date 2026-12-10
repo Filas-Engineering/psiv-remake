@@ -409,8 +409,23 @@ public sealed partial class SampleController
 		_nameEntry.Reset();
 	}
 
+	public float RumbleLevel { get; private set; }
+	private InputState? _seat1;
+	private InputState? _seat2;
+
+	// While linked, player 1's pad and player 2's pad. Null in a game played alone.
+	public void SetLinkSeats(InputState? player1, InputState? player2)
+	{
+		_seat1 = player1;
+		_seat2 = player2;
+	}
+
 	public void Update(int dtMs, InputState raw)
 	{
+		if (RumbleLevel > 0)
+		{
+			RumbleLevel = Math.Max(0, RumbleLevel - dtMs / 160f);
+		}
 		// F5 reloads the asset directory, like F11 a key of the window's own outside the bindings.
 		if (raw.Pressed(Microsoft.Xna.Framework.Input.Keys.F5))
 		{
@@ -420,7 +435,7 @@ public sealed partial class SampleController
 		{
 			return;
 		}
-		var input = new ActionInput(raw, _bindings);
+		var input = CommandInput(new ActionInput(raw, _bindings), dtMs);
 		_usingGamepad = raw.UsingGamepad;
 		_clockMs += dtMs;
 		AdvanceAnimations(dtMs);
@@ -496,6 +511,27 @@ public sealed partial class SampleController
 		UpdateMapHold(dtMs);
 		UpdateFx();
 		UpdateAudio(dtMs, screen, Screen, phaseBefore, input);
+	}
+
+	// In a linked battle the first living member takes player 1's commands and every later member takes player 2's.
+	// Playback and the result still take either player's keys. Alone, the shared input is used.
+	private ActionInput CommandInput(ActionInput shared, int dtMs)
+	{
+		if (_seat1 is null || _seat2 is null || Screen != Screen.Battle || _stage is not null)
+		{
+			return shared;
+		}
+		if (_battle.Phase is BattlePhase.Playback or BattlePhase.Ended)
+		{
+			return shared;
+		}
+		InputState seat = _battle.Phase == BattlePhase.Top || _battle.Actor <= 0 ? _seat1 : _seat2;
+		if (Timing("list_repeat_delay_ms") is > 0 and int delay)
+		{
+			GameAction[] directions = [GameAction.Up, GameAction.Down, GameAction.Left, GameAction.Right];
+			seat.Repeat(dtMs, delay, Timing("list_repeat_ms"), k => directions.Any(a => _bindings.KeysOf(a).Contains(k)), b => directions.Any(a => _bindings.ButtonsOf(a).Contains(b)));
+		}
+		return new ActionInput(seat, _bindings);
 	}
 
 	private void UpdateScreen(Screen screen, int dtMs, ActionInput input)

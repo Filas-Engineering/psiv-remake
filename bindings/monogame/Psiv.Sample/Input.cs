@@ -194,6 +194,17 @@ public sealed class Bindings
 	// The real-time field's interaction prompt, kept beside the bindings; Always run is the profile's.
 	public bool InteractPrompt { get; set; } = true;
 
+	// Glints on water and a sway on tall narrow objects. Off is left out of the file.
+	public bool FieldLife { get; set; }
+
+	// A gamepad rumble on a hit. Off is left out of the file.
+	public bool Rumble { get; set; }
+
+	// Battle picture extras. Each is left out of the file while off.
+	public bool BattleWeather { get; set; }
+	public bool BattleFog { get; set; }
+	public bool HitSparks { get; set; }
+
 	// The window's picture, kept beside the bindings. Auto and strength 70 are the defaults and are left out of the file.
 	public DisplayLook DisplayLook { get; set; } = DisplayLook.Auto;
 	public int DisplayStrength { get; set; } = 70;
@@ -324,6 +335,20 @@ public sealed class Bindings
 				if (name == "field" && entry is JsonObject options)
 				{
 					bindings.InteractPrompt = options["interact_prompt"]?.GetValue<bool>() ?? true;
+					bindings.FieldLife = options["field_life"]?.GetValue<bool>() ?? false;
+					if (options["look"]?.GetValue<string>() is { } look)
+					{
+						bindings.DisplayLook = ParseLook(look);
+					}
+					if (options["strength"] is { } strength)
+					{
+						bindings.DisplayStrength = Math.Clamp(strength.GetValue<int>() / 10 * 10, 0, 100);
+					}
+					continue;
+				}
+				if (name == "play" && entry is JsonObject play)
+				{
+					ReadPlay(bindings, play);
 					continue;
 				}
 				if (name == "display" && entry is JsonObject display)
@@ -334,6 +359,7 @@ public sealed class Bindings
 				}
 				if (name == "battle" && entry is JsonObject battle)
 				{
+					ReadPlay(bindings, battle);
 					bindings.AutoPlayMacro = battle["auto_play_macro"]?.GetValue<string>() ?? "";
 					bindings.MacroFallbackAutomatic = battle["macro_fallback"]?.GetValue<string>() == "automatic";
 					bindings.AutoTrouble = battle["auto_trouble"]?.GetValue<string>() is { } trouble
@@ -361,6 +387,26 @@ public sealed class Bindings
 			log($"controls: {action} has no binding in {path}; restored its default");
 		}
 		return bindings;
+	}
+
+	private static void ReadPlay(Bindings bindings, JsonObject play)
+	{
+		if (play["rumble"]?.GetValue<bool>() is { } rumble)
+		{
+			bindings.Rumble = rumble;
+		}
+		if (play["battle_weather"]?.GetValue<bool>() is { } weather)
+		{
+			bindings.BattleWeather = weather;
+		}
+		if (play["battle_fog"]?.GetValue<bool>() is { } fog)
+		{
+			bindings.BattleFog = fog;
+		}
+		if (play["hit_sparks"]?.GetValue<bool>() is { } sparks)
+		{
+			bindings.HitSparks = sparks;
+		}
 	}
 
 	private static List<T> ReadNames<T>(JsonNode? node) where T : struct, Enum
@@ -424,24 +470,46 @@ public sealed class Bindings
 			}
 			json.WriteStartObject("field");
 			json.WriteBoolean("interact_prompt", InteractPrompt);
-			json.WriteEndObject();
-			if (AutoPlayMacro.Length > 0 || MacroFallbackAutomatic || AutoTrouble != MacroTrouble.Default || AutoPolicy != MacroPolicy.Default)
+			if (FieldLife)
 			{
-				json.WriteStartObject("battle");
-				json.WriteString("auto_play_macro", AutoPlayMacro);
-				json.WriteString("macro_fallback", MacroFallbackAutomatic ? "automatic" : "basic_attack");
-				if (AutoTrouble != MacroTrouble.Default || AutoPolicy != MacroPolicy.Default)
-				{
-					json.WriteString("auto_trouble", GameSession.NameOf(NameKind.MacroTrouble, (int)AutoTrouble));
-					json.WriteString("auto_policy", GameSession.NameOf(NameKind.MacroPolicy, (int)AutoPolicy));
-				}
-				json.WriteEndObject();
+				json.WriteBoolean("field_life", true);
 			}
 			if (DisplayLook != DisplayLook.Auto || DisplayStrength != 70)
 			{
-				json.WriteStartObject("display");
 				json.WriteString("look", DisplayDevices.Name(DisplayLook));
 				json.WriteNumber("strength", DisplayStrength);
+			}
+			json.WriteEndObject();
+			bool macros = AutoPlayMacro.Length > 0 || MacroFallbackAutomatic || AutoTrouble != MacroTrouble.Default || AutoPolicy != MacroPolicy.Default;
+			if (macros || Rumble || BattleWeather || BattleFog || HitSparks)
+			{
+				json.WriteStartObject("battle");
+				if (macros)
+				{
+					json.WriteString("auto_play_macro", AutoPlayMacro);
+					json.WriteString("macro_fallback", MacroFallbackAutomatic ? "automatic" : "basic_attack");
+					if (AutoTrouble != MacroTrouble.Default || AutoPolicy != MacroPolicy.Default)
+					{
+						json.WriteString("auto_trouble", GameSession.NameOf(NameKind.MacroTrouble, (int)AutoTrouble));
+						json.WriteString("auto_policy", GameSession.NameOf(NameKind.MacroPolicy, (int)AutoPolicy));
+					}
+				}
+				if (Rumble)
+				{
+					json.WriteBoolean("rumble", true);
+				}
+				if (BattleWeather)
+				{
+					json.WriteBoolean("battle_weather", true);
+				}
+				if (BattleFog)
+				{
+					json.WriteBoolean("battle_fog", true);
+				}
+				if (HitSparks)
+				{
+					json.WriteBoolean("hit_sparks", true);
+				}
 				json.WriteEndObject();
 			}
 			json.WriteEndObject();

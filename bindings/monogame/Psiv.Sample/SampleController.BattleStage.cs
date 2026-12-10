@@ -210,6 +210,8 @@ public sealed partial class SampleController
 		var hovering = new List<string>();
 		// The figures' pictures go on the stage when the layout draws its `stage` slot; where each lands is known now.
 		var pictures = new List<Action>();
+		// Fog is one extra picture, queued once, just before the first party figure in foot order.
+		bool fogQueued = false;
 		// The battle layout's `party_figures` and `enemy_figures` (expressions, default 1) leave a side's figures out of the
 		// stage slot, its backdrop staying; their places still anchor effects and numbers.
 		bool partyFigures = Ui.Param(screen, "party_figures", ui, 1) != 0, enemyFigures = Ui.Param(screen, "enemy_figures", ui, 1) != 0;
@@ -292,6 +294,12 @@ public sealed partial class SampleController
 			int lift = (int)MathF.Round(fl.Lift);
 			Rectangle body = art.Stand(image, left, top - hover - lift, size);
 			bodies[i] = body;
+			if (_bindings.BattleFog && !enemy && !fogQueued && !hideFigure)
+			{
+				fogQueued = true;
+				int fogBottom = stageBottom;
+				pictures.Add(() => DrawBattleFog(s, fogBottom));
+			}
 			// The members seen from behind stand in the strip's shadow, so only the others cast one.
 			if ((!front || enemy) && figure.Shadow)
 			{
@@ -427,8 +435,10 @@ public sealed partial class SampleController
 				bool rolledNumbers = Ui.ParamText(screen, "damage_numbers", ui, "applied") == "rolled";
 				_probeNumbers.Clear();
 				BattleEvent? previous = null;
+				int eventIndex = 0;
 				foreach (BattleEvent e in step.Events)
 				{
+					int index = eventIndex++;
 					ReleaseUnit? unit = step.Units.FirstOrDefault(u => u.Events.Contains(e));
 					if (unit is { Released: false })
 					{
@@ -449,6 +459,17 @@ public sealed partial class SampleController
 						continue;
 					}
 					previous = e;
+					if (plain.Type == BattleEventType.DamageDealt)
+					{
+						bool critical = previousEvent is { Type: BattleEventType.Critical };
+						NoteRumble(step, index, plain.Amount, critical);
+						string kind = NumberKind(plain, previousEvent);
+						if (_bindings.HitSparks && kind is "damage" or "critical" or "weak")
+						{
+							long released = _timeline.Elapsed - (unit is null ? 0 : unit.At);
+							DrawHitSparks(s, r, released, critical, index);
+						}
+					}
 					int n = stacked.GetValueOrDefault(t);
 					stacked[t] = n + 1;
 					_probeNumbers.Add($"{_show.All.ElementAtOrDefault(t)?.Label ?? "?"} {floating.Text} {NumberKind(plain, previousEvent)}");
@@ -480,12 +501,20 @@ public sealed partial class SampleController
 					s.Image(backdrop, shifted.X - 8, shifted.Y - 8, s.Width + 16, stageBottom + 8, Color.White);
 				}
 			}
+			if (_bindings.BattleWeather)
+			{
+				DrawBattleWeather(s, stageBottom, inFront: false);
+			}
 			DrawSprites(s, art, ctx, "under_figures");
 			foreach (Action picture in pictures)
 			{
 				picture();
 			}
 			DrawSprites(s, art, ctx, "over_figures");
+			if (_bindings.BattleWeather)
+			{
+				DrawBattleWeather(s, stageBottom, inFront: true);
+			}
 		}));
 		ui.Set("effects", (UiSlot)((_, _, _, _) => DrawEffects()));
 		// A member being targeted may stand behind the command window: its pointer stays on top.
@@ -768,17 +797,26 @@ public sealed partial class SampleController
 
 	private string OutcomeText(Outcome outcome) => outcome == Outcome.Ongoing ? "" : T("ui.battle.outcome." + GameSession.NameOf(NameKind.Outcome, (int)outcome));
 
-	private string MenuTitle(IReadOnlyList<Combatant> all) => _battle.Phase switch
+	private string MenuTitle(IReadOnlyList<Combatant> all)
 	{
-		BattlePhase.Command => _battle.Actor < all.Count ? all[_battle.Actor].Name : "",
-		BattlePhase.Top => T("ui.battle.title.top"),
-		BattlePhase.Option => T("ui.battle.command." + _battle.MenuChoice),
-		BattlePhase.Target => T("ui.battle.title.target"),
-		BattlePhase.Macro => T("ui.battle.title.macro"),
-		BattlePhase.AutoChoice => T(_autoChoiceStep == 0 ? "ui.battle.title.auto_trouble" : "ui.battle.title.auto_policy"),
-		BattlePhase.Ended => T("ui.battle.title.over"),
-		_ => T("ui.battle.title.battle"),
-	};
+		string title = _battle.Phase switch
+		{
+			BattlePhase.Command => _battle.Actor < all.Count ? all[_battle.Actor].Name : "",
+			BattlePhase.Top => T("ui.battle.title.top"),
+			BattlePhase.Option => T("ui.battle.command." + _battle.MenuChoice),
+			BattlePhase.Target => T("ui.battle.title.target"),
+			BattlePhase.Macro => T("ui.battle.title.macro"),
+			BattlePhase.AutoChoice => T(_autoChoiceStep == 0 ? "ui.battle.title.auto_trouble" : "ui.battle.title.auto_policy"),
+			BattlePhase.Ended => T("ui.battle.title.over"),
+			_ => T("ui.battle.title.battle"),
+		};
+		if (LinkSeatLabel is not { Length: > 0 } seat)
+		{
+			return title;
+		}
+		string who = T(seat == "player 2" ? "ui.battle.seat.player2" : "ui.battle.seat.player1");
+		return title.Length == 0 ? who : title + " — " + who;
+	}
 
 	// A macro slot's label: one with a '.' is a text key, anything else shows as written.
 	private string SlotLabel(string label) => label.Contains('.') ? T(label) : label;
@@ -910,6 +948,29 @@ public sealed partial class SampleController
 
 	private static IEnumerable<string> Iconed(IEnumerable<string> statuses, Dictionary<string, UiStatusLook> looks) =>
 		statuses.Where(id => looks.GetValueOrDefault(id)?.Icon != false).OrderByDescending(id => looks.GetValueOrDefault(id)?.Priority ?? 0);
+
+	private BattleStep? _rumbleStep;
+	private readonly HashSet<int> _rumbleSeen = [];
+
+	// One pulse per damage number, the first frame it is drawn. Off changes nothing on screen.
+	private void NoteRumble(BattleStep step, int index, int amount, bool critical)
+	{
+		if (!_bindings.Rumble)
+		{
+			return;
+		}
+		if (_rumbleStep != step)
+		{
+			_rumbleStep = step;
+			_rumbleSeen.Clear();
+		}
+		if (!_rumbleSeen.Add(index))
+		{
+			return;
+		}
+		float hit = critical ? 1f : Math.Clamp(amount / 60f, 0.35f, 1f);
+		RumbleLevel = Math.Max(RumbleLevel, hit);
+	}
 
 	private readonly record struct FloatingText(string Text, Color Color, int Size);
 

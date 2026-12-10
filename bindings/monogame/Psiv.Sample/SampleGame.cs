@@ -21,6 +21,8 @@ public sealed class SampleGame : Game
 	private SampleController _controller;
 	private readonly RecordingAudio _audio;
 	private readonly InputState _input = new();
+	private readonly InputState _seat1 = new();
+	private readonly InputState _seat2 = new();
 	private readonly StickSnap _snap = new();
 	private readonly string? _fontPath;
 	private readonly int _exitAfterMs;
@@ -59,6 +61,8 @@ public sealed class SampleGame : Game
 	// With --pacing-log, one line per drawn frame: the wall milliseconds since the last draw, the frame time the
 	// controller got, and the leader's drawn position in field pixels.
 	private readonly StreamWriter? _pacing;
+	private PartyLink? _link;
+	private Task<PartyLink>? _rejoin;
 	private readonly System.Diagnostics.Stopwatch _wall = System.Diagnostics.Stopwatch.StartNew();
 	private long _lastDrawTicks;
 	private int _lastDt;
@@ -68,8 +72,9 @@ public sealed class SampleGame : Game
 
 	public SampleGame(GameSession session, GameData data, string? fontPath, int exitAfterMs, string? saves, string? scriptPath = null, string? screenshot = null, bool mute = false,
 		(int Width, int Height)? windowSize = null, bool fullscreen = false, string? assets = null, bool watchAssets = false, bool dev = false, string? dataDir = null,
-		BattleLayout? battleLayout = null, bool realtime = false, string? pacingLog = null)
+		BattleLayout? battleLayout = null, bool realtime = false, string? pacingLog = null, PartyLink? link = null)
 	{
+		_link = link;
 		_dev = dev;
 		_realtime = realtime || scriptPath is null;
 		_pacing = pacingLog is null ? null : new StreamWriter(pacingLog);
@@ -96,7 +101,8 @@ public sealed class SampleGame : Game
 		_audio = MonoGameAudio.Create(mute, Console.WriteLine);
 		_controller = new SampleController(session, data, Console.WriteLine, _controlsPath, _audio, assets, dev, dataDir, battleLayout) { RealtimeField = _realtime };
 		// One update then one draw per tick for a script, never updates to catch up with the wall clock.
-		IsFixedTimeStep = _realtime;
+		// A linked game steps a fixed 16 ms on both machines, so the wall clock cannot pull them apart.
+		IsFixedTimeStep = _link is null && _realtime;
 		_graphics = new GraphicsDeviceManager(this)
 		{
 			PreferredBackBufferWidth = windowSize?.Width ?? Letterbox.BaseWidth,
@@ -104,7 +110,7 @@ public sealed class SampleGame : Game
 			HardwareModeSwitch = false,
 			IsFullScreen = fullscreen,
 		};
-		Window.Title = session.GameInfo().Title;
+		Window.Title = session.GameInfo().Title + (link is null ? "" : link.IsHost ? " — hosting" : " — joined");
 		Window.AllowUserResizing = true;
 		Window.ClientSizeChanged += (_, _) =>
 		{
@@ -153,6 +159,20 @@ public sealed class SampleGame : Game
 			return;
 		}
 		_box = Fit();
+		if (_rejoin is { IsCompleted: true } joined)
+		{
+			if (joined.IsCompletedSuccessfully)
+			{
+				_link = joined.Result;
+				Console.WriteLine("the other player joined again");
+				Window.Title = _session.GameInfo().Title + " — hosting";
+			}
+			else
+			{
+				Console.WriteLine("could not wait for the other player: " + joined.Exception?.GetBaseException().Message);
+			}
+			_rejoin = null;
+		}
 		if (_player is not null)
 		{
 			InputFrame next = _player.Next();
@@ -177,7 +197,45 @@ public sealed class SampleGame : Game
 			bool mouseDown = mouse.LeftButton == ButtonState.Pressed && IsActive;
 			(int X, int Y)? click = mouseDown && !_mouseWasDown ? _box.ToBase(mouse.X, mouse.Y) : null;
 			_mouseWasDown = mouseDown;
-			_input.Set(keys.GetPressedKeys(), Pad.ButtonsDown(pad, _snap), _padConnected, click);
+			Keys[] localKeys = keys.GetPressedKeys();
+			Buttons[] localButtons = [.. Pad.ButtonsDown(pad, _snap)];
+			Keys[] heldKeys = localKeys;
+			Buttons[] heldButtons = localButtons;
+			Keys[] remoteKeys = [];
+			Buttons[] remoteButtons = [];
+			if (_link is { } link)
+			{
+				try
+				{
+					(int[] theirKeys, int[] theirButtons) = link.Exchange(localKeys.Select(k => (int)k).ToArray(), localButtons.Select(b => (int)b).ToArray());
+					remoteKeys = [.. theirKeys.Select(k => (Keys)k)];
+					remoteButtons = [.. theirButtons.Select(b => (Buttons)b)];
+					heldKeys = [.. localKeys.Concat(remoteKeys).Distinct()];
+					heldButtons = [.. localButtons.Concat(remoteButtons).Distinct()];
+					if (link.IsHost)
+					{
+						_seat1.Set(localKeys, localButtons, _padConnected, click);
+						_seat2.Set(remoteKeys, remoteButtons, true, null);
+					}
+					else
+					{
+						_seat1.Set(remoteKeys, remoteButtons, true, null);
+						_seat2.Set(localKeys, localButtons, _padConnected, click);
+					}
+					_controller.SetLinkSeats(_seat1, _seat2);
+				}
+				catch (Exception e) when (e is IOException or EndOfStreamException)
+				{
+					Console.WriteLine("the other player left (" + e.Message + ")");
+					_controller.SetLinkSeats(null, null);
+					Rejoin();
+				}
+			}
+			else
+			{
+				_controller.SetLinkSeats(null, null);
+			}
+			_input.Set(heldKeys, heldButtons, _padConnected, click);
 		}
 		long changedAt = Interlocked.Read(ref _assetChangeTicks);
 		if (changedAt != 0 && (DateTime.UtcNow.Ticks - changedAt) / TimeSpan.TicksPerMillisecond >= WatchQuietMs)
@@ -190,10 +248,19 @@ public sealed class SampleGame : Game
 		// headless frame time, so its screenshots show the moments the headless run of the same script checks.
 		_carryMs += gameTime.ElapsedGameTime.TotalMilliseconds;
 		bool fixedFrames = _player is not null && !_realtime;
-		int dt = fixedFrames ? Headless.FrameMs : (int)_carryMs;
+		int dt = _link is not null || fixedFrames ? Headless.FrameMs : (int)_carryMs;
 		_carryMs -= fixedFrames ? _carryMs : dt;
 		_lastDt = dt;
 		_controller.Update(dt, _input);
+		if (_link is not null && _controller.LinkSeatLabel is { Length: > 0 } seat)
+		{
+			Window.Title = _session.GameInfo().Title + " — " + seat;
+		}
+		if (_padConnected)
+		{
+			float v = _controller.RumbleLevel;
+			GamePad.SetVibration(PlayerIndex.One, v * 0.35f, v);
+		}
 		_elapsedMs += gameTime.ElapsedGameTime.TotalMilliseconds;
 		bool scriptDone = _player is not null && _player.Done && _exitAfterMs == 0;
 		if (_controller.QuitRequested || scriptDone || (_exitAfterMs > 0 && _elapsedMs >= _exitAfterMs))
@@ -201,6 +268,30 @@ public sealed class SampleGame : Game
 			_exiting = true;
 		}
 		base.Update(gameTime);
+	}
+
+	private void Rejoin()
+	{
+		if (_link is not { IsHost: true } link)
+		{
+			_link?.Dispose();
+			_link = null;
+			Window.Title = _session.GameInfo().Title;
+			return;
+		}
+		int port = link.Port;
+		ulong seed = link.Seed;
+		(Psiv.Session.PsivResult saved, string text) = _session.SaveText();
+		link.Dispose();
+		_link = null;
+		Window.Title = _session.GameInfo().Title + " — waiting";
+		string? resume = saved.Ok ? text : null;
+		if (!saved.Ok)
+		{
+			Console.WriteLine("could not hand the game to a new player (" + saved.Error?.Text + ")");
+		}
+		_rejoin = Task.Run(() => PartyLink.Listen(port, seed, resume));
+		Console.WriteLine($"waiting on port {port} for the other player to join again");
 	}
 
 	private Letterbox Fit() => Letterbox.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight,
@@ -293,6 +384,7 @@ public sealed class SampleGame : Game
 	{
 		_watcher?.Dispose();
 		_pacing?.Dispose();
+		_link?.Dispose();
 		_surface?.Dispose();
 		_target?.Dispose();
 		_lastFrame?.Dispose();

@@ -120,6 +120,11 @@ public sealed partial class SampleController
 				by => _s.SetProfile(p with { EffectsVolume = Volume(p.EffectsVolume, by) })),
 			DisplayLookRow(),
 			DisplayStrengthRow(),
+			FieldLifeRow(),
+			RumbleRow(),
+			BattleWeatherRow(),
+			BattleFogRow(),
+			HitSparksRow(),
 			DifficultyRow(settings),
 			new(T("ui.options.reward"), RewardName(settings.RewardMultiplier), T("ui.options.reward_help"),
 				_s.Difficulties().CanChange ? by => _s.SetSettings(settings.Difficulty, Step(settings.RewardMultiplier, by)) : null),
@@ -245,6 +250,40 @@ public sealed partial class SampleController
 			by => SetDisplayLook(looks[(at + by + looks.Length) % looks.Length]),
 			[.. looks.Select(LookText)], at, i => SetDisplayLook(looks[i]));
 	}
+
+	private OptionRow PlayToggle(string key, bool on, Action<bool> set) => new(T("ui.options." + key), OnOffText(on), T("ui.options." + key + "_help"),
+		_ =>
+		{
+			set(!on);
+			SaveControls();
+			return PsivResult.Success;
+		});
+
+	private OptionRow BattleWeatherRow() => PlayToggle("battle_weather", _bindings.BattleWeather, v => _bindings.BattleWeather = v);
+
+	private OptionRow BattleFogRow() => PlayToggle("battle_fog", _bindings.BattleFog, v => _bindings.BattleFog = v);
+
+	private OptionRow HitSparksRow() => PlayToggle("hit_sparks", _bindings.HitSparks, v => _bindings.HitSparks = v);
+
+	private OptionRow RumbleRow() => new(T("ui.options.rumble"), OnOffText(_bindings.Rumble), T("ui.options.rumble_help"),
+		_ =>
+		{
+			_bindings.Rumble = !_bindings.Rumble;
+			if (!_bindings.Rumble)
+			{
+				RumbleLevel = 0;
+			}
+			SaveControls();
+			return PsivResult.Success;
+		});
+
+	private OptionRow FieldLifeRow() => new(T("ui.options.field_life"), OnOffText(_bindings.FieldLife), T("ui.options.field_life_help"),
+		_ =>
+		{
+			_bindings.FieldLife = !_bindings.FieldLife;
+			SaveControls();
+			return PsivResult.Success;
+		});
 
 	private OptionRow DisplayStrengthRow()
 	{

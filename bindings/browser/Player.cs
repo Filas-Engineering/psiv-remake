@@ -41,6 +41,9 @@ public static partial class Player
 	}
 
 	[JSExport]
+	public static float Rumble() => controller.RumbleLevel;
+
+	[JSExport]
 	public static string Look() => DisplayDevices.Name(DisplayDevices.Resolve(controller.DisplayChoice));
 
 	[JSExport]

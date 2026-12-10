@@ -6,7 +6,7 @@ namespace Psiv.Sample;
 // How the window presents the frame. The logical picture is unchanged; this only runs on the blit to the window.
 public enum DisplayLook { Auto, Off, Soft, Crt, Lcd }
 
-// Auto picks from the machine: a television look on a handheld, a light screen mask on a phone, sharp pixels elsewhere.
+// Auto picks from the machine: a television look on a handheld, sharp pixels on a desktop or a phone.
 public static class DisplayDevices
 {
 	// Set by the browser host before the first frame. Empty on the desktop, which reads the environment.
@@ -27,7 +27,7 @@ public static class DisplayDevices
 
 	public static DisplayLook Resolve(DisplayLook chosen) => chosen != DisplayLook.Auto ? chosen : Kind() switch
 	{
-		"phone" => DisplayLook.Lcd,
+		"phone" => DisplayLook.Off,
 		"handheld" => DisplayLook.Crt,
 		_ => DisplayLook.Off,
 	};

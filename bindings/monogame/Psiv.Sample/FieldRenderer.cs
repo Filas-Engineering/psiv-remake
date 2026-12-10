@@ -21,6 +21,33 @@ public sealed class FieldRenderer
 	// member walks last.
 	private const int Followers = 5;
 
+	// A 16-pixel cell takes eight frames at two pixels each. The walk list is stand, one foot, the other foot;
+	// the original plays stand, one foot, stand, the other foot across that cell.
+	private static float StepAlong(float t)
+	{
+		if (t >= 1f)
+		{
+			return 1f;
+		}
+		int step = Math.Clamp((int)(t * 8f), 0, 7);
+		return (step + 1) / 8f;
+	}
+
+	private static int WalkFrame(float t)
+	{
+		if (t >= 1f)
+		{
+			return 0;
+		}
+		return Math.Clamp((int)(t * 4f), 0, 3) switch
+		{
+			0 => 0,
+			1 => 1,
+			2 => 0,
+			_ => 2,
+		};
+	}
+
 	// A position that slides from where it was drawn to the cell the game reports.
 	private sealed class Glide
 	{
@@ -36,11 +63,11 @@ public sealed class FieldRenderer
 		public Direction Facing { get; set; } = Direction.South;
 
 		public float Progress => _lengthMs <= 0 ? 1f : Math.Clamp(_elapsedMs / (float)_lengthMs, 0f, 1f);
-		public float PX => _fromX + (X - _fromX) * Progress;
-		public float PY => _fromY + (Y - _fromY) * Progress;
+		public float PX => _fromX + (X - _fromX) * StepAlong(Progress);
+		public float PY => _fromY + (Y - _fromY) * StepAlong(Progress);
 
-		// Stand, walk A or walk B: one walking frame per step, standing in between.
-		public int Frame => IdleMs > 80 ? 0 : Progress < 0.5f ? 1 + Steps % 2 : 0;
+		// The original cell: stand, one foot, stand, the other foot, while the sprite steps two pixels at a time.
+		public int Frame => WalkFrame(Progress);
 
 		public void Snap(int x, int y)
 		{
@@ -207,10 +234,11 @@ public sealed class FieldRenderer
 			float t = (_elapsedMs - segment * _cellMs) / (float)_cellMs;
 			(int ax, int ay) = _cells[segment];
 			(int bx, int by) = _cells[segment + 1];
-			PX = ax + (bx - ax) * t + nx;
-			PY = ay + (by - ay) * t + ny;
+			float along = StepAlong(t);
+			PX = ax + (bx - ax) * along + nx;
+			PY = ay + (by - ay) * along + ny;
 			Facing = bx > ax ? Direction.East : bx < ax ? Direction.West : by > ay ? Direction.South : Direction.North;
-			Frame = t < 0.5f ? 1 + segment % 2 : 0;
+			Frame = WalkFrame(t);
 		}
 	}
 
@@ -231,6 +259,8 @@ public sealed class FieldRenderer
 	private (float X, float Y) _entryFocus;
 	// The styles' `field_camera_pull`: the camera stays where it is unless the leader moves past the view's center.
 	public bool CameraPull { get; set; }
+	// Glints on water, a sway on tall narrow objects, and a breath on anyone standing still. Off leaves every pixel as it was.
+	public bool Living { get; set; }
 	// The pulled camera (pixels, inside the area) and the leader it last framed, until the area or the pull changes.
 	private (int X, int Y)? _pullCamera;
 	private (float X, float Y) _pullLeader;
@@ -1191,6 +1221,29 @@ public sealed class FieldRenderer
 				}
 			}
 		}
+		if (Living)
+		{
+			for (int y = y0; y <= y1; y++)
+			{
+				for (int x = x0; x <= x1; x++)
+				{
+					if (Terrain(x, y) != CellFlags.Water)
+					{
+						continue;
+					}
+					uint h = Noise.Hash(x, y, 11);
+					for (int i = 0; i < 2; i++)
+					{
+						float u = (clockMs + (int)(h % 800) + i * 430) / 860f;
+						u -= MathF.Floor(u);
+						int gx = ox + x * tile + (int)(((h >> (4 * i)) % 70 + 15) / 100f * tile);
+						int gy = oy + y * tile + (int)(u * (tile - Px(2)));
+						float shine = 0.25f + 0.55f * MathF.Sin(u * MathF.PI);
+						s.Fill(gx, gy, Math.Max(2, Px(3)), Math.Max(1, Px(2)), new Color(240, 250, 255) * shine);
+					}
+				}
+			}
+		}
 
 		var runFrames = new List<string>();
 		if (motion is not null)
@@ -1364,7 +1417,10 @@ public sealed class FieldRenderer
 					s.Image(art.Shadow, sx, sy + Px(3), tile, tile, Color.White * alpha);
 				}
 				Rectangle body = art.Stand(image, sx + Px(dx), sy - lift, tile);
-				s.Image(image, body.X, body.Y, body.Width, body.Height, Color.White * alpha);
+				int breath = Living && !walking && pose == Pose.None && scatter == 0f
+					? (int)MathF.Round(MathF.Sin((clockMs + px * 180f) / 480f))
+					: 0;
+				s.Image(image, body.X, body.Y - breath, body.Width, body.Height, Color.White * alpha);
 				// Dissolving, the body breaks into motes that rise and fade as it does.
 				for (int i = 0; scatter > 0f && i < 10; i++)
 				{
@@ -1448,7 +1504,12 @@ public sealed class FieldRenderer
 			ObjectState state = showOpen ? e.Open! : e.Closed!;
 			int frame = idleCell ?? state.Run.FrameAt(clockMs, loop: true);
 			int image = (showOpen ? o.Open : o.Closed)[frame];
-			Put(x, y, (sx, sy) => s.Image(image, sx - state.AnchorX * tile, sy - state.AnchorY * tile, state.Width * tile, state.Height * tile, Color.White));
+			int sway = 0;
+			if (Living && state.Width == 1 && state.Height >= 2)
+			{
+				sway = (int)MathF.Round(MathF.Sin((clockMs + x * 400) / 680f) * Math.Max(1f, tile / 18f));
+			}
+			Put(x, y, (sx, sy) => s.Image(image, sx - state.AnchorX * tile + sway, sy - state.AnchorY * tile, state.Width * tile, state.Height * tile, Color.White));
 			if (record)
 			{
 				DrawnObjects.Add($"{e.Key} {(opened && e.Open is not null ? "open" : "closed")} {state.Width}x{state.Height} frame {frame}");
