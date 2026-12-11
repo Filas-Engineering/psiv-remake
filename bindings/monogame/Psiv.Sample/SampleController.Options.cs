@@ -121,6 +121,7 @@ public sealed partial class SampleController
 			DisplayLookRow(),
 			DisplayStrengthRow(),
 			FillWindowRow(),
+			FillZoomRow(),
 			EdgeFillRow(),
 			FieldLifeRow(),
 			RumbleRow(),
@@ -266,6 +267,22 @@ public sealed partial class SampleController
 	private OptionRow EdgeFillRow() => PlayToggle("edge_fill", _bindings.EdgeFill, v => _bindings.EdgeFill = v);
 
 	private OptionRow FillWindowRow() => PlayToggle("fill_window", _bindings.FillWindow, v => _bindings.FillWindow = v);
+
+	private OptionRow FillZoomRow()
+	{
+		int at = _bindings.FillZoomOut;
+		string Name(int i) => i == 0 ? T("ui.options.fill_zoom_auto") : $"-{i}";
+		return new(T("ui.options.fill_zoom"), Name(at), T("ui.options.fill_zoom_help"),
+			by => SetFillZoom(at + by),
+			[.. Enumerable.Range(0, 4).Select(Name)], at, SetFillZoom);
+	}
+
+	private PsivResult SetFillZoom(int value)
+	{
+		_bindings.FillZoomOut = Math.Clamp(value, 0, 3);
+		SaveControls();
+		return PsivResult.Success;
+	}
 
 	private OptionRow BattleFogRow() => PlayToggle("battle_fog", _bindings.BattleFog, v => _bindings.BattleFog = v);
 

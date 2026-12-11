@@ -559,6 +559,9 @@ public sealed class ScriptPlayer
 			case "fillwindow" when w.Length == 2 && w[1] is "on" or "off":
 				_controller.FillWindow = w[1] == "on";
 				break;
+			case "fillzoom" when w.Length == 2 && int.TryParse(w[1], CultureInfo.InvariantCulture, out int zoomOut):
+				_controller.FillZoomOut = zoomOut;
+				break;
 			case "trace" when w.Length == 2:
 				_trace = w[1] == "off" ? [] : w[1].Split(',');
 				break;

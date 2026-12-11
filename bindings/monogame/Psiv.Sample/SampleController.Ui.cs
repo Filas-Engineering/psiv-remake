@@ -57,6 +57,12 @@ public sealed partial class SampleController
 		set => _bindings.FillWindow = value;
 	}
 
+	public int FillZoomOut
+	{
+		get => _bindings.FillZoomOut;
+		set => _bindings.FillZoomOut = Math.Clamp(value, 0, 3);
+	}
+
 	// The window's size in pixels, as the last frame saw it; only the fill-window setting reads it.
 	public (int Width, int Height) WindowSize { get; set; }
 
@@ -95,7 +101,7 @@ public sealed partial class SampleController
 		double fit = Math.Min((double)areaW / st.Width, (double)areaH / st.Height);
 		if (fit >= 1)
 		{
-			int scale = (int)Math.Floor(fit);
+			int scale = Math.Max(1, (int)Math.Floor(fit) - _bindings.FillZoomOut);
 			return ((int)Math.Min(7680, areaW / scale), (int)Math.Min(4320, areaH / scale), "integer");
 		}
 		double aspect = (double)areaW / areaH;

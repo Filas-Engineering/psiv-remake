@@ -224,7 +224,7 @@ press Left
 press Up
 press Right 3
 expect state volumes 80 80 80
-press Down 12
+press Down 13
 expect state selected Difficulty: Original
 shot build/shots/menu_options_difficulty.png
 press Right

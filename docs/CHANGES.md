@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* fill zoom in controls.json (`field.fill_zoom_out`, 0 to 3, default 0; sample; additive): Options lists it under Fill window. Each step drops the fill frame one whole-number scale below the largest that fits (never under 1), so more of the screen shows with smaller pixels. The `fillzoom` script verb; `scripts/fill_window_psiv.txt` checks it.
 * screen design area (sample): a layout's top-level `design` size keeps its windows together, centered in a larger frame (fill window), and a window's `free` opts out. The imported PSIV screens set it, and the dialogue box, its portrait, choice and the place name now hold the frame's bottom and middle instead of floating.
 * weapon ailments (core): a weapon attack's death or sleep lands on the first target it catches, and the later targets only take the hit (`aWeaponAttackSleepsOrFellsOnlyTheFirstTargetItCatches`).
 * escape (core): a run fails when no party member can act (fallen, asleep, paralyzed, or another `cannot_act` status) and still succeeds when no enemy can act. The roll uses the highest agility among members who can act (`escapeFailsWhenNobodyInThePartyCanAct`).

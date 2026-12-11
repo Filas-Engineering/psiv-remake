@@ -254,6 +254,8 @@ public sealed class Bindings
 
 	// Widens or heightens the logical frame to the window's shape, so no bars are left. Off keeps the layout's frame; it is left out of the file.
 	public bool FillWindow { get; set; }
+	// Whole-number scale steps below the largest one the fill-window frame fits at (0 to 3): more of the screen, smaller pixels.
+	public int FillZoomOut { get; set; }
 
 	// The battle's macro options, kept beside them and written only when set: the macro auto-battle plays every round
 	// (GameSession.SetAutoPlayMacro; "" for the save's auto macro through StartAuto, as before), and whether a macro used
@@ -392,6 +394,7 @@ public sealed class Bindings
 						bindings.DisplayStrength = Math.Clamp(strength.GetValue<int>() / 10 * 10, 0, 100);
 					}
 					bindings.FillWindow = options["fill_window"]?.GetValue<bool>() ?? false;
+					bindings.FillZoomOut = Math.Clamp(options["fill_zoom_out"]?.GetValue<int>() ?? 0, 0, 3);
 					continue;
 				}
 				if (name == "play" && entry is JsonObject play)
@@ -534,6 +537,10 @@ public sealed class Bindings
 			if (FillWindow)
 			{
 				json.WriteBoolean("fill_window", true);
+			}
+			if (FillZoomOut > 0)
+			{
+				json.WriteNumber("fill_zoom_out", FillZoomOut);
 			}
 			json.WriteEndObject();
 			bool macros = AutoPlayMacro.Length > 0 || MacroFallbackAutomatic || AutoTrouble != MacroTrouble.Default || AutoPolicy != MacroPolicy.Default;

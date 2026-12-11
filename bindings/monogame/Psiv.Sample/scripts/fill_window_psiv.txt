@@ -14,6 +14,14 @@ expect state logical 640x270
 expect letterbox 2560 1080 0 0 2560 1080 400
 shot ~/Documents/Mojo/PSIV/fill-window/psiv_title_ultrawide.png
 
+# Fill zoom steps down a whole scale: 3 times then 2 times the game's size, so more of the screen shows.
+fillzoom 1
+expect state logical 853x360
+fillzoom 2
+expect state logical 1280x540
+fillzoom 0
+expect state logical 640x270
+
 window 1000 1000
 expect state logical 333x333
 expect letterbox 1000 1000 0 0 999 999 300
