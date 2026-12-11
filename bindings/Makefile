@@ -83,6 +83,7 @@ SAMPLE_MENUS_SCRIPT = monogame/Psiv.Sample/scripts/menus.txt
 SAMPLE_MACROS_SCRIPT = monogame/Psiv.Sample/scripts/macros.txt
 SAMPLE_SAVES_SCRIPT = monogame/Psiv.Sample/scripts/saves.txt
 SAMPLE_OPTIONS_SCRIPT = monogame/Psiv.Sample/scripts/options.txt
+SAMPLE_OPTIONS_PAGES_SCRIPT = monogame/Psiv.Sample/scripts/options_pages.txt
 SAMPLE_NAME_PAD_SCRIPT = monogame/Psiv.Sample/scripts/name_pad.txt
 SAMPLE_PANELS_SCRIPT = monogame/Psiv.Sample/scripts/panels.txt
 SAMPLE_AUDIO_SCRIPT = monogame/Psiv.Sample/scripts/audio.txt
@@ -342,6 +343,10 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_options_saves --script $(SAMPLE_OPTIONS_SCRIPT) --frames 1350 > $(BUILD)/sample_options_headless.txt \
 		|| (cat $(BUILD)/sample_options_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_options_headless.txt
+	rm -rf $(BUILD)/sample_options_pages_saves
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_options_pages_saves --script $(SAMPLE_OPTIONS_PAGES_SCRIPT) --frames 120 > $(BUILD)/sample_options_pages_headless.txt \
+		|| (cat $(BUILD)/sample_options_pages_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_options_pages_headless.txt
 	rm -rf $(BUILD)/sample_name_pad_saves
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_name_pad_saves --script $(SAMPLE_NAME_PAD_SCRIPT) --frames 500 > $(BUILD)/sample_name_pad_headless.txt \
 		|| (cat $(BUILD)/sample_name_pad_headless.txt; exit 1)

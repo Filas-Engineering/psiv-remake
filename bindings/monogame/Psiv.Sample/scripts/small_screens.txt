@@ -24,7 +24,7 @@ pressuntil Enter Field 800
 press P
 wait 2
 expect screen Pause
-expect state window.pause/box pause/box 8 34 304x156
+expect state window.pause/box pause/box 8 18 304x188
 expect state window.pause/hint pause/hint 0 194 320x30
 shot build/shots/small/pause_builtin.png
 press Escape

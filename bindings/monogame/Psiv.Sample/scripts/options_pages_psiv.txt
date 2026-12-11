@@ -1,0 +1,61 @@
+# Options and Enhancements in pages on the real imported PSIV (`--data source-material/import/game_full`, not in git,
+# so the Makefile does not run this; run it by hand from bindings/ with a saves directory holding manual_0, made with
+# game/build/game_cli's `new`, `menu`, `save manual_0`, `close`). The page stands on the title's row as `< NAME >`, the
+# red box before it once Up reaches it; a click on an arrow turns the page. The windows grow open first.
+
+cmd load manual_0
+wait 30
+press P
+expect screen Pause
+press Down
+press Enter
+expect screen Options
+wait 20
+expect state tab Game
+expect state selected Text speed: 3
+press Up
+expect state page tabs
+press Right
+expect state tab Audio
+press Down
+expect state selected Music volume: 80
+press Tab
+expect state tab Controls
+press Enter
+expect state page controls
+press Escape
+expect state page options
+press Escape
+expect screen Pause
+
+# Enhancements: Display, Effects and Play, the arrows clicked.
+press Down
+expect state selected Enhancements
+press Enter
+expect screen Enhancements
+wait 20
+expect state tab Display
+expect state selected Window mode: Windowed
+expect state uielement.page_next 288 24 8x8
+click 291 27
+expect state tab Effects
+expect state selected Living world: Off
+expect state uielement.page_prev 144 24 4x8
+click 145 27
+expect state tab Display
+expect state uielement.rows.1 24 56 280x16
+click 60 60
+expect state selected Picture: Auto (Sharp)
+press Escape
+expect screen Pause
+press Escape
+
+# The Extras menu lists Enhancements after Options.
+press C
+expect screen Extras
+wait 20
+press Down 4
+expect state selected Enhancements
+press Enter
+expect screen Enhancements
+expect state tab Display

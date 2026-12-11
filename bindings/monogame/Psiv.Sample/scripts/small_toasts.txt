@@ -38,7 +38,7 @@ expect screen Field
 # The Load screen's notice: a damaged autosave refused.
 press P
 expect screen Pause
-press Down 2
+press Down 3
 press Enter
 press Up
 press Enter

@@ -212,19 +212,6 @@ expect state language ja
 press Left
 expect state language en
 press Down
-press Left 3
-press Down
-press Right
-press Down
-press Left
-expect state volumes 50 90 70
-press Right
-press Up
-press Left
-press Up
-press Right 3
-expect state volumes 80 80 80
-press Down 14
 expect state selected Difficulty: Original
 shot build/shots/menu_options_difficulty.png
 press Right
@@ -237,7 +224,24 @@ press Right
 expect state reward x1_5
 press Left
 expect state reward x1
+# Tab turns the page (Game, Audio, Controls), the first row selected.
+press Tab
+expect state tab Audio
+expect state selected Music volume: 80
+press Left 3
 press Down
+press Right
+press Down
+press Left
+expect state volumes 50 90 70
+press Right
+press Up
+press Left
+press Up
+press Right 3
+expect state volumes 80 80 80
+press Tab
+expect state tab Controls
 expect state selected Controls
 shot build/shots/menu_options.png
 press Escape

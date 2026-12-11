@@ -267,7 +267,7 @@ assets: ui/dialogue.json: windows.picture.close: field 'step' must be a whole nu
 assets: ui/dialogue.json: windows.picture.close: field 'step' is for grow, grow_x and grow_y only
 assets: ui/dialogue.json: windows.narration.elements[0]: unknown role 'subtitles': menu, dialogue, battle_numbers, hint, narration
 assets: ui/dialogue.json: -: the built-in layout of this screen stands in
-assets: ui/extras.json: entries[0]: field 'page' must be one of status, items, techniques, skills, abilities, equip, order, macros, combos, quests, codex, log, options, save, system, party_talk, controls, photosensitivity, dev, text_speed, battle_speed, flashing, auto_advance, text_size, auto_trouble, auto_policy
+assets: ui/extras.json: entries[0]: field 'page' must be one of status, items, techniques, skills, abilities, equip, order, macros, combos, quests, codex, log, options, save, system, party_talk, enhancements, controls, photosensitivity, dev, text_speed, battle_speed, flashing, auto_advance, text_size, auto_trouble, auto_policy
 assets: ui/extras.json: entries[2]: 'options' is listed twice
 assets: ui/extras.json: entries[3]: missing field 'page'
 assets: ui/extras.json: entries[4]: unknown field 'colour'
@@ -323,7 +323,7 @@ assets: ui/menu_system.json: -: the built-in layout of this screen stands in
 assets: ui/name_entry.json: params.pad_cell_w: field 'pad_cell_w' reads 'cell_size', which is not a field of the name_entry screen, a window or a variable
 assets: ui/name_entry.json: params.pad_spacing: unknown param: backdrop_dim, pad_box_h, pad_cell_h, pad_cell_w, pad_entry_size, pad_gap, pad_label_size, pad_label_y, pad_text_x, pad_text_y
 assets: ui/name_entry.json: -: the built-in layout of this screen stands in
-assets: ui/nonsense.json: -: unknown screen 'nonsense': battle_front, battle_front_vehicle, battle_side, battle_side_vehicle, confirm, controls, credits, dialogue, extras, field, find, inn, load_game, menu, menu_abilities, menu_children, menu_codex, menu_combos, menu_equip, menu_items, menu_log, menu_macros, menu_options, menu_order, menu_quests, menu_status, menu_system, name_entry, options, panels, pause, quest_log, save_prompt, save_slots, shop, sound_test, text_log, title, travel or styles
+assets: ui/nonsense.json: -: unknown screen 'nonsense': battle_front, battle_front_vehicle, battle_side, battle_side_vehicle, confirm, controls, credits, dialogue, enhancements, extras, field, find, inn, load_game, menu, menu_abilities, menu_children, menu_codex, menu_combos, menu_equip, menu_items, menu_log, menu_macros, menu_options, menu_order, menu_quests, menu_status, menu_system, name_entry, options, panels, pause, quest_log, save_prompt, save_slots, shop, sound_test, text_log, title, travel or styles
 assets: ui/panels.json: params.zoom: unknown param: bottom, gutter, margin, slide
 assets: ui/panels.json: -: the built-in layout of this screen stands in
 assets: ui/shop.json: params.steps: field 'steps' reads 'flow', which is not a field of the shop screen, a window or a variable
@@ -345,5 +345,5 @@ assets: ui/travel.json: params.over_page: field 'over_page': unexpected end at c
 assets: ui/travel.json: one_destination_for.Town!: must be a travel kind (town, dungeon_exit) or an item or technique id (lowercase letters, digits and '_')
 assets: ui/travel.json: one_destination_for.dungeon_exit: must be "list" or "go": whether one place to go lists or goes at once
 assets: ui/travel.json: -: the built-in layout of this screen stands in
-assets: 0 tilesets, 14 characters, 18 portraits, 41 figures, 18 field enemies, 3 vehicles, 4 backdrops, 27 effects, 4 sprites, 8 status icons, a UI skin turned off, 53 sounds, a battle presentation table, 0 battle animation scripts (0 keys), 13 area pictures, 0 objects, 0 vehicle overlays, 3 bitmap fonts, 15 layout files (1280x720)
+assets: 0 tilesets, 14 characters, 18 portraits, 41 figures, 18 field enemies, 3 vehicles, 4 backdrops, 27 effects, 4 sprites, 8 status icons, a UI skin turned off, 53 sounds, a battle presentation table, 0 battle animation scripts (0 keys), 13 area pictures, 0 objects, 0 vehicle overlays, 3 bitmap fonts, 16 layout files (1280x720)
 FAILED: 347 problems.

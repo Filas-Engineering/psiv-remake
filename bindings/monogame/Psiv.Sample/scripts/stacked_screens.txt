@@ -69,7 +69,7 @@ press P
 wait 2
 expect screen Pause
 expect state toastboxes none
-press Down 2
+press Down 3
 press Enter
 wait 2
 expect state prompt Quit to the title? Play since the last save is lost.
@@ -89,7 +89,7 @@ press Down 2
 press Enter
 wait 2
 expect screen Options
-press Up
+press Tab 2
 wait 2
 expect state selected Controls
 press Enter

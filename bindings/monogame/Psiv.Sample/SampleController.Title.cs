@@ -156,6 +156,13 @@ public sealed partial class SampleController
 					return PsivResult.Success;
 				}));
 				break;
+			case "enhancements":
+				options.Add((id, T("ui.enhancements.title"), () =>
+				{
+					OpenEnhancements();
+					return PsivResult.Success;
+				}));
+				break;
 			case "quit":
 				options.Add((id, T("ui.title.quit"), () =>
 				{

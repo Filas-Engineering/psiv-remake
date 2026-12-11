@@ -7,7 +7,7 @@ using Psiv.Session;
 
 namespace Psiv.Sample;
 
-public enum Screen { Title, Field, Dialogue, Battle, Menu, Shop, Inn, SavePrompt, NameEntry, QuestLog, TextLog, Options, Pause, LoadGame, Travel, SoundTest, Credits, Extras, Find }
+public enum Screen { Title, Field, Dialogue, Battle, Menu, Shop, Inn, SavePrompt, NameEntry, QuestLog, TextLog, Options, Pause, LoadGame, Travel, SoundTest, Credits, Extras, Find, Enhancements }
 
 // The sample's screens: reads the session after each update and draws it through the surface with the
 // sample's own generated pictures (Art), rectangles and text. Holds no game state of its own beyond cursors,
@@ -158,7 +158,7 @@ public sealed partial class SampleController
 		{
 			if (_optionsOverlay)
 			{
-				return Screen.Options;
+				return _enhancements ? Screen.Enhancements : Screen.Options;
 			}
 			if (_extrasOverlay)
 			{
@@ -204,7 +204,7 @@ public sealed partial class SampleController
 		}
 	}
 
-	private static bool IsOverlay(Screen screen) => screen is Screen.Options or Screen.Pause or Screen.LoadGame or Screen.SoundTest or Screen.Extras;
+	private static bool IsOverlay(Screen screen) => screen is Screen.Options or Screen.Enhancements or Screen.Pause or Screen.LoadGame or Screen.SoundTest or Screen.Extras;
 
 	private int Px(int value) => (int)MathF.Round(value * _scale);
 
@@ -603,7 +603,7 @@ public sealed partial class SampleController
 		case Screen.Find: UpdateFind(input); break;
 		case Screen.SavePrompt: UpdateSavePrompt(input); break;
 		case Screen.NameEntry: UpdateNameEntry(input); break;
-		case Screen.Options: UpdateOptions(input); break;
+		case Screen.Options or Screen.Enhancements: UpdateOptions(input); break;
 		case Screen.Extras: UpdateExtras(input); break;
 		case Screen.Pause: UpdatePause(input); break;
 		case Screen.LoadGame: UpdateLoadGame(input); break;
@@ -834,7 +834,7 @@ public sealed partial class SampleController
 		case Screen.Find: DrawFind(s, t, art); break;
 		case Screen.SavePrompt: DrawSavePrompt(s, t, art); break;
 		case Screen.NameEntry: DrawNameEntry(s, t, art); break;
-		case Screen.Options: DrawOptions(s, t, art); break;
+		case Screen.Options or Screen.Enhancements: DrawOptions(s, t, art); break;
 		case Screen.Extras: DrawExtras(s, t, art); break;
 		case Screen.Pause: DrawPause(s, t, art); break;
 		case Screen.LoadGame: DrawLoadGame(s, t, art); break;
@@ -950,7 +950,8 @@ public sealed partial class SampleController
 		Settings settings = _s.Settings();
 		return key switch
 		{
-			"tab" => Screen == Screen.Menu ? char.ToUpperInvariant(MenuPage[0]) + MenuPage[1..] : "-",
+			"tab" => Screen == Screen.Menu ? char.ToUpperInvariant(MenuPage[0]) + MenuPage[1..]
+				: Screen is Screen.Options or Screen.Enhancements && !_controlsPage && OptionsPaged ? OptionPageName(OptPage) : "-",
 			"page" => Page(),
 			"talk" => TalkProbe(),
 			"selected" => _probeSelected,
@@ -1004,6 +1005,9 @@ public sealed partial class SampleController
 			"voice" => _probeVoice,
 			"titlesizes" => _probeTitleSizes,
 			_ when key.StartsWith("window.", StringComparison.Ordinal) => WindowProbe(key["window.".Length..]),
+			// Where the last frame drew a named element (`uielement.NAME`, a list's row or a tab as `NAME.INDEX`): `X Y WxH`, `-` when not drawn.
+			_ when key.StartsWith("uielement.", StringComparison.Ordinal) => Ui.DrawnElements.LastOrDefault(e => e.Element == key["uielement.".Length..]) is { Screen: not null } drawn
+				? $"{drawn.Rect.X} {drawn.Rect.Y} {drawn.Rect.Width}x{drawn.Rect.Height}" : "-",
 			_ when key.StartsWith("pixel.", StringComparison.Ordinal) => key.Split('.') is [_, string px, string py] && int.TryParse(px, CultureInfo.InvariantCulture, out int x) &&
 				int.TryParse(py, CultureInfo.InvariantCulture, out int y) && PixelAt is { } pixel ? pixel(x, y) : "-",
 			_ when key.StartsWith("cellpixel.", StringComparison.Ordinal) => CellPixel(key["cellpixel.".Length..]),

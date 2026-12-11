@@ -4,9 +4,10 @@ namespace Psiv.Sample;
 
 // The Extras menu (its own screen, `ui/extras.json`): opened by the Extras action from the title, the field and a battle's
 // command menus, or by the field menu's `extras` entry. Its entries come from the layout's `entries`: settings rows change
-// in place, the options and controls open over it, the photosensitivity notice shows in it, the developer tools' console
-// opens with --dev, and a field menu page opens the field menu there. The title leaves out the field menu's pages, a
-// battle shows only UiFields.BattleExtras. A page the field menu's entries leave out opens the field menu on that page alone.
+// in place, the options, enhancements and controls open over it, the photosensitivity notice shows in it, the developer
+// tools' console opens with --dev, and a field menu page opens the field menu there. The title leaves out the field
+// menu's pages, a battle shows only UiFields.BattleExtras. A page the field menu's entries leave out opens the field
+// menu on that page alone.
 public sealed partial class SampleController
 {
 	private bool _extrasOverlay;
@@ -53,6 +54,7 @@ public sealed partial class SampleController
 				rows.Add((id, label ?? id switch
 				{
 					"options" => "ui.menu.tab.options",
+					"enhancements" => "ui.enhancements.title",
 					"controls" => "ui.options.controls",
 					"photosensitivity" or "dev" => "ui.extras." + id,
 					_ when page => MenuLabel(id),
@@ -98,6 +100,9 @@ public sealed partial class SampleController
 		{
 		case "options":
 			OpenOptions();
+			break;
+		case "enhancements":
+			OpenEnhancements();
 			break;
 		case "controls":
 			OpenControls();

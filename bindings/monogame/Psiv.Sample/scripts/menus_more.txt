@@ -117,7 +117,7 @@ expect screen Field
 # Listed on the Controls page, and rebindable.
 press C
 wait 2
-press Down
+press Down 2
 press Enter
 wait 2
 expect state page controls
