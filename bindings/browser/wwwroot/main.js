@@ -1,11 +1,28 @@
 import { installFiles, mountSaves } from './game-files.js';
 import * as surface from './surface.js';
 import * as audio from './audio.js';
+import * as net from './net.js';
 
 const canvas = document.querySelector('#game');
 const panel = document.querySelector('#panel');
 const play = document.querySelector('#play');
 const status = document.querySelector('#status');
+const relayInput = document.querySelector('#relay'), codeInput = document.querySelector('#code'), linkStatus = document.querySelector('#link-status');
+let player = null, pendingLink = null;
+try { relayInput.value = new URLSearchParams(location.search).get('relay') ?? localStorage.getItem('psiv/relay') ?? ''; } catch { }
+function beginLink(host) {
+	const url = relayInput.value.trim(), code = codeInput.value.trim().toUpperCase();
+	if (!url || (!host && !code)) { linkStatus.textContent = host ? 'Enter the relay address first.' : 'Enter the relay address and the room code.'; return; }
+	try { localStorage.setItem('psiv/relay', url); } catch { }
+	const request = { host, code, url };
+	if (player) startLink(request); else { pendingLink = request; play.click(); }
+}
+function startLink({ host, code, url }) {
+	player.LinkStart(host, code);
+	net.open(url, player);
+}
+document.querySelector('#host').onclick = () => beginLink(true);
+document.querySelector('#join').onclick = () => beginLink(false);
 const keys = new Map(), tapped = new Set();
 const special = { ShiftLeft:160, ShiftRight:161, ControlLeft:162, ControlRight:163, AltLeft:164, AltRight:165 };
 let click = null;
@@ -102,11 +119,14 @@ play.onclick = async () => {
 		document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 		runtime.setModuleImports('audio', audio);
 		runtime.setModuleImports('surface', surface);
+		runtime.setModuleImports('net', net);
 		status.textContent = 'Starting game…';
 		await new Promise(resolve => setTimeout(resolve, 20));
 		await runtime.runMain();
 		const assembly = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
-		const player = assembly.Psiv.Browser.Player;
+		player = assembly.Psiv.Browser.Player;
+		if (pendingLink) { startLink(pendingLink); pendingLink = null; }
+		let shownLink = '';
 		let last, savedAt = 0, carry = 0;
 		const frame = async now => {
 			try {
@@ -130,6 +150,8 @@ play.onclick = async () => {
 				if (rumble > lastRumble + 0.05 && rumble > 0.2 && navigator.vibrate) navigator.vibrate(Math.round(30 + rumble * 70));
 				lastRumble = rumble;
 				const fade = player.Draw();
+				const linked = player.LinkStatus();
+				if (linked !== shownLink) { shownLink = linked; linkStatus.textContent = linked; }
 				applyLook(player.Look(), player.LookStrength(), fade);
 				if (surface.hasPendingImages()) {
 					await surface.imagesReady();

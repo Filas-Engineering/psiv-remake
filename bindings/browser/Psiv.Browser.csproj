@@ -13,7 +13,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<ProjectReference Include="../monogame/Psiv.Sample/Psiv.Sample.csproj" />
-		<Content Include="surface.js;audio.js" Link="wwwroot/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="surface.js;audio.js;net.js" Link="wwwroot/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 	<Import Project="../csharp/Psiv.Session/Psiv.Session.Browser.targets" />
 </Project>

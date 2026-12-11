@@ -59,8 +59,10 @@ public static class PartyRelay
 				context.Response.Close();
 				return;
 			}
-			string who = context.Request.Headers["X-Forwarded-For"]?.Split(',')[0].Trim() is { Length: > 0 } forwarded ? forwarded
-				: context.Request.RemoteEndPoint?.Address.ToString() ?? "";
+			// A tunnel or proxy on this machine says who it is carrying; anyone else's header is not believed.
+			IPAddress? peer = context.Request.RemoteEndPoint?.Address;
+			string who = peer is not null && IPAddress.IsLoopback(peer) && context.Request.Headers["X-Forwarded-For"]?.Split(',')[^1].Trim() is { Length: > 0 } forwarded ? forwarded
+				: peer?.ToString() ?? "";
 			if (TooMany(who))
 			{
 				context.Response.StatusCode = 429;
@@ -213,12 +215,18 @@ public static class PartyRelay
 			{
 				times.Dequeue();
 			}
-			if (times.Count == 0 && Attempts.Count > 4096)
-			{
-				Attempts.Remove(who);
-				Attempts.Clear();
-			}
 			times.Enqueue(now);
+			if (Attempts.Count > 8192)
+			{
+				foreach (string idle in Attempts.Where(a => a.Value.Count == 0 || now - a.Value.Peek() > TimeSpan.FromMinutes(1)).Select(a => a.Key).ToList())
+				{
+					Attempts.Remove(idle);
+				}
+				if (Attempts.Count > 8192)
+				{
+					return true;
+				}
+			}
 			return times.Count > AttemptsPerMinute;
 		}
 	}
@@ -364,7 +372,7 @@ public static class PartyRelay
 	private static string NewCode()
 	{
 		const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-		Span<char> chars = stackalloc char[4];
+		Span<char> chars = stackalloc char[6];
 		do
 		{
 			for (int i = 0; i < chars.Length; i++)

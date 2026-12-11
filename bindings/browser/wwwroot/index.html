@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:0;background:#080b13;color:#e3e7f2;font:16px system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
 main{width:min(100%,1080px);padding:16px;text-align:center}canvas{display:block;width:100%;height:auto;max-height:82svh;object-fit:contain;image-rendering:pixelated;outline:none}
 canvas:focus-visible,button:focus-visible{outline:2px solid #ffdb86}button{font:inherit;padding:.65rem 1.4rem;background:#232c44;color:inherit;border:1px solid #8392ae;border-radius:4px;cursor:pointer}
-p{color:#b4bfd2;font-size:.88rem}#stage{position:relative}#look{position:absolute;inset:0;pointer-events:none;opacity:0}#look[data-look="crt"]{background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.4) 2px 3px);box-shadow:inset 0 0 90px 28px rgba(0,0,0,.55)}#look[data-look="lcd"]{background:repeating-linear-gradient(to right,rgba(255,40,40,.22) 0 1px,rgba(40,255,80,.14) 1px 2px,rgba(40,80,255,.22) 2px 3px);box-shadow:inset 0 0 40px 12px rgba(0,0,0,.28)}#panel{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:#101624}#panel[hidden]{display:none}
+p{color:#b4bfd2;font-size:.88rem}#two{margin:10px auto;max-width:520px;color:#b4bfd2}#two summary{cursor:pointer}#two input{font:inherit;padding:.5rem;background:#101624;color:inherit;border:1px solid #8392ae;border-radius:4px;text-transform:uppercase}#relay{text-transform:none!important;max-width:100%}#stage{position:relative}#look{position:absolute;inset:0;pointer-events:none;opacity:0}#look[data-look="crt"]{background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.4) 2px 3px);box-shadow:inset 0 0 90px 28px rgba(0,0,0,.55)}#look[data-look="lcd"]{background:repeating-linear-gradient(to right,rgba(255,40,40,.22) 0 1px,rgba(40,255,80,.14) 1px 2px,rgba(40,80,255,.22) 2px 3px);box-shadow:inset 0 0 40px 12px rgba(0,0,0,.28)}#panel{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:#101624}#panel[hidden]{display:none}
 #touch-controls{display:none}
 @media(any-pointer:coarse){
 	#keyboard-hint{display:none}
@@ -43,5 +43,10 @@ p{color:#b4bfd2;font-size:.88rem}#stage{position:relative}#look{position:absolut
 <button data-key="77">Menu</button><button data-key="83">System</button>
 <button data-key="88">Back</button><button data-key="13">Confirm</button>
 </div></div>
+<details id="two"><summary>Two players</summary>
+<p>Host a game and share its room code, or join a friend's. The relay is the address of a PSIV relay with WebSockets.</p>
+<p><input id="relay" size="34" placeholder="wss://relay address" aria-label="Relay address"></p>
+<p><button id="host">Host a game</button> <input id="code" size="8" maxlength="8" placeholder="Room code" aria-label="Room code" autocapitalize="characters"> <button id="join">Join</button></p>
+<p id="link-status" role="status"></p></details>
 <p id="keyboard-hint">Arrow keys to move · Enter or Z to confirm · X to go back · M for menu</p><p id="save-status" role="status"></p></main>
 <script type="module" src="main.js"></script></body></html>
