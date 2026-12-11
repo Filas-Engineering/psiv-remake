@@ -370,6 +370,8 @@ public sealed class SampleGame : Game
 			Rejoin();
 			return;
 		}
+		// Saves load from the title only, so the host leaves the game it is in first; otherwise the load is refused and only the guest resumes the snapshot.
+		_session.QuitToTitle();
 		Psiv.Session.PsivResult loaded = _session.LoadText(text);
 		Console.WriteLine(loaded.Ok ? "the other player joined again" : "could not reload the handed game: " + loaded.Error?.Text);
 		_controller.CatchUp();
