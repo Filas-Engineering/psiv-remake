@@ -766,6 +766,7 @@ public sealed partial class SampleController
 		_field.Platforms = _s.Platforms();
 		_field.CameraPull = Layout.Styles.Param("field_camera_pull") == 1;
 		_field.ExtendEdges = _bindings.EdgeFill;
+		_field.CenterSmallAreas = _bindings.FillWindow;
 		_field.Living = _bindings.FieldLife;
 		_field.Track(view, _clockMs, lineup);
 		(float X, float Y)? focus = SceneFocus(lineup) ?? (_camera is null ? null : CameraFocus(view));

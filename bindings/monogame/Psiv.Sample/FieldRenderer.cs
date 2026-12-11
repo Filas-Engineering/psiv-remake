@@ -327,6 +327,8 @@ public sealed class FieldRenderer
 
 	// Draws a map's edge tiles again past its borders, so a frame wider than the map has no black at the sides.
 	public bool ExtendEdges { get; set; }
+	// Centers a map smaller than the view on that axis even where the camera follows the leader (the fill-window frame).
+	public bool CenterSmallAreas { get; set; }
 	public int CameraX { get; private set; }
 	public int CameraY { get; private set; }
 	// The cell size the last frame drew the field at, in screen pixels.
@@ -1182,6 +1184,17 @@ public sealed class FieldRenderer
 		{
 			(cameraX, cameraY) = IncludeGuest(cameraX, cameraY, tile, viewport, f.Width, f.Height);
 		}
+		if (CenterSmallAreas)
+		{
+			if (f.Width * tile <= viewport.Width)
+			{
+				cameraX = -(viewport.Width - f.Width * tile) / 2;
+			}
+			if (f.Height * tile <= viewport.Height)
+			{
+				cameraY = -(viewport.Height - f.Height * tile) / 2;
+			}
+		}
 		cameraX += shake.X;
 		cameraY += shake.Y;
 		// Where the camera stood on the first frame drawn after the party entered, for layers aligned with the ground there.
@@ -1242,7 +1255,28 @@ public sealed class FieldRenderer
 			// latest set change winning as in the game; any other cell whose terrain is not as written (a change without
 			// a picture, a broken barrier) shows its tile. A change holds while its flag is set (one with only a block
 			// flag, keyed "!" and that flag, needs none) and its block flag is not.
-			s.Image(Paint(picture.Ground), ox, oy, f.Width * tile, f.Height * tile, Color.White);
+			int ground = Paint(picture.Ground);
+			if (ExtendEdges && f.Width > 0 && f.Height > 0)
+			{
+				// The edge cells again past the picture's borders, a cell of the picture a cell of the frame.
+				(int pw, int ph) = s.ImageSize(ground);
+				int cw = Math.Max(1, pw / f.Width), ch = Math.Max(1, ph / f.Height);
+				int ex0 = (int)Math.Floor(cameraX / (double)tile) - 1, ex1 = (int)Math.Floor((cameraX + viewport.Width) / (double)tile) + 1;
+				int ey0 = (int)Math.Floor(cameraY / (double)tile) - 1, ey1 = (int)Math.Floor((cameraY + viewport.Height) / (double)tile) + 1;
+				for (int y = ey0; y <= ey1; y++)
+				{
+					for (int x = ex0; x <= ex1; x++)
+					{
+						if (x >= 0 && x < f.Width && y >= 0 && y < f.Height)
+						{
+							continue;
+						}
+						int cx = Math.Clamp(x, 0, f.Width - 1), cy = Math.Clamp(y, 0, f.Height - 1);
+						s.ImagePart(ground, cx * cw, cy * ch, cw, ch, ox + x * tile, oy + y * tile, tile, tile, Color.White);
+					}
+				}
+			}
+			s.Image(ground, ox, oy, f.Width * tile, f.Height * tile, Color.White);
 			var patched = new Dictionary<(int X, int Y), int>();
 			bool Holds(string key, string? block) => (key.StartsWith('!') || Flag(key)) && (block is null || !Flag(block));
 			foreach ((string flag, IReadOnlyDictionary<(int X, int Y), int> cells) in picture.Patches)
