@@ -147,6 +147,15 @@ TEST(aGuestWalkerStepsOntoFreeCellsOnly) {
 	CHECK(s.world().position == (Cell{4, 1}));
 	CHECK(!s.canStep(Facing::West));
 	CHECK_EQ(s.walk(Facing::West).key, std::string("game.refuse.blocked"));
+	s.clearGuest();
+	CHECK(!s.world().guest);
+	CHECK(s.canStep(Facing::West));
+	CHECK_EQ(s.interactAsGuest().key, std::string("game.refuse.nothing_there"));
+	s.update(d.config.tickMs, guest(Facing::North));
+	const Cell leader = s.world().position;
+	CHECK(s.world().guest);
+	CHECK_EQ(s.interactAsGuest().key, std::string("game.refuse.nothing_there"));
+	CHECK(s.world().position == leader);
 
 	Session alone(d, SessionOptions());
 	onKiln(alone, {5, 1}, Facing::East);

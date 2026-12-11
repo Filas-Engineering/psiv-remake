@@ -115,10 +115,14 @@ TEST(fieldBattleDefeatIsGameOverWithoutRetry) {
 	s.walk(Facing::East);
 	CHECK(s.mode() == Mode::Battle);
 	CHECK(s.battleSource() == BattleSource::Visible);
+	const int money = s.world().money;
+	const auto items = s.world().items;
 	fightToTheEnd(s);
 	CHECK(s.mode() == Mode::Title);
 	CHECK(s.gameOver());
 	CHECK(!s.canRetry());
+	CHECK_EQ(s.world().money, money);
+	CHECK(s.world().items == items);
 }
 
 TEST(choiceBranchesAndPartyChangesFromEvents) {

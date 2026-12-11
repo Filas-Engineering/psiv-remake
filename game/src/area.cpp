@@ -385,6 +385,10 @@ rules::Result<Area> parseArea(const std::string& file, const std::string& text) 
 	} else {
 		reader.fail(json, "data.bad_area_kind", {});
 	}
+	// The original refuses a save inside a dungeon. An explicit `saving` still wins.
+	if (!json.find("saving") && area.kind == AreaKind::Dungeon) {
+		area.saving = false;
+	}
 	std::string mode = "visible";
 	reader.text(json, "encounter_mode", mode, false);
 	if (!parseEncounterMode(mode, area.mode)) {

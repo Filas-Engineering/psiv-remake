@@ -437,3 +437,41 @@ TEST(anAreaCanRefuseTheMenuSave) {
 	CHECK(open.openMenu().empty());
 	CHECK(open.saveManual("manual_1").empty());
 }
+
+// A dungeon refuses the field menu's save when the area does not say otherwise. An explicit true still saves.
+TEST(aDungeonRefusesTheMenuSaveUnlessItSaysOtherwise) {
+	GameData data = test::data();
+	SessionOptions options;
+	options.saveDirectory = test::freshDirectory("save_dungeon");
+	Session s(data, options);
+	test::placeParty(s, "kiln_lower", "up_stair", Facing::West);
+	CHECK(s.area()->kind == AreaKind::Dungeon);
+	CHECK(!s.area()->saving);
+	CHECK(s.openMenu().empty());
+	CHECK_EQ(s.saveManual("manual_0").key, std::string("game.refuse.save_here"));
+	data.areas.at("kiln_lower").saving = true;
+	Session allowed(data, options);
+	test::placeParty(allowed, "kiln_lower", "up_stair", Facing::West);
+	CHECK(allowed.openMenu().empty());
+	CHECK(allowed.saveManual("manual_0").empty());
+}
+
+// Poison takes a hit point on the road and never in a town, even when the town asks for field poison.
+TEST(poisonDoesNotHurtInATown) {
+	GameData data = test::data();
+	data.areas.at("tidewater").fieldPoison = true;
+	data.areas.at("reed_path").fieldPoison = true;
+	data.db.battleRules.fieldPoisonEvery = 1;
+	Session town(data, SessionOptions());
+	test::placeParty(town, "tidewater", "start", Facing::East);
+	town.world().member("fighter")->hp = 5;
+	town.world().member("fighter")->statuses = {{"poison", 0}};
+	CHECK(town.walk(Facing::East).empty());
+	CHECK_EQ(town.world().member("fighter")->hp, 5);
+	Session road(data, SessionOptions());
+	test::placeParty(road, "reed_path", "west_gate", Facing::East);
+	road.world().member("fighter")->hp = 5;
+	road.world().member("fighter")->statuses = {{"poison", 0}};
+	CHECK(road.walk(Facing::East).empty());
+	CHECK_EQ(road.world().member("fighter")->hp, 4);
+}

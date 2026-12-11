@@ -2296,12 +2296,16 @@ const Hook* Session::touchHook(const std::string& actor, bool deliberate) const 
 	return nullptr;
 }
 
-void Session::turnTowardLeader(const std::string& actor) {
+void Session::turnTowardCell(const std::string& actor, Cell from) {
 	if (const std::optional<Cell> at = actorCell(actor)) {
-		if (const std::optional<Facing> toward = facingToward(*at, world_.position)) {
+		if (const std::optional<Facing> toward = facingToward(*at, from)) {
 			touchActor(actor).facing = *toward;
 		}
 	}
+}
+
+void Session::turnTowardLeader(const std::string& actor) {
+	turnTowardCell(actor, world_.position);
 }
 
 const Hook* Session::touchHookAt(Cell cell, bool deliberate) const {
@@ -4012,7 +4016,8 @@ void Session::settleMachineBank() {
 bool Session::fieldStatusStep() {
 	const rules::BattleRules& r = data_.db.battleRules;
 	const Area& here = *area();
-	const bool poison = r.fieldPoisonEvery > 0 && (here.fieldStatus || here.fieldPoison);
+	// A town never takes the hit point. The original's poison hurts on the road and in a dungeon, not in town.
+	const bool poison = r.fieldPoisonEvery > 0 && here.kind != AreaKind::Town && (here.fieldStatus || here.fieldPoison);
 	const bool paralysisHere = r.fieldParalysisChance > 0 && (here.fieldStatus || here.fieldParalysis || r.fieldParalysisEverywhere);
 	if (!poison && !paralysisHere) {
 		return true;
@@ -4359,6 +4364,11 @@ void Session::placeFollowers() {
 		c = n;
 		world_.trail.push_back(c);
 	}
+}
+
+void Session::clearGuest() {
+	world_.guest.reset();
+	guestStepUs_ = 0;
 }
 
 void Session::placeGuest() {
@@ -4898,7 +4908,7 @@ std::optional<InteractTarget> Session::beyondCounter(const Area& a, Cell cell) c
 	return t;
 }
 
-std::optional<InteractTarget> Session::interactTarget() const {
+std::optional<InteractTarget> Session::interactTargetFrom(Cell from, Facing facing) const {
 	if (mode() != Mode::Field || !world_.playerControl || !world_.aboard.empty()) {
 		return std::nullopt;
 	}
@@ -4906,7 +4916,7 @@ std::optional<InteractTarget> Session::interactTarget() const {
 	const std::set<Cell> standing = actorCells();
 	const auto toward = [&](Facing direction) -> std::optional<InteractTarget> {
 		bool acrossable = false;
-		const Cell next = stepFrom(world_.position, direction);
+		const Cell next = stepFrom(from, direction);
 		std::optional<InteractTarget> t = pointAt(a, next, acrossable);
 		// A marked counter (R109): whatever stands behind it, used as if faced.
 		if (!t && a.counters.count(next) && !standing.count(next)) {
@@ -4926,11 +4936,11 @@ std::optional<InteractTarget> Session::interactTarget() const {
 		}
 		return t;
 	};
-	if (std::optional<InteractTarget> faced = toward(world_.facing)) {
+	if (std::optional<InteractTarget> faced = toward(facing)) {
 		return faced;
 	}
 	if (data_.config.interactReach == InteractReach::Nearby) {
-		const int f = static_cast<int>(world_.facing);
+		const int f = static_cast<int>(facing);
 		for (int turn : {1, 3, 2}) {
 			std::optional<InteractTarget> t = toward(static_cast<Facing>((f + turn) % 4));
 			if (t && t->ready) {
@@ -4939,6 +4949,10 @@ std::optional<InteractTarget> Session::interactTarget() const {
 		}
 	}
 	return std::nullopt;
+}
+
+std::optional<InteractTarget> Session::interactTarget() const {
+	return interactTargetFrom(world_.position, world_.facing);
 }
 
 std::optional<InteractTarget> Session::interactAt(Cell cell) const {
@@ -5040,14 +5054,45 @@ rules::Message Session::interact() {
 	if (!target) {
 		return refusal("nothing_there");
 	}
-	world_.facing = target->facing;
+	return actOn(*target, world_.position, true);
+}
+
+rules::Message Session::interactAsGuest() {
+	if (mode() != Mode::Field) {
+		return refusal("interact_field_only");
+	}
+	if (!world_.playerControl) {
+		return refusal("no_control_act");
+	}
+	if (!world_.guest) {
+		return refusal("nothing_there");
+	}
+	if (!world_.aboard.empty()) {
+		return refusal("aboard", {world_.aboard});
+	}
+	const std::optional<InteractTarget> target = interactTargetFrom(*world_.guest, world_.guestFacing);
+	if (!target) {
+		return refusal("nothing_there");
+	}
+	return actOn(*target, *world_.guest, false);
+}
+
+rules::Message Session::actOn(const InteractTarget& target, Cell from, bool leader) {
+	if (leader) {
+		world_.facing = target.facing;
+	} else {
+		world_.guestFacing = target.facing;
+		if (target.kind == InteractKind::Vehicle) {
+			return refusal("nothing_there");
+		}
+	}
 	const Area& a = *area();
-	switch (target->kind) {
+	switch (target.kind) {
 	case InteractKind::Vehicle:
 		return board();
 	case InteractKind::Port: {
-		const Port& port = *a.portAt(target->cell);
-		if (!target->ready) {
+		const Port& port = *a.portAt(target.cell);
+		if (!target.ready) {
 			return refusal("port_closed");
 		}
 		if (!port.ship.empty()) {
@@ -5068,30 +5113,30 @@ rules::Message Session::interact() {
 		return {};
 	case InteractKind::Talk:
 	case InteractKind::Actor: {
-		const Hook* hook = a.hookAt(target->cell, HookTrigger::Interact);
+		const Hook* hook = a.hookAt(target.cell, HookTrigger::Interact);
 		// An actor may stand on another's talk point that answers on its actor, which is floor.
-		if (!hook || (target->kind == InteractKind::Actor && hook->id != target->id)) {
-			hook = talkPoint(&a, target->id);
+		if (!hook || (target.kind == InteractKind::Actor && hook->id != target.id)) {
+			hook = talkPoint(&a, target.id);
 		}
 		if (!hook) {
-			hook = touchHook(target->id);
+			hook = touchHook(target.id);
 		}
-		if (!target->ready || !hook) {
+		if (!target.ready || !hook) {
 			return refusal("no_answer");
 		}
 		if (hook->turns) {
-			turnTowardLeader(hook->trigger == HookTrigger::Touch ? hook->actor : hook->id);
+			turnTowardCell(hook->trigger == HookTrigger::Touch ? hook->actor : hook->id, from);
 		}
 		startEvent(hook->event);
 		return {};
 	}
 	case InteractKind::Chest:
-		openChest(*a.chestAt(target->cell));
+		openChest(*a.chestAt(target.cell));
 		settleField();
 		return {};
 	case InteractKind::Shop: {
-		const Shop& shop = *a.shopAt(target->cell);
-		if (!target->ready) {
+		const Shop& shop = *a.shopAt(target.cell);
+		if (!target.ready) {
 			return refusal("shop_closed", {shop.id});
 		}
 		modes_.transition(Mode::Shop);
@@ -5100,7 +5145,7 @@ rules::Message Session::interact() {
 		return {};
 	}
 	case InteractKind::Rest: {
-		const RestPoint& rest = *a.restAt(target->cell);
+		const RestPoint& rest = *a.restAt(target.cell);
 		modes_.transition(Mode::Menu);
 		menuKind_ = MenuKind::Inn;
 		innId_ = rest.id;
@@ -6212,7 +6257,8 @@ std::vector<rules::Event> Session::resolveRound() {
 // SAV-032: until the configured flag is set, every member who has joined and is not in the battle gets the share
 // each member standing got.
 void Session::shareWithMembersOutside(const std::vector<rules::PartyMember>& fought, const rules::Rewards& rewards) {
-	if (data_.config.outsideExperienceUntil.empty() || world_.flag(data_.config.outsideExperienceUntil)) {
+	// Empty: they share for the whole game. A flag name stops the share once that flag is set.
+	if (!data_.config.outsideExperienceUntil.empty() && world_.flag(data_.config.outsideExperienceUntil)) {
 		return;
 	}
 	int share = 0;

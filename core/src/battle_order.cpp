@@ -55,11 +55,14 @@ std::vector<int> Battle::computeTurnOrder() {
 	}
 	// A macro member who would act before the member listed ahead of it waits and acts right
 	// after that member. One already acting later stays put, with whoever is between them.
-	for (std::size_t k = 1; k < block.size(); ++k) {
-		const auto earlier = std::find(order.begin(), order.end(), block[k - 1]);
-		const auto later = std::find(order.begin(), order.end(), block[k]);
-		if (later < earlier) {
-			std::rotate(later, later + 1, earlier + 1);
+	// A vehicle battle skips this: only the vehicle fights, and the original leaves its place.
+	if (!record_.setup.flags.vehicleBattle) {
+		for (std::size_t k = 1; k < block.size(); ++k) {
+			const auto earlier = std::find(order.begin(), order.end(), block[k - 1]);
+			const auto later = std::find(order.begin(), order.end(), block[k]);
+			if (later < earlier) {
+				std::rotate(later, later + 1, earlier + 1);
+			}
 		}
 	}
 	auto front = order.begin();

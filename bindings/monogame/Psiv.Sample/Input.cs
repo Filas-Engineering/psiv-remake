@@ -90,19 +90,59 @@ public sealed class InputState
 	public IEnumerable<Buttons> PressedButtons => _buttonsPressed;
 }
 
-// One frame of input read through the bindings.
-public readonly struct ActionInput(InputState raw, Bindings bindings)
+// One frame of input. From keys, it is read through the bindings. From a link, the actions were already resolved
+// on the machine that held the keys, so both sides apply the same actions.
+public readonly struct ActionInput
 {
-	public InputState Raw => raw;
+	private readonly InputState _raw;
+	private readonly Bindings? _bindings;
+	private readonly int _down;
+	private readonly int _pressed;
+	private readonly bool _resolved;
+	private readonly (int X, int Y)? _click;
 
-	public bool Pressed(GameAction action) => bindings.KeysOf(action).Any(raw.Pressed) || ButtonPressed(action);
-	public bool ButtonPressed(GameAction action) => bindings.ButtonsOf(action).Any(raw.Pressed);
-	public bool Down(GameAction action) => bindings.KeysOf(action).Any(raw.Down) || bindings.ButtonsOf(action).Any(raw.Down);
+	public ActionInput(InputState raw, Bindings bindings)
+	{
+		_raw = raw;
+		_bindings = bindings;
+		_click = raw.Click;
+	}
+
+	public ActionInput(int down, int pressed, (int X, int Y)? click, InputState raw)
+	{
+		_resolved = true;
+		_down = down;
+		_pressed = pressed;
+		_click = click;
+		_raw = raw;
+	}
+
+	public InputState Raw => _raw;
+	public (int X, int Y)? Click => _resolved ? _click : _raw.Click;
+	public int DownMask => _down;
+	public int PressedMask => _pressed;
+
+	public bool Pressed(GameAction action) => _resolved ? (_pressed & Bit(action)) != 0 : KeyPressed(action) || ButtonPressed(action);
+	public bool ButtonPressed(GameAction action) => _resolved ? Pressed(action) : _bindings!.ButtonsOf(action).Any(_raw.Pressed);
+	public bool Down(GameAction action) => _resolved ? (_down & Bit(action)) != 0 : KeysDown(action) || _bindings!.ButtonsOf(action).Any(_raw.Down);
 	public bool Confirm => Pressed(GameAction.Confirm);
 	public bool Back => Pressed(GameAction.Back);
+	public bool AnyPressed => _resolved ? _pressed != 0 : _raw.PressedButtons.Any()
+		|| _raw.PressedKeys.Any(k => k is not (>= Microsoft.Xna.Framework.Input.Keys.F1 and <= Microsoft.Xna.Framework.Input.Keys.F24 or Microsoft.Xna.Framework.Input.Keys.OemTilde));
 
 	public Direction Held =>
 		Down(GameAction.Up) ? Direction.North : Down(GameAction.Right) ? Direction.East : Down(GameAction.Down) ? Direction.South : Down(GameAction.Left) ? Direction.West : Direction.None;
+
+	public static ActionInput Combine(ActionInput a, ActionInput b)
+	{
+		var raw = new InputState();
+		raw.Set(a.Raw.PressedKeys.Concat(b.Raw.PressedKeys), a.Raw.PressedButtons.Concat(b.Raw.PressedButtons));
+		return new ActionInput(a.DownMask | b.DownMask, a.PressedMask | b.PressedMask, a.Click ?? b.Click, raw);
+	}
+
+	private bool KeyPressed(GameAction action) => _bindings!.KeysOf(action).Any(_raw.Pressed);
+	private bool KeysDown(GameAction action) => _bindings!.KeysOf(action).Any(_raw.Down);
+	private static int Bit(GameAction action) => 1 << (int)action;
 }
 
 // The left stick as one of four directions for the real-time field input, with hysteresis: a direction holds until the
@@ -208,6 +248,9 @@ public sealed class Bindings
 	// The window's picture, kept beside the bindings. Auto and strength 70 are the defaults and are left out of the file.
 	public DisplayLook DisplayLook { get; set; } = DisplayLook.Auto;
 	public int DisplayStrength { get; set; } = 70;
+
+	// Widens or heightens the logical frame to the window's shape, so no bars are left. Off keeps the layout's frame; it is left out of the file.
+	public bool FillWindow { get; set; }
 
 	// The battle's macro options, kept beside them and written only when set: the macro auto-battle plays every round
 	// (GameSession.SetAutoPlayMacro; "" for the save's auto macro through StartAuto, as before), and whether a macro used
@@ -344,6 +387,7 @@ public sealed class Bindings
 					{
 						bindings.DisplayStrength = Math.Clamp(strength.GetValue<int>() / 10 * 10, 0, 100);
 					}
+					bindings.FillWindow = options["fill_window"]?.GetValue<bool>() ?? false;
 					continue;
 				}
 				if (name == "play" && entry is JsonObject play)
@@ -478,6 +522,10 @@ public sealed class Bindings
 			{
 				json.WriteString("look", DisplayDevices.Name(DisplayLook));
 				json.WriteNumber("strength", DisplayStrength);
+			}
+			if (FillWindow)
+			{
+				json.WriteBoolean("fill_window", true);
 			}
 			json.WriteEndObject();
 			bool macros = AutoPlayMacro.Length > 0 || MacroFallbackAutomatic || AutoTrouble != MacroTrouble.Default || AutoPolicy != MacroPolicy.Default;

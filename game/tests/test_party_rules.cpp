@@ -152,6 +152,20 @@ TEST(membersOutsideThePartyShareExperienceUntilTheFlag) {
 	CHECK(s.world().member("fighter")->experience > share);
 }
 
+// With no flag named, a member who has joined and left still gets each survivor's share.
+TEST(membersOutsideThePartyShareExperienceWhenNoFlagIsNamed) {
+	GameData data = test::data();
+	data.config.outsideExperienceUntil.clear();
+	Session s(data, SessionOptions());
+	toField(s);
+	addMember(s, "mystic", false);
+	CHECK(s.devBattle("training").empty());
+	CHECK(s.devEndBattle(true).empty());
+	const int share = s.endedBattle()->rewards.memberExperience.at(0);
+	CHECK(share > 0);
+	CHECK_EQ(s.world().member("mystic")->experience, share);
+}
+
 // P6: a standing machine member regains hit points with each step; a fallen one does not.
 TEST(machineMembersRegainHitPointsAsThePartyWalks) {
 	GameData data = test::data();

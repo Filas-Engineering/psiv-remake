@@ -602,3 +602,35 @@ TEST(macrosWithVehicleStepsLoadAgain) {
 	CHECK_EQ(rules::serializeMacros(aboard.world().macros), rules::serializeMacros(s.world().macros));
 	CHECK_EQ(aboard.world().aboard, std::string("reed_skimmer"));
 }
+
+// The original's three files when game.json omits manual_slots. The placeholder still names 10.
+TEST(omittedManualSlotsDefaultToThreeFiles) {
+	CHECK_EQ(test::data().config.manualSlots, 10);
+	const std::string dir = test::freshDirectory("manual_default");
+	std::filesystem::copy("data", dir, std::filesystem::copy_options::recursive);
+	std::string text;
+	CHECK(readFile(dir + "/game.json", text));
+	const std::string key = "\t\"manual_slots\": 10,\n";
+	const std::size_t at = text.find(key);
+	CHECK(at != std::string::npos);
+	text.replace(at, key.size(), "");
+	const std::size_t core = text.find("../../core/data");
+	CHECK(core != std::string::npos);
+	text.replace(core, std::string("../../core/data").size(), "../../../../core/data");
+	std::string error;
+	CHECK(writeFileAtomic(dir + "/game.json", text, error));
+	const rules::Result<GameData> loaded = loadGameData(dir);
+	CHECK(loaded.ok());
+	if (!loaded.ok()) {
+		return;
+	}
+	CHECK_EQ(loaded.value->config.manualSlots, 3);
+	SessionOptions options;
+	options.saveDirectory = test::freshDirectory("manual_default_saves");
+	Session s(*loaded.value, options);
+	s.newGame();
+	test::confirmLines(s);
+	CHECK(s.openMenu().empty());
+	CHECK(s.saveManual("manual_2").empty());
+	CHECK_EQ(s.saveManual("manual_3").key, std::string("game.refuse.no_slot"));
+}

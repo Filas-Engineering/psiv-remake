@@ -35,7 +35,7 @@ wait 2
 expect state leaderpos 48 64
 press Right
 expect state walkstep east 4 4 32/250 100%
-expect state leaderpos 50 64
+expect state leaderpos 52 64
 wait 15
 expect state leaderpos 64 64
 

@@ -35,7 +35,7 @@ public sealed partial class SampleController
 	// field, ends it. A click on a window the layout marks `blocks_clicks` does not walk.
 	private bool QueueClickWalk(ActionInput input)
 	{
-		if (_s.Mode == Mode.Field || !_s.EventWalksOn || input.Raw.Click is not { } click || Ui.Blocks(click.X, click.Y))
+		if (_s.Mode == Mode.Field || !_s.EventWalksOn || input.Click is not { } click || Ui.Blocks(click.X, click.Y))
 		{
 			return false;
 		}
@@ -52,7 +52,7 @@ public sealed partial class SampleController
 		{
 			return true;
 		}
-		if (input.Raw.Click is { } click && !Ui.Blocks(click.X, click.Y) && _s.FieldInfo() is { PlayerControl: true } field)
+		if (input.Click is { } click && !Ui.Blocks(click.X, click.Y) && _s.FieldInfo() is { PlayerControl: true } field)
 		{
 			(int x, int y) = CellAt(click.X, click.Y);
 			_clickActor = _s.Field()?.Actors.FirstOrDefault(a => a.X == x && a.Y == y && a.Visible && a.Removal == ActorRemoval.None)?.Id;
@@ -62,7 +62,7 @@ public sealed partial class SampleController
 			// The first step goes at once.
 			_clickWalkMs = field.LeaderStepMs;
 		}
-		if (_clickWalkHeld && _clickWalk is not null && input.Raw.Click is null)
+		if (_clickWalkHeld && _clickWalk is not null && input.Click is null)
 		{
 			if (_s.Mode != Mode.Field || _s.FieldInfo() is not { } back)
 			{
@@ -404,11 +404,15 @@ public sealed partial class SampleController
 	// The session's update for part of the frame; false once the field is left (an event, a battle, another area), which
 	// ends the walk.
 	// Player 1's directions move the leader. Player 2's move the guest walker. Alone, the shared input is the leader's.
-	private ActionInput MoveInput(ActionInput shared) =>
-		_seat1 is { } seat ? new ActionInput(seat, _bindings) : shared;
+	private ActionInput MoveInput(ActionInput shared) => _link1 ?? shared;
 
-	private Direction GuestHeld() =>
-		_seat2 is { } seat ? new ActionInput(seat, _bindings).Held : Direction.None;
+	private Direction GuestHeld() => _link2 is { } seat ? seat.Held : Direction.None;
+
+	private bool LeaderConfirmed() =>
+		_link1 is not { } seat || seat.Pressed(GameAction.Confirm) || seat.Pressed(GameAction.Interact);
+
+	private bool GuestOnlyConfirmed() =>
+		_link2 is { } seat && (seat.Pressed(GameAction.Confirm) || seat.Pressed(GameAction.Interact)) && !LeaderConfirmed();
 
 	private bool Feed(Direction held, int ms)
 	{
@@ -635,9 +639,16 @@ public sealed partial class SampleController
 		}
 		if (input.Confirm)
 		{
-			SkipBanner();
-			// Aboard, Confirm steps off; on foot it talks, opens, boards the vehicle ahead or opens a port.
-			Report(_s.FieldInfo() is { Aboard.Length: > 0 } ? _s.LeaveVehicle() : _s.Interact());
+			if (GuestOnlyConfirmed())
+			{
+				Report(_s.InteractAsGuest());
+			}
+			else
+			{
+				SkipBanner();
+				// Aboard, Confirm steps off; on foot it talks, opens, boards the vehicle ahead or opens a port.
+				Report(_s.FieldInfo() is { Aboard.Length: > 0 } ? _s.LeaveVehicle() : _s.Interact());
+			}
 		}
 		else if (input.Pressed(GameAction.Menu))
 		{
@@ -676,7 +687,11 @@ public sealed partial class SampleController
 		}
 		if (input.Confirm || input.Pressed(GameAction.Interact))
 		{
-			if (f.Aboard.Length > 0)
+			if (GuestOnlyConfirmed())
+			{
+				Report(_s.InteractAsGuest());
+			}
+			else if (f.Aboard.Length > 0)
 			{
 				Report(_s.LeaveVehicle());
 			}

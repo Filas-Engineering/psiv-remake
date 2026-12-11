@@ -2217,14 +2217,14 @@ macro create xe1
 macro option xe1 policy expected
 macro step xe1 0 wren ability barrier_2
 macro step xe1 1 rika ability deban
-macro step xe1 2 chaz ability githu e0
+macro step xe1 2 chaz attack e0
 macro step xe1 3 rune ability nafoi e0
 macro step xe1 4 kyra ability medice
 macro create xe2
 macro option xe2 policy expected
 macro step xe2 0 wren ability flare e0
 macro step xe2 1 rika ability gisar
-macro step xe2 2 chaz ability githu e0
+macro step xe2 2 chaz attack e0
 macro step xe2 3 rune ability nafoi e0
 macro step xe2 4 kyra ability medice
 close

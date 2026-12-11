@@ -212,6 +212,7 @@ TEST(motionDataIsCheckedAtLoad) {
 // 0; paralysis wears off by its roll or surely at `by`; the count starts again on entering an area.
 TEST(fieldStatusRulesActOnStepsInMarkedAreas) {
 	GameData data = test::motionData();
+	data.areas.at("wren_mill").kind = AreaKind::Dungeon;
 	data.areas.at("wren_mill").fieldStatus = true;
 	data.db.battleRules.fieldPoisonEvery = 2;
 	data.db.battleRules.fieldParalysisFrom = 1;
@@ -328,6 +329,7 @@ TEST(actorsCanTakeTheirCellAsTheStepStarts) {
 TEST(aBattleEndCanRestartTheFieldSteps) {
 	for (bool restart : {false, true}) {
 		GameData data = test::motionData();
+		data.areas.at("wren_mill").kind = AreaKind::Dungeon;
 		data.areas.at("wren_mill").fieldStatus = true;
 		data.db.battleRules.fieldPoisonEvery = 4;
 		data.config.restartAfterBattle = restart;
@@ -653,6 +655,7 @@ TEST(aVehicleCanCollideAsASquareOfCells) {
 // field_paralysis.everywhere.
 TEST(fieldPoisonAndParalysisApartAndParalysisEverywhere) {
 	GameData data = test::motionData();
+	data.areas.at("wren_mill").kind = AreaKind::Dungeon;
 	data.areas.at("wren_mill").fieldPoison = true;
 	data.db.battleRules.fieldPoisonEvery = 1;
 	data.db.battleRules.fieldParalysisFrom = 0;
@@ -676,6 +679,32 @@ TEST(fieldPoisonAndParalysisApartAndParalysisEverywhere) {
 	CHECK(t.walk(Facing::East).empty());
 	CHECK(t.world().member("fighter")->statuses.size() == 1 && t.world().member("fighter")->statuses[0].id == "poison");
 	CHECK(test::outputHas(t.drainOutput(), "can move again"));
+}
+
+// The original's count when rules.json omits field_poison_every: the fourth step on the road, and never a town.
+TEST(fieldPoisonDefaultsToEveryFourthStep) {
+	GameData data = test::data();
+	CHECK_EQ(data.db.battleRules.fieldPoisonEvery, 4);
+	data.areas.at("reed_path").fieldPoison = true;
+	Session road(data, SessionOptions());
+	test::placeParty(road, "reed_path", "west_gate", Facing::East);
+	road.world().member("fighter")->hp = 8;
+	road.world().member("fighter")->statuses = {{"poison", 0}};
+	for (int i = 0; i < 3; ++i) {
+		CHECK(road.walk(i % 2 == 0 ? Facing::East : Facing::West).empty());
+		CHECK_EQ(road.world().member("fighter")->hp, 8);
+	}
+	CHECK(road.walk(Facing::East).empty());
+	CHECK_EQ(road.world().member("fighter")->hp, 7);
+	data.areas.at("tidewater").fieldPoison = true;
+	Session town(data, SessionOptions());
+	test::placeParty(town, "tidewater", "start", Facing::East);
+	town.world().member("fighter")->hp = 8;
+	town.world().member("fighter")->statuses = {{"poison", 0}};
+	for (int i = 0; i < 4; ++i) {
+		CHECK(town.walk(i % 2 == 0 ? Facing::East : Facing::West).empty());
+	}
+	CHECK_EQ(town.world().member("fighter")->hp, 8);
 }
 
 // Hosts: whether Load can run now, the keys a battle can carry, and the member detail's added fields.

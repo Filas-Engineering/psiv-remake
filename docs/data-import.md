@@ -94,9 +94,9 @@ The shipped values below are the placeholder's or the library's defaults, not th
 | `tick_ms` | 50 | the field's tick: every step lands on one |
 | `grace_ms` | 3000 | visible enemies' grace after a battle or an area entry |
 | `round_ms` | 4000 | play time per battle round |
-| `manual_slots`, `autosave_slots`, `autosave` | 10, 3, true | save slots, and whether autosaves are written |
+| `manual_slots`, `autosave_slots`, `autosave` | 3, 3, true | save slots when the key is omitted (the original's three files; an explicit count wins), and whether autosaves are written |
 | `machine_step_heal`, `machine_step_heal_fallen` | 0, `off` | hit points machine members regain per step, and for the fallen |
-| `outside_experience_until` | none | members outside the lineup share experience until a flag |
+| `outside_experience_until` | none (share for the whole game) | a flag name stops the share for members outside the lineup once that flag is set |
 | `leave_equipment` | `keep` | what a member leaving the party does with its equipment |
 | `random_encounters_everywhere` | false | every area in random encounter mode |
 | `grace_after_battle` | false | zones' grace steps start again after each battle |

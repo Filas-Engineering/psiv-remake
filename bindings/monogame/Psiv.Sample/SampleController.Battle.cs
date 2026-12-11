@@ -507,7 +507,7 @@ public sealed partial class SampleController
 				{
 					_battle.Actor = i;
 					_battle.Phase = BattlePhase.Command;
-					if (_seat2 is not null)
+					if (_link2 is not null)
 					{
 						_log(i == 0 ? "player 1 commands" : $"player 2 commands {all[i].Name}");
 					}
@@ -639,7 +639,7 @@ public sealed partial class SampleController
 	{
 		get
 		{
-			if (_seat2 is null || Screen != Screen.Battle || _stage is not null || _battle.Phase is BattlePhase.Playback or BattlePhase.Ended)
+			if (_link2 is null || Screen != Screen.Battle || _stage is not null || _battle.Phase is BattlePhase.Playback or BattlePhase.Ended)
 			{
 				return "";
 			}

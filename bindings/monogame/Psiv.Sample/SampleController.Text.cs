@@ -191,6 +191,8 @@ public sealed partial class SampleController
 		["ui.options.display_help"] = "Auto uses a television picture on a handheld, and sharp pixels on a desktop or a phone.",
 		["ui.options.display_strength"] = "Picture strength",
 		["ui.options.display_strength_help"] = "How strong the picture look is. Zero is the same as sharp.",
+		["ui.options.fill_window"] = "Fill window",
+		["ui.options.fill_window_help"] = "Shows more of the screen in a wide or tall window instead of leaving bars. Off keeps the original frame.",
 		["ui.options.battle_fog"] = "Battle fog",
 		["ui.options.battle_fog_help"] = "A drifting band of mist between the enemies and the party.",
 		["ui.options.battle_weather"] = "Battle weather",

@@ -120,6 +120,7 @@ public sealed partial class SampleController
 				by => _s.SetProfile(p with { EffectsVolume = Volume(p.EffectsVolume, by) })),
 			DisplayLookRow(),
 			DisplayStrengthRow(),
+			FillWindowRow(),
 			FieldLifeRow(),
 			RumbleRow(),
 			BattleWeatherRow(),
@@ -260,6 +261,8 @@ public sealed partial class SampleController
 		});
 
 	private OptionRow BattleWeatherRow() => PlayToggle("battle_weather", _bindings.BattleWeather, v => _bindings.BattleWeather = v);
+
+	private OptionRow FillWindowRow() => PlayToggle("fill_window", _bindings.FillWindow, v => _bindings.FillWindow = v);
 
 	private OptionRow BattleFogRow() => PlayToggle("battle_fog", _bindings.BattleFog, v => _bindings.BattleFog = v);
 

@@ -21,8 +21,12 @@ public sealed class SampleGame : Game
 	private SampleController _controller;
 	private readonly RecordingAudio _audio;
 	private readonly InputState _input = new();
-	private readonly InputState _seat1 = new();
-	private readonly InputState _seat2 = new();
+	private readonly InputState _local = new();
+	// Frames of input sent before they are applied, so a round trip shorter than this does not stop the frame.
+	private const int LinkDelay = 2;
+	private readonly Queue<LinkFrame> _sentLocal = new();
+	private int _linkFrame;
+	private long _lastLinkStepMs = -1;
 	private readonly StickSnap _snap = new();
 	private readonly string? _fontPath;
 	private readonly int _exitAfterMs;
@@ -61,8 +65,16 @@ public sealed class SampleGame : Game
 	// With --pacing-log, one line per drawn frame: the wall milliseconds since the last draw, the frame time the
 	// controller got, and the leader's drawn position in field pixels.
 	private readonly StreamWriter? _pacing;
+	private readonly string? _recordDir;
+	private readonly int _recordEvery;
+	private int _recorded;
 	private PartyLink? _link;
 	private Task<PartyLink>? _rejoin;
+	private bool _hosting;
+	private int _hostPort;
+	private ulong _hostSeed;
+	private string? _relay;
+	private string? _room;
 	private readonly System.Diagnostics.Stopwatch _wall = System.Diagnostics.Stopwatch.StartNew();
 	private long _lastDrawTicks;
 	private int _lastDt;
@@ -72,9 +84,12 @@ public sealed class SampleGame : Game
 
 	public SampleGame(GameSession session, GameData data, string? fontPath, int exitAfterMs, string? saves, string? scriptPath = null, string? screenshot = null, bool mute = false,
 		(int Width, int Height)? windowSize = null, bool fullscreen = false, string? assets = null, bool watchAssets = false, bool dev = false, string? dataDir = null,
-		BattleLayout? battleLayout = null, bool realtime = false, string? pacingLog = null, PartyLink? link = null)
+		BattleLayout? battleLayout = null, bool realtime = false, string? pacingLog = null, PartyLink? link = null, string? recordDir = null, int recordEvery = 0)
 	{
+		_recordDir = recordDir;
+		_recordEvery = recordEvery;
 		_link = link;
+		Remember(link);
 		_dev = dev;
 		_realtime = realtime || scriptPath is null;
 		_pacing = pacingLog is null ? null : new StreamWriter(pacingLog);
@@ -159,23 +174,27 @@ public sealed class SampleGame : Game
 			return;
 		}
 		_box = Fit();
+		if (_link is not null && _linkFrame > 0 && _wall.ElapsedMilliseconds - _lastLinkStepMs < Headless.FrameMs)
+		{
+			base.Update(gameTime);
+			return;
+		}
 		if (_rejoin is { IsCompleted: true } joined)
 		{
+			_rejoin = null;
 			if (joined.IsCompletedSuccessfully)
 			{
-				_link = joined.Result;
-				Console.WriteLine("the other player joined again");
-				Window.Title = _session.GameInfo().Title + " — hosting";
+				HandOver(joined.Result);
 			}
 			else
 			{
 				Console.WriteLine("could not wait for the other player: " + joined.Exception?.GetBaseException().Message);
 			}
-			_rejoin = null;
 		}
 		if (_player is not null)
 		{
 			InputFrame next = _player.Next();
+			ExchangeLink(next.Keys, next.Buttons, next.Click, false);
 			_input.Set(next.Keys, next.Buttons, click: next.Click);
 		}
 		else
@@ -199,43 +218,8 @@ public sealed class SampleGame : Game
 			_mouseWasDown = mouseDown;
 			Keys[] localKeys = keys.GetPressedKeys();
 			Buttons[] localButtons = [.. Pad.ButtonsDown(pad, _snap)];
-			Keys[] heldKeys = localKeys;
-			Buttons[] heldButtons = localButtons;
-			Keys[] remoteKeys = [];
-			Buttons[] remoteButtons = [];
-			if (_link is { } link)
-			{
-				try
-				{
-					(int[] theirKeys, int[] theirButtons) = link.Exchange(localKeys.Select(k => (int)k).ToArray(), localButtons.Select(b => (int)b).ToArray());
-					remoteKeys = [.. theirKeys.Select(k => (Keys)k)];
-					remoteButtons = [.. theirButtons.Select(b => (Buttons)b)];
-					heldKeys = [.. localKeys.Concat(remoteKeys).Distinct()];
-					heldButtons = [.. localButtons.Concat(remoteButtons).Distinct()];
-					if (link.IsHost)
-					{
-						_seat1.Set(localKeys, localButtons, _padConnected, click);
-						_seat2.Set(remoteKeys, remoteButtons, true, null);
-					}
-					else
-					{
-						_seat1.Set(remoteKeys, remoteButtons, true, null);
-						_seat2.Set(localKeys, localButtons, _padConnected, click);
-					}
-					_controller.SetLinkSeats(_seat1, _seat2);
-				}
-				catch (Exception e) when (e is IOException or EndOfStreamException)
-				{
-					Console.WriteLine("the other player left (" + e.Message + ")");
-					_controller.SetLinkSeats(null, null);
-					Rejoin();
-				}
-			}
-			else
-			{
-				_controller.SetLinkSeats(null, null);
-			}
-			_input.Set(heldKeys, heldButtons, _padConnected, click);
+			ExchangeLink(localKeys, localButtons, click, _padConnected);
+			_input.Set(localKeys, localButtons, _padConnected, click);
 		}
 		long changedAt = Interlocked.Read(ref _assetChangeTicks);
 		if (changedAt != 0 && (DateTime.UtcNow.Ticks - changedAt) / TimeSpan.TicksPerMillisecond >= WatchQuietMs)
@@ -270,36 +254,157 @@ public sealed class SampleGame : Game
 		base.Update(gameTime);
 	}
 
+	// This frame's keys go out after the frame from LinkDelay ago comes in, and that older pair is what both sides play.
+	private void ExchangeLink(Keys[] localKeys, Buttons[] localButtons, (int X, int Y)? click, bool padConnected)
+	{
+		if (_link is not { } link)
+		{
+			_controller.SetLinkActions(null, null);
+			return;
+		}
+		try
+		{
+			_local.Set(localKeys, localButtons, padConnected, click);
+			LinkFrame mine = _controller.EncodeLink(_local, Headless.FrameMs, LinkFingerprint());
+			LinkFrame played = _linkFrame < LinkDelay ? new LinkFrame(0, 0, -1, -1, [], [], 0) : _sentLocal.Dequeue();
+			LinkFrame theirs = _linkFrame < LinkDelay ? played : link.Receive();
+			if (_linkFrame >= LinkDelay && played.State != theirs.State)
+			{
+				Console.WriteLine("the games drifted");
+				Rejoin();
+			}
+			else
+			{
+				link.Send(mine);
+				_sentLocal.Enqueue(mine);
+				_linkFrame++;
+				_lastLinkStepMs = _wall.ElapsedMilliseconds;
+				ActionInput localActions = SampleController.DecodeLink(played);
+				ActionInput remoteActions = SampleController.DecodeLink(theirs);
+				if (link.IsHost)
+				{
+					_controller.SetLinkActions(localActions, remoteActions);
+				}
+				else
+				{
+					_controller.SetLinkActions(remoteActions, localActions);
+				}
+			}
+		}
+		catch (Exception e) when (e is IOException or EndOfStreamException or System.Net.Sockets.SocketException)
+		{
+			Console.WriteLine("the other player left (" + e.Message + ")");
+			_controller.SetLinkActions(null, null);
+			Rejoin();
+		}
+	}
+
+	// Mode, area, and where the leader and the guest stand. Both sides can compute it, so a mismatch means they drifted.
+	private int LinkFingerprint()
+	{
+		int hash = Mix(0, (int)_session.Mode);
+		if (_session.FieldInfo() is not { } field)
+		{
+			return hash;
+		}
+		hash = Mix(hash, field.LeaderX);
+		hash = Mix(hash, field.LeaderY);
+		hash = Mix(hash, (int)field.Facing);
+		hash = Mix(hash, field.Guest ? 1 : 0);
+		hash = Mix(hash, field.GuestX);
+		hash = Mix(hash, field.GuestY);
+		hash = Mix(hash, (int)field.GuestFacing);
+		foreach (char c in field.AreaId)
+		{
+			hash = Mix(hash, c);
+		}
+		return hash;
+	}
+
+	private static int Mix(int hash, int value) => unchecked(hash * 16777619) ^ value;
+
+	private void Remember(PartyLink? link)
+	{
+		if (link is not { IsHost: true })
+		{
+			return;
+		}
+		_hosting = true;
+		_hostPort = link.Port;
+		_hostSeed = link.Seed;
+		_relay = link.RelayAddress;
+		_room = link.RoomCode;
+	}
+
+	// The guest is on the socket. Save now, send that text, and load it here so both sides leave the same snapshot.
+	private void HandOver(PartyLink ready)
+	{
+		(Psiv.Session.PsivResult saved, string text) = _session.SaveText();
+		if (!saved.Ok || text.Length == 0)
+		{
+			Console.WriteLine("could not hand the game to the other player (" + saved.Error?.Text + ")");
+			ready.Dispose();
+			Rejoin();
+			return;
+		}
+		try
+		{
+			ready.WriteHello(text, _session.Profile().AlwaysRun);
+		}
+		catch (Exception e) when (e is IOException or System.ObjectDisposedException)
+		{
+			Console.WriteLine("could not hand the game to the other player (" + e.Message + ")");
+			ready.Dispose();
+			Rejoin();
+			return;
+		}
+		Psiv.Session.PsivResult loaded = _session.LoadText(text);
+		Console.WriteLine(loaded.Ok ? "the other player joined again" : "could not reload the handed game: " + loaded.Error?.Text);
+		_controller.CatchUp();
+		Remember(ready);
+		_linkFrame = 0;
+		_lastLinkStepMs = -1;
+		_sentLocal.Clear();
+		_link = ready;
+		Window.Title = _session.GameInfo().Title + " — hosting";
+	}
+
 	private void Rejoin()
 	{
-		if (_link is not { IsHost: true } link)
+		_session.ClearGuest();
+		_link?.Dispose();
+		_link = null;
+		_linkFrame = 0;
+		_lastLinkStepMs = -1;
+		_sentLocal.Clear();
+		_controller.SetLinkActions(null, null);
+		if (!_hosting)
 		{
-			_link?.Dispose();
-			_link = null;
 			Window.Title = _session.GameInfo().Title;
 			return;
 		}
-		int port = link.Port;
-		ulong seed = link.Seed;
-		string? relay = link.RelayAddress;
-		string? room = link.RoomCode;
-		(Psiv.Session.PsivResult saved, string text) = _session.SaveText();
-		link.Dispose();
-		_link = null;
 		Window.Title = _session.GameInfo().Title + " — waiting";
-		string? resume = saved.Ok ? text : null;
-		if (!saved.Ok)
-		{
-			Console.WriteLine("could not hand the game to a new player (" + saved.Error?.Text + ")");
-		}
+		int port = _hostPort;
+		ulong seed = _hostSeed;
+		string? relay = _relay;
+		string? room = _room;
 		_rejoin = relay is not null
-			? Task.Run(() => PartyLink.HostRelay(relay, seed, resume, room))
-			: Task.Run(() => PartyLink.Listen(port, seed, resume));
+			? Task.Run(() =>
+			{
+				PartyLink link = PartyLink.HostRelay(relay, seed, room);
+				link.WaitUntilJoined();
+				return link;
+			})
+			: Task.Run(() => PartyLink.Listen(port, seed));
 		Console.WriteLine(relay is not null ? $"waiting in room {room} for the other player to join again" : $"waiting on port {port} for the other player to join again");
 	}
 
-	private Letterbox Fit() => Letterbox.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight,
-		_controller.LogicalSize.Width, _controller.LogicalSize.Height, _controller.Scaling);
+	private Letterbox Fit()
+	{
+		int width = GraphicsDevice.PresentationParameters.BackBufferWidth, height = GraphicsDevice.PresentationParameters.BackBufferHeight;
+		_controller.WindowSize = (width, height);
+		return Letterbox.Fit(width, height, _controller.LogicalSize.Width, _controller.LogicalSize.Height, _controller.Scaling);
+	}
 
 	protected override void Draw(GameTime gameTime)
 	{
@@ -354,6 +459,11 @@ public sealed class SampleGame : Game
 			SaveScreenshot(shot);
 		}
 		_shots.Clear();
+		if (_recordEvery > 0 && _recordDir is not null && _frame > 0 && _frame % _recordEvery == 0)
+		{
+			SaveScreenshot(Path.Combine(_recordDir, $"{_recorded:0000}.png"));
+			_recorded++;
+		}
 		if (_exiting && !_finished)
 		{
 			_finished = true;

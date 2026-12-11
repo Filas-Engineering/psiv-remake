@@ -23,7 +23,7 @@ expect state leaderpos 144 192
 trace leaderpos,walkstep
 press Right
 expect state walkstep east 4 4 32/250 100%
-expect state leaderpos 150.1 192
+expect state leaderpos 156 192
 wait 15
 trace off
 expect actor fighter 4 4 east

@@ -421,7 +421,8 @@ struct GameConfig {
 	// Battle time per resolved round, for play time and pacing; headless battles have no clock.
 	int roundMs = 4000;
 	int autosaveSlots = 3;
-	int manualSlots = 10;
+	// game.json omits `manual_slots`: the original's three files. An explicit count still wins (the placeholder sets 10).
+	int manualSlots = 3;
 	// game.json `autosave` (default true) and `autosave_slots` above 0: no autosave is written otherwise (FLOW-050 departs).
 	bool autosave = true;
 	// game.json `bag_slots`: how many slots the item bag has, 0 for no limit; `bag_stacking` `single` makes each item a slot
@@ -461,7 +462,7 @@ struct GameConfig {
 	// while the member stays down (added once something stands it up), or stand it up.
 	MachineFallenHeal machineStepHealFallen = MachineFallenHeal::Off;
 	// Members who have joined and are out of the party get the same experience share as those in it until this flag
-	// is set (SAV-032); empty gives them none.
+	// is set (SAV-032). Empty: they share for the whole game.
 	std::string outsideExperienceUntil = {};
 	LeaveEquipment leaveEquipment = LeaveEquipment::Keep;
 	// Every area plays in random mode (F1, ENC-002): one switch for the whole game, off in the placeholder.

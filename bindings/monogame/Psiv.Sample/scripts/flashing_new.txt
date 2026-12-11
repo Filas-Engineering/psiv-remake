@@ -1,8 +1,7 @@
-# A new profile in normal play (--play-defaults) on the shipped data: flashing starts reduced and the title says once
-# where to change it; choosing Original from the options asks the photosensitivity question first, and No keeps it.
+# A new profile in normal play (--play-defaults) on the shipped data: flashing starts reduced; choosing Original from
+# the options asks the photosensitivity question first, and No keeps it.
 wait 2
 expect state flashing reduced
-expect toast Flashing is reduced. Options > Flashing changes it.
 expect screen Title
 press Down 4
 press Enter

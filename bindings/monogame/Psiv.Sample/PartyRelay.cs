@@ -5,7 +5,8 @@ using System.Text;
 namespace Psiv.Sample;
 
 // Pairs two outbound connections. Neither player accepts one. A line "host" or "host CODE" is answered
-// "code CODE". A line "join CODE" is answered "ok" or "no". After that the two sockets are copied both ways
+// "code CODE". A line "join CODE" is answered "ok", or "no" when that room does not exist or already has a guest.
+// A join of a room whose host is not connected yet stays open until the host arrives. After that the two sockets are copied both ways
 // and the party link's own bytes are untouched.
 public static class PartyRelay
 {
@@ -59,12 +60,15 @@ public static class PartyRelay
 	private static void Host(TcpClient client, NetworkStream stream, string? code)
 	{
 		Room room;
-		bool start;
+		TcpClient? waiting;
 		lock (Gate)
 		{
-			if (code is not null && Rooms.TryGetValue(code, out Room? existing) && existing.Host is not { Connected: true })
+			code = code?.Trim().ToUpperInvariant();
+			if (code is not null && Rooms.TryGetValue(code, out Room? existing) && !Alive(existing.Host))
 			{
-				room = existing;
+				Drop(existing);
+				room = new Room { Code = code };
+				Rooms[code] = room;
 			}
 			else if (code is not null && Rooms.ContainsKey(code))
 			{
@@ -78,44 +82,69 @@ public static class PartyRelay
 				Rooms[room.Code] = room;
 			}
 			room.Host = client;
-			start = room.Guest is { Connected: true } && !room.Splicing;
-			if (start)
+			waiting = room.Guest is { Connected: true } guest && !room.Splicing ? guest : null;
+			if (waiting is not null)
 			{
 				room.Splicing = true;
 			}
 		}
+		// The room code is on the socket before any party bytes are copied.
 		WriteLine(stream, "code " + room.Code);
-		if (start && room.Guest is { } guest)
+		if (waiting is not null)
 		{
-			Splice(room, client, guest);
+			Begin(room, client, waiting);
 		}
 	}
 
 	private static void Join(TcpClient client, NetworkStream stream, string code)
 	{
+		code = code.Trim().ToUpperInvariant();
 		Room? room;
-		bool start;
+		TcpClient? host;
 		lock (Gate)
 		{
-			if (!Rooms.TryGetValue(code, out room) || room.Host is not { Connected: true } || room.Guest is { Connected: true })
+			if (Rooms.TryGetValue(code, out room) && room.Host is not null && !Alive(room.Host))
+			{
+				Drop(room);
+				room = null;
+			}
+			if (room is null || Alive(room.Guest) || room.Splicing)
 			{
 				WriteLine(stream, "no");
 				client.Close();
 				return;
 			}
 			room.Guest = client;
-			start = !room.Splicing;
-			room.Splicing = true;
+			// The host may still be coming back to this room. Stay on the socket until they do.
+			if (Alive(room.Host) && !room.Splicing)
+			{
+				room.Splicing = true;
+				host = room.Host;
+			}
+			else
+			{
+				host = null;
+			}
 		}
-		WriteLine(stream, "ok");
-		if (start && room.Host is { } host)
+		if (host is null || room is null)
 		{
-			Splice(room, host, client);
+			return;
 		}
+		Begin(room, host, client);
+	}
+
+	// Tells the host the guest is here, then the guest that the socket is ready, and only then copies party bytes.
+	private static void Begin(Room room, TcpClient host, TcpClient guest)
+	{
+		WriteLine(host.GetStream(), "joined");
+		WriteLine(guest.GetStream(), "ok");
+		Splice(room, host, guest);
 	}
 
 	private static void Splice(Room room, TcpClient host, TcpClient guest)
 	{
+		host.ReceiveTimeout = 5000;
+		guest.ReceiveTimeout = 5000;
 		NetworkStream fromHost = host.GetStream();
 		NetworkStream fromGuest = guest.GetStream();
 		ThreadPool.QueueUserWorkItem(_ => Pump(room, fromHost, fromGuest));
@@ -157,10 +186,52 @@ public static class PartyRelay
 			catch (Exception e) when (e is IOException or SocketException)
 			{
 			}
-			room.Host = null;
-			room.Guest = null;
-			room.Splicing = false;
+			Drop(room);
 		}
+	}
+
+	// A socket the peer has closed still reports itself connected. Poll catches that, so the room can be claimed again.
+	private static bool Alive(TcpClient? client)
+	{
+		if (client is null)
+		{
+			return false;
+		}
+		try
+		{
+			Socket socket = client.Client;
+			if (!socket.Connected)
+			{
+				return false;
+			}
+			return !(socket.Poll(0, SelectMode.SelectRead) && socket.Available == 0);
+		}
+		catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
+		{
+			return false;
+		}
+	}
+
+	private static void Drop(Room room)
+	{
+		try
+		{
+			room.Host?.Close();
+		}
+		catch (Exception e) when (e is IOException or SocketException)
+		{
+		}
+		try
+		{
+			room.Guest?.Close();
+		}
+		catch (Exception e) when (e is IOException or SocketException)
+		{
+		}
+		room.Host = null;
+		room.Guest = null;
+		room.Splicing = false;
+		Rooms.Remove(room.Code);
 	}
 
 	private static string NewCode()

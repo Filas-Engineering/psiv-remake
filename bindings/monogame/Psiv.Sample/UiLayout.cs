@@ -174,6 +174,10 @@ public sealed class UiStyles
 {
 	public int Width { get; set; } = 1280;
 	public int Height { get; set; } = 720;
+	// The frame the screens draw instead of Width x Height while the player's fill-window setting is on.
+	public (int Width, int Height)? Fill { get; set; }
+	public int FrameWidth => Fill?.Width ?? Width;
+	public int FrameHeight => Fill?.Height ?? Height;
 	public UiScaling Scaling { get; set; } = new("fit", 0, 0, 0, 0, "auto");
 	public Dictionary<string, Color> Colors { get; } = [];
 	public Dictionary<string, int> Sizes { get; } = [];

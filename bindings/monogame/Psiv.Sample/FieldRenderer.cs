@@ -1083,6 +1083,44 @@ public sealed class FieldRenderer
 		return Math.Clamp((int)MathF.Round(focus * tile + tile / 2f - viewPx / 2f), 0, areaPx - viewPx);
 	}
 
+	// The camera stays on the leader until the guest walker would leave the view, then shifts just enough to keep a cell of them inside.
+	private (int X, int Y) IncludeGuest(int cameraX, int cameraY, int tile, Rectangle viewport, int areaW, int areaH)
+	{
+		int gx = (int)MathF.Round(_guest.PX * tile);
+		int gy = (int)MathF.Round(_guest.PY * tile);
+		int left = cameraX + tile;
+		int top = cameraY + tile;
+		int right = cameraX + viewport.Width - tile * 2;
+		int bottom = cameraY + viewport.Height - tile * 2;
+		if (gx < left)
+		{
+			cameraX -= left - gx;
+		}
+		else if (gx > right)
+		{
+			cameraX += gx - right;
+		}
+		if (gy < top)
+		{
+			cameraY -= top - gy;
+		}
+		else if (gy > bottom)
+		{
+			cameraY += gy - bottom;
+		}
+		int areaPxW = areaW * tile;
+		int areaPxH = areaH * tile;
+		if (areaPxW > viewport.Width)
+		{
+			cameraX = Math.Clamp(cameraX, 0, areaPxW - viewport.Width);
+		}
+		if (areaPxH > viewport.Height)
+		{
+			cameraY = Math.Clamp(cameraY, 0, areaPxH - viewport.Height);
+		}
+		return (cameraX, cameraY);
+	}
+
 	// The field as the window shows it, after Track: the whole surface around `focus` (in cells; the leader when null),
 	// `cell` pixels a cell, moved by `shake` pixels. The people drawn are what headless expectations read.
 	public void Draw(IDrawSurface s, Art art, FieldView view, int clockMs, IReadOnlyList<string> lineup, (float X, float Y)? focus, Point shake, int cell)
@@ -1137,6 +1175,10 @@ public sealed class FieldRenderer
 			_pullCamera = pull ? _pullCamera : null;
 			(cameraX, cameraY) = pull ? Pull(focus, tile, viewport, cameraX, cameraY) : (cameraX, cameraY);
 			PulledFocus = pull ? ((cameraX + viewport.Width / 2f - tile / 2f) / tile, (cameraY + viewport.Height / 2f - tile / 2f) / tile) : null;
+		}
+		if (record && _guestOn)
+		{
+			(cameraX, cameraY) = IncludeGuest(cameraX, cameraY, tile, viewport, f.Width, f.Height);
 		}
 		cameraX += shake.X;
 		cameraY += shake.Y;
@@ -1704,9 +1746,14 @@ public sealed class FieldRenderer
 				}
 			});
 		}
+		string? guestId = _guestOn && lineup.Count > 1 ? lineup[1] : null;
 		for (int i = Math.Min(_followers.Length, lineup.Count - 1) - 1; i >= 0; i--)
 		{
 			string id = lineup[i + 1];
+			if (id == guestId)
+			{
+				continue;
+			}
 			// A follower sorts just above anyone on its own row, so the leader stays in front.
 			if (_members.TryGetValue(id, out MemberPlace? m))
 			{
@@ -1750,7 +1797,14 @@ public sealed class FieldRenderer
 		}
 		if (_guestOn)
 		{
-			Person("guest", _guest.PX, _guest.PY, _guest.Facing, _guest.Frame, _guest.Progress < 1f, look: Art.Hero);
+			if (lineup.Count > 1)
+			{
+				Person(lineup[1], _guest.PX, _guest.PY, _guest.Facing, _guest.Frame, _guest.Progress < 1f);
+			}
+			else
+			{
+				Person("guest", _guest.PX, _guest.PY, _guest.Facing, _guest.Frame, _guest.Progress < 1f, look: Art.Hero);
+			}
 		}
 		string leaderId = lineup.Count > 0 ? lineup[0] : "";
 		ActorLook? noLeader = lineup.Count > 0 ? null : Art.Hero;

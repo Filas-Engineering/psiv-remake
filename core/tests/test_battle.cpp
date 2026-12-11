@@ -64,6 +64,47 @@ TEST(escapingEndsTheBattleWithoutRewards) {
 	CHECK(fled > 0 && fled < 20);
 }
 
+// Asleep, paralyzed, fallen, or an android's defeat: with nobody left who can act, the run fails. It still works when
+// no enemy can act, and one member who can act keeps the roll.
+TEST(escapeFailsWhenNobodyInThePartyCanAct) {
+	Battle asleep = makeBattle(data(), {"gel_mite"}, 1);
+	asleep.setCommand(kFighter, Command::escape());
+	othersDefend(asleep);
+	for (int i = 0; i < asleep.partyCount(); ++i) {
+		addStatus(asleep, i, "sleep", 0);
+	}
+	const std::optional<Event> failed = firstBy(asleep.resolveRound(), EventType::EscapeAttempted, kFighter);
+	CHECK(failed && !failed->succeeded);
+	CHECK(asleep.outcome() == Outcome::Ongoing);
+
+	Battle held = makeBattle(data(), {"gel_mite"}, 1);
+	held.setCommand(kFighter, Command::escape());
+	othersDefend(held);
+	for (int i = 0; i < held.partyCount(); ++i) {
+		addStatus(held, i, "sleep", 0);
+	}
+	addStatus(held, kFirstEnemy, "paralysis", 0);
+	const std::optional<Event> fled = firstBy(held.resolveRound(), EventType::EscapeAttempted, kFighter);
+	CHECK(fled && fled->succeeded);
+	CHECK(held.outcome() == Outcome::Escaped);
+
+	Database db = data();
+	db.characters["scout"].base.agility = 200;
+	BattleSetup setup = makeSetup(db, {"gel_mite"}, 1);
+	setup.escapeRating = 0;
+	Battle one = makeBattle(db, setup);
+	one.setCommand(kScout, Command::escape());
+	othersDefend(one);
+	for (int i = 0; i < one.partyCount(); ++i) {
+		if (i != kScout) {
+			addStatus(one, i, "paralysis", 0);
+		}
+	}
+	const std::optional<Event> ran = firstBy(one.resolveRound(), EventType::EscapeAttempted, kScout);
+	CHECK(ran && ran->succeeded);
+	CHECK(one.outcome() == Outcome::Escaped);
+}
+
 TEST(itemsUseFlatPowerAndAreConsumed) {
 	Battle battle = makeBattle(data(), {"brass_warden"}, 1);
 	battle.combatant(kFighter).hp = 10;

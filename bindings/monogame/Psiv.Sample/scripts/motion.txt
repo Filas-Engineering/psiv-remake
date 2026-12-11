@@ -27,10 +27,10 @@ expect statehas cellpixel.6.2 c85048
 waitstate 30 actorpos.mill_wheel 180 62
 waitstate 30 actorpos.mill_wheel 184 64
 waitstate 30 actorpos.mill_wheel 180 66
-# The mill hand walks its patrol a cell per 250 ms, gliding from cell to cell.
+# The mill hand walks its patrol a cell per 250 ms, in two-pixel steps between cells: half a cell up from its cell 4,4.
 waitstatehas 120 actorroute.mill_hand 4,
 expect actor mill_hand walking
-waitstatehas 60 actorpos.mill_hand .
+waitstate 120 actorpos.mill_hand 64 56
 shot build/shots/motion/mill_patrol_wheel.png
 
 # The skiff shuttles by itself, drawn between cells.

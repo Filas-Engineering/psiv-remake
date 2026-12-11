@@ -358,6 +358,10 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_window_saves --script $(SAMPLE_WINDOW_SCRIPT) --frames 540 > $(BUILD)/sample_window_headless.txt \
 		|| (cat $(BUILD)/sample_window_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_window_headless.txt
+	rm -rf $(BUILD)/sample_fill_window_saves
+	$(SAMPLE_RUN) --saves $(BUILD)/sample_fill_window_saves --script $(SAMPLE_SCRIPTS)/fill_window.txt --frames 60 > $(BUILD)/sample_fill_window_headless.txt \
+		|| (cat $(BUILD)/sample_fill_window_headless.txt; exit 1)
+	@tail -n 1 $(BUILD)/sample_fill_window_headless.txt
 	rm -rf $(BUILD)/sample_battle_saves
 	$(SAMPLE_RUN) --saves $(BUILD)/sample_battle_saves --script $(SAMPLE_BATTLE_SCRIPT) --frames 5200 --frame-digests $(BUILD)/digests_battle.txt > $(BUILD)/sample_battle_headless.txt \
 		|| (cat $(BUILD)/sample_battle_headless.txt; exit 1)

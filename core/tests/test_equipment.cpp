@@ -117,6 +117,85 @@ TEST(weaponAttackAbilityHitsTheTargetsGroup) {
 	CHECK_EQ(hits, 2);
 }
 
+// A group weapon attack's sleep or death catches the first target it lands on. A miss or an immunity leaves the next
+// target to catch it. A technique still reaches every target.
+TEST(aWeaponAttackSleepsOrFellsOnlyTheFirstTargetItCatches) {
+	Database db = data();
+	db.characters["fighter"].base.dexterity = 400;
+	for (auto& [id, enemy] : db.enemies) {
+		enemy.stats.agility = 1;
+		enemy.stats.maxHp = 500;
+		enemy.vulnerable = true;
+	}
+	AbilityDef attack;
+	attack.id = "test_sweep";
+	attack.name = "Test Sweep";
+	attack.kind = AbilityKind::Attack;
+	attack.targeting = Targeting::AllEnemies;
+	Effect hit;
+	hit.kind = EffectKind::PhysicalDamage;
+	hit.power = 0;
+	Effect sleep;
+	sleep.kind = EffectKind::ApplyStatus;
+	sleep.status = "sleep";
+	sleep.alwaysLands = true;
+	attack.effects = {hit, sleep};
+	db.abilities[attack.id] = attack;
+	db.characters["fighter"].basicAttack = attack.id;
+	db.characters["fighter"].startingEquipment.clear();
+
+	auto slept = [](const std::vector<Event>& events, int target) {
+		return std::count_if(events.begin(), events.end(), [&](const Event& e) {
+			return e.type == EventType::StatusApplied && e.status == "sleep" && e.target == target;
+		});
+	};
+	Battle battle = makeBattle(db, {"gel_mite", "gel_mite", "gel_mite"}, 1);
+	battle.setCommand(kFighter, Command::attack(kFirstEnemy));
+	othersDefend(battle);
+	const std::vector<Event> swept = battle.resolveRound();
+	CHECK_EQ(slept(swept, kFirstEnemy), 1);
+	CHECK_EQ(slept(swept, kFirstEnemy + 1), 0);
+	CHECK_EQ(slept(swept, kFirstEnemy + 2), 0);
+
+	db.enemies["gel_mite"].statusResist["sleep"] = 100;
+	Battle immune = makeBattle(db, {"gel_mite", "rust_hound", "bog_wisp"}, 1);
+	immune.combatant(kFirstEnemy + 1).statusResist.clear();
+	immune.combatant(kFirstEnemy + 2).statusResist.clear();
+	immune.setCommand(kFighter, Command::attack(kFirstEnemy));
+	othersDefend(immune);
+	const std::vector<Event> passed = immune.resolveRound();
+	CHECK_EQ(slept(passed, kFirstEnemy), 0);
+	CHECK_EQ(slept(passed, kFirstEnemy + 1), 1);
+	CHECK_EQ(slept(passed, kFirstEnemy + 2), 0);
+
+	Effect death;
+	death.kind = EffectKind::InstantDefeat;
+	death.alwaysLands = true;
+	attack.effects = {hit, death};
+	db.abilities[attack.id] = attack;
+	Battle fell = makeBattle(db, {"gel_mite", "gel_mite", "gel_mite"}, 2);
+	fell.combatant(kFirstEnemy).vulnerable = false;
+	fell.setCommand(kFighter, Command::attack(kFirstEnemy));
+	othersDefend(fell);
+	fell.resolveRound();
+	CHECK(fell.combatant(kFirstEnemy).alive());
+	CHECK(!fell.combatant(kFirstEnemy + 1).alive());
+	CHECK(fell.combatant(kFirstEnemy + 2).alive());
+
+	db.enemies["gel_mite"].statusResist.clear();
+	attack.kind = AbilityKind::Technique;
+	attack.effects = {hit, sleep};
+	db.abilities[attack.id] = attack;
+	Battle tech = makeBattle(db, {"gel_mite", "gel_mite", "gel_mite"}, 3);
+	tech.combatant(kFighter).abilities.push_back(attack.id);
+	tech.setCommand(kFighter, Command::ability(attack.id, kFirstEnemy));
+	othersDefend(tech);
+	const std::vector<Event> spread = tech.resolveRound();
+	CHECK_EQ(slept(spread, kFirstEnemy), 1);
+	CHECK_EQ(slept(spread, kFirstEnemy + 1), 1);
+	CHECK_EQ(slept(spread, kFirstEnemy + 2), 1);
+}
+
 TEST(equipmentCarriesBetweenBattles) {
 	const Database& db = data();
 	Battle first = makeBattle(db, {"gel_mite"}, 1);
@@ -256,4 +335,31 @@ TEST(eitherHandsWideWeaponMakesTheAttackReachEveryEnemy) {
 	const Combatant both = memberCombatant(db, fighter);
 	CHECK_EQ(both.basicAttack, std::string("disc_throw"));
 	CHECK(both.attackElement == Element::Heat);
+}
+
+TEST(weaponRequiredSkillSpendsUseWhenUnarmed) {
+	for (bool armed : {false, true}) {
+		Database db = data();
+		db.abilities["flare_burst"].needsWeapon = true;
+		BattleSetup setup = makeSetup(db, {"brass_warden"}, 1);
+		db.equipment["spark_ring"].abilities = {"flare_burst"};
+		setup.party[kMedic] = makePartyMember(db, db.characters.at("medic"), 1);
+		if (armed) {
+			setup.party[kMedic].equipment[EquipSlot::LeftHand] = "ember_rod";
+		} else {
+			setup.party[kMedic].equipment.erase(EquipSlot::Weapon);
+			setup.party[kMedic].equipment.erase(EquipSlot::LeftHand);
+		}
+		Battle battle = makeBattle(db, setup);
+		const int hp = battle.combatant(kFirstEnemy).hp;
+		CHECK(battle.setCommand(kMedic, Command::ability("flare_burst", -1)).empty());
+		othersDefend(battle);
+		battle.resolveRound();
+		CHECK_EQ(battle.partyState()[kMedic].skillUses.at("flare_burst"), 0);
+		if (armed) {
+			CHECK(battle.combatant(kFirstEnemy).hp < hp);
+		} else {
+			CHECK_EQ(battle.combatant(kFirstEnemy).hp, hp);
+		}
+	}
 }

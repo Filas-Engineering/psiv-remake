@@ -1,8 +1,5 @@
-# The notice again on a new profile: Back keeps the authored flashing, and since the notice was seen, choosing Original
-# later from the options asks nothing more; Reduced from the options applies at once.
-wait 1
-expect state flashing original notice
-press Escape
+# The same new profile: the authored flashing stands from the start, so choosing Original later from the options asks
+# nothing; Reduced from the options applies at once.
 wait 1
 expect state flashing original
 expect screen Title

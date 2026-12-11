@@ -18,10 +18,10 @@ struct BattleRules {
 	// Hit points a fallen machine member stands up with after a won or escaped battle; 0 leaves it down (P6).
 	int machineRecoverHp = 1;
 	// Field statuses (areas with `field_status`): every `fieldPoisonEvery` steps since the area was entered a poisoned
-	// member loses 1 hit point (0: never); a paralyzed member shakes it off on a 1 in `fieldParalysisChance` roll each step
-	// from step `fieldParalysisFrom`, and surely at step `fieldParalysisBy` (chance 0: never). The status ids are
-	// `fieldPoisonStatus` and `fieldParalysisStatus`.
-	int fieldPoisonEvery = 0;
+	// member loses 1 hit point (default 4, the original's count; 0: never); a paralyzed member shakes it off on a 1 in
+	// `fieldParalysisChance` roll each step from step `fieldParalysisFrom`, and surely at step `fieldParalysisBy`
+	// (chance 0: never). The status ids are `fieldPoisonStatus` and `fieldParalysisStatus`.
+	int fieldPoisonEvery = 4;
 	std::string fieldPoisonStatus = "poison";
 	int fieldParalysisFrom = 0;
 	int fieldParalysisChance = 0;

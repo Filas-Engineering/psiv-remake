@@ -62,6 +62,31 @@ TEST(macroForcesRelativeOrderAndEnemiesKeepTheirTurns) {
 	CHECK(interrupted > 0);
 }
 
+// The pair step reads the vehicle-battle flag. A rider who still has a command would be pulled
+// behind the slower vehicle on foot; aboard, agility order stands.
+TEST(aVehicleBattleDoesNotReorderAMacro) {
+	Database db = data();
+	db.characters["fighter"].base.agility = 300;
+	db.vehicles["reed_skimmer"].stats.agility = 1;
+	db.enemies["gel_mite"].stats.agility = 0;
+	BattleSetup aboard = makeSetup(db, {"gel_mite"}, 1);
+	aboard.flags.vehicleBattle = true;
+	aboard.vehicle = "reed_skimmer";
+	Battle battle = makeBattle(db, aboard);
+	const int vehicle = static_cast<int>(aboard.party.size());
+	battle.combatant(kFighter).aboard = false;
+	Macro macro;
+	macro.name = "hull";
+	macro.steps.push_back({"reed_skimmer", CommandKind::Ability, "hull_vent", {MacroTargetKind::Enemy, "", 0}});
+	macro.steps.push_back({"fighter", CommandKind::Attack, "", {MacroTargetKind::Enemy, "", 0}});
+	battle.applyMacro(macro);
+	battle.resolveRound();
+	const std::vector<int>& order = battle.lastTurnOrder();
+	const auto fighterAt = std::find(order.begin(), order.end(), kFighter);
+	const auto vehicleAt = std::find(order.begin(), order.end(), vehicle);
+	CHECK(fighterAt != order.end() && vehicleAt != order.end() && fighterAt < vehicleAt);
+}
+
 TEST(macroFillsCommandsWithTargets) {
 	Battle battle = makeBattle(data(), {"gel_mite", "rust_hound"}, 1);
 	battle.applyMacro(opener());

@@ -892,6 +892,7 @@ void parseAbilities(Reader& reader, const JsonValue& root, Database& db) {
 		checkReviveTargeting(reader, *entry, ability.targeting, ability.effects);
 		readFieldFlag(reader, *entry, ability.targeting, ability.effects, ability.field);
 		reader.boolean(*entry, "battle", ability.battle);
+		reader.boolean(*entry, "needs_weapon", ability.needsWeapon);
 		checkTravel(reader, *entry, ability.targeting, ability.effects, ability.field);
 		checkSelfEffects(reader, *entry, ability.targeting, ability.effects);
 		if (ability.field && ability.kind != AbilityKind::Technique && ability.kind != AbilityKind::Skill) {

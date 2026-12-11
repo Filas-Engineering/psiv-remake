@@ -19,6 +19,7 @@ public static class Program
 		"              [--host PORT]   wait for one other player, then play the same game from the same seed\n" +
 		"              [--join HOST:PORT]   connect to a host and play; the host's seed is used\n" +
 		"              [--serve PORT]   pair two players who both connect out; prints a room code to the host\n" +
+		"              [--check-link]   trade one frame between two local sockets and exit\n" +
 		"              [--host-at HOST:PORT]   connect out to a relay and wait; the room code is printed\n" +
 		"              [--join-at HOST:PORT CODE]   connect out to a relay's room; the host's seed is used\n" +
 		"  Psiv.Sample --window --script FILE ...   the window, with keys from the script instead of the keyboard\n" +
@@ -78,6 +79,8 @@ public static class Program
 		bool realtime = false;
 		bool playDefaults = false;
 		string? pacingLog = null;
+		string? recordDir = null;
+		int recordEvery = 0;
 		BattleLayout? battleLayout = null;
 		string? language = null;
 		bool strictText = false;
@@ -110,6 +113,8 @@ public static class Program
 			case "--realtime": realtime = true; break;
 			case "--play-defaults": playDefaults = true; break;
 			case "--pacing-log": pacingLog = Next(); break;
+			case "--record-dir": recordDir = Next(); break;
+			case "--record-every" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int every) && every > 0: recordEvery = every; break;
 			case "--battle-layout" when BattlePresentation.ParseLayout(Next()) is { } layout: battleLayout = layout; break;
 			case "--language": language = Next(); break;
 			case "--strict-text": strictText = true; break;
@@ -123,6 +128,7 @@ public static class Program
 			case "--host" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int port) && port is > 0 and < 65536: hostPort = port; break;
 			case "--join": joinAddress = Next(); break;
 			case "--serve" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int relayPort) && relayPort is > 0 and < 65536: servePort = relayPort; break;
+			case "--check-link": return PartyLink.SelfCheck();
 			case "--host-at": hostRelay = Next(); break;
 			case "--join-at" when Next() is string at && Next() is string code: joinRelay = (at, code); break;
 			case "--help" or "-h":
@@ -169,9 +175,9 @@ public static class Program
 			Console.Error.WriteLine("pass one of --host, --join, --host-at, --join-at");
 			return 2;
 		}
-		if ((joinAddress is not null || joinRelay is not null) && script is not null)
+		if ((joinAddress is not null || joinRelay is not null) && script is not null && !window)
 		{
-			Console.Error.WriteLine("--join plays in the window; it does not take a script");
+			Console.Error.WriteLine("--join plays in the window; pass --window with the script");
 			return 2;
 		}
 		PartyLink? link = null;
@@ -237,6 +243,10 @@ public static class Program
 				PsivResult caughtUp = session.LoadText(resume);
 				Console.WriteLine(caughtUp.Ok ? "caught up to the host" : "could not catch up: " + caughtUp.Error?.Text);
 			}
+			if (link is not null && session.Profile().AlwaysRun != link.HostAlwaysRun)
+			{
+				session.SetProfile(session.Profile() with { AlwaysRun = link.HostAlwaysRun });
+			}
 			GameData gameData = GameData.Load(session, data);
 			if (newProfile && (script is null || playDefaults))
 			{
@@ -273,6 +283,7 @@ public static class Program
 				{
 					Console.WriteLine($"hosting on port {port}, waiting for the other player");
 					link = PartyLink.Listen(port, seed);
+					link.WriteHello(null, session.Profile().AlwaysRun);
 					Console.WriteLine("the other player joined");
 				}
 				else if (hostRelay is { } at)
@@ -280,9 +291,12 @@ public static class Program
 					Console.WriteLine($"asking {at} for a room");
 					link = PartyLink.HostRelay(at, seed);
 					Console.WriteLine($"room {link.RoomCode}, waiting for the other player");
+					link.WaitUntilJoined();
+					link.WriteHello(null, session.Profile().AlwaysRun);
+					Console.WriteLine("the other player joined");
 				}
 				using var game = new SampleGame(session, gameData, font, exitAfterMs, saves, script, screenshot, mute, windowSize, fullscreen, assets, watchAssets, dev, data, battleLayout,
-					realtime, pacingLog, link);
+					realtime, pacingLog, link, recordDir, recordEvery);
 				game.Run();
 				return game.Failures == 0 ? 0 : 1;
 			}
@@ -539,6 +553,9 @@ public sealed class ScriptPlayer
 			case "fieldinput" when w.Length == 2 && w[1] is "realtime" or "classic":
 				_controller.RealtimeField = _realtimeField = w[1] == "realtime";
 				break;
+			case "fillwindow" when w.Length == 2 && w[1] is "on" or "off":
+				_controller.FillWindow = w[1] == "on";
+				break;
 			case "trace" when w.Length == 2:
 				_trace = w[1] == "off" ? [] : w[1].Split(',');
 				break;
@@ -579,6 +596,7 @@ public sealed class ScriptPlayer
 				break;
 			case "window" when w.Length == 3 && int.TryParse(w[1], CultureInfo.InvariantCulture, out int windowW) &&
 				int.TryParse(w[2], CultureInfo.InvariantCulture, out int windowH):
+				_controller.WindowSize = (windowW, windowH);
 				_resize?.Invoke(windowW, windowH, false);
 				return Repeat(InputFrame.None, 2).GetEnumerator();
 			case "window" when w.Length == 2 && w[1] == "fullscreen":

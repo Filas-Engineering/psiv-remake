@@ -251,7 +251,7 @@ public sealed class UiRenderer
 			// A param, read outside a drawing run, takes the layout set's logical frame.
 			if (name is "W" or "H")
 			{
-				value = new UiValue((long)(name == "W" ? run?.S.Width ?? r.Styles.Width : run?.S.Height ?? r.Styles.Height));
+				value = new UiValue((long)(name == "W" ? run?.S.Width ?? r.Styles.FrameWidth : run?.S.Height ?? r.Styles.FrameHeight));
 				return true;
 			}
 			value = UiValue.Zero;

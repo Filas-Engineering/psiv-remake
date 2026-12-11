@@ -45,10 +45,45 @@ public sealed partial class SampleController
 
 	public UiLayoutSet Layout => _assets?.Layout ?? UiLayoutSet.Defaults;
 
-	// The logical frame the screens draw: the layout set's resolution.
-	public (int Width, int Height) LogicalSize => (Layout.Styles.Width, Layout.Styles.Height);
+	public bool FillWindow
+	{
+		get => _bindings.FillWindow;
+		set => _bindings.FillWindow = value;
+	}
 
-	public UiScaling Scaling => Layout.Styles.Scaling;
+	// The window's size in pixels, as the last frame saw it; only the fill-window setting reads it.
+	public (int Width, int Height) WindowSize { get; set; }
+
+	// The logical frame the screens draw: the layout set's resolution, or with the fill-window setting on, that frame
+	// made wider or taller to the window's shape.
+	public (int Width, int Height) LogicalSize
+	{
+		get
+		{
+			UiStyles st = Layout.Styles;
+			(int ww, int wh) = WindowSize;
+			if (!_bindings.FillWindow || ww <= 0 || wh <= 0)
+			{
+				st.Fill = null;
+				return (st.Width, st.Height);
+			}
+			double aspect = (double)ww / wh;
+			int w = st.Width, h = st.Height;
+			if (aspect >= (double)w / h)
+			{
+				w = (int)Math.Min(7680, Math.Round(h * aspect));
+			}
+			else
+			{
+				h = (int)Math.Min(4320, Math.Round(w / aspect));
+			}
+			st.Fill = (w, h);
+			return (w, h);
+		}
+	}
+
+	// Filling the window takes any factor, so no bar is left at the edges.
+	public UiScaling Scaling => _bindings.FillWindow ? Layout.Styles.Scaling with { Mode = "stretch" } : Layout.Styles.Scaling;
 
 	private int Timing(string key) => Layout.Styles.Timing(key, UiFields.Timings[key]);
 

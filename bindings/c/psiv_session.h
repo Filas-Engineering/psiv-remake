@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a function signature, a struct layout or an enum value changes. */
-#define PSIV_ABI_VERSION 30
+#define PSIV_ABI_VERSION 31
 
 PSIV_API uint32_t psiv_abi_version(void);
 /* "psiv-bindings <version> (game <build>, rules <version>)". Static storage. */
@@ -620,6 +620,10 @@ PSIV_API int32_t psiv_can_step(const psiv_session* session, int32_t direction);
 PSIV_API psiv_status psiv_walk(psiv_session* session, int32_t direction);
 /* MUTATES. Turns the leader without moving. Refused outside the field or without player control. */
 PSIV_API psiv_status psiv_face(psiv_session* session, int32_t direction);
+/* MUTATES. Removes the guest walker. The leader can enter the cell it left. A later guest direction places one again. */
+PSIV_API psiv_status psiv_guest_clear(psiv_session* session);
+/* MUTATES. Acts on what the guest walker faces, from its cell. Talk, a chest, a shop, a rest and a port. Boarding stays the leader's. */
+PSIV_API psiv_status psiv_guest_interact(psiv_session* session);
 
 typedef enum psiv_walk_status { PSIV_WALK_WALKING, PSIV_WALK_ARRIVED, PSIV_WALK_LEFT_AREA, PSIV_WALK_STOPPED, PSIV_WALK_NO_PATH, PSIV_WALK_TOO_LONG } psiv_walk_status;
 /* MUTATES. Starts a walk to (x, y) along the shortest path over walkable cells, crossing no exit cell a step would

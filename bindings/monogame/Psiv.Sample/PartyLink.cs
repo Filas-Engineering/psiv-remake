@@ -4,7 +4,20 @@ using System.Net.Sockets;
 namespace Psiv.Sample;
 
 // One other player on a TCP socket. The host picks the seed and waits; the guest reads it before creating a session.
-// Every frame both sides send the keys they are holding, then read the other side, and the game applies the union.
+// Every frame both sides send the actions their own bindings resolved, then read the other side.
+
+// What one player did this frame, already resolved on their machine. ClickX is -1 when they did not click.
+public readonly struct LinkFrame(int down, int pressed, int clickX, int clickY, int[] keys, int[] buttons, int state)
+{
+	public int Down { get; } = down;
+	public int Pressed { get; } = pressed;
+	public int ClickX { get; } = clickX;
+	public int ClickY { get; } = clickY;
+	public int[] Keys { get; } = keys;
+	public int[] Buttons { get; } = buttons;
+	// Where the sender's game was when it sent this frame. Both sides compare it with their own record of that frame.
+	public int State { get; } = state;
+}
 public sealed class PartyLink : IDisposable
 {
 	private readonly TcpClient _client;
@@ -14,6 +27,7 @@ public sealed class PartyLink : IDisposable
 	public bool IsHost { get; }
 	public int Port { get; private set; }
 	public ulong Seed { get; private set; }
+	public bool HostAlwaysRun { get; private set; }
 	public string? ResumeText { get; private set; }
 	public string? RelayAddress { get; private set; }
 	public string? RoomCode { get; private set; }
@@ -27,14 +41,13 @@ public sealed class PartyLink : IDisposable
 		Seed = seed;
 	}
 
-	public static PartyLink Listen(int port, ulong seed, string? resume = null)
+	// Accepts one guest and returns before the hello, so the host can save at that moment and send the text.
+	public static PartyLink Listen(int port, ulong seed)
 	{
 		using var listener = new TcpListener(IPAddress.Any, port);
 		listener.Start();
 		TcpClient client = listener.AcceptTcpClient();
-		var link = new PartyLink(client, true, seed) { Port = port };
-		link.WriteHello(resume);
-		return link;
+		return new PartyLink(client, true, seed) { Port = port };
 	}
 
 	public static PartyLink Connect(string address)
@@ -47,23 +60,33 @@ public sealed class PartyLink : IDisposable
 		return link;
 	}
 
-	// Connects out to a relay, which answers with a room code, then sends the same hello Listen sends.
-	public static PartyLink HostRelay(string address, ulong seed, string? resume = null, string? room = null)
+	// Connects out to a relay and reads the room code. The hello waits until WaitUntilJoined.
+	public static PartyLink HostRelay(string address, ulong seed, string? room = null)
 	{
 		(string host, int port) = Split(address);
 		var client = new TcpClient();
 		client.Connect(host, port);
 		var link = new PartyLink(client, true, seed) { RelayAddress = address };
-		link.WriteAscii(room is { Length: > 0 } kept ? "host " + kept + "\n" : "host\n");
+		string kept = room?.Trim().ToUpperInvariant() ?? "";
+		link.WriteAscii(kept.Length > 0 ? "host " + kept + "\n" : "host\n");
 		string answer = link.ReadAsciiLine();
 		if (!answer.StartsWith("code ", StringComparison.Ordinal) || answer.Length < 6)
 		{
 			link.Dispose();
 			throw new IOException("the relay did not give a room");
 		}
-		link.RoomCode = answer[5..].Trim();
-		link.WriteHello(resume);
+		link.RoomCode = answer[5..].Trim().ToUpperInvariant();
 		return link;
+	}
+
+	// Blocks until the relay says the other player is on the socket. The hello is still unsent.
+	public void WaitUntilJoined()
+	{
+		if (ReadAsciiLine() != "joined")
+		{
+			Dispose();
+			throw new IOException("the other player did not join");
+		}
 	}
 
 	// Connects out to a relay's room, then reads the host's hello.
@@ -72,8 +95,9 @@ public sealed class PartyLink : IDisposable
 		(string host, int port) = Split(address);
 		var client = new TcpClient();
 		client.Connect(host, port);
-		var link = new PartyLink(client, false, 0) { RelayAddress = address, RoomCode = code.Trim() };
-		link.WriteAscii("join " + link.RoomCode + "\n");
+		string room = code.Trim().ToUpperInvariant();
+		var link = new PartyLink(client, false, 0) { RelayAddress = address, RoomCode = room };
+		link.WriteAscii("join " + room + "\n");
 		if (link.ReadAsciiLine() != "ok")
 		{
 			link.Dispose();
@@ -92,6 +116,7 @@ public sealed class PartyLink : IDisposable
 			throw new IOException($"party link version {version} is not 1");
 		}
 		Seed = ReadUInt64();
+		HostAlwaysRun = ReadByte() == 1;
 		if (ReadByte() == 1)
 		{
 			int count = ReadInt32();
@@ -126,10 +151,11 @@ public sealed class PartyLink : IDisposable
 		throw new IOException("the relay's answer was too long");
 	}
 
-	private void WriteHello(string? resume)
+	public void WriteHello(string? resume, bool alwaysRun)
 	{
 		WriteByte(1);
 		WriteUInt64(Seed);
+		WriteByte(alwaysRun ? (byte)1 : (byte)0);
 		if (string.IsNullOrEmpty(resume))
 		{
 			WriteByte(0);
@@ -141,13 +167,89 @@ public sealed class PartyLink : IDisposable
 		_stream.Write(text);
 	}
 
-	public (int[] Keys, int[] Buttons) Exchange(int[] keys, int[] buttons)
+	public void Send(LinkFrame frame)
 	{
 		lock (_gate)
 		{
-			WritePad(keys, buttons);
-			return ReadPad();
+			WriteFrame(frame);
 		}
+	}
+
+	public LinkFrame Receive()
+	{
+		lock (_gate)
+		{
+			_client.ReceiveTimeout = 3000;
+			try
+			{
+				return ReadFrame();
+			}
+			finally
+			{
+				_client.ReceiveTimeout = 0;
+			}
+		}
+	}
+
+	public LinkFrame Exchange(LinkFrame frame)
+	{
+		lock (_gate)
+		{
+			WriteFrame(frame);
+			_client.ReceiveTimeout = 3000;
+			try
+			{
+				return ReadFrame();
+			}
+			finally
+			{
+				_client.ReceiveTimeout = 0;
+			}
+		}
+	}
+
+	private void WriteFrame(LinkFrame frame)
+	{
+		WriteInt32(frame.Down);
+		WriteInt32(frame.Pressed);
+		WriteInt32(frame.ClickX);
+		WriteInt32(frame.ClickY);
+		WriteInt32(frame.State);
+		WritePad(frame.Keys, frame.Buttons);
+	}
+
+	private LinkFrame ReadFrame()
+	{
+		int down = ReadInt32();
+		int pressed = ReadInt32();
+		int clickX = ReadInt32();
+		int clickY = ReadInt32();
+		int state = ReadInt32();
+		(int[] keys, int[] buttons) = ReadPad();
+		return new LinkFrame(down, pressed, clickX, clickY, keys, buttons, state);
+	}
+
+	// Two sockets on this machine trade one frame. Returns 0 when the bytes come back unchanged.
+	public static int SelfCheck()
+	{
+		var listener = new TcpListener(IPAddress.Loopback, 0);
+		listener.Start();
+		int port = ((IPEndPoint)listener.LocalEndpoint!).Port;
+		Task<LinkFrame> host = Task.Run(() =>
+		{
+			using TcpClient client = listener.AcceptTcpClient();
+			using var link = new PartyLink(client, true, 1) { Port = port };
+			return link.Exchange(new LinkFrame(1, 2, -1, -1, [13], [64], 7));
+		});
+		using var guestClient = new TcpClient();
+		guestClient.Connect(IPAddress.Loopback, port);
+		using var guest = new PartyLink(guestClient, false, 0);
+		LinkFrame back = guest.Exchange(new LinkFrame(4, 8, 10, 20, [65], [], 9));
+		LinkFrame got = host.Result;
+		listener.Stop();
+		bool ok = back.Down == 1 && back.Pressed == 2 && back.ClickX == -1 && back.Keys is [13] && back.State == 7
+			&& got.Down == 4 && got.Pressed == 8 && got.ClickX == 10 && got.ClickY == 20 && got.Keys is [65] && got.State == 9;
+		return ok ? 0 : 1;
 	}
 
 	public void Dispose()

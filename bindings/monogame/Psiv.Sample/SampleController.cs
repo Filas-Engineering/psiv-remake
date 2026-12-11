@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 
 using Psiv.Session;
 
@@ -410,14 +411,56 @@ public sealed partial class SampleController
 	}
 
 	public float RumbleLevel { get; private set; }
-	private InputState? _seat1;
-	private InputState? _seat2;
 
-	// While linked, player 1's pad and player 2's pad. Null in a game played alone.
-	public void SetLinkSeats(InputState? player1, InputState? player2)
+	// Drops the walk and the menus the save text does not carry, after a rejoin loads that text.
+	public void CatchUp()
 	{
-		_seat1 = player1;
-		_seat2 = player2;
+		EndWalk();
+		ResetUi();
+	}
+
+	private ActionInput? _link1;
+	private ActionInput? _link2;
+
+	// While linked, the actions each player already resolved. Null in a game played alone.
+	public void SetLinkActions(ActionInput? player1, ActionInput? player2)
+	{
+		_link1 = player1;
+		_link2 = player2;
+	}
+
+	// Repeats list keys, then records the actions this machine's bindings resolve and the keys that went down.
+	public LinkFrame EncodeLink(InputState raw, int dtMs, int state)
+	{
+		if (Timing("list_repeat_delay_ms") is > 0 and int delay && Screen is not (Screen.Field or Screen.Dialogue))
+		{
+			GameAction[] directions = [GameAction.Up, GameAction.Down, GameAction.Left, GameAction.Right];
+			raw.Repeat(dtMs, delay, Timing("list_repeat_ms"), k => directions.Any(a => _bindings.KeysOf(a).Contains(k)), b => directions.Any(a => _bindings.ButtonsOf(a).Contains(b)));
+		}
+		var view = new ActionInput(raw, _bindings);
+		int down = 0, pressed = 0;
+		foreach (GameAction action in Enum.GetValues<GameAction>())
+		{
+			int bit = 1 << (int)action;
+			if (view.Down(action))
+			{
+				down |= bit;
+			}
+			if (view.Pressed(action))
+			{
+				pressed |= bit;
+			}
+		}
+		(int x, int y) = raw.Click is { } click ? (click.X, click.Y) : (-1, -1);
+		return new LinkFrame(down, pressed, x, y, [.. raw.PressedKeys.Select(k => (int)k)], [.. raw.PressedButtons.Select(b => (int)b)], state);
+	}
+
+	public static ActionInput DecodeLink(LinkFrame frame)
+	{
+		var raw = new InputState();
+		(int X, int Y)? click = frame.ClickX < 0 ? null : (frame.ClickX, frame.ClickY);
+		raw.Set(frame.Keys.Select(k => (Keys)k), frame.Buttons.Select(b => (Buttons)b), click: click);
+		return new ActionInput(frame.Down, frame.Pressed, click, raw);
 	}
 
 	public void Update(int dtMs, InputState raw)
@@ -435,7 +478,8 @@ public sealed partial class SampleController
 		{
 			return;
 		}
-		var input = CommandInput(new ActionInput(raw, _bindings), dtMs);
+		ActionInput shared = _link1 is { } one && _link2 is { } two ? ActionInput.Combine(one, two) : new ActionInput(raw, _bindings);
+		var input = CommandInput(shared);
 		_usingGamepad = raw.UsingGamepad;
 		_clockMs += dtMs;
 		AdvanceAnimations(dtMs);
@@ -459,7 +503,7 @@ public sealed partial class SampleController
 			StartBattle();
 		}
 		Screen screen = Screen;
-		if (Timing("list_repeat_delay_ms") is > 0 and int delay && screen is not (Screen.Field or Screen.Dialogue))
+		if (_link1 is null && Timing("list_repeat_delay_ms") is > 0 and int delay && screen is not (Screen.Field or Screen.Dialogue))
 		{
 			GameAction[] directions = [GameAction.Up, GameAction.Down, GameAction.Left, GameAction.Right];
 			raw.Repeat(dtMs, delay, Timing("list_repeat_ms"), k => directions.Any(a => _bindings.KeysOf(a).Contains(k)), b => directions.Any(a => _bindings.ButtonsOf(a).Contains(b)));
@@ -515,9 +559,9 @@ public sealed partial class SampleController
 
 	// In a linked battle the first living member takes player 1's commands and every later member takes player 2's.
 	// Playback and the result still take either player's keys. Alone, the shared input is used.
-	private ActionInput CommandInput(ActionInput shared, int dtMs)
+	private ActionInput CommandInput(ActionInput shared)
 	{
-		if (_seat1 is null || _seat2 is null || Screen != Screen.Battle || _stage is not null)
+		if (_link1 is null || _link2 is null || Screen != Screen.Battle || _stage is not null)
 		{
 			return shared;
 		}
@@ -525,13 +569,7 @@ public sealed partial class SampleController
 		{
 			return shared;
 		}
-		InputState seat = _battle.Phase == BattlePhase.Top || _battle.Actor <= 0 ? _seat1 : _seat2;
-		if (Timing("list_repeat_delay_ms") is > 0 and int delay)
-		{
-			GameAction[] directions = [GameAction.Up, GameAction.Down, GameAction.Left, GameAction.Right];
-			seat.Repeat(dtMs, delay, Timing("list_repeat_ms"), k => directions.Any(a => _bindings.KeysOf(a).Contains(k)), b => directions.Any(a => _bindings.ButtonsOf(a).Contains(b)));
-		}
-		return new ActionInput(seat, _bindings);
+		return _battle.Phase == BattlePhase.Top || _battle.Actor <= 0 ? _link1.Value : _link2.Value;
 	}
 
 	private void UpdateScreen(Screen screen, int dtMs, ActionInput input)
@@ -667,7 +705,7 @@ public sealed partial class SampleController
 		public bool TryGet(string name, out UiValue value)
 		{
 			bool found = name is "W" or "H" || name.StartsWith("size_", StringComparison.Ordinal) && st.Sizes.ContainsKey(name[5..]);
-			value = !found ? UiValue.Zero : name is "W" or "H" ? new UiValue((long)(name == "W" ? st.Width : st.Height)) : new UiValue((long)st.Sizes[name[5..]]);
+			value = !found ? UiValue.Zero : name is "W" or "H" ? new UiValue((long)(name == "W" ? st.FrameWidth : st.FrameHeight)) : new UiValue((long)st.Sizes[name[5..]]);
 			return found;
 		}
 
@@ -1021,6 +1059,7 @@ public sealed partial class SampleController
 			"battle_speed" => LevelId(OptionSetting.BattleSpeed) ?? GameSession.NameOf(NameKind.BattleSpeed, (int)p.BattleSpeed),
 			"reduced_flash" => OnOff(p.ReducedFlash),
 			"flashing" => Flashing.ToString().ToLowerInvariant() + (_flashNotice ? " notice" : ""),
+			"logical" => $"{LogicalSize.Width}x{LogicalSize.Height}",
 			"ambient_talk" => OnOff(p.AmbientTalk),
 			"shipped_names" => OnOff(p.ShowShippedNames),
 			"language" => p.TextLanguage,

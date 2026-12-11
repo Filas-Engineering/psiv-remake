@@ -231,7 +231,7 @@ public sealed partial class SampleController
 		if (_introPlaying)
 		{
 			_introMs += dtMs;
-			bool pressed = AnyPress(input.Raw);
+			bool pressed = input.AnyPressed;
 			// A press during the step the title's `intro_logo_step` names skips only that step; the intro goes on.
 			if (pressed && IntroAt() is { } at && Layout.Screen("title").Intro![at.Index].Name == Ui.ParamText("title", "intro_logo_step", UiData(), ""))
 			{
@@ -270,7 +270,7 @@ public sealed partial class SampleController
 		}
 		if (TitleStart)
 		{
-			if (AnyPress(input.Raw))
+			if (input.AnyPressed)
 			{
 				_titleStarted = true;
 				_cursor = 0;

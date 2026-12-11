@@ -723,6 +723,8 @@ public:
 	events::Interpreter::NextOutput nextEventOutput() const;
 	// Turns the leader in place.
 	rules::Message face(Facing direction);
+	// Removes the guest walker. The leader can enter the cell it left. A later guest direction places one again.
+	void clearGuest();
 	// A walk to `goal` along the shortest path over walkable cells, crossing no exit cell a step would take (game.json's
 	// `exit_fires`, an exit's `fires`) other than the goal. Visible
 	// enemies are not avoided, so bumping into one starts its battle. Call walkStep until it returns something
@@ -748,6 +750,9 @@ public:
 	// destinations. Refused while the party rides a vehicle. game.json's interact rules can pick another cell
 	// (interactTarget).
 	rules::Message interact();
+	// Acts on what the guest walker faces, from its own cell. Talk, a chest, a shop, a rest and a port. Boarding a
+	// vehicle stays the leader's. Refused when there is no guest.
+	rules::Message interactAsGuest();
 	// What interact would act on now; empty when nothing answers, outside the field, without control or aboard.
 	std::optional<InteractTarget> interactTarget() const;
 	// What stands on `cell` and whether the leader can use it from where it stands: the target interact would act on once
@@ -1096,6 +1101,9 @@ private:
 	const Hook* touchHook(const std::string& actor, bool deliberate = true) const;
 	// Turns an actor of the party's area toward the leader (a hook's `turns`).
 	void turnTowardLeader(const std::string& actor);
+	void turnTowardCell(const std::string& actor, Cell from);
+	std::optional<InteractTarget> interactTargetFrom(Cell from, Facing facing) const;
+	rules::Message actOn(const InteractTarget& target, Cell from, bool leader);
 	// actorsHere() kept up to date through a field tick: the view of the actor last touched is rebuilt, and all of them
 	// after an event, which may change anything. `slot` is each view's place in `views` by the actor's place in game.json.
 	struct TickViews {

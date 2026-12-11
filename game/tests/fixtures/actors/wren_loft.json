@@ -1,6 +1,7 @@
 {
 	"id": "wren_loft",
 	"kind": "dungeon",
+	"saving": true,
 	"encounter_mode": "random",
 	"step_ms": 250,
 	"region": "coast",

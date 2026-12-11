@@ -92,3 +92,15 @@ overrides a scenario's count. The same scenario and `--seed` give the same log o
   actions and first action against its converted slots and overrides; every enemy hit on a member with the
   original's inputs against the remake's (its member stats, its own Barrier and Deban amounts, and the acting enemy's
   own raises such as Lashiec's Reinforce); what Canceling did.
+
+## Full story without developer commands
+
+After building `game/build/game_cli` and importing `game_full`, run:
+
+```bash
+python3 -I tools/import/verify/full_story.py --seed 9 --out ~/Documents/Mojo/psiv-remake/story-seed-9
+```
+
+Use a fresh output directory. The runner joins the ten chapter scripts, removes developer commands and blind revival casts, preserves Rika's healing points through the inner Air Castle, and spends normal healing items before Lashiec. It requires the final battle's victory followed by the staff-roll music, with no defeat or event error beforehand. Seed 9 reaches credits on the current engine.
+
+The transcript retains refused commands, including surplus battle commands after the ending; exit code 3 alone is not evidence of failure or completion. This is a headless progression check, not a visual, original-parity, or multiplayer check.

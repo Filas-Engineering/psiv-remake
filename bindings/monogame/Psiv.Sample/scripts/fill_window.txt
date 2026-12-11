@@ -1,0 +1,26 @@
+# The fill-window setting (Options > Fill window, off by default): the frame stays the layout's 1280x720 in any window
+# until it is turned on, then it is made wider for a wide window and taller for a tall one, and the letterbox leaves no
+# bar. The shot lines save screenshots under build/shots/fill/ (run from bindings/).
+
+cmd set text instant
+expect screen Title
+expect state logical 1280x720
+window 2560 1080
+expect state logical 1280x720
+expect letterbox 2560 1080 640 180 1280 720 100
+
+fillwindow on
+expect state logical 1707x720
+expect letterbox 2560 1080 0 0 2560 1080 150
+shot build/shots/fill/wide.png
+
+window 1000 1000
+expect state logical 1280x1280
+expect letterbox 1000 1000 0 0 1000 1000 78
+
+window 1280 720
+expect state logical 1280x720
+
+fillwindow off
+window 2560 1080
+expect state logical 1280x720

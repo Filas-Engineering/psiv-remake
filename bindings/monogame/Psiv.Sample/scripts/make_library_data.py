@@ -76,7 +76,7 @@ def save(path, data):
 
 def yard(area_id, other, status_key):
 	return {
-		"id": area_id, "kind": "town", "encounter_mode": "random", "step_ms": 250,
+		"id": area_id, "kind": "field" if status_key == "field_poison" else "town", "encounter_mode": "random", "step_ms": 250,
 		"map": YARD,
 		"markers": {"west": [2, 3], "block": [6, 3]},
 		"exits": [{"at": cell, "to": other, "marker": "block"} for cell in BLOCK],

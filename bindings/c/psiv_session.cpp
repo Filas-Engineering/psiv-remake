@@ -1448,6 +1448,17 @@ psiv_status psiv_walk(psiv_session* session, int32_t direction) {
 	});
 }
 
+psiv_status psiv_guest_clear(psiv_session* session) {
+	return guard(session, true, [&] {
+		session->session->clearGuest();
+		return PSIV_OK;
+	});
+}
+
+psiv_status psiv_guest_interact(psiv_session* session) {
+	return guard(session, true, [&] { return refused(session, session->session->interactAsGuest()); });
+}
+
 psiv_status psiv_face(psiv_session* session, int32_t direction) {
 	return guard(session, true, [&] {
 		if (direction < PSIV_DIRECTION_NORTH || direction > PSIV_DIRECTION_WEST) {

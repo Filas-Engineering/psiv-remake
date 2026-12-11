@@ -368,6 +368,7 @@ struct Area {
 	// `town_travel` false: the town-travel item and technique are refused here as in a dungeon.
 	bool townTravel = true;
 	// `saving` false: the field menu's save is refused here (game.refuse.save_here); a script's save prompt still saves.
+	// Omitted, a dungeon refuses the save and every other kind allows it.
 	bool saving = true;
 	// `load_hold_ms`: the black hold a host shows on entering this area, in place of game.json's
 	// presentation.map_load_hold_ms; -1 when the area gives none.

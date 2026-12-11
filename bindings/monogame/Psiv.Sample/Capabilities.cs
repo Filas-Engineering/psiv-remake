@@ -13,7 +13,7 @@ public static class Capabilities
 
 	// The headless script's first words; the player refuses a line whose first word is not here.
 	public static readonly string[] Verbs = ["animlog", "assets", "audio", "battlelayout", "click", "clickcell", "cmd", "combo", "controls", "datafile", "dev", "devrefused", "dump",
-		"equip", "expect", "fieldinput", "flashing", "hold", "pad", "padhold", "padstick", "paduntil", "present", "press", "pressuntil", "savefile", "shot", "trace", "wait", "waitstate",
+		"equip", "expect", "fieldinput", "fillwindow", "flashing", "hold", "pad", "padhold", "padstick", "paduntil", "present", "press", "pressuntil", "savefile", "shot", "trace", "wait", "waitstate",
 		"waitstatehas", "watch", "window"];
 
 	public static readonly string[] ExpectKinds = ["actor", "animlog", "animloghas", "apart", "asset", "audio", "audiocount", "binding", "label", "letterbox", "mode", "noaudio", "notext", "notoast", "pose",
@@ -26,7 +26,7 @@ public static class Capabilities
 		"darkness", "description", "destinations", "dev", "devdraw", "deverror", "devmark", "dialogue", "dialogueoverlaps", "dialoguepage", "difficulty", "effectsize",
 		"encounters", "enemygroups", "enemyidle", "enemyplaces", "enemyicons", "enemymarks", "exitmarks", "fieldcamera", "fieldinput", "fieldlook", "fieldmarks", "fieldmotion", "fieldpicture", "figureposes", "figures", "figuresizes", "flash",
 		"flashing", "flying", "follower", "fontmissing", "formation", "glide", "held", "hudmark", "interact_prompt", "interactprompt", "interacttarget", "itemsort", "keeper", "language",
-		"leader", "leaderpos", "line", "lineportrait", "loglines", "macrocheck", "macrolines", "macros", "maphold", "mapfadeout", "marks", "menukind", "music", "narration", "narrationreveal", "numbers", "objects", "overlaps",
+		"leader", "leaderpos", "line", "lineportrait", "logical", "loglines", "macrocheck", "macrolines", "macros", "maphold", "mapfadeout", "marks", "menukind", "music", "narration", "narrationreveal", "numbers", "objects", "overlaps",
 		"overlays", "page", "pagetext", "panels", "paneltiles", "party", "partyplaces", "partystatus", "paused", "picture", "pictures", "platforms", "playtime", "preview", "prompt", "ranks",
 		"reduced_flash", "released", "reload", "reveal", "reward", "scenecamera", "screenlight", "selected", "shake", "shipped_names", "shown", "shownportrait", "speaker", "speed", "spritesteps", "step", "steptimescale", "strip",
 		"tab", "tags", "talk", "text_size", "text_speed", "tilehooks", "timescale", "titleart", "titlesizes", "toastboxes", "toasts", "top", "transition", "uiframes", "vehicles", "victory", "voice",

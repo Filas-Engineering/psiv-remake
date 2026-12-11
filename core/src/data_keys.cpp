@@ -7,7 +7,7 @@ namespace rules {
 const std::vector<DataKeySet>& coreDataKeys() {
 	static const std::vector<DataKeySet> sets = {
 		DataKeySet("abilities.json", "", {"abilities"}),
-		DataKeySet("abilities.json", "abilities[]", {"id", "name", "kind", "cost", "uses", "target", "effects", "field", "battle", "family", "attack_stat", "variance", "auto"}),
+		DataKeySet("abilities.json", "abilities[]", {"id", "name", "kind", "cost", "uses", "target", "effects", "field", "battle", "family", "attack_stat", "variance", "auto", "needs_weapon"}),
 		DataKeySet("combos.json", "", {"combos", "enemy_combos"}),
 		DataKeySet("combos.json", "combos[]", {"id", "abilities", "ordered", "result", "orders"}),
 		DataKeySet("combos.json", "combos[].abilities[]", {"ability", "character"}),

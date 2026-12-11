@@ -102,7 +102,8 @@ int Battle::takeTurn(const std::vector<int>& order, std::size_t index, std::vect
 		cancel(actor, commands_[actor], CancelReason::ActorUnable, kDefeatedStatus, out);
 		return 1;
 	}
-	if (cancelledByStatus(actor, commands_[actor], out)) {
+	// Escape is the party's, so a runner who cannot act still reaches the party check.
+	if (commands_[actor].kind != CommandKind::Escape && cancelledByStatus(actor, commands_[actor], out)) {
 		return 1;
 	}
 	if (aiTurn_[actor]) {
@@ -171,6 +172,9 @@ void Battle::useAbility(int actor, const AbilityDef& ability, int target, Comman
 	e.command = kind;
 	e.target = targets.size() == 1 ? targets.front() : -1;
 	payCost(actor, ability, out);
+	if (ability.needsWeapon && isParty(actor) && combatants_[actor].unarmed) {
+		return;
+	}
 	Attacker attacker = abilityAttacker(actor, ability, kind);
 	attacker.rollsToHit = ability.kind == AbilityKind::Attack;
 	std::vector<Effect> effects = ability.effects;
@@ -443,21 +447,17 @@ int Battle::rollEffect(int user, const Attacker& attacker, const Effect& effect,
 
 void Battle::attemptEscape(int actor, std::vector<Event>& out) {
 	int partyAgility = 0;
+	bool partyCanAct = false;
 	bool enemyCanAct = false;
 	for (int i = 0; i < static_cast<int>(combatants_.size()); ++i) {
-		if (!combatants_[i].alive() || combatants_[i].aboard) {
+		if (!combatants_[i].alive() || combatants_[i].aboard || statusWith(i, StatusAction::CannotAct)) {
 			continue;
 		}
-		const int agility = combatants_[i].effective(Stat::Agility);
 		if (isParty(i)) {
-			partyAgility = std::max(partyAgility, agility);
+			partyCanAct = true;
+			partyAgility = std::max(partyAgility, combatants_[i].effective(Stat::Agility));
 		} else {
-			bool held = false;
-			for (const ActiveStatus& active : combatants_[i].statuses) {
-				const StatusDef* def = db_->status(active.id);
-				held = held || (def && def->action == StatusAction::CannotAct);
-			}
-			enemyCanAct = enemyCanAct || !held;
+			enemyCanAct = true;
 		}
 	}
 	Event& e = emit(out, EventType::EscapeAttempted);
@@ -465,16 +465,33 @@ void Battle::attemptEscape(int actor, std::vector<Event>& out) {
 	e.command = CommandKind::Escape;
 	const bool openingRound = db_->battleRules.escapePartyFirstRound && round_ == 1 && record_.setup.opening == Opening::PartyFirst;
 	const bool hopeless = db_->battleRules.escapeRatingFails && record_.setup.escapeRating >= formulas::kEscapeForbiddenRating;
-	e.succeeded = !enemyCanAct || openingRound || (!hopeless && formulas::chanceScore(rng_.range(0, formulas::kChanceRollMax), partyAgility, record_.setup.escapeRating) > formulas::kEscapeFloor);
+	// No enemy who can act gets out. Nobody in the party who can act fails, asleep, paralyzed, dead or android-dead.
+	e.succeeded = !enemyCanAct || openingRound || (partyCanAct && !hopeless && formulas::chanceScore(rng_.range(0, formulas::kChanceRollMax), partyAgility, record_.setup.escapeRating) > formulas::kEscapeFloor);
 	if (e.succeeded) {
 		outcome_ = Outcome::Escaped;
 	}
 }
 
 bool Battle::applyEffects(int user, const Attacker& attacker, const std::string& source, const std::vector<Effect>& effects, const std::vector<int>& targets, bool flatPower, std::vector<Event>& out) {
+	// A weapon attack's death or sleep lands on the first target it catches, and on no later one.
+	auto weaponAilment = [&](const Effect& effect) {
+		if (!attacker.rollsToHit || flatPower) {
+			return false;
+		}
+		if (effect.kind == EffectKind::InstantDefeat) {
+			return true;
+		}
+		if (effect.kind != EffectKind::ApplyStatus) {
+			return false;
+		}
+		const StatusDef* def = db_->status(effect.status);
+		return def && def->action == StatusAction::CannotAct && def->recoverChance > 0;
+	};
 	bool changed = false;
+	bool ailmentLanded = false;
 	for (int target : targets) {
 		bool missed = false;
+		bool landedHere = false;
 		// A revive with `hp: 0` stands the target at 0 for the rest of the action; its event's amount is settled at the end.
 		std::optional<std::size_t> standingAtZero;
 		// A fallen target's revives come first, so the other effects reach it once it stands, whatever the listed order.
@@ -498,6 +515,9 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 				break;
 			}
 			if (!effect.reaches(t.kind)) {
+				continue;
+			}
+			if (ailmentLanded && weaponAilment(effect)) {
 				continue;
 			}
 			switch (effect.kind) {
@@ -632,6 +652,9 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 				e.status = effect.status;
 				e.duration = remaining;
 				e.message = statusMessageKey(effect.status, "applied");
+				if (weaponAilment(effect)) {
+					landedHere = true;
+				}
 				for (const std::string& removed : def->removes) {
 					if (t.hasStatus(removed)) {
 						emitStatusRemoved(user, target, removed, StatusEnd::Cured, out);
@@ -709,6 +732,9 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 				t.hp = 0;
 				defeat(target, out);
 				changed = true;
+				if (weaponAilment(effect)) {
+					landedHere = true;
+				}
 				break;
 			}
 			case EffectKind::RestoreTp: {
@@ -857,6 +883,7 @@ bool Battle::applyEffects(int user, const Attacker& attacker, const std::string&
 			out[*standingAtZero].amount = 1;
 			out[*standingAtZero].hp = 1;
 		}
+		ailmentLanded = ailmentLanded || landedHere;
 	}
 	return changed;
 }

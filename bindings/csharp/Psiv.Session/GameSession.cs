@@ -364,6 +364,10 @@ public sealed unsafe class GameSession : IDisposable
 	public bool CanStep(Direction direction) => Native.CanStep(_handle, (int)direction) != 0;
 	public PsivResult Walk(Direction direction) => Result(Native.Walk(_handle, (int)direction));
 	public PsivResult Face(Direction direction) => Result(Native.Face(_handle, (int)direction));
+	// Removes the guest walker. The leader can enter the cell it left.
+	public void ClearGuest() => Must(Native.GuestClear(_handle));
+	// Acts on what the guest walker faces. Talk, a chest, a shop, a rest and a port.
+	public PsivResult InteractAsGuest() => Result(Native.GuestInteract(_handle));
 
 	// A walk to (x, y) along the shortest path; call WalkStep until it returns anything but Walking, running
 	// events and battles between the calls.
