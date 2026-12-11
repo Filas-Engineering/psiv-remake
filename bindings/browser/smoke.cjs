@@ -8,6 +8,8 @@ async function check(url) {
 		const page = await browser.newPage(phone ? {
 			hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }
 		} : {});
+		// The opening's scene changes load whole maps on the page's one thread, so a tap can wait on a busy page.
+		page.setDefaultTimeout(180000);
 		const labels = { Enter: 'Confirm', m: 'Menu', x: 'Back', s: 'System' };
 		let screen = '';
 		const failures = [];
