@@ -16,6 +16,9 @@ public static class PartyRelay
 	private static readonly Dictionary<string, (string Secret, DateTime At)> Secrets = [];
 	private static readonly Dictionary<string, Queue<DateTime>> Attempts = [];
 	private const int AttemptsPerMinute = 30;
+	// Across every address, so a flood from many of them cannot try codes any faster than this: six characters of 32 are about a billion.
+	private const int AllAttemptsPerMinute = 3000;
+	private static readonly Queue<DateTime> AllAttempts = new();
 
 	// With `webSocketPort`, a page can reach the same rooms: each WebSocket is joined to a connection of this relay's own, and
 	// the line protocol and the party link's bytes go through unchanged. A page on https needs wss, so put a TLS
@@ -218,6 +221,15 @@ public static class PartyRelay
 				times = Attempts[who] = new Queue<DateTime>();
 			}
 			DateTime now = DateTime.UtcNow;
+			while (AllAttempts.Count > 0 && now - AllAttempts.Peek() > TimeSpan.FromMinutes(1))
+			{
+				AllAttempts.Dequeue();
+			}
+			if (AllAttempts.Count >= AllAttemptsPerMinute)
+			{
+				return true;
+			}
+			AllAttempts.Enqueue(now);
 			while (times.Count > 0 && now - times.Peek() > TimeSpan.FromMinutes(1))
 			{
 				times.Dequeue();
