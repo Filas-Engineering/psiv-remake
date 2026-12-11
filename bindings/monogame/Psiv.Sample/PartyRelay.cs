@@ -204,6 +204,13 @@ public static class PartyRelay
 	// Each address gets a few tries a minute, so a room code cannot be guessed by trying them all.
 	private static bool TooMany(string who)
 	{
+		// An IPv6 network hands out a whole /64 to one subscriber, so it is one address here.
+		if (IPAddress.TryParse(who, out IPAddress? address) && address.AddressFamily == AddressFamily.InterNetworkV6 && !address.IsIPv4MappedToIPv6)
+		{
+			byte[] bytes = address.GetAddressBytes();
+			Array.Clear(bytes, 8, 8);
+			who = new IPAddress(bytes).ToString();
+		}
 		lock (Gate)
 		{
 			if (!Attempts.TryGetValue(who, out Queue<DateTime>? times))
@@ -222,9 +229,13 @@ public static class PartyRelay
 				{
 					Attempts.Remove(idle);
 				}
+				// Still full: the addresses seen longest ago go, so a flood of new ones cannot lock everyone out.
 				if (Attempts.Count > 8192)
 				{
-					return true;
+					foreach (string oldest in Attempts.OrderBy(a => a.Value.Last()).Take(Attempts.Count - 6144).Select(a => a.Key).ToList())
+					{
+						Attempts.Remove(oldest);
+					}
 				}
 			}
 			return times.Count > AttemptsPerMinute;
