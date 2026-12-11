@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Psiv.Sample;
 
 // How the window presents the frame. The logical picture is unchanged; this only runs on the blit to the window.
-public enum DisplayLook { Auto, Off, Soft, Crt, Lcd }
+public enum DisplayLook { Auto, Off, Soft, Crt, Lcd, Smooth }
 
 // Auto picks from the machine: a television look on a handheld, sharp pixels on a desktop or a phone.
 public static class DisplayDevices
@@ -39,17 +39,21 @@ public static class DisplayDevices
 		DisplayLook.Soft => "soft",
 		DisplayLook.Crt => "crt",
 		DisplayLook.Lcd => "lcd",
+		DisplayLook.Smooth => "smooth",
 		_ => throw new ArgumentOutOfRangeException(nameof(look), look, null),
 	};
 }
 
-// The window blit: sharp, a soft glow, a curved television picture, or a light screen mask.
+// The window blit: sharp, smoothed pixel edges, a soft glow, a television picture or a light screen mask. The edge and
+// television looks first enlarge the frame by whole steps with no blending (`Prescale`), so what the window's own scaling
+// blends is the edge between two pixels, not their insides.
 internal static class DisplayPresenter
 {
 	private const int Cols = 32;
 	private const int Rows = 18;
 
 	private static BasicEffect? _effect;
+	private static RenderTarget2D? _pre;
 	private static Texture2D? _scan;
 	private static Texture2D? _mask;
 	private static int _scanKey;
@@ -77,12 +81,15 @@ internal static class DisplayPresenter
 		}
 		switch (look)
 		{
+			case DisplayLook.Smooth:
+				Smooth(device, batch, frame, dest, tint, amount);
+				break;
 			case DisplayLook.Soft:
 				Soft(batch, frame, dest, tint, amount);
 				break;
 			case DisplayLook.Crt:
-				Curve(device, frame, dest, tint, amount);
-				Scanlines(device, batch, dest, amount);
+				Curve(device, Prescale(device, batch, frame, dest.Width / (float)frame.Width, ceiling: true, 1f), dest, tint, amount);
+				Scanlines(device, batch, dest, frame.Height, amount);
 				break;
 			case DisplayLook.Lcd:
 				Plain(batch, frame, dest, tint, point: true);
@@ -99,6 +106,8 @@ internal static class DisplayPresenter
 	public static void Dispose()
 	{
 		_effect?.Dispose();
+		_pre?.Dispose();
+		_pre = null;
 		_scan?.Dispose();
 		_mask?.Dispose();
 		_effect = null;
@@ -111,6 +120,42 @@ internal static class DisplayPresenter
 		batch.Begin(samplerState: point ? SamplerState.PointClamp : SamplerState.LinearClamp);
 		batch.Draw(frame, dest, tint);
 		batch.End();
+	}
+
+	// Edges smoothed to a fraction of a window pixel at any size: the strength sets how many window pixels an edge spans,
+	// from none (whole-step, sharp) to the full width of one picture pixel (the window's plain linear scaling).
+	private static void Smooth(GraphicsDevice device, SpriteBatch batch, Texture2D frame, Rectangle dest, Color tint, float amount)
+	{
+		float scale = dest.Width / (float)frame.Width;
+		Texture2D source = Prescale(device, batch, frame, scale, ceiling: false, 1f - amount);
+		Plain(batch, source, dest, tint, point: false);
+	}
+
+	// The frame enlarged by a whole factor with no blending: `reach` 1 aims at the window's size (the edge is then one
+	// window pixel wide when the window is blended down from it), 0 leaves the frame as it is; in between, the
+	// factor is scale to the power `reach`. Returns the frame itself when the factor would be 1.
+	private static Texture2D Prescale(GraphicsDevice device, SpriteBatch batch, Texture2D frame, float scale, bool ceiling, float reach)
+	{
+		int cap = Math.Max(1, Math.Min(16, 8192 / Math.Max(1, Math.Max(frame.Width, frame.Height))));
+		double wanted = scale <= 1f ? 1 : Math.Pow(scale, reach);
+		int k = Math.Clamp(ceiling ? (int)Math.Ceiling(wanted) : (int)Math.Round(wanted), 1, cap);
+		if (k <= 1)
+		{
+			return frame;
+		}
+		int w = frame.Width * k, h = frame.Height * k;
+		if (_pre is null || _pre.IsDisposed || _pre.Width != w || _pre.Height != h)
+		{
+			_pre?.Dispose();
+			_pre = new RenderTarget2D(device, w, h);
+		}
+		device.SetRenderTarget(_pre);
+		device.Clear(Color.Transparent);
+		batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.Opaque);
+		batch.Draw(frame, new Rectangle(0, 0, w, h), Color.White);
+		batch.End();
+		device.SetRenderTarget(null);
+		return _pre;
 	}
 
 	private static void Soft(SpriteBatch batch, Texture2D frame, Rectangle dest, Color tint, float amount)
@@ -132,7 +177,7 @@ internal static class DisplayPresenter
 		_effect.World = Matrix.Identity;
 		_effect.Texture = frame;
 		var vertices = new VertexPositionColorTexture[(Cols + 1) * (Rows + 1)];
-		float k = 0.16f * amount;
+		float k = 0.05f * amount;
 		float fit = 1f + 2f * k;
 		for (int j = 0; j <= Rows; j++)
 		{
@@ -145,7 +190,7 @@ internal static class DisplayPresenter
 				float r2 = nx * nx + ny * ny;
 				float warp = (1f + k * r2) / fit;
 				float edge = Math.Clamp(r2 / 2f, 0f, 1f);
-				float shade = 1f - 0.62f * amount * edge * edge;
+				float shade = 1f - 0.3f * amount * edge * edge;
 				float warm = (1f - edge) * amount;
 				vertices[j * (Cols + 1) + i] = new VertexPositionColorTexture(
 					new Vector3(dest.X + dest.Width * (0.5f + nx * warp * 0.5f), dest.Y + dest.Height * (0.5f + ny * warp * 0.5f), 0),
@@ -168,23 +213,30 @@ internal static class DisplayPresenter
 		}
 	}
 
-	private static void Scanlines(GraphicsDevice device, SpriteBatch batch, Rectangle dest, float amount)
+	// One bright beam a picture line, dimmer between lines, so the lines follow the picture's own rows. Under a window
+	// scale of 2 the lines are too close to show and fade out.
+	private static void Scanlines(GraphicsDevice device, SpriteBatch batch, Rectangle dest, int lines, float amount)
 	{
-		int key = dest.Height * 256 + (int)(110 * amount);
+		float scale = dest.Height / (float)lines;
+		float depth = 0.55f * amount * Math.Clamp((scale - 1.5f) / 2f, 0f, 1f);
+		int key = HashCode.Combine(dest.Height, lines, (int)(depth * 1000));
 		if (_scan is null || _scanKey != key || _scan.IsDisposed)
 		{
 			_scan?.Dispose();
 			_scan = new Texture2D(device, 1, dest.Height);
 			var pixels = new Color[dest.Height];
-			var dark = new Color((byte)0, (byte)0, (byte)0, (byte)(110 * amount));
 			for (int y = 0; y < dest.Height; y++)
 			{
-				pixels[y] = y % 3 == 2 ? dark : Color.Transparent;
+				float t = (y + 0.5f) / dest.Height * lines;
+				float d = (t - (float)Math.Floor(t) - 0.5f) * 2f;
+				float beam = (float)Math.Exp(-d * d * 2.2f);
+				byte level = (byte)Math.Clamp((1f - depth + depth * beam) * 255f, 0f, 255f);
+				pixels[y] = new Color(level, level, level, (byte)255);
 			}
 			_scan.SetData(pixels);
 			_scanKey = key;
 		}
-		batch.Begin(samplerState: SamplerState.PointClamp);
+		batch.Begin(samplerState: SamplerState.PointClamp, blendState: Multiply);
 		batch.Draw(_scan, dest, Color.White);
 		batch.End();
 	}

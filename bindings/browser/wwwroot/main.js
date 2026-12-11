@@ -76,7 +76,7 @@ function applyLook(look, strength, fade) {
 	else if (look === 'lcd') parts.push('contrast(' + (1 + 0.06 * amount) + ')');
 	if (fade > 0) parts.push('brightness(' + (1 - fade) + ')');
 	canvas.style.filter = parts.join(' ');
-	canvas.style.imageRendering = look === 'soft' ? 'auto' : 'pixelated';
+	canvas.style.imageRendering = look === 'soft' || look === 'smooth' ? 'auto' : 'pixelated';
 	const overlay = document.querySelector('#look');
 	overlay.dataset.look = look;
 	overlay.style.opacity = look === 'crt' || look === 'lcd' ? String(amount) : '0';
