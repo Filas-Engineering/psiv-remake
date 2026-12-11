@@ -339,7 +339,7 @@ dotnet-test: dotnet $(ACTOR_DATA) $(INTERACT_DATA) $(BACKGROUND_DATA) $(SCENE_DA
 		|| (cat $(BUILD)/sample_saves_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_saves_headless.txt
 	rm -rf $(BUILD)/sample_options_saves
-	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_options_saves --script $(SAMPLE_OPTIONS_SCRIPT) --frames 1200 > $(BUILD)/sample_options_headless.txt \
+	$(DOTNET) run --no-build --project $(SAMPLE) -- --data $(GAME)/data --saves $(BUILD)/sample_options_saves --script $(SAMPLE_OPTIONS_SCRIPT) --frames 1350 > $(BUILD)/sample_options_headless.txt \
 		|| (cat $(BUILD)/sample_options_headless.txt; exit 1)
 	@tail -n 1 $(BUILD)/sample_options_headless.txt
 	rm -rf $(BUILD)/sample_name_pad_saves

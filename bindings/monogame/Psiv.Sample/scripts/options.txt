@@ -134,7 +134,7 @@ press Enter
 press Down 2
 press Left 5
 expect state text_size 100
-press Down 21
+press Down 22
 expect state selected Controls
 press Enter
 expect screen Options

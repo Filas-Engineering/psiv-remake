@@ -53,6 +53,8 @@ public sealed class SampleGame : Game
 	private RenderTarget2D? _lastFrame;
 	private bool _mouseWasDown;
 	private bool _fullscreenKeyWasDown;
+	// The window mode last applied from the Options row's setting, so a saved choice takes hold once and F11 or `--fullscreen` are not undone.
+	private bool _appliedFullscreen;
 	private Letterbox _box = Letterbox.Fit(Letterbox.BaseWidth, Letterbox.BaseHeight);
 	private readonly GameData _data;
 	private readonly string? _assets;
@@ -210,6 +212,16 @@ public sealed class SampleGame : Game
 			if (fullscreenKey && !_fullscreenKeyWasDown)
 			{
 				Resize(_graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight, !_graphics.IsFullScreen);
+				_appliedFullscreen = _graphics.IsFullScreen;
+				_controller.Fullscreen = _appliedFullscreen;
+			}
+			else if (_controller.Fullscreen != _appliedFullscreen)
+			{
+				_appliedFullscreen = _controller.Fullscreen;
+				if (_graphics.IsFullScreen != _appliedFullscreen)
+				{
+					Resize(_graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight, _appliedFullscreen);
+				}
 			}
 			_fullscreenKeyWasDown = fullscreenKey;
 			MouseState mouse = Mouse.GetState();

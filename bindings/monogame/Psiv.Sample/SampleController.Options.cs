@@ -118,6 +118,7 @@ public sealed partial class SampleController
 				by => _s.SetProfile(p with { AmbientVolume = Volume(p.AmbientVolume, by) })),
 			new(T("ui.options.effects_volume"), $"{p.EffectsVolume}", T("ui.options.effects_volume_help"),
 				by => _s.SetProfile(p with { EffectsVolume = Volume(p.EffectsVolume, by) })),
+			WindowModeRow(),
 			DisplayLookRow(),
 			DisplayStrengthRow(),
 			FillWindowRow(),
@@ -265,6 +266,18 @@ public sealed partial class SampleController
 	private OptionRow BattleWeatherRow() => PlayToggle("battle_weather", _bindings.BattleWeather, v => _bindings.BattleWeather = v);
 
 	private OptionRow EdgeFillRow() => PlayToggle("edge_fill", _bindings.EdgeFill, v => _bindings.EdgeFill = v);
+
+	private OptionRow WindowModeRow() => new(T("ui.options.window_mode"), T(_bindings.Fullscreen ? "ui.options.window_mode_full" : "ui.options.window_mode_window"), T("ui.options.window_mode_help"),
+		_ =>
+		{
+			Fullscreen = !_bindings.Fullscreen;
+			return PsivResult.Success;
+		},
+		[T("ui.options.window_mode_window"), T("ui.options.window_mode_full")], _bindings.Fullscreen ? 1 : 0, i =>
+		{
+			Fullscreen = i == 1;
+			return PsivResult.Success;
+		});
 
 	private OptionRow FillWindowRow() => PlayToggle("fill_window", _bindings.FillWindow, v => _bindings.FillWindow = v);
 

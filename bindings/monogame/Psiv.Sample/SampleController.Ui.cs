@@ -63,6 +63,17 @@ public sealed partial class SampleController
 		set => _bindings.FillZoomOut = Math.Clamp(value, 0, 3);
 	}
 
+	// Borderless fullscreen, as the Options row and F11 set it; the window follows it.
+	public bool Fullscreen
+	{
+		get => _bindings.Fullscreen;
+		set
+		{
+			_bindings.Fullscreen = value;
+			SaveControls();
+		}
+	}
+
 	// The window's size in pixels, as the last frame saw it; only the fill-window setting reads it.
 	public (int Width, int Height) WindowSize { get; set; }
 
