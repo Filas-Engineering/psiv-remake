@@ -44,8 +44,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         working-directory: ${{ runner.temp }}
         run: |
-          gh release download v0.30.0 --repo "$GITHUB_REPOSITORY" -p PSIV-Windows-x64.zip
-          echo '8ad0185e3794e262f443c80cafb142c3f2d3546c642d05a90f871846ac6df431  PSIV-Windows-x64.zip' | sha256sum -c
+          gh release download v0.33.0 --repo "$GITHUB_REPOSITORY" -p PSIV-Windows-x64.zip
+          echo '778309ca74b3103b17a9f52ef2cdd3598358fd074172565fa0bdadec84fe3c3a  PSIV-Windows-x64.zip' | sha256sum -c
           unzip -q PSIV-Windows-x64.zip 'PSIV/core/data/*' 'PSIV/game/data/*' 'PSIV/game/assets/*'
           mkdir site
           rsync -a --exclude='*.gz' --exclude='*.br' player/wwwroot/ site/
