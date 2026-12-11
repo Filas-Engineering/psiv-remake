@@ -333,8 +333,9 @@ public static class Widgets
 	// Tabs that do not all fit show a run around the selected one, with marks where more are hidden. `h`, `pad`, `gap` and
 	// `textY` are a tab's height, the room beside its text, the gap after it and the text's top, before `px`. Returns
 	// where the selected tab was drawn.
+	// `drawn` hears each tab shown and its rectangle.
 	public static (int X, int W) Tabs(IDrawSurface s, int x, int y, int w, IReadOnlyList<string> tabs, int selected, Func<int, int> px, int h = 32, int pad = 28, int gap = 8,
-		int textY = 5)
+		int textY = 5, Action<int, Rectangle>? drawn = null)
 	{
 		int Width(int i) => s.Measure(tabs[i]) + px(pad);
 		int first = 0;
@@ -368,6 +369,7 @@ public static class Widgets
 				shown = (tx, Width(i));
 			}
 			s.Text(tabs[i], tx + px(pad / 2), y + px(textY), i == selected ? Style.Accent : Style.Dim);
+			drawn?.Invoke(i, new Rectangle(tx, y, Width(i), height));
 			tx += Width(i) + px(gap);
 		}
 		if (first > 0 || last < tabs.Count - 1)
