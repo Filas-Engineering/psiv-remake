@@ -72,6 +72,7 @@ public sealed class SampleGame : Game
 	private int _recorded;
 	private PartyLink? _link;
 	private Task<PartyLink>? _rejoin;
+	private string? _roomSecret;
 	private bool _hosting;
 	private int _hostPort;
 	private ulong _hostSeed;
@@ -346,6 +347,7 @@ public sealed class SampleGame : Game
 		_hostSeed = link.Seed;
 		_relay = link.RelayAddress;
 		_room = link.RoomCode;
+		_roomSecret = link.RoomSecret;
 	}
 
 	// The guest is on the socket. Save now, send that text, and load it here so both sides leave the same snapshot.
@@ -402,10 +404,11 @@ public sealed class SampleGame : Game
 		ulong seed = _hostSeed;
 		string? relay = _relay;
 		string? room = _room;
+		string? secret = _roomSecret;
 		_rejoin = relay is not null
 			? Task.Run(() =>
 			{
-				PartyLink link = PartyLink.HostRelay(relay, seed, room);
+				PartyLink link = PartyLink.HostRelay(relay, seed, room, secret);
 				link.WaitUntilJoined();
 				return link;
 			})

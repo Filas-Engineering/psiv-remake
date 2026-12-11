@@ -31,6 +31,9 @@ public sealed class PartyLink : IDisposable
 	public string? ResumeText { get; private set; }
 	public string? RelayAddress { get; private set; }
 	public string? RoomCode { get; private set; }
+	// What the relay gave the host with the room: the host shows it to take the room back after a drop.
+	public string? RoomSecret { get; private set; }
+	private const int MaxResume = 16 * 1024 * 1024;
 
 	private PartyLink(TcpClient client, bool host, ulong seed)
 	{
@@ -61,21 +64,23 @@ public sealed class PartyLink : IDisposable
 	}
 
 	// Connects out to a relay and reads the room code. The hello waits until WaitUntilJoined.
-	public static PartyLink HostRelay(string address, ulong seed, string? room = null)
+	public static PartyLink HostRelay(string address, ulong seed, string? room = null, string? secret = null)
 	{
 		(string host, int port) = Split(address);
 		var client = new TcpClient();
 		client.Connect(host, port);
 		var link = new PartyLink(client, true, seed) { RelayAddress = address };
 		string kept = room?.Trim().ToUpperInvariant() ?? "";
-		link.WriteAscii(kept.Length > 0 ? "host " + kept + "\n" : "host\n");
+		link.WriteAscii(kept.Length > 0 ? "host " + kept + (string.IsNullOrEmpty(secret) ? "" : " " + secret) + "\n" : "host\n");
 		string answer = link.ReadAsciiLine();
 		if (!answer.StartsWith("code ", StringComparison.Ordinal) || answer.Length < 6)
 		{
 			link.Dispose();
 			throw new IOException("the relay did not give a room");
 		}
-		link.RoomCode = answer[5..].Trim().ToUpperInvariant();
+		string[] given = answer[5..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		link.RoomCode = given[0].ToUpperInvariant();
+		link.RoomSecret = given.Length > 1 ? given[1] : null;
 		return link;
 	}
 
@@ -120,6 +125,11 @@ public sealed class PartyLink : IDisposable
 		if (ReadByte() == 1)
 		{
 			int count = ReadInt32();
+			if (count < 0 || count > MaxResume)
+			{
+				Dispose();
+				throw new IOException($"the saved game the other player sent is {count} bytes");
+			}
 			var bytes = new byte[count];
 			ReadExact(bytes);
 			ResumeText = System.Text.Encoding.UTF8.GetString(bytes);
@@ -136,7 +146,7 @@ public sealed class PartyLink : IDisposable
 	private string ReadAsciiLine()
 	{
 		var bytes = new List<byte>();
-		while (bytes.Count < 32)
+		while (bytes.Count < 80)
 		{
 			byte value = ReadByte();
 			if (value == (byte)'\n')

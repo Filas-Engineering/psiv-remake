@@ -5,13 +5,17 @@ using System.Text;
 namespace Psiv.Sample;
 
 // Pairs two outbound connections. Neither player accepts one. A line "host" or "host CODE" is answered
-// "code CODE". A line "join CODE" is answered "ok", or "no" when that room does not exist or already has a guest.
+// "code CODE SECRET", and a host that lost its guest says "host CODE SECRET" to take the room back. A line "join CODE" is answered "ok", or "no" when that room does not exist or already has a guest.
 // A join of a room whose host is not connected yet stays open until the host arrives. After that the two sockets are copied both ways
 // and the party link's own bytes are untouched.
 public static class PartyRelay
 {
 	private static readonly object Gate = new();
 	private static readonly Dictionary<string, Room> Rooms = [];
+	// A room's secret outlives the room, so the host that lost its guest can take the code back and nobody else can.
+	private static readonly Dictionary<string, (string Secret, DateTime At)> Secrets = [];
+	private static readonly Dictionary<string, Queue<DateTime>> Attempts = [];
+	private const int AttemptsPerMinute = 30;
 
 	public static void Serve(int port)
 	{
@@ -39,6 +43,11 @@ public static class PartyRelay
 				return;
 			}
 			string[] parts = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+			if (TooMany(client))
+			{
+				client.Close();
+				return;
+			}
 			if (parts.Length > 0 && parts[0] == "host")
 			{
 				Host(client, stream, parts.Length > 1 ? parts[1] : null);
@@ -57,30 +66,37 @@ public static class PartyRelay
 		}
 	}
 
-	private static void Host(TcpClient client, NetworkStream stream, string? code)
+	private static void Host(TcpClient client, NetworkStream stream, string? request)
 	{
+		string[] asked = request?.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries) ?? [];
+		string? code = asked.Length > 0 ? asked[0].Trim().ToUpperInvariant() : null;
+		string? secret = asked.Length > 1 ? asked[1].Trim() : null;
 		Room room;
 		TcpClient? waiting;
 		lock (Gate)
 		{
-			code = code?.Trim().ToUpperInvariant();
-			if (code is not null && Rooms.TryGetValue(code, out Room? existing) && !Alive(existing.Host))
-			{
-				Drop(existing);
-				room = new Room { Code = code };
-				Rooms[code] = room;
-			}
-			else if (code is not null && Rooms.ContainsKey(code))
+			Forget();
+			bool known = code is not null && Secrets.ContainsKey(code);
+			if (code is not null && Rooms.TryGetValue(code, out Room? existing) && Alive(existing.Host))
 			{
 				WriteLine(stream, "no");
 				client.Close();
 				return;
 			}
-			else
+			if (known && !Matches(Secrets[code!].Secret, secret))
 			{
-				room = new Room { Code = code ?? NewCode() };
-				Rooms[room.Code] = room;
+				WriteLine(stream, "no");
+				client.Close();
+				return;
 			}
+			if (code is not null && Rooms.TryGetValue(code, out Room? stale))
+			{
+				Drop(stale);
+			}
+			room = new Room { Code = code ?? NewCode() };
+			room.Secret = known ? Secrets[room.Code].Secret : NewSecret();
+			Rooms[room.Code] = room;
+			Secrets[room.Code] = (room.Secret, DateTime.UtcNow);
 			room.Host = client;
 			waiting = room.Guest is { Connected: true } guest && !room.Splicing ? guest : null;
 			if (waiting is not null)
@@ -88,11 +104,50 @@ public static class PartyRelay
 				room.Splicing = true;
 			}
 		}
-		// The room code is on the socket before any party bytes are copied.
-		WriteLine(stream, "code " + room.Code);
+		// The room code and secret are on the socket before any party bytes are copied.
+		WriteLine(stream, "code " + room.Code + " " + room.Secret);
 		if (waiting is not null)
 		{
 			Begin(room, client, waiting);
+		}
+	}
+
+	private static bool Matches(string kept, string? given) =>
+		given is not null && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(kept), Encoding.ASCII.GetBytes(given));
+
+	private static string NewSecret() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+
+	private static void Forget()
+	{
+		DateTime old = DateTime.UtcNow.AddHours(-24);
+		foreach (string stale in Secrets.Where(s => s.Value.At < old && !Rooms.ContainsKey(s.Key)).Select(s => s.Key).ToList())
+		{
+			Secrets.Remove(stale);
+		}
+	}
+
+	// Each address gets a few tries a minute, so a room code cannot be guessed by trying them all.
+	private static bool TooMany(TcpClient client)
+	{
+		string who = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
+		lock (Gate)
+		{
+			if (!Attempts.TryGetValue(who, out Queue<DateTime>? times))
+			{
+				times = Attempts[who] = new Queue<DateTime>();
+			}
+			DateTime now = DateTime.UtcNow;
+			while (times.Count > 0 && now - times.Peek() > TimeSpan.FromMinutes(1))
+			{
+				times.Dequeue();
+			}
+			if (times.Count == 0 && Attempts.Count > 4096)
+			{
+				Attempts.Remove(who);
+				Attempts.Clear();
+			}
+			times.Enqueue(now);
+			return times.Count > AttemptsPerMinute;
 		}
 	}
 
@@ -260,7 +315,7 @@ public static class PartyRelay
 	{
 		var bytes = new List<byte>();
 		var one = new byte[1];
-		while (bytes.Count < 32)
+		while (bytes.Count < 80)
 		{
 			if (stream.Read(one, 0, 1) == 0)
 			{
@@ -281,6 +336,7 @@ public static class PartyRelay
 	private sealed class Room
 	{
 		public string Code = "";
+		public string Secret = "";
 		public TcpClient? Host;
 		public TcpClient? Guest;
 		public bool Splicing;
