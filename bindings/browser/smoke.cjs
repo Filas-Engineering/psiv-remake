@@ -46,7 +46,11 @@ async function check(url) {
 		}
 		async function confirmUntil(target, timeout) {
 			const until = Date.now() + timeout;
-			while (screen !== target && Date.now() < until) await tap('Enter');
+			while (screen !== target && Date.now() < until) {
+				// A scene that takes input away (a warp, a fade) hides the Confirm button until it ends.
+				if (phone && !(await page.getByRole('button', { name: labels.Enter, exact: true }).isVisible())) await page.waitForTimeout(300);
+				else await tap('Enter');
+			}
 			assert.equal(screen, target);
 		}
 		await start();
