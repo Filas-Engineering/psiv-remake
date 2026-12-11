@@ -221,15 +221,6 @@ public static class PartyRelay
 				times = Attempts[who] = new Queue<DateTime>();
 			}
 			DateTime now = DateTime.UtcNow;
-			while (AllAttempts.Count > 0 && now - AllAttempts.Peek() > TimeSpan.FromMinutes(1))
-			{
-				AllAttempts.Dequeue();
-			}
-			if (AllAttempts.Count >= AllAttemptsPerMinute)
-			{
-				return true;
-			}
-			AllAttempts.Enqueue(now);
 			while (times.Count > 0 && now - times.Peek() > TimeSpan.FromMinutes(1))
 			{
 				times.Dequeue();
@@ -250,7 +241,21 @@ public static class PartyRelay
 					}
 				}
 			}
-			return times.Count > AttemptsPerMinute;
+			// An address over its own limit does not count against the others' budget.
+			if (times.Count > AttemptsPerMinute)
+			{
+				return true;
+			}
+			while (AllAttempts.Count > 0 && now - AllAttempts.Peek() > TimeSpan.FromMinutes(1))
+			{
+				AllAttempts.Dequeue();
+			}
+			if (AllAttempts.Count >= AllAttemptsPerMinute)
+			{
+				return true;
+			}
+			AllAttempts.Enqueue(now);
+			return false;
 		}
 	}
 
