@@ -408,6 +408,15 @@ public sealed class SampleGame : Game
 
 	protected override void Draw(GameTime gameTime)
 	{
+		// A resize whose last event was missed (a maximize animation, a drag released off the window) leaves the back
+		// buffer at an earlier size, so the picture is fit to that and the rest of the window is never drawn.
+		if (!_graphics.IsFullScreen && Window.ClientBounds is { Width: > 0, Height: > 0 } client &&
+			(client.Width != GraphicsDevice.PresentationParameters.BackBufferWidth || client.Height != GraphicsDevice.PresentationParameters.BackBufferHeight))
+		{
+			_graphics.PreferredBackBufferWidth = client.Width;
+			_graphics.PreferredBackBufferHeight = client.Height;
+			_graphics.ApplyChanges();
+		}
 		// The layout's resolution can change with an asset reload.
 		(int width, int height) = _controller.LogicalSize;
 		if (_target is null || _target.Width != width || _target.Height != height)
