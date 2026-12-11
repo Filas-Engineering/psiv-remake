@@ -465,6 +465,8 @@ public sealed partial class SampleController
 
 	public void Update(int dtMs, InputState raw)
 	{
+		// Sets the layout's fill frame from the window before anything reads W and H.
+		_ = LogicalSize;
 		if (RumbleLevel > 0)
 		{
 			RumbleLevel = Math.Max(0, RumbleLevel - dtMs / 160f);

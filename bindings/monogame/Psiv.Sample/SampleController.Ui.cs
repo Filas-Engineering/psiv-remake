@@ -54,36 +54,56 @@ public sealed partial class SampleController
 	// The window's size in pixels, as the last frame saw it; only the fill-window setting reads it.
 	public (int Width, int Height) WindowSize { get; set; }
 
-	// The logical frame the screens draw: the layout set's resolution, or with the fill-window setting on, that frame
-	// made wider or taller to the window's shape.
+	// The logical frame the screens draw: the layout set's resolution, or with the fill-window setting on, a frame the
+	// window's shape (inside the safe area) at a whole-number scale, so the pixels stay sharp and no bar is left.
 	public (int Width, int Height) LogicalSize
 	{
 		get
 		{
 			UiStyles st = Layout.Styles;
-			(int ww, int wh) = WindowSize;
-			if (!_bindings.FillWindow || ww <= 0 || wh <= 0)
-			{
-				st.Fill = null;
-				return (st.Width, st.Height);
-			}
-			double aspect = (double)ww / wh;
-			int w = st.Width, h = st.Height;
-			if (aspect >= (double)w / h)
-			{
-				w = (int)Math.Min(7680, Math.Round(h * aspect));
-			}
-			else
-			{
-				h = (int)Math.Min(4320, Math.Round(w / aspect));
-			}
-			st.Fill = (w, h);
-			return (w, h);
+			st.Fill = FillFrame() is { } fill ? (fill.Width, fill.Height) : null;
+			return (st.FrameWidth, st.FrameHeight);
 		}
 	}
 
-	// Filling the window takes any factor, so no bar is left at the edges.
-	public UiScaling Scaling => _bindings.FillWindow ? Layout.Styles.Scaling with { Mode = "stretch" } : Layout.Styles.Scaling;
+	public UiScaling Scaling => FillFrame() is { } fill ? Layout.Styles.Scaling with { Mode = fill.Mode } : Layout.Styles.Scaling;
+
+	// The frame and the scaling mode the fill-window setting asks for in this window; null when it is off or the
+	// window is not known. A window the frame fits in whole times takes the frame divided by that scale (rounded down,
+	// so under one pixel is left over); a smaller window takes the frame's size at its own shape and shrinks it.
+	private (int Width, int Height, string Mode)? FillFrame()
+	{
+		(int ww, int wh) = WindowSize;
+		if (!_bindings.FillWindow || ww <= 0 || wh <= 0)
+		{
+			return null;
+		}
+		UiStyles st = Layout.Styles;
+		UiScaling sc = st.Scaling;
+		int areaW = ww - (int)(ww * sc.SafeLeft / 100f) - (int)(ww * sc.SafeRight / 100f);
+		int areaH = wh - (int)(wh * sc.SafeTop / 100f) - (int)(wh * sc.SafeBottom / 100f);
+		if (areaW < 1 || areaH < 1)
+		{
+			return null;
+		}
+		double fit = Math.Min((double)areaW / st.Width, (double)areaH / st.Height);
+		if (fit >= 1)
+		{
+			int scale = (int)Math.Floor(fit);
+			return ((int)Math.Min(7680, areaW / scale), (int)Math.Min(4320, areaH / scale), "integer");
+		}
+		double aspect = (double)areaW / areaH;
+		int w = st.Width, h = st.Height;
+		if (aspect >= (double)w / h)
+		{
+			w = (int)Math.Min(7680, Math.Round(h * aspect));
+		}
+		else
+		{
+			h = (int)Math.Min(4320, Math.Round(w / aspect));
+		}
+		return (w, h, "stretch");
+	}
 
 	private int Timing(string key) => Layout.Styles.Timing(key, UiFields.Timings[key]);
 

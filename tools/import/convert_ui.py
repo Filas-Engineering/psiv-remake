@@ -1400,19 +1400,19 @@ class Builder:
 		assert layouts[2] == [112, 208] and layouts[3] == [72, 160, 248]
 		k = self.k
 		params = {
-			"stage_bottom": 224 * k,
-			"party_x": 160 * k, "party_dx": 56 * k, "party_foot": 168 * k, "party_dy": 0, "party_size": 48 * k,
-			"vehicle_x": 160 * k, "vehicle_foot": 200 * k, "vehicle_size": 64 * k,
+			"stage_bottom": "H",
+			"party_x": "W/2", "party_dx": 56 * k, "party_foot": 168 * k, "party_dy": 0, "party_size": 48 * k,
+			"vehicle_x": "W/2", "vehicle_foot": 200 * k, "vehicle_size": 64 * k,
 			# While a command is chosen the members step past the window in their slots' order left to right.
 			"step_gap": 0, "step_margin": 0, "step_aside": 1,
 			# The original's four enemy layouts: centres 160; 112, 208; 72, 160, 248; 64 ... 256 (96 apart at most,
 			# 264 shared out), art bottom at y 120.
-			"enemy_x": 160 * k, "enemy_row_max": 4, "enemy_row_span": 264 * k, "enemy_row_spacing_max": 96 * k, "enemy_row_foot": 120 * k,
-			"enemy_row_stagger": 0, "enemy_ranks_interleaved": 1, "enemy_rank_span": 264 * k, "enemy_front_foot": 128 * k, "enemy_back_foot": 104 * k,
+			"enemy_x": "W/2", "enemy_row_max": 4, "enemy_row_span": f"W-{56 * k}", "enemy_row_spacing_max": 96 * k, "enemy_row_foot": 120 * k,
+			"enemy_row_stagger": 0, "enemy_ranks_interleaved": 1, "enemy_rank_span": f"W-{56 * k}", "enemy_front_foot": 128 * k, "enemy_back_foot": 104 * k,
 			"enemy_size": str(64 * k),
 			"log_rows": 4, "log_wrap_margin": 16 * k,
 			# Plane B fills the screen from the top (convert_assets.py cuts each backdrop to it with the shake's margin).
-			"backdrop_h": 232 * k, "ground_h": 232 * k,
+			"backdrop_h": f"H+{8 * k}", "ground_h": f"H+{8 * k}",
 			# The original names the enemy groups in windows (below) and shows no HP bars.
 			"enemy_labels": 0, "enemy_bars": 0,
 			"label_max_width": 80 * k, "label_y": 2 * k, "label_h": 10 * k, "label_pad": 2 * k, "label_text_y": 1 * k,

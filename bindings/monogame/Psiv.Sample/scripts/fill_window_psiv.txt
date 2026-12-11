@@ -1,6 +1,6 @@
 # The fill-window setting on the real imported PSIV (`--data source-material/import/game_full`, not in git, so the
 # Makefile does not run this; run it by hand from bindings/). The original frame is 320x224. Off, it scales by a whole
-# number with bars; on, it is made wider or taller to the window's shape and no bar is left.
+# number with bars; on, it is made wider or taller to the window's shape at a whole-number scale, so no bar is left.
 
 cmd set text instant
 expect screen Title
@@ -10,16 +10,17 @@ expect state logical 320x224
 expect letterbox 2560 1080 640 92 1280 896 400
 
 fillwindow on
-expect state logical 531x224
-expect letterbox 2560 1080 0 0 2560 1080 482
+expect state logical 640x270
+expect letterbox 2560 1080 0 0 2560 1080 400
 shot ~/Documents/Mojo/PSIV/fill-window/psiv_title_ultrawide.png
 
 window 1000 1000
-expect state logical 320x320
-expect letterbox 1000 1000 0 0 1000 1000 312
+expect state logical 333x333
+expect letterbox 1000 1000 0 0 999 999 300
 
 window 1280 720
-expect state logical 398x224
+expect state logical 426x240
+expect letterbox 1280 720 1 0 1278 720 300
 
 fillwindow off
 window 2560 1080

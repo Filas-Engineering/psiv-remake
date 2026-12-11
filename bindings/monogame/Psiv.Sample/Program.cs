@@ -853,8 +853,10 @@ public sealed class ScriptPlayer
 			File.WriteAllText(path, string.Join(" ", w[2..]));
 			break;
 		case "restart" when w.Length == 2 && _restart is not null:
+			(int Width, int Height) window = _controller.WindowSize;
 			_controller = _restart();
 			_controller.RealtimeField = _realtimeField;
+			_controller.WindowSize = window;
 			Console.WriteLine($"[{_frame()}] controls| restarted the controller");
 			break;
 		default:

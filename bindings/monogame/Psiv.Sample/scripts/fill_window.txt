@@ -10,8 +10,8 @@ expect state logical 1280x720
 expect letterbox 2560 1080 640 180 1280 720 100
 
 fillwindow on
-expect state logical 1707x720
-expect letterbox 2560 1080 0 0 2560 1080 150
+expect state logical 2560x1080
+expect letterbox 2560 1080 0 0 2560 1080 100
 shot build/shots/fill/wide.png
 
 window 1000 1000
