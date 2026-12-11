@@ -36,7 +36,7 @@ press P
 expect screen Pause
 expect state selected Resume
 shot build/shots/pause_field.png
-press Down 2
+press Down 3
 expect state selected Quit to title
 press Enter
 expect state prompt Quit to the title? Play since the last save is lost.

@@ -1,7 +1,7 @@
 # The real-time field input's interaction on the shipped data: Confirm, and the Interact key, act on the faced cell, or
 # else on a neighboring cell that answers (the sides before the back), turning the leader to it first; the prompt (the
 # key and a word in the field layout's `prompt` window, and the pointer bobbing over the target) shows while the leader
-# stands, not while it walks, and goes when the option is turned off; the options page has the two real-time options
+# stands, not while it walks, and goes when the option is turned off; Enhancements has the two real-time options
 # and the Controls page the three real-time actions, rebound like the others. With --window the shot lines save
 # screenshots under build/shots/field/ (run from bindings/).
 
@@ -67,13 +67,15 @@ hold Down 3
 expect state interactprompt none
 wait 20
 
-# The options: the two real-time rows, before Controls; the prompt turned off and on again.
+# Enhancements: the two real-time rows end its Play page; the prompt turned off.
 press P
 expect screen Pause
-press Down
+press Down 2
 press Enter
-expect screen Options
-press Up 2
+expect screen Enhancements
+press Tab 2
+expect state tab Play
+press Down 4
 expect state selected Interaction prompt: On
 shot build/shots/field/interact_options.png
 press Enter
@@ -82,7 +84,12 @@ press Up
 expect state selected Always run: Off
 
 # The Controls page lists Interact, Run and RunToggle with their keys; Run rebound to the right Shift and back.
-press Down 2
+press Escape
+expect screen Pause
+press Up
+press Enter
+expect screen Options
+press Tab 2
 expect state selected Controls
 press Enter
 expect state page controls

@@ -1,0 +1,93 @@
+# The pages of Options (Game, Audio, Controls) and Enhancements (Display, Effects, Play). Tab and the shoulder buttons
+# turn the page from a row; Up from the first row reaches the page strip, where Left and Right turn it and Down goes
+# back to the rows; the D-pad's Left and Right still change a row's value. Each screen keeps its page between
+# openings. Clicks choose a tab, select a row, then change it (the value's left half steps back).
+
+expect screen Title
+press Down 4
+expect state selected Options
+press Enter
+expect screen Options
+expect state page options
+expect state tab Game
+expect state selected Text speed: Normal
+pad RightShoulder
+expect state tab Audio
+expect state selected Music volume: 80
+pad LeftShoulder
+expect state tab Game
+pad DPadLeft
+expect state tab Game
+expect state text_speed slow
+pad DPadRight
+expect state text_speed normal
+
+# The page strip: the rows lose their highlight and the help line names what the page holds.
+press Up
+expect state page tabs
+expect state selected Game
+expect state uifield.options.description Text, battle pace, flashing, names, language and difficulty.
+press Right
+expect state tab Audio
+press Left 2
+expect state tab Controls
+press Down
+expect state page options
+expect state selected Controls
+press Up
+expect state page tabs
+press Up
+expect state selected Controls
+press Down
+expect state page tabs
+press Down
+press Enter
+expect state page controls
+press Escape
+expect state page options
+expect state tab Controls
+expect state selected Controls
+press Escape
+expect screen Title
+press Enter
+expect state tab Controls
+press Escape
+
+# Enhancements: the remake's extras, all faithful by default.
+press Down
+expect state selected Enhancements
+press Enter
+expect screen Enhancements
+expect state page enhancements
+expect state tab Display
+expect state selected Window mode: Windowed
+press Tab
+expect state tab Effects
+expect state selected Living world: Off
+press Tab
+expect state tab Play
+press Tab
+expect state tab Display
+
+# Clicks: the Effects tab, then Battle weather selected by one click and turned on by the next; the value's left half
+# turns it back off.
+expect state uielement.tabs.1 233 58 105x32
+click 285 74
+expect state tab Effects
+expect state page enhancements
+expect state uielement.rows.1 120 134 1050x30
+click 300 149
+expect state selected Battle weather: Off
+click 300 149
+expect state selected Battle weather: On
+click 700 149
+expect state selected Battle weather: Off
+press Escape
+expect screen Title
+press Enter
+expect state tab Effects
+press Escape
+press Up
+press Enter
+expect screen Options
+expect state tab Controls

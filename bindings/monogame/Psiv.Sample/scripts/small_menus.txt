@@ -42,12 +42,12 @@ shot build/shots/small/menu_items_target.png
 pressuntil Escape Field 10
 press P
 wait 20
-expect state windows pause/scene 0 0 320x224, pause/hud 2 2 116x24, pause/dim 0 0 320x224, pause/box 202 80 110x64, pause/hint 0 212 320x12
+expect state windows pause/scene 0 0 320x224, pause/hud 2 2 116x24, pause/dim 0 0 320x224, pause/box 202 74 110x76, pause/hint 0 212 320x12
 shot build/shots/small/pause.png
-press Down 2
+press Down 3
 press Enter
 wait 20
-expect state windows pause/scene 0 0 320x224, pause/hud 2 2 116x24, pause/dim 0 0 320x224, pause/box 202 80 110x64, pause/hint 0 212 320x12, confirm/dim 0 0 320x224, confirm/box 8 81 304x62
+expect state windows pause/scene 0 0 320x224, pause/hud 2 2 116x24, pause/dim 0 0 320x224, pause/box 202 74 110x76, pause/hint 0 212 320x12, confirm/dim 0 0 320x224, confirm/box 8 81 304x62
 shot build/shots/small/confirm.png
 press Enter
 expect screen Pause

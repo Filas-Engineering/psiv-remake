@@ -20,7 +20,7 @@ ASSETS/assets.json           "ui_layout": {"enabled": true}
 
 Every file has `"version": 1`.
 
-Screen keys: `title`, `sound_test`, `credits`, `load_game`, `options`, `controls`, `confirm`, `field`, `dialogue`, `name_entry`, `pause`, `travel`, `shop`, `inn`, `find`, `save_prompt`, `panels`, `menu`, `menu_status`, `menu_items`, `menu_equip`, `menu_order`, `menu_macros`, `menu_combos`, `menu_quests`, `menu_codex`, `menu_log`, `menu_options`, `menu_abilities`, `menu_system`, `menu_children`, `extras`, `save_slots`, `quest_log`, `text_log`, `battle_front`, `battle_side`, and the optional `battle_front_vehicle` and `battle_side_vehicle` ("Vehicle battles", below). The two battle files are the two stage layouts; the battle presentation table's `layout: front|side` (and its per-encounter and per-area overrides, `--battle-layout` and the `battlelayout` script verb) chooses which one draws.
+Screen keys: `title`, `sound_test`, `credits`, `load_game`, `options`, `enhancements`, `controls`, `confirm`, `field`, `dialogue`, `name_entry`, `pause`, `travel`, `shop`, `inn`, `find`, `save_prompt`, `panels`, `menu`, `menu_status`, `menu_items`, `menu_equip`, `menu_order`, `menu_macros`, `menu_combos`, `menu_quests`, `menu_codex`, `menu_log`, `menu_options`, `menu_abilities`, `menu_system`, `menu_children`, `extras`, `save_slots`, `quest_log`, `text_log`, `battle_front`, `battle_side`, and the optional `battle_front_vehicle` and `battle_side_vehicle` ("Vehicle battles", below). The two battle files are the two stage layouts; the battle presentation table's `layout: front|side` (and its per-encounter and per-area overrides, `--battle-layout` and the `battlelayout` script verb) chooses which one draws.
 
 ## Export, check and reload
 
@@ -172,7 +172,7 @@ Names an expression may read, checked when the file loads:
 
 ### Elements
 
-Common to every element: `type` (required), `name` (optional; the overlay and probes show it, and some code measures a named element), `visible`, `x`, `y` (relative to the window's content origin), `w`, `h` (default the content size), `alpha` (multiplies its colors), `scaled` (false: text at 100%).
+Common to every element: `type` (required), `name` (optional; the overlay and probes show it, and some code measures a named element; a named `list` records each row it draws and a named `tabs` each tab as `NAME.INDEX`, which the options screens hit-test for clicks and the `uielement.NAME` probe reads), `visible`, `x`, `y` (relative to the window's content origin), `w`, `h` (default the content size), `alpha` (multiplies its colors), `scaled` (false: text at 100%).
 
 | Type | Draws | Properties |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ The state probe `backdropdim` reads the opacity the last frame dimmed with (`0.3
 
 ## Probes, the overlay and the example set
 
-* `expect state windows`: every window the last frame drew, as `SCREEN/NAME X Y WxH`, joined by `, ` (`none`); `expect state window.NAME` (or `window.SCREEN/NAME`): one of them, `-` when not drawn.
+* `expect state windows`: every window the last frame drew, as `SCREEN/NAME X Y WxH`, joined by `, ` (`none`); `expect state window.NAME` (or `window.SCREEN/NAME`): one of them, `-` when not drawn. `expect state uielement.NAME`: where the last frame drew a named element (a list's row or a tab as `NAME.INDEX`), `X Y WxH`, `-` when not drawn.
 * With `--dev`, F1 or `overlay windows [on|off]` outlines every window drawn with its screen and name over the frame (`overlay all` and `overlay none` leave it as it is; `overlay.windows` reads how many it outlined; the console's `help overlays` lists it).
 * `expect state overlaps`: off the battle, each window of the last frame that a notice's box covers part of, as `toast over SCREEN/NAME`, joined by `, ` (`none`). A window that holds the whole box (the screen-wide ones, the one the box stands in) does not count; a notice over the field menu's page or a field window does. In the battle it is the front layout's probe (below).
 * `expect state uiframes`: each frame style the layouts drew in the last frame as `NAME HOW COUNT`, by name: `HOW` is `generated`, `skin` (a generated or unreadable nine-slice frame drawn with the asset directory's UI skin frame), `nine_slice` (the picture), `fill` or `outline` (`none`).
@@ -474,7 +474,7 @@ Windows:
 * `hint`: the keys' hint bar.
 
 Fields: `hud`, `area`, `status` as on the field (`hud` is false over a battle); `rows` (list of strings) resume,
-options, quit; `cursor` (int) the row under the cursor; `hint` (string).
+options, enhancements, quit; `cursor` (int) the row under the cursor; `hint` (string).
 
 Slots: `scene`. The `selected` probe stays in code.
 
@@ -940,18 +940,33 @@ Param `select_newest` (an expression, default 0): not 0, the list opens on the s
 
 ### options (`ui/options.json`)
 
+The original game's settings: text speed, auto-advance, text size, battle speed, flashing, ambient party talk (when the game has it), names, language, the three volumes, difficulty and reward, and the Controls row. The remake's extras are on Enhancements, below.
+
 Windows: `scene` (the title's scene, darkened, from the title), `backdrop` (the dimmed field, elsewhere), `box` (the panel with the settings or the Controls page, the toasts and the hints).
 
 Fields:
 - `title_mode` (bool): opened from the title.
 - `title` (string): the panel's title.
 - `on_controls` (bool): the Controls page is up.
-- `rows` (list of items): item fields `text` (the probe, `LABEL: VALUE`), `label`, `value` (string, empty for none), `changeable` (bool: shown as `<  VALUE  >` when selected), `enabled` (bool). With the real-time field input on, `Always run` (the profile's `always_run`, for the session's run and the sample's own) and `Interaction prompt` (kept in `controls.json`) come before `Controls`.
+- `rows` (list of items): the page's rows (all of them without `pages`); item fields `text` (the probe, `LABEL: VALUE`), `label`, `value` (string, empty for none), `changeable` (bool: shown as `<  VALUE  >` when selected), `enabled` (bool).
 - `list` (scroll list).
-- `description` (string): the selected setting's help, two lines at most.
-- `hint` (string).
+- `description` (string): the selected setting's help, two lines at most; on the page strip, what the page holds (`ui.options.page_help.PAGE`).
+- `hint` (string): with `pages`, the page keys too (`ui.options.hint_paged`, `ui.options.hint_tabs` on the strip).
+- `tabs` (list of strings): the pages' names (`ui.options.page.PAGE`), empty without `pages`; `tab` (int) the page shown, `tab_name` (string) its name; `on_tabs` (bool): Up from the first row (or Down from the last) has reached the page strip.
 
 Slots: `scene`, `backdrop`, `controls` (draws `controls` into its rectangle), `toasts`.
+
+Params: `backdrop_dim`, `flashing_original` (below, "Flashing"), `pages`, and the tab sizes `tab_gap`, `tab_h`, `tab_pad`, `tab_text_y` (as menu's).
+
+`pages` (default 0; 1 in the built-in files and the imported PSIV ones): the rows split into pages, `game` (the text, battle, flashing, talk, names, language, difficulty and reward rows), `audio` (the volumes) and `controls` (the Controls row). Only a file that sets `pages` itself has them, so a layout written before them keeps one list. Tab (Skip) or the page actions on a button that is not a direction (LB, RB) turn the page from a row; Up from the first row and Down from the last reach the page strip, where Left and Right turn the page and Down, Up or Confirm go back to the rows. The D-pad's Left and Right keep changing a row's value. A page opens on its first row, and each screen keeps its page while the sample runs. Leaving the Controls page comes back to the `controls` page.
+
+Clicks: an element named `tabs` (a `tabs` element) or `page_prev` / `page_next` turns to that page; a row of the list named `rows` is selected by a first click and changed by the next, as Confirm would; with an element named `value` in the row, a click on its left half steps the value back. The built-in file draws a `tabs` element over the rows and a pointer beside it while `on_tabs`; the imported PSIV file puts `< NAME >` on the title's row with the red box before it. `scripts/options_pages.txt` checks the pages and the clicks, `scripts/options_pages_psiv.txt` (by hand) the PSIV files.
+
+### enhancements (`ui/enhancements.json`)
+
+The remake's own settings, each off or faithful by default, in the options screen's machinery: from the title (`enhancements` entry), the pause overlay and the Extras menu. Pages (`pages`): `display` (window mode, picture, picture strength, fill window, fill zoom, extend map edges), `effects` (living world, battle weather, battle fog, hit sparks), `play` (rumble, auto-battle in trouble, auto-battle choices, and with the real-time field input always run and the interaction prompt). The fields, slots, params, keys and clicks are the options screen's, without `on_controls` and the `controls` slot; the title is `ui.enhancements.title`.
+
+A UI scale apart from the game's zoom is not offered: the field and the windows share one logical frame, so it would need the two drawn at different scales.
 
 ### controls (`ui/controls.json`)
 
@@ -1226,7 +1241,7 @@ Two top-level fields of `title.json` (only that file takes them):
 
 * `start` (true or false, default false): the title opens on a start state: the field `start` is true and the menu takes no input until any key or button (not a function key or the console key) is pressed, then `start` is false. It comes back each time the title does (not after its overlays). `start_hint` is the prompt's words (the text tables' `ui.title.press_start`).
 * `load` shows while the session accepts a load from here (`CanLoad`; the field `can_load`, true on the title), and the field menu's Save page offers none.
-* `options` (a list): the menu's entries in order, from `retry`, `new_game`, `continue`, `load`, `sound_test`, `erase`, `controls`, `options`, `quit` (default: that order; `controls` opens the Controls page alone, as the Extras menu's `controls` does, and Back returns to the title). An entry still shows only when it can be chosen: `retry` after a lost battle that allows one, `sound_test` after a finished story, `erase` always (the erase list, above, under Title). An unknown or repeated entry is a problem. The field `option_ids` lists the ids shown. An entry may be an object `{"id": ID, "when": CONDITION}`: it shows only while the condition holds too (an expression over the title's fields: `has_save` (bool, a save of any kind exists), `save_count` (int), `has_clear` (bool, a finished story's record exists); every title layout may read them).
+* `options` (a list): the menu's entries in order, from `retry`, `new_game`, `continue`, `load`, `sound_test`, `erase`, `controls`, `options`, `enhancements`, `quit` (default: that order; `controls` opens the Controls page alone, as the Extras menu's `controls` does, and Back returns to the title). An entry still shows only when it can be chosen: `retry` after a lost battle that allows one, `sound_test` after a finished story, `erase` always (the erase list, above, under Title). An unknown or repeated entry is a problem. The field `option_ids` lists the ids shown. An entry may be an object `{"id": ID, "when": CONDITION}`: it shows only while the condition holds too (an expression over the title's fields: `has_save` (bool, a save of any kind exists), `save_count` (int), `has_clear` (bool, a finished story's record exists); every title layout may read them).
 
 ```json
 "options": [{"id": "continue", "when": "has_save"}, "new_game", {"id": "load", "when": "save_count > 1"}, "options", "quit"]
@@ -1252,7 +1267,7 @@ Three optional fields; the export writes none of them, and without them the menu
 * `children` (an entry of `menu.json`'s `entries`): `[{"page": ID, "label": TEXT_KEY}]`, the same shape and pages as the entries (`label` default `ui.menu.tab.ID`). The tab still takes its name from its own entry, but in place of its page it lists the children under the tab (the `menu_children` layout); Up and Down choose, Confirm opens that page in the page's place (the `tab` probe then reads the child's page id) and Back at the page's top returns to the list, which keeps its cursor. Left and Right turn the tabs from the list and from a child page's top; Back on the list closes the menu. The entry's own page is not opened unless it is also one of its children; the `page` probe reads `children` on the list. A page only a child lists counts as one the entries leave out for the Extras menu and the System action (it opens alone).
 * `immediate` (an entry or child of `menu.json`, `true` or `false`): a page that needs no further choice acts at once: `party_talk` starts the party talk as its tab (or child) opens, as Confirm on its row would (with "speakers", on the first speaker), and `extras` opens the Extras menu; on an entry with `children`, a single child opens in place of the list (Back then closes the menu). It acts once each time the page opens; a Confirm in the frame it opens is that once. On any other page, or not a boolean, it is a problem. `small_more.txt` checks both on the small set.
 * `rows` (`menu_system.json`): the system page's rows in order from `save`, `quit`, `controls` (the Controls page; Back returns to the rows), `text_speed`, `battle_speed`, `flashing`, `auto_advance`, `text_size`, `auto_trouble`, `auto_policy` (default `save`, `text_speed`, `battle_speed`, `auto_advance`). `auto_trouble` and `auto_policy` are the sample's own settings, kept in `controls.json`'s `battle` object (`"auto_trouble": "continue"`, `"auto_policy": "power"`, written only when one is not `default`): the trouble mode and policy auto play goes under (`SetAutoPlayMacro(name or null, mode, policy)`), `default` leaving both to the macro and rules.json as before; the state probes `auto_trouble` and `auto_policy` read them.
-* `entries` (`extras.json`): the Extras menu's entries, the same shape, from the field menu's pages but `extras`, and `controls` (the Controls page; Back leaves it for the Extras menu), `photosensitivity` (the flashing notice, `ui.options.flashing_notice`, in the box), `dev` (the developer console; shown only with `--dev`), and the settings rows above (Left, Right or Confirm change them in place). Default: `options`, `controls`. A field menu page opens the field menu on that page; when the menu's entries leave the page out, the field menu opens with that page as its only tab, until it closes (the menu opened again shows its own entries). On the title the field menu's pages but `options` are left out; in a battle only `text_speed`, `battle_speed`, `flashing`, `auto_trouble` and `auto_policy` show.
+* `entries` (`extras.json`): the Extras menu's entries, the same shape, from the field menu's pages but `extras`, and `enhancements` (the Enhancements screen), `controls` (the Controls page; Back leaves it for the Extras menu), `photosensitivity` (the flashing notice, `ui.options.flashing_notice`, in the box), `dev` (the developer console; shown only with `--dev`), and the settings rows above (Left, Right or Confirm change them in place). Default: `options`, `enhancements`, `controls`. A field menu page opens the field menu on that page; when the menu's entries leave the page out, the field menu opens with that page as its only tab, until it closes (the menu opened again shows its own entries). On the title the field menu's pages but `options` are left out; in a battle only `text_speed`, `battle_speed`, `flashing`, `auto_trouble` and `auto_policy` show.
 
 An unknown or repeated page or row, a missing `page`, an unknown field, `children` that are not a non-empty list or on the Extras menu's entries, a child's unknown or repeated page or missing `page`, children under a child, or `entries` or `rows` on another screen is a problem.
 

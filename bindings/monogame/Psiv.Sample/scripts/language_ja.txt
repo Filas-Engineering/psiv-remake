@@ -154,7 +154,7 @@ expect state selected オプションを開く
 press Enter
 expect screen Options
 expect state selected 文字の速さ: 瞬時
-press Down 24
+press Tab 2
 expect state selected 操作設定
 press Enter
 expect state page controls
@@ -206,7 +206,7 @@ press Enter
 expect screen Options
 press Escape
 expect screen Pause
-press Down
+press Down 2
 expect state selected タイトルへ戻る
 press Enter
 expect state prompt タイトルへ戻りますか？最後のセーブ以降の進行は失われます。

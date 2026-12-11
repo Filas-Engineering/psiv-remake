@@ -1,5 +1,6 @@
 {
 	"version": 1,
+	"params": {"pages": 1},
 	"windows": [
 		{"name": "scene", "visible": "title_mode", "elements": [
 			{"type": "slot", "slot": "scene"},
@@ -8,11 +9,14 @@
 		{"name": "backdrop", "visible": "!title_mode", "elements": [{"type": "slot", "slot": "backdrop"}]},
 		{"name": "box", "x": 80, "y": 50, "w": "W - 160", "h": "H - 100", "frame": "panel", "title": {"value": "title"}, "elements": [
 			{"type": "group", "visible": "!on_controls", "elements": [
-				{"type": "list", "items": "rows", "state": "list", "x": 40, "y": "t(30)", "w": "cw - 70", "h": "ch - t(30) - t(64) - 10", "row_height": "t(30)", "row": [
+				{"type": "tabs", "name": "tabs", "visible": "len(tabs) > 0", "items": "tabs", "selected": "tab", "x": 40, "y": "t(8)", "w": "cw - 70"},
+				{"type": "pointer", "visible": "on_tabs", "x": 18, "y": "t(8) + (t(32) - 8) / 2 - 6"},
+				{"type": "list", "name": "rows", "items": "rows", "state": "list", "active": "!on_tabs", "x": 40, "y": "len(tabs) > 0 ? t(54) : t(30)",
+					"w": "cw - 70", "h": "ch - (len(tabs) > 0 ? t(54) : t(30)) - t(64) - 10", "row_height": "t(30)", "row": [
 					{"type": "fill", "visible": "selected", "x": -6, "y": -3, "w": "cw - 70 - 14", "h": "t(28)", "color": "row"},
 					{"type": "pointer", "visible": "selected", "x": -4, "y": "(t(28) - 8) / 2 - 6"},
 					{"type": "text", "value": "label", "x": 14, "color": "!enabled ? 'dim' : selected ? 'accent' : 'text'"},
-					{"type": "text", "value": "value == '' ? '' : selected && changeable ? '<  ' + value + '  >' : value", "x": "(cw - 70) * 55 / 100",
+					{"type": "text", "name": "value", "value": "value == '' ? '' : selected && changeable ? '<  ' + value + '  >' : value", "x": "(cw - 70) * 55 / 100",
 						"color": "selected ? 'accent' : 'text'"}
 				]},
 				{"type": "text", "value": "description", "x": 40, "y": "ch - t(64) - t(4)", "wrap": true, "max_width": "cw - 70", "lines": 2, "line_height": "t(22)", "style": "small_dim"}

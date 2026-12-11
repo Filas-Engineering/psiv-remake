@@ -47,7 +47,7 @@ expect screen Pause
 press Down
 press Enter
 expect screen Options
-press Down 8
+press Tab
 expect state selected Music volume: 80
 audio mark
 press Left

@@ -34,7 +34,7 @@ public static class Capabilities
 
 	// Probes that take a name after the dot: `uifield.SCREEN.FIELD`, `window.NAME`, `figure.NAME` and so on.
 	public static readonly string[] ProbePrefixes = ["actorlook.", "actorpos.", "actorroute.", "assetfile.", "cellpixel.", "enemy.", "figure.", "interactat.", "macro.", "overlay.", "pixel.", "preview.", "sheet.",
-		"sheetpose.", "uifield.", "window."];
+		"sheetpose.", "uielement.", "uifield.", "window."];
 
 	public static bool IsProbe(string key) => Probes.Contains(key) || ProbePrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal));
 

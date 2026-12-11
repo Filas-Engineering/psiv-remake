@@ -650,6 +650,12 @@ def screens():
 		]},
 	]}
 
+	# Enhancements: the options' box without the Controls page, its rows always shown.
+	L["enhancements"] = json.loads(json.dumps(L["options"]))
+	box = L["enhancements"]["windows"][2]
+	box["elements"] = [e for el in box["elements"] if el.get("visible") != "on_controls"
+		for e in (el["elements"] if el.get("visible") == "!on_controls" else [el])]
+
 	L["controls"] = {"windows": [
 		{"name": "page", "x": "area_x", "y": "area_y", "w": "area_w", "h": "area_h", "elements": [
 			text(key="ui.options.keys", x="cw * 34 / 100", style="label"),

@@ -698,7 +698,7 @@ public sealed class UiRenderer
 			case "tabs":
 				int Tab(string name, int fallback) => layout.Params.GetValueOrDefault(name) is { } p ? p.Int(scope) : fallback;
 				(int tabX, int tabW) = Widgets.Tabs(surface, X(), Y(), Wd(), [.. Items(e.E("items")!.Eval(scope).Raw).Select(i => i?.ToString() ?? "")], e.E("selected")?.Int(scope) ?? 0,
-					r.Px, Tab("tab_h", 32), Tab("tab_pad", 28), Tab("tab_gap", 8), Tab("tab_text_y", 5));
+					r.Px, Tab("tab_h", 32), Tab("tab_pad", 28), Tab("tab_gap", 8), Tab("tab_text_y", 5), (i, rect) => Record(e, rect, i));
 				r.SelectedTab = (tabX, Y(), tabW, r.Px(Tab("tab_h", 32)));
 				break;
 			case "scroll_bar":
@@ -816,11 +816,12 @@ public sealed class UiRenderer
 
 		private int TextHeight(UiElement e, int size) => e.F("scaled", true) ? r.Px(size) : size;
 
-		private void Record(UiElement e, Rectangle rect)
+		// A named list's rows and a named tabs element's tabs record as `NAME.INDEX`, for clicks.
+		private void Record(UiElement e, Rectangle rect, int index = -1)
 		{
 			if (e.Name.Length > 0)
 			{
-				r.DrawnElements.Add(new UiDrawnElement(layout.Name, _window, e.Name, rect));
+				r.DrawnElements.Add(new UiDrawnElement(layout.Name, _window, index < 0 ? e.Name : $"{e.Name}.{index}", rect));
 			}
 		}
 
@@ -896,6 +897,7 @@ public sealed class UiRenderer
 				rowLocals["i"] = new((long)i);
 				rowLocals["selected"] = new(on);
 				rowLocals["row_y"] = new((long)ry);
+				Record(e, new Rectangle(x, ry, w, rowH), i);
 				if (template.Count > 0)
 				{
 					Elements(template, x, ry, alpha, rowLocals, itemCtx);

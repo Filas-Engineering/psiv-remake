@@ -120,7 +120,7 @@ public static class UiFields
 	// The travel kinds a travel layout's `one_destination_for` may name, besides item and technique ids.
 	public static readonly string[] TravelKinds = ["town", "dungeon_exit"];
 
-	public static readonly string[] TitleEntries = ["retry", "new_game", "continue", "load", "sound_test", "erase", "controls", "options", "quit"];
+	public static readonly string[] TitleEntries = ["retry", "new_game", "continue", "load", "sound_test", "erase", "controls", "options", "enhancements", "quit"];
 
 	// The field menu's pages, which its layout's `entries` may list in any order; the built-in menu shows MenuDefault.
 	public static readonly string[] MenuPages = ["status", "items", "techniques", "skills", "abilities", "equip", "order", "macros", "combos", "quests", "codex", "log",
@@ -134,10 +134,10 @@ public static class UiFields
 	public static readonly string[] BattleExtras = ["text_speed", "battle_speed", "flashing", "auto_trouble", "auto_policy"];
 
 	// What an Extras layout's `entries` may list: the field menu's pages but itself (they open the field menu there, from
-	// the field), the options and controls, the photosensitivity notice, the developer tools (with --dev) and the settings rows.
-	public static readonly string[] ExtrasEntries = [.. MenuPages.Where(p => p != "extras"), "controls", "photosensitivity", "dev", .. SettingRows];
+	// the field), the options, enhancements and controls, the photosensitivity notice, the developer tools (with --dev) and the settings rows.
+	public static readonly string[] ExtrasEntries = [.. MenuPages.Where(p => p != "extras"), "enhancements", "controls", "photosensitivity", "dev", .. SettingRows];
 
-	public static readonly string[] ExtrasDefault = ["options", "controls"];
+	public static readonly string[] ExtrasDefault = ["options", "enhancements", "controls"];
 
 	// The system page's rows (menu_system `rows`): the slot list, quitting to the title, the Controls page and settings rows.
 	public static readonly string[] SystemRows = ["save", "quit", "controls", .. SettingRows];
@@ -391,10 +391,15 @@ public static class UiFields
 			slots: ["backdrop", "log"],
 			parameters: [BackdropDim]),
 		["options"] = new("options",
-			["title_mode", "title", "on_controls", "rows", "list", "description", "hint"],
+			["title_mode", "title", "on_controls", "rows", "list", "description", "hint", "tabs", "tab", "tab_name", "on_tabs"],
 			itemFields: ["label", "value", "changeable", "enabled"],
 			slots: ["scene", "backdrop", "controls", "toasts"],
-			parameters: [BackdropDim, "flashing_original"]),
+			parameters: [BackdropDim, "flashing_original", "pages", .. TabParams]),
+		["enhancements"] = new("enhancements",
+			["title_mode", "title", "rows", "list", "description", "hint", "tabs", "tab", "tab_name", "on_tabs"],
+			itemFields: ["label", "value", "changeable", "enabled"],
+			slots: ["scene", "backdrop", "toasts"],
+			parameters: [BackdropDim, "pages", .. TabParams]),
 		["controls"] = new("controls",
 			[.. Area, "actions", "list", "active", "picking", "action_name", "choices", "choice", "capturing", "ask"],
 			itemFields: ["label", "description", "group", "keys", "buttons", "reset"],

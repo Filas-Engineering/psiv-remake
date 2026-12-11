@@ -7,7 +7,7 @@
 cmd set text instant
 expect screen Title
 wait 1
-expect state windows title/scene 0 0 640x480, title/box 32 140 344x176, title/corner 0 0 640x480, title/hint 0 464 640x16
+expect state windows title/scene 0 0 640x480, title/box 32 131 344x194, title/corner 0 0 640x480, title/hint 0 464 640x16
 shot title.png
 
 # The arrival: the narration and the dockhand's line in the box at the top.
@@ -87,12 +87,12 @@ expect screen Field
 press P
 expect screen Pause
 # The pause box opens sideways in whole 12-pixel steps, centered where it ends.
-expect state window.pause/box pause/box 516 192 12x96
+expect state window.pause/box pause/box 516 183 12x114
 wait 5
-expect state window.pause/box pause/box 480 192 84x96
+expect state window.pause/box pause/box 480 183 84x114
 shot pause_opening.png
 wait 8
-expect state windows pause/scene 0 0 640x480, pause/hud 6 6 126x34, pause/dim 0 0 640x480, pause/box 432 192 180x96, pause/hint 0 464 640x16
+expect state windows pause/scene 0 0 640x480, pause/hud 6 6 126x34, pause/dim 0 0 640x480, pause/box 432 183 180x114, pause/hint 0 464 640x16
 shot pause.png
 press Escape
 

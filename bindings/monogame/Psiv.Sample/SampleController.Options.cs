@@ -1,17 +1,31 @@
+using System.Globalization;
+
 using Microsoft.Xna.Framework.Input;
 
 using Psiv.Session;
 
 namespace Psiv.Sample;
 
-// Options, from the title, the pause overlay or the field menu: the profile's settings, the save's difficulty and
-// reward multiplier, and a Controls page over the bindings. Left and Right (or Confirm) change the selected value.
+// Options, from the title, the pause overlay or the field menu: the original game's settings (the profile's text,
+// battle speed, flashing, names, language and volumes, the save's difficulty and reward multiplier) and a Controls page
+// over the bindings. Enhancements, from the title, the pause overlay and Extras, holds the remake's own extras in the
+// same machinery (`ui/enhancements.json`). Left and Right (or Confirm) change the selected value. Under a layout's
+// param `pages` (1 in the built-in files) the rows split into that screen's pages, turned with the shoulder buttons or
+// Tab, or with Left and Right on the page strip that Up from the first row reaches; without it, one list.
 public sealed partial class SampleController
 {
 	private string ControlsRow => T("ui.options.controls");
 
+	private static readonly string[] OptionPages = ["game", "audio", "controls"];
+	private static readonly string[] EnhancementPages = ["display", "effects", "play"];
+
 	private readonly ScrollList _optList = new();
 	private readonly ScrollList _optSub = new();
+	// The overlay is Enhancements, not Options.
+	private bool _enhancements;
+	// Each screen's page, kept between openings for the run.
+	private int _optPageOptions, _optPageEnhancements;
+	private bool _optOnTabs;
 	private bool _controlsPage;
 	// The action picked on the Controls page, choosing between rebinding and clearing it.
 	private GameAction? _optAction;
@@ -45,10 +59,18 @@ public sealed partial class SampleController
 	private void OpenOptions()
 	{
 		_optionsOverlay = true;
+		_enhancements = false;
+		_optOnTabs = false;
 		_controlsPage = false;
 		_controlsOnly = false;
 		_optAction = null;
 		_optList.Reset();
+	}
+
+	private void OpenEnhancements()
+	{
+		OpenOptions();
+		_enhancements = true;
 	}
 
 	// The options on their Controls page alone (`_controlsOnly`): leaving the page leaves them.
@@ -93,7 +115,36 @@ public sealed partial class SampleController
 			d.CanChange ? by => _s.SetSettings(d.Presets[(at + by + d.Presets.Count) % d.Presets.Count].Id, settings.RewardMultiplier) : null);
 	}
 
-	private List<OptionRow> OptionRows()
+	private string OptScreen => _enhancements ? "enhancements" : "options";
+
+	private string[] OptPages => _enhancements ? EnhancementPages : OptionPages;
+
+	private int OptPage
+	{
+		get => _enhancements ? _optPageEnhancements : _optPageOptions;
+		set
+		{
+			if (_enhancements)
+			{
+				_optPageEnhancements = value;
+			}
+			else
+			{
+				_optPageOptions = value;
+			}
+		}
+	}
+
+	// Only a file that sets `pages` itself has them, so a layout written before them keeps its one list.
+	private bool OptionsPaged => Layout.Screen(OptScreen).Params.ContainsKey("pages") && Ui.Param(OptScreen, "pages", UiData(), 0) != 0;
+
+	// The screen's rows shown: the page's under `pages`, else all of them in one list.
+	private List<OptionRow> OptionRows() => OptionsPaged
+		? [.. PagedOptionRows().Where(r => r.Page == OptPages[OptPage]).Select(r => r.Row)]
+		: [.. PagedOptionRows().Where(r => OptPages.Contains(r.Page)).Select(r => r.Row)];
+
+	// Every row of both screens and its page, in the one list's order.
+	private List<(string Page, OptionRow Row)> PagedOptionRows()
 	{
 		Profile p = _s.Profile();
 		Settings settings = _s.Settings();
@@ -101,40 +152,98 @@ public sealed partial class SampleController
 		static int Volume(int value, int by) => Math.Clamp(value + 10 * by, 0, 100);
 		return
 		[
-			SettingRow("text_speed")!,
-			SettingRow("auto_advance")!,
-			SettingRow("text_size")!,
-			SettingRow("battle_speed")!,
-			SettingRow("flashing")!,
-			.. (_s.GameInfo().PartyTalkAmbient ? new OptionRow[] { new(T("ui.options.ambient_talk"), OnOffText(p.AmbientTalk), T("ui.options.ambient_talk_help"),
-				_ => _s.SetProfile(p with { AmbientTalk = !p.AmbientTalk })) } : []),
-			new(T("ui.options.names"), T(p.ShowShippedNames ? "ui.options.names_shipped" : "ui.options.names_restored"), T("ui.options.names_help"),
-				_ => _s.SetProfile(p with { ShowShippedNames = !p.ShowShippedNames })),
-			new(T("ui.options.language"), p.TextLanguage, T("ui.options.language_help"),
-				by => _s.SetProfile(p with { TextLanguage = languages[(Math.Max(0, languages.ToList().IndexOf(p.TextLanguage)) + by + languages.Count) % languages.Count] })),
-			new(T("ui.options.music_volume"), $"{p.MusicVolume}", T("ui.options.music_volume_help"),
-				by => _s.SetProfile(p with { MusicVolume = Volume(p.MusicVolume, by) })),
-			new(T("ui.options.ambient_volume"), $"{p.AmbientVolume}", T("ui.options.ambient_volume_help"),
-				by => _s.SetProfile(p with { AmbientVolume = Volume(p.AmbientVolume, by) })),
-			new(T("ui.options.effects_volume"), $"{p.EffectsVolume}", T("ui.options.effects_volume_help"),
-				by => _s.SetProfile(p with { EffectsVolume = Volume(p.EffectsVolume, by) })),
-			WindowModeRow(),
-			DisplayLookRow(),
-			DisplayStrengthRow(),
-			FillWindowRow(),
-			FillZoomRow(),
-			EdgeFillRow(),
-			FieldLifeRow(),
-			RumbleRow(),
-			BattleWeatherRow(),
-			BattleFogRow(),
-			HitSparksRow(),
-			DifficultyRow(settings),
-			new(T("ui.options.reward"), RewardName(settings.RewardMultiplier), T("ui.options.reward_help"),
-				_s.Difficulties().CanChange ? by => _s.SetSettings(settings.Difficulty, Step(settings.RewardMultiplier, by)) : null),
-			.. RealtimeFieldRows(),
-			new(ControlsRow, "", T("ui.options.controls_help"), null),
+			("game", SettingRow("text_speed")!),
+			("game", SettingRow("auto_advance")!),
+			("game", SettingRow("text_size")!),
+			("game", SettingRow("battle_speed")!),
+			("game", SettingRow("flashing")!),
+			.. (_s.GameInfo().PartyTalkAmbient ? new (string, OptionRow)[] { ("game", new(T("ui.options.ambient_talk"), OnOffText(p.AmbientTalk), T("ui.options.ambient_talk_help"),
+				_ => _s.SetProfile(p with { AmbientTalk = !p.AmbientTalk }))) } : []),
+			("game", new(T("ui.options.names"), T(p.ShowShippedNames ? "ui.options.names_shipped" : "ui.options.names_restored"), T("ui.options.names_help"),
+				_ => _s.SetProfile(p with { ShowShippedNames = !p.ShowShippedNames }))),
+			("game", new(T("ui.options.language"), p.TextLanguage, T("ui.options.language_help"),
+				by => _s.SetProfile(p with { TextLanguage = languages[(Math.Max(0, languages.ToList().IndexOf(p.TextLanguage)) + by + languages.Count) % languages.Count] }))),
+			("audio", new(T("ui.options.music_volume"), $"{p.MusicVolume}", T("ui.options.music_volume_help"),
+				by => _s.SetProfile(p with { MusicVolume = Volume(p.MusicVolume, by) }))),
+			("audio", new(T("ui.options.ambient_volume"), $"{p.AmbientVolume}", T("ui.options.ambient_volume_help"),
+				by => _s.SetProfile(p with { AmbientVolume = Volume(p.AmbientVolume, by) }))),
+			("audio", new(T("ui.options.effects_volume"), $"{p.EffectsVolume}", T("ui.options.effects_volume_help"),
+				by => _s.SetProfile(p with { EffectsVolume = Volume(p.EffectsVolume, by) }))),
+			("game", DifficultyRow(settings)),
+			("game", new(T("ui.options.reward"), RewardName(settings.RewardMultiplier), T("ui.options.reward_help"),
+				_s.Difficulties().CanChange ? by => _s.SetSettings(settings.Difficulty, Step(settings.RewardMultiplier, by)) : null)),
+			("controls", new(ControlsRow, "", T("ui.options.controls_help"), null)),
+			("display", WindowModeRow()),
+			("display", DisplayLookRow()),
+			("display", DisplayStrengthRow()),
+			("display", FillWindowRow()),
+			("display", FillZoomRow()),
+			("display", EdgeFillRow()),
+			("effects", FieldLifeRow()),
+			("effects", BattleWeatherRow()),
+			("effects", BattleFogRow()),
+			("effects", HitSparksRow()),
+			("play", RumbleRow()),
+			("play", SettingRow("auto_trouble")!),
+			("play", SettingRow("auto_policy")!),
+			.. RealtimeFieldRows().Select(r => ("play", r)),
 		];
+	}
+
+	private string OptionPageName(int page) => T("ui.options.page." + OptPages[page]);
+
+	private void TurnOptionsPage(int by) => ShowOptionsPage((OptPage + by + OptPages.Length) % OptPages.Length);
+
+	private void ShowOptionsPage(int page)
+	{
+		OptPage = page;
+		_optList.Reset();
+	}
+
+	// LB and RB (the page actions on a button but no direction) or Tab turn the page from anywhere on it.
+	private static int OptionsPageStep(ActionInput input) =>
+		input.Pressed(GameAction.PagePrev) && !input.Pressed(GameAction.Left) ? -1
+		: input.Pressed(GameAction.PageNext) && !input.Pressed(GameAction.Right) || input.Pressed(GameAction.Skip) ? 1
+		: 0;
+
+	// A click on a tab (`tabs.N`), a page arrow (`page_prev`, `page_next`), a row (`rows.N`: the first click selects it, the
+	// next changes it as Confirm would) or the selected row's `value` (left half back a step, right half on). Returns
+	// the step to apply to the selected row, 0 for none.
+	private int OptionsClick((int X, int Y) click, int count)
+	{
+		List<UiDrawnElement> hit = [.. Ui.DrawnElements.Where(d => d.Screen == OptScreen && d.Rect.Contains(click.X, click.Y))];
+		foreach (UiDrawnElement d in hit)
+		{
+			switch (d.Element.Split('.'))
+			{
+			case ["tabs", string n] when int.TryParse(n, CultureInfo.InvariantCulture, out int tab) && tab < OptPages.Length:
+				ShowOptionsPage(tab);
+				_optOnTabs = false;
+				return 0;
+			case ["page_prev"]:
+				TurnOptionsPage(-1);
+				return 0;
+			case ["page_next"]:
+				TurnOptionsPage(1);
+				return 0;
+			}
+		}
+		foreach (UiDrawnElement d in hit)
+		{
+			if (d.Element.Split('.') is ["rows", string n] && int.TryParse(n, CultureInfo.InvariantCulture, out int row) && row < count)
+			{
+				bool again = row == _optList.Cursor && !_optOnTabs;
+				_optList.Cursor = row;
+				_optOnTabs = false;
+				if (!again)
+				{
+					return 0;
+				}
+				UiDrawnElement? value = hit.FirstOrDefault(v => v.Element == "value");
+				return value is { } v && click.X < v.Rect.Center.X ? -1 : 1;
+			}
+		}
+		return 0;
 	}
 
 	// A setting the Options screen, the system page and the Extras menu share (UiFields.SettingRows).
@@ -365,16 +474,45 @@ public sealed partial class SampleController
 			UpdateControlsPage(input);
 			return;
 		}
-		List<OptionRow> rows = OptionRows();
-		_optList.Move(input, rows.Count);
-		OptionRow row = rows[_optList.Cursor];
 		if (input.Back)
 		{
 			_optionsOverlay = false;
 			return;
 		}
-		int by = input.Pressed(GameAction.Left) ? -1 : input.Pressed(GameAction.Right) || input.Confirm ? 1 : 0;
-		if (row.Label == ControlsRow && input.Confirm)
+		bool paged = OptionsPaged;
+		if (paged && OptionsPageStep(input) is var turn && turn != 0)
+		{
+			TurnOptionsPage(turn);
+			return;
+		}
+		List<OptionRow> rows = OptionRows();
+		int clicked = input.Click is { } click ? OptionsClick(click, rows.Count) : 0;
+		rows = OptionRows();
+		if (paged && _optOnTabs)
+		{
+			// The page strip: Left and Right turn, Down or Confirm go to the first row, Up to the last.
+			if (input.Pressed(GameAction.Left) || input.Pressed(GameAction.Right))
+			{
+				TurnOptionsPage(input.Pressed(GameAction.Left) ? -1 : 1);
+				return;
+			}
+			if (input.Pressed(GameAction.Down) || input.Confirm || input.Pressed(GameAction.Up))
+			{
+				_optOnTabs = false;
+				_optList.Cursor = input.Pressed(GameAction.Up) ? rows.Count - 1 : 0;
+			}
+			return;
+		}
+		// Up from the first row and Down from the last reach the page strip.
+		if (paged && (input.Pressed(GameAction.Up) && _optList.Cursor == 0 || input.Pressed(GameAction.Down) && _optList.Cursor == rows.Count - 1))
+		{
+			_optOnTabs = true;
+			return;
+		}
+		_optList.Move(input, rows.Count);
+		OptionRow row = rows[_optList.Cursor];
+		int by = clicked != 0 ? clicked : input.Pressed(GameAction.Left) ? -1 : input.Pressed(GameAction.Right) || input.Confirm ? 1 : 0;
+		if (row.Label == ControlsRow && (input.Confirm || clicked != 0))
 		{
 			_controlsPage = true;
 			_optAction = null;
@@ -415,6 +553,11 @@ public sealed partial class SampleController
 		{
 			_controlsPage = false;
 			_optionsOverlay = !_controlsOnly;
+			_optOnTabs = false;
+			if (OptionsPaged)
+			{
+				OptPage = Array.IndexOf(OptionPages, "controls");
+			}
 			_optList.Cursor = OptionRows().FindIndex(r => r.Label == ControlsRow);
 			if (SaveControls())
 			{
@@ -437,14 +580,21 @@ public sealed partial class SampleController
 		UiContext data = UiData()
 			.Set("title_mode", _s.Mode == Mode.Title)
 			.Set("scene", (UiSlot)((x, y, w, h) => DrawTitleScene(t, art, x, y, w, h)))
-			.Set("backdrop", (UiSlot)((_, _, _, _) => DrawBackdrop(t, art, "options")))
-			.Set("title", T(_controlsPage ? "ui.options.controls" : "ui.options.title"))
+			.Set("backdrop", (UiSlot)((_, _, _, _) => DrawBackdrop(t, art, OptScreen)))
+			.Set("title", T(_controlsPage ? "ui.options.controls" : _enhancements ? "ui.enhancements.title" : "ui.options.title"))
 			.Set("on_controls", _controlsPage)
+			.Set("tabs", OptionsPaged ? OptPages.Select((_, i) => OptionPageName(i)).ToList() : new List<string>())
+			.Set("tab", OptPage)
+			.Set("tab_name", OptionPageName(OptPage))
+			.Set("on_tabs", OptionsPaged && _optOnTabs)
 			.Set("controls", (UiSlot)((x, y, w, h) => DrawControlsPage(s, t, x, y, w, h)))
 			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(t, t.Width - x - w, y + h, right: true)))
 			.Set("hint", _controlsPage
 				? T("ui.options.hint_controls", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Confirm), Hint(GameAction.Back))
-				: T("ui.options.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Left), Hint(GameAction.Right), Hint(GameAction.Confirm), Hint(GameAction.Back)));
+				: !OptionsPaged ? T("ui.options.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Left), Hint(GameAction.Right), Hint(GameAction.Confirm), Hint(GameAction.Back))
+				: _optOnTabs ? T("ui.options.hint_tabs", Hint(GameAction.Left), Hint(GameAction.Right), Hint(GameAction.Down), Hint(GameAction.Back))
+				: T("ui.options.hint_paged", _usingGamepad ? $"{Hint(GameAction.PagePrev)}/{Hint(GameAction.PageNext)}" : Hint(GameAction.Skip),
+					Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Left), Hint(GameAction.Right), Hint(GameAction.Confirm), Hint(GameAction.Back)));
 		if (!_controlsPage)
 		{
 			List<OptionRow> rows = OptionRows();
@@ -455,9 +605,13 @@ public sealed partial class SampleController
 					.Set("changeable", row.Change is not null)
 					.Set("enabled", row.Change is not null || row.Label == ControlsRow)).ToList())
 				.Set("list", _optList)
-				.Set("description", rows[Math.Clamp(_optList.Cursor, 0, rows.Count - 1)].Description);
+				.Set("description", _optOnTabs && OptionsPaged ? T("ui.options.page_help." + OptPages[OptPage]) : rows[Math.Clamp(_optList.Cursor, 0, rows.Count - 1)].Description);
 		}
-		Ui.Draw("options", s, t, data);
+		Ui.Draw(OptScreen, s, t, data);
+		if (!_controlsPage && _optOnTabs && OptionsPaged)
+		{
+			_probeSelected = OptionPageName(OptPage);
+		}
 	}
 
 	private void DrawControlsPage(IDrawSurface s, IDrawSurface t, int x, int y, int w, int h)

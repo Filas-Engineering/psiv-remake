@@ -577,7 +577,7 @@ class Builder:
 		# finished story as in the original.
 		logo = self.spec["screens"]["title"]["facts"]["title.logo.placement"]["value"]["cell"]
 		x, _, w, _ = self.rect("title", "Other.$4")
-		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}, "controls", "options"]
+		options = [{"id": "continue", "when": "has_save"}, "new_game", "sound_test", {"id": "erase", "when": "has_save"}, "controls", "options", "enhancements"]
 		# The first Start press skips the intro to the title picture (PRESS START BUTTON), the second opens the menu; the
 		# music plays on through the crawl and its skip and stops when Start opens the menu (`start_music`).
 		# The intro opens on the SEGA logo (GameMode_Sega), at power on and after the reset that is the original's only way
@@ -1042,16 +1042,17 @@ class Builder:
 		]}
 
 	def extras(self) -> dict:
-		"""The pages and settings the original has no menu for, in one window as the options screen's: the options and
-		controls, the photosensitivity notice, the developer console, the combos, quests, codex and log pages, and the
-		settings rows the system menu does not have. A settings row's help in the message window under it."""
-		entries = [{"page": p} for p in ("flashing", "auto_advance", "text_size", "options", "controls", "photosensitivity", "combos", "quests", "codex", "log", "dev")]
+		"""The pages and settings the original has no menu for, in one window as the options screen's: the options,
+		enhancements and controls, the photosensitivity notice, the developer console, the combos, quests, codex and log
+		pages, and the settings rows the system menu does not have. A settings row's help in the message window under it.
+		Ten rows show at most (the box would leave the screen), the rest scrolled to."""
+		entries = [{"page": p} for p in ("flashing", "auto_advance", "text_size", "options", "enhancements", "controls", "photosensitivity", "combos", "quests", "codex", "log", "dev")]
 		return {"version": 1, "entries": entries, "windows": [
 			{"name": "scene", "elements": [{"type": "slot", "slot": "scene"}]},
-			self.window("box", 16, 16, 288, "view == 'notice' ? {192} : {16} * len(rows) + {40}", elements=[
+			self.window("box", 16, 16, 288, "view == 'notice' ? {192} : {16} * min(len(rows), 10) + {40}", elements=[
 				{"type": "text", "key": "ui.extras.title", "x": self.n(8), "y": self.n(8), "size": self.size},
 				{"type": "list", "visible": "view == 'list'", "items": "rows", "state": "list", "x": self.n(8), "y": self.n(24), "w": self.n(280),
-					"h": "len(rows) * " + str(self.n(16)), "row_height": self.n(16), "row": [
+					"h": "min(len(rows), 10) * " + str(self.n(16)), "row_height": self.n(16), "row": [
 					self.slot(0, 0), self.red(0, 0, visible="selected"),
 					self.text("label", 16, 0, max_width="value == '' ? {264} : {144}", ellipsis=False),
 					self.text("value == '' ? '' : selected && changeable ? '< ' + value + ' >' : value", 168, 0, max_width=104, ellipsis=False)]},
@@ -1137,23 +1138,33 @@ class Builder:
 					{**self.list_rows("stage_rows", "stage_list", 8, 16, inner, 64, two_lines=True), "h": self.e(f"{{152}} - ({steps_h}) - {{16}}")}]}]),
 		]}
 
-	def options_screen(self) -> dict:
+	def options_screen(self, controls: bool = True) -> dict:
 		# The settings in one window over the field (or the title's art): a row's label from two cells in, its value from
 		# cell 21 (`< value >` while it can be changed), three 12-pixel lines of help under the rows; the Controls page in
-		# the rows' place.
-		return {"version": 1, "params": {"backdrop_dim": 0}, "windows": [
+		# the rows' place. The page (`pages`) stands on the title's row as `< NAME >` from cell 16, the red box before it
+		# while Up has reached it. Enhancements (`controls` False) is the same window without the Controls page.
+		pages = [
+			self.red(112, 8, visible="on_tabs"),
+			{**self.text("'<'", 128, 8), "name": "page_prev"},
+			{**self.text("tab_name", 136, 8, w=136, align="center"), "name": "page"},
+			{**self.text("'>'", 272, 8), "name": "page_next"}]
+		rows = [
+			{"type": "list", "name": "rows", "items": "rows", "state": "list", "active": "!on_tabs", "x": self.n(8), "y": self.n(24), "w": self.n(280), "h": self.n(112),
+				"row_height": self.n(16), "row": [
+				self.slot(0, 0), self.red(0, 0, visible="selected"),
+				self.text("label", 16, 0, max_width=144, ellipsis=False, color="enabled ? 'text' : 'dim'"),
+				{**self.text("value == '' ? '' : selected && changeable ? '< ' + value + ' >' : value", 168, 0, max_width=104, ellipsis=False,
+					color="enabled ? 'text' : 'dim'"), "name": "value"}]},
+			self.text("description", 8, 140, wrap=True, max_width=272, lines=3, line_height=12, color="dim")]
+		body = [
+			{"type": "group", "visible": "len(tabs) > 0 && !on_controls", "elements": pages},
+			{"type": "group", "visible": "!on_controls", "elements": rows},
+			{"type": "slot", "visible": "on_controls", "slot": "controls", "x": self.n(8), "y": self.n(24), "w": self.n(272), "h": self.n(152)},
+		] if controls else [{"type": "group", "visible": "len(tabs) > 0", "elements": pages}, *rows]
+		return {"version": 1, "params": {"backdrop_dim": 0, "pages": 1}, "windows": [
 			{"name": "scene", "visible": "title_mode", "elements": [{"type": "slot", "slot": "scene"}]},
 			{"name": "backdrop", "visible": "!title_mode", "elements": [{"type": "slot", "slot": "backdrop"}]},
-			self.window("box", 16, 16, 288, 192, elements=[
-				self.text("title", 8, 8),
-				{"type": "group", "visible": "!on_controls", "elements": [
-					{"type": "list", "items": "rows", "state": "list", "x": self.n(8), "y": self.n(24), "w": self.n(280), "h": self.n(112), "row_height": self.n(16), "row": [
-						self.slot(0, 0), self.red(0, 0, visible="selected"),
-						self.text("label", 16, 0, max_width=144, ellipsis=False, color="enabled ? 'text' : 'dim'"),
-						self.text("value == '' ? '' : selected && changeable ? '< ' + value + ' >' : value", 168, 0, max_width=104, ellipsis=False,
-							color="enabled ? 'text' : 'dim'")]},
-					self.text("description", 8, 140, wrap=True, max_width=272, lines=3, line_height=12, color="dim")]},
-				{"type": "slot", "visible": "on_controls", "slot": "controls", "x": self.n(8), "y": self.n(24), "w": self.n(272), "h": self.n(152)}]),
+			self.window("box", 16, 16, 288, 192, elements=[self.text("title", 8, 8), *body]),
 			self.toasts_slot(16, 168, 280, 40),
 		]}
 
@@ -1870,6 +1881,7 @@ def main() -> int:
 		"menu_codex": b.menu_codex(),
 		"menu_log": b.menu_log(),
 		"options": b.options_screen(),
+		"enhancements": b.options_screen(controls=False),
 		"controls": b.controls(),
 	}
 	# The comic panels keep the built-in windows (every rectangle comes from the screen) inside a cell's margins.

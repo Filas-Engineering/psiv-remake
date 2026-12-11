@@ -135,7 +135,7 @@ expect screen Field
 
 # Quit to the title through the pause window and its confirm, then the save loaded from the Load screen.
 press P
-press Down 2
+press Down 3
 press Enter
 expect state prompt Quit to the title? Play since the last save is lost.
 # The confirm box grows downward in whole 8-pixel steps, centered where it ends.
@@ -144,7 +144,7 @@ wait 4
 expect state window.confirm/box confirm/box 154 200 332x40
 shot confirm_opening.png
 wait 8
-expect state windows pause/scene 0 0 640x480, pause/hud 6 6 126x34, pause/dim 0 0 640x480, pause/box 432 192 180x96, pause/hint 0 464 640x16, confirm/dim 0 0 640x480, confirm/box 154 176 332x88
+expect state windows pause/scene 0 0 640x480, pause/hud 6 6 126x34, pause/dim 0 0 640x480, pause/box 432 183 180x114, pause/hint 0 464 640x16, confirm/dim 0 0 640x480, confirm/box 154 176 332x88
 shot confirm.png
 press Up
 press Enter

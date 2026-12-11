@@ -6,7 +6,7 @@ namespace Psiv.Sample;
 // moves and play time stops.
 public sealed partial class SampleController
 {
-	private string[] PauseRows => [T("ui.pause.resume"), T("ui.pause.options"), T("ui.pause.quit")];
+	private string[] PauseRows => [T("ui.pause.resume"), T("ui.pause.options"), T("ui.pause.enhancements"), T("ui.pause.quit")];
 
 	private readonly ScrollList _pauseList = new();
 
@@ -26,6 +26,10 @@ public sealed partial class SampleController
 		else if (input.Confirm && _pauseList.Cursor == 1)
 		{
 			OpenOptions();
+		}
+		else if (input.Confirm && _pauseList.Cursor == 2)
+		{
+			OpenEnhancements();
 		}
 		else if (input.Confirm)
 		{
