@@ -2,6 +2,7 @@
 
 One line per feature, newest first: name, kind, meaning. Each pass adds its lines at the top.
 
+* screen design area (sample): a layout's top-level `design` size keeps its windows together, centered in a larger frame (fill window), and a window's `free` opts out. The imported PSIV screens set it, and the dialogue box, its portrait, choice and the place name now hold the frame's bottom and middle instead of floating.
 * weapon ailments (core): a weapon attack's death or sleep lands on the first target it catches, and the later targets only take the hit (`aWeaponAttackSleepsOrFellsOnlyTheFirstTargetItCatches`).
 * escape (core): a run fails when no party member can act (fallen, asleep, paralyzed, or another `cannot_act` status) and still succeeds when no enemy can act. The roll uses the highest agility among members who can act (`escapeFailsWhenNobodyInThePartyCanAct`).
 * vehicle macros (core): a vehicle battle skips the macro pair reorder, so a faster fighter keeps the place agility gave it. On foot the reorder stays (`aVehicleBattleDoesNotReorderAMacro`).

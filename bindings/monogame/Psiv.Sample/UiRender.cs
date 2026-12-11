@@ -279,6 +279,17 @@ public sealed class UiRenderer
 
 		private Scope Root(Dictionary<string, UiValue>? locals = null) => new(r, ctx, locals, this);
 
+		// Where a window with no parent lies: the whole frame, or the layout's `design` area in a frame larger than it.
+		private Rectangle Frame(UiWindow w)
+		{
+			if (w.Free || layout.Design is not { } d || (s.Width <= d.W && s.Height <= d.H))
+			{
+				return new Rectangle(0, 0, s.Width, s.Height);
+			}
+			int width = Math.Min(d.W, s.Width), height = Math.Min(d.H, s.Height);
+			return new Rectangle((s.Width - width) / 2, d.Bottom ? s.Height - height : (s.Height - height) / 2, width, height);
+		}
+
 		public Rectangle RectOf(UiWindow w)
 		{
 			if (_rects.TryGetValue(w.Name, out Rectangle known))
@@ -290,7 +301,7 @@ public sealed class UiRenderer
 				// A window placed by itself through others: it lies at the parent's origin.
 				return Rectangle.Empty;
 			}
-			Rectangle parent = w.RelativeTo is { } rel && layout.Windows.FirstOrDefault(x => x.Name == rel) is { } p ? RectOf(p) : new Rectangle(0, 0, s.Width, s.Height);
+			Rectangle parent = w.RelativeTo is { } rel && layout.Windows.FirstOrDefault(x => x.Name == rel) is { } p ? RectOf(p) : Frame(w);
 			var locals = new Dictionary<string, UiValue> { ["pw"] = new((long)parent.Width), ["ph"] = new((long)parent.Height) };
 			int width = w.W?.Int(Root(locals)) ?? parent.Width;
 			int height = w.H?.Int(Root(locals)) ?? parent.Height;

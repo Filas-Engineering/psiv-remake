@@ -48,6 +48,8 @@ public sealed class UiWindow
 	public UiTransition? Open { get; init; }
 	public UiTransition? Close { get; init; }
 	public bool BlocksClicks { get; init; }
+	// Placed in the whole frame, not the screen's `design` area (a backdrop that fills whatever the frame is).
+	public bool Free { get; init; }
 	public List<UiElement> Elements { get; } = [];
 }
 
@@ -56,6 +58,9 @@ public sealed class UiScreenLayout
 	public required string Name { get; init; }
 	public required string Source { get; init; }
 	public List<UiWindow> Windows { get; } = [];
+	// The size the windows were laid out for (`design`): in a larger frame (fill window) the windows with no parent lie
+	// in an area this size, centered across and down the frame or, with `bottom`, centered across and at its bottom.
+	public (int W, int H, bool Bottom)? Design { get; set; }
 	// Screen-wide numbers and switches the screen's code reads (`params` in the file), such as a stage's spacing.
 	public Dictionary<string, UiExpr> Params { get; } = [];
 	// What each control tag of a line does (`tags` in the file), by the tag's name.
@@ -377,7 +382,8 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["styles.text_styles{}"] = ["size", "color", "role"],
 		["styles.frames{}"] = ["type", "image", "border", "scale", "color", "thickness", "skin"],
 		["styles.cursors{}"] = ["type", "image", "size", "color", "blink_ms", "blink_shown_ms", "blink_origin"],
-		["screen"] = ["version", "windows", "params", "tags", "statuses", "start", "options", "places", "profile", "entries", "rows", "command_rows", "flow", "intro", "result_sequence", "one_destination_for", "option_states", "macro_slots"],
+		["screen"] = ["version", "windows", "params", "tags", "statuses", "start", "options", "places", "profile", "entries", "rows", "command_rows", "flow", "intro", "result_sequence", "one_destination_for", "option_states", "macro_slots", "design"],
+		["screen.design"] = ["w", "h", "align"],
 		["screen.result_sequence[]"] = ["phase", "ms"],
 		["screen.intro[]"] = ["name", "ms"],
 		["screen.places[]"] = ["slot", "label"],
@@ -389,7 +395,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		["screen.tags{}.cases[]"] = ["value", "from", "to", "action", "id", "ids", "slot"],
 		["screen.statuses{}"] = ["color", "icon", "priority"],
 		["transition"] = ["kind", "ms", "from", "step", "step_ms", "cell"],
-		["window"] = ["name", "x", "y", "w", "h", "anchor", "relative_to", "z", "frame", "opacity", "title", "padding", "visible", "open", "close", "blocks_clicks", "elements"],
+		["window"] = ["name", "x", "y", "w", "h", "anchor", "relative_to", "z", "frame", "opacity", "title", "padding", "visible", "open", "close", "blocks_clicks", "free", "elements"],
 	};
 
 	private void Problem(string entry, string reason) => problems.Add(new AssetProblem(file, entry, reason));
@@ -1128,6 +1134,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 		OneDestinationFor(root, screen);
 		OptionStates(root, screen);
 		MacroSlots(root, screen);
+		Design(root, screen);
 		int index = 0;
 		foreach (JsonElement w in windows.EnumerateArray())
 		{
@@ -1351,6 +1358,23 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 				screen.OneDestination[p.Name] = p.Value.GetString()!;
 			}
 		}
+	}
+
+	// `design`: the frame size the windows were laid out for, `align` "center" (the default) or "bottom".
+	private void Design(JsonElement root, UiScreenLayout screen)
+	{
+		if (!root.TryGetProperty("design", out JsonElement d) || !Object(d, "design"))
+		{
+			return;
+		}
+		Known(d, "design", Schema["screen.design"]);
+		int w = Int(d, "w", "design", 0, 0, 7680), h = Int(d, "h", "design", 0, 0, 4320);
+		if (w == 0 || h == 0)
+		{
+			Problem("design", "needs a positive 'w' and 'h'");
+			return;
+		}
+		screen.Design = (w, h, Str(d, "align", "design", ["center", "bottom"]) == "bottom");
 	}
 
 	// `macro_slots` (the battle files): one to eight slot labels (the save's macro limit), each a non-empty string.
@@ -2018,6 +2042,15 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 			}
 			blocks = bc.ValueKind == JsonValueKind.True;
 		}
+		bool free = false;
+		if (w.TryGetProperty("free", out JsonElement fr))
+		{
+			if (fr.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+			{
+				Problem(entry, "field 'free' must be true or false");
+			}
+			free = fr.ValueKind == JsonValueKind.True;
+		}
 		UiElement? title = null;
 		if (w.TryGetProperty("title", out JsonElement t))
 		{
@@ -2041,6 +2074,7 @@ internal sealed class UiReader(string file, List<AssetProblem> problems, UiStyle
 			Open = Transition(w, entry, "open"),
 			Close = Transition(w, entry, "close"),
 			BlocksClicks = blocks,
+			Free = free,
 		};
 		if (w.TryGetProperty("elements", out JsonElement els))
 		{

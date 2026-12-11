@@ -338,7 +338,11 @@ class Builder:
 		arrow = self.spec["screens"]["dialogue"]["more_arrow"]["position"]["rel_window1_frame_px"]
 		placename = self.place_name_window()
 		placename["visible"] = "banner_visible"
-		box = self.window("box", bx, by, bw, bh, visible="box_visible", elements=[
+		# The windows hold their place against the frame's bottom and middle (`top` is the box's y, the frame's bottom less
+		# the box and its margin), so a wider or taller frame (fill window) does not leave them floating: at 320x224
+		# every one lands where it did.
+		ox, oy = "(W - {320}) / 2", "H - {224}"
+		box = self.window("box", f"{ox} + {{{bx}}}", "top", bw, bh, visible="box_visible", elements=[
 			{"type": "role", "role": "dialogue"},
 			{"type": "group", "visible": "has_line", "elements": [
 				self.text("line", 8, 8, name="line", wrap=True, max_width=256, lines=2, line_height=16, reveal="revealed"),
@@ -358,9 +362,9 @@ class Builder:
 		# The portrait window opens instantly above the box (TextCtrlCode_Portrait): its own art fills the 6x6 cells. In a
 		# panel cutscene it is Event.$4, on the box's top edge (portrait.window_cutscene).
 		cutscene = self.screens["dialogue"]["facts"]["portrait.window_cutscene"]["value"]["screen_px"]
-		portrait = self.window("portrait", px, py, pw, ph, frame="none", visible="box_visible && portrait >= 0 && len(pictures) == 0", elements=[
+		portrait = self.window("portrait", f"{ox} + {{{px}}}", f"top - {{{by - py}}}", pw, ph, frame="none", visible="box_visible && portrait >= 0 && len(pictures) == 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
-		portrait_panels = self.window("portrait_cutscene", cutscene["x"], cutscene["y"], pw, ph, frame="none", visible="box_visible && portrait >= 0 && len(pictures) > 0", elements=[
+		portrait_panels = self.window("portrait_cutscene", f"{ox} + {{{cutscene['x']}}}", f"{oy} + {{{cutscene['y']}}}", pw, ph, frame="none", visible="box_visible && portrait >= 0 && len(pictures) > 0", elements=[
 			{"type": "image", "name": "portrait", "image": "portrait", "x": 0, "y": 0, "w": self.n(pw), "h": self.n(ph)}])
 		# Every question of the original but the Hunters' Guild's board is a YES / NO (`ask`); the board is the one list
 		# (`choice`, more than two options). It opens in Event.$B's place, 160 wide from cell (16, 2), with its prompt's
@@ -370,22 +374,25 @@ class Builder:
 		listed = "len(option_rows) > 2"
 		active = f"has_choice && {listed}"
 		choice = self.yes_no("choice", "options", "cursor", self.rect("dialogue", "Dialogue.$3"), visible=f"has_choice && !({listed})")
+		cx, cy = choice["x"], choice["y"]
+		choice["x"] = f"{ox.replace('{320}', str(320 * self.k))} + {cx}"
+		choice["y"] = f"top - {by * self.k - cy}"
 		guild = next(e for e in self.spec["window_groups"]["Event"]["entries"] if e["id"] == "Event.$B")
 		gx, gy, gw = (guild["rect"]["px"][k] for k in ("x", "y", "w"))
 		rows = f"({listed}) ? option_rows : kept_rows"
 		chosen = f"({active}) ? cursor : ({listed}) ? -1 : kept_cursor"
-		board = self.window("board", gx, gy, gw, f"{{16}} * len({rows}) + {{8}}", visible=f"({listed}) || kept_visible", elements=[
+		board = self.window("board", f"{ox} + {{{gx}}}", gy, gw,f"{{16}} * len({rows}) + {{8}}", visible=f"({listed}) || kept_visible", elements=[
 			{"type": "repeater", "items": rows, "x": self.n(8), "y": self.n(8), "layout": "column", "dy": self.n(16), "template": [
 				self.slot(0, 0), self.red(0, 0, visible=f"i == ({chosen})"),
 				{"type": "text", "value": "text", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]}])
 		# convert_assets.py's story panels are whole-screen pictures, each clear but for its own cells: the stack of
 		# those up, bottom first, at the origin under the windows, as the original's planes are.
-		picture = {"name": "picture", "visible": "len(pictures) > 0", "x": 0, "y": 0, "w": "W", "h": "H", "frame": "none", "elements": [
+		picture = {"name": "picture", "visible": "len(pictures) > 0", "x": self.e(ox), "y": self.e(oy), "w": self.n(320), "h": self.n(224), "frame": "none", "elements": [
 			{"type": "repeater", "items": "pictures", "dx": 0, "template": [
 				{"type": "image", "image": "picture", "w": "picture_w", "h": "picture_h"}]}]}
 		# The box always sits at the bottom (Dialogue.$1): `top` and the inn and the panels' room follow it. The panels
 		# stack (Panel_Create draws over those up, Panel_Destroy puts back what the last one covered).
-		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": self.n(by), "picture_stack": 1}
+		params = {"box_h": self.n(bh), "box_margin": self.n(224 - by - bh), "box_top": f"H - {self.n(224 - by)}", "picture_stack": 1}
 		# The text import starts the lines the original writes without a box with `{narration}` (the prologue's screens,
 		# the ending's last four as one): RunText2 (d4 = 1) writes each line whole, as soon as it comes up (the events
 		# put the landscape up and wait Event_GameStart's 60 frames first), and keeps each screen up without a button for the
@@ -426,7 +433,7 @@ class Builder:
 		x, y = 8 * lines[0]["abs_cell"]["col"], 8 * lines[0]["abs_cell"]["row"]
 		pitch = 8 * facts["line_pitch_rows"]
 		fade = round(16 * 1000 / 60)
-		return self.window("narration", f"picture_top == 'prologue_bg' ? {{{x}}} : {{24}}", y, 256, pitch * (len(lines) - 1) + 16, frame="none", visible="narration_visible", z=10,
+		return self.window("narration", f"(W - {{320}}) / 2 + (picture_top == 'prologue_bg' ? {{{x}}} : {{24}})", f"H - {{224}} + {{{y}}}", 256, pitch * (len(lines) - 1) + 16, frame="none", visible="narration_visible", z=10,
 			open={"kind": "fade", "ms": fade}, close={"kind": "fade", "ms": fade}, elements=[
 				{"type": "role", "role": "narration"},
 				{"type": "repeater", "items": "narration_rows", "dy": self.n(pitch), "template": [
@@ -474,7 +481,7 @@ class Builder:
 		"""PlaceName.$0-$8: a 3-cell-tall window at y 56 as wide as the name and a cell each side, centered by whole
 		cells (x = 160 - width / 16 cells); the name at cell (1, 1)."""
 		w = "measure_unscaled(banner_title, size_body) + {16}"
-		return self.window("banner", "{160} - (" + w + ") / {16} * {8}", 56, w, 24, grow=False, elements=[
+		return self.window("banner", "W / 2 - (" + w + ") / {16} * {8}", 56, w, 24, grow=False, elements=[
 			self.text("banner_title", 8, 8, scaled=False)])
 
 	def field(self) -> dict:
@@ -1883,6 +1890,16 @@ def main() -> int:
 	for data in files.values():
 		if any(e.get("slot") == "backdrop" for w in data.get("windows", []) for e in w.get("elements", [])):
 			data["params"] = {**data.get("params", {}), "backdrop_dim": 0}
+	# A screen laid out on the original's 320x224 keeps those windows together, centered, in a larger frame (fill window);
+	# a window with no rectangle of its own fills the whole frame. The field's, dialogue's and battles' windows anchor
+	# to the frame's edges themselves.
+	for name, data in files.items():
+		if name in ("field", "dialogue", "panels") or name.startswith("battle") or "windows" not in data:
+			continue
+		data["design"] = {"w": 320 * args.scale, "h": 224 * args.scale}
+		for w in data["windows"]:
+			if all(w.get(key) is None for key in ("x", "y", "w", "h")):
+				w["free"] = True
 	out = args.out / "ui"
 	out.mkdir(parents=True, exist_ok=True)
 	for name, data in files.items():
