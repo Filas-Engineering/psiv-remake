@@ -45,6 +45,12 @@ public sealed partial class SampleController
 
 	public UiLayoutSet Layout => _assets?.Layout ?? UiLayoutSet.Defaults;
 
+	public bool EdgeFill
+	{
+		get => _bindings.EdgeFill;
+		set => _bindings.EdgeFill = value;
+	}
+
 	public bool FillWindow
 	{
 		get => _bindings.FillWindow;

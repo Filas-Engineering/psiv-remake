@@ -1,11 +1,11 @@
 {
 	"version": 1,
 	"params": {
-		"stage_bottom": 420,
-		"party_x": 912, "party_dx": 68, "party_foot": 236, "party_dy": 40, "party_size": 80,
-		"vehicle_x": 1012, "vehicle_foot": 336, "vehicle_size": 128,
-		"enemy_x": 420, "enemy_row_max": 4, "enemy_row_span": 640, "enemy_row_spacing_max": 200, "enemy_row_foot": 352, "enemy_row_stagger": 28,
-		"enemy_ranks_interleaved": 0, "enemy_rank_span": 640, "enemy_rank_spacing_max": 170, "enemy_front_foot": 376, "enemy_back_foot": 292,
+		"stage_bottom": "H - 300",
+		"party_x": "W - 368", "party_dx": 68, "party_foot": "H - 484", "party_dy": 40, "party_size": 80,
+		"vehicle_x": "W - 268", "vehicle_foot": "H - 384", "vehicle_size": 128,
+		"enemy_x": "W / 2 - 220", "enemy_row_max": 4, "enemy_row_span": "W / 2", "enemy_row_spacing_max": 200, "enemy_row_foot": "H - 368", "enemy_row_stagger": 28,
+		"enemy_ranks_interleaved": 0, "enemy_rank_span": "W / 2", "enemy_rank_spacing_max": 170, "enemy_front_foot": "H - 344", "enemy_back_foot": "H - 428",
 		"enemy_size": "enemy_count <= 3 ? 112 : enemy_count <= 5 ? 96 : 80",
 		"log_rows": 5, "log_wrap_margin": 48,
 		"label_max_width": 190, "label_y": 6, "label_h": 24, "label_pad": 8, "label_text_y": 3,
@@ -14,7 +14,7 @@
 		"number_size": 28, "number_critical_size": 36, "number_tp_size": 24, "number_word_size": 20,
 		"number_y": 26, "number_rise": 30, "number_gap": 6,
 		"effect_scale": 3, "effect_scale_large": 4,
-		"dev_badge_y": 376
+		"dev_badge_y": "H - 344"
 	},
 	"windows": [
 		{"name": "stage", "elements": [{"type": "slot", "slot": "stage"}]},
@@ -31,7 +31,7 @@
 				{"type": "text", "value": "banner", "max_width": "W - 160", "x": 24, "y": 10, "size": "banner_big ? size_title : size_body", "color": "banner_cancel ? 'bad' : 'accent'"}
 			]}
 		]},
-		{"name": "party", "x": 16, "y": 420, "w": "W - 32 - 300 - 12", "h": "H - 420 - 16", "frame": "battle", "elements": [
+		{"name": "party", "x": 16, "y": "H - 300", "w": "W - 32 - 300 - 12", "h": 284, "frame": "battle", "elements": [
 			{"type": "repeater", "items": "party", "layout": "row", "x": 8, "y": 10, "dx": "(cw - 16) / max(1, len(party))", "template": [
 				{"type": "fill", "visible": "acting", "w": "(cw - 16) / max(1, len(party)) - 8", "h": "ch - 20", "color": "row"},
 				{"type": "outline", "visible": "acting || targeted", "w": "(cw - 16) / max(1, len(party)) - 8", "h": "ch - 20", "color": "accent", "alpha": "targeted ? target_pulse : 1"},
@@ -44,7 +44,7 @@
 				{"type": "text", "visible": "next != ''", "value": "next", "x": 12, "y": 180, "max_width": "(cw - 16) / max(1, len(party)) - 32", "style": "small_dim"}
 			]}
 		]},
-		{"name": "menu", "x": "W - 16 - w", "y": 420, "w": 300, "h": "H - 420 - 16", "frame": "battle", "title": {"value": "menu_title"}, "elements": [
+		{"name": "menu", "x": "W - 16 - w", "y": "H - 300", "w": 300, "h": 284, "frame": "battle", "title": {"value": "menu_title"}, "elements": [
 			{"type": "rows", "visible": "menu_shown", "items": "menu_items", "selected": "cursor", "text": "fit(text, 230, size_small)", "enabled": "usable", "x": 24, "y": 30, "w": 264,
 				"size": "size_small", "row_height": 28, "first": "clamp(cursor - (ch - 44) / 28 + 1, 0, max(0, len(menu_items) - (ch - 44) / 28))", "most": "(ch - 44) / 28"}
 		]},

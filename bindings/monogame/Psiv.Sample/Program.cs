@@ -553,6 +553,9 @@ public sealed class ScriptPlayer
 			case "fieldinput" when w.Length == 2 && w[1] is "realtime" or "classic":
 				_controller.RealtimeField = _realtimeField = w[1] == "realtime";
 				break;
+			case "edgefill" when w.Length == 2 && w[1] is "on" or "off":
+				_controller.EdgeFill = w[1] == "on";
+				break;
 			case "fillwindow" when w.Length == 2 && w[1] is "on" or "off":
 				_controller.FillWindow = w[1] == "on";
 				break;

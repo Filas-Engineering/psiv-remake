@@ -154,7 +154,7 @@ expect state selected オプションを開く
 press Enter
 expect screen Options
 expect state selected 文字の速さ: 瞬時
-press Down 21
+press Down 22
 expect state selected 操作設定
 press Enter
 expect state page controls

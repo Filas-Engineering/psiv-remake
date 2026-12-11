@@ -237,6 +237,9 @@ public sealed class Bindings
 	// Glints on water and a sway on tall narrow objects. Off is left out of the file.
 	public bool FieldLife { get; set; }
 
+	// Repeats a map's edge tiles past its borders where a wide frame shows more than the map. Left out of the file while off.
+	public bool EdgeFill { get; set; }
+
 	// A gamepad rumble on a hit. Off is left out of the file.
 	public bool Rumble { get; set; }
 
@@ -379,6 +382,7 @@ public sealed class Bindings
 				{
 					bindings.InteractPrompt = options["interact_prompt"]?.GetValue<bool>() ?? true;
 					bindings.FieldLife = options["field_life"]?.GetValue<bool>() ?? false;
+					bindings.EdgeFill = options["edge_fill"]?.GetValue<bool>() ?? false;
 					if (options["look"]?.GetValue<string>() is { } look)
 					{
 						bindings.DisplayLook = ParseLook(look);
@@ -514,6 +518,10 @@ public sealed class Bindings
 			}
 			json.WriteStartObject("field");
 			json.WriteBoolean("interact_prompt", InteractPrompt);
+			if (EdgeFill)
+			{
+				json.WriteBoolean("edge_fill", true);
+			}
 			if (FieldLife)
 			{
 				json.WriteBoolean("field_life", true);

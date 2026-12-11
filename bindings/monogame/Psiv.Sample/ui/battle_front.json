@@ -1,15 +1,15 @@
 {
 	"version": 1,
 	"params": {
-		"stage_bottom": 580,
-		"party_x": 136, "party_dx": 252, "party_foot": 588, "party_dy": 0, "party_size": 144,
-		"vehicle_x": 388, "vehicle_foot": 588, "vehicle_size": 160,
+		"stage_bottom": "H - 140",
+		"party_x": "W / 2 - 504", "party_dx": 252, "party_foot": "H - 132", "party_dy": 0, "party_size": 144,
+		"vehicle_x": "W / 2 - 252", "vehicle_foot": "H - 132", "vehicle_size": 160,
 		"step_aside": 1, "step_gap": 8, "step_margin": 16,
-		"enemy_x": 640, "enemy_row_max": 4, "enemy_row_span": 1040, "enemy_row_spacing_max": 280, "enemy_row_foot": 356, "enemy_row_stagger": 0,
-		"enemy_ranks_interleaved": 1, "enemy_rank_span": 1100, "enemy_front_foot": 360, "enemy_back_foot": 282,
+		"enemy_x": "W / 2", "enemy_row_max": 4, "enemy_row_span": "W - 240", "enemy_row_spacing_max": 280, "enemy_row_foot": "H - 364", "enemy_row_stagger": 0,
+		"enemy_ranks_interleaved": 1, "enemy_rank_span": "W - 180", "enemy_front_foot": "H - 360", "enemy_back_foot": "H - 438",
 		"enemy_size": "enemy_count <= 3 ? 176 : enemy_count <= 4 ? 160 : enemy_back ? 112 : 136",
 		"log_rows": 5, "log_wrap_margin": 48,
-		"backdrop_h": 488, "ground_h": 640,
+		"backdrop_h": "H - 232", "ground_h": "H - 80",
 		"label_max_width": 190, "label_y": 6, "label_h": 24, "label_pad": 8, "label_text_y": 3,
 		"enemy_bar_y": 34, "enemy_bar_w": 100, "enemy_bar_h": 6, "enemy_icons_y": 44, "icon_size": 20, "icon_gap": 2,
 		"pointer_size": 36, "pointer_y": 40, "pointer_member_y": 8, "pointer_bob": 5,
@@ -20,7 +20,7 @@
 	},
 	"windows": [
 		{"name": "stage", "elements": [{"type": "slot", "slot": "stage"}]},
-		{"name": "strip", "x": 16, "y": 580, "w": "5 * 252 - 12", "h": 106, "elements": [
+		{"name": "strip", "x": "(W - w) / 2", "y": "H - 140", "w": "5 * 252 - 12", "h": 106, "elements": [
 			{"type": "repeater", "items": "members", "count": 5, "layout": "row", "dx": 252, "template": [
 				{"type": "box", "frame": "battle", "w": 240, "h": 106},
 				{"type": "fill", "visible": "acting", "x": 4, "y": 4, "w": 232, "h": 98, "color": "row"},
@@ -43,7 +43,7 @@
 				{"type": "outline", "w": 240, "h": 106, "color": "panel_edge", "alpha": 0.45}
 			]}
 		]},
-		{"name": "vehicle", "visible": "len(vehicle) > 0", "x": "W - 16 - w", "y": "strip.y - h - 8", "w": 320, "h": 64, "elements": [
+		{"name": "vehicle", "visible": "len(vehicle) > 0", "x": "strip.x + strip.w - w", "y": "strip.y - h - 8", "w": 320, "h": 64, "elements": [
 			{"type": "repeater", "items": "vehicle", "template": [
 				{"type": "box", "frame": "battle", "w": 320, "h": 64},
 				{"type": "fill", "visible": "acting", "x": 4, "y": 4, "w": 312, "h": 56, "color": "row"},

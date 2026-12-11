@@ -121,6 +121,7 @@ public sealed partial class SampleController
 			DisplayLookRow(),
 			DisplayStrengthRow(),
 			FillWindowRow(),
+			EdgeFillRow(),
 			FieldLifeRow(),
 			RumbleRow(),
 			BattleWeatherRow(),
@@ -261,6 +262,8 @@ public sealed partial class SampleController
 		});
 
 	private OptionRow BattleWeatherRow() => PlayToggle("battle_weather", _bindings.BattleWeather, v => _bindings.BattleWeather = v);
+
+	private OptionRow EdgeFillRow() => PlayToggle("edge_fill", _bindings.EdgeFill, v => _bindings.EdgeFill = v);
 
 	private OptionRow FillWindowRow() => PlayToggle("fill_window", _bindings.FillWindow, v => _bindings.FillWindow = v);
 

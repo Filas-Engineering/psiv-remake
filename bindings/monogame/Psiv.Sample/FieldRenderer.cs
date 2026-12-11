@@ -325,6 +325,8 @@ public sealed class FieldRenderer
 	// run's frame (`-` while its flags keep it off) and how many layers showed behind and in front, or `-` without any.
 	public string DrawnMotion { get; private set; } = "-";
 
+	// Draws a map's edge tiles again past its borders, so a frame wider than the map has no black at the sides.
+	public bool ExtendEdges { get; set; }
 	public int CameraX { get; private set; }
 	public int CameraY { get; private set; }
 	// The cell size the last frame drew the field at, in screen pixels.
@@ -1282,11 +1284,32 @@ public sealed class FieldRenderer
 			{
 				DrawnPicture = "-";
 			}
-			for (int y = y0; y <= y1; y++)
+			if (ExtendEdges && f.Width > 0 && f.Height > 0)
 			{
-				for (int x = x0; x <= x1; x++)
+				int ex0 = (int)Math.Floor(cameraX / (double)tile) - 1, ex1 = (int)Math.Floor((cameraX + viewport.Width) / (double)tile) + 1;
+				int ey0 = (int)Math.Floor(cameraY / (double)tile) - 1, ey1 = (int)Math.Floor((cameraY + viewport.Height) / (double)tile) + 1;
+				for (int y = ey0; y <= ey1; y++)
 				{
-					Tiled(x, y);
+					for (int x = ex0; x <= ex1; x++)
+					{
+						if (x >= 0 && x < f.Width && y >= 0 && y < f.Height)
+						{
+							Tiled(x, y);
+							continue;
+						}
+						int cx = Math.Clamp(x, 0, f.Width - 1), cy = Math.Clamp(y, 0, f.Height - 1);
+						DrawCell(s, tiles, Terrain, cx, cy, ox + x * tile, oy + y * tile, Noise.Hash(cx, cy, f.AreaId.Length), waterFrame, tile, clockMs, look, paintTiles);
+					}
+				}
+			}
+			else
+			{
+				for (int y = y0; y <= y1; y++)
+				{
+					for (int x = x0; x <= x1; x++)
+					{
+						Tiled(x, y);
+					}
 				}
 			}
 		}

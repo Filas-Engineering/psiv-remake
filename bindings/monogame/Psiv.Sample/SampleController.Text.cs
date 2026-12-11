@@ -191,6 +191,8 @@ public sealed partial class SampleController
 		["ui.options.display_help"] = "Auto uses a television picture on a handheld, and sharp pixels on a desktop or a phone.",
 		["ui.options.display_strength"] = "Picture strength",
 		["ui.options.display_strength_help"] = "How strong the picture look is. Zero is the same as sharp.",
+		["ui.options.edge_fill"] = "Extend map edges",
+		["ui.options.edge_fill_help"] = "Repeats a map's edge tiles past its borders when the window shows more than the map. Off leaves them black.",
 		["ui.options.fill_window"] = "Fill window",
 		["ui.options.fill_window_help"] = "Shows more of the screen in a wide or tall window instead of leaving bars. Off keeps the original frame.",
 		["ui.options.battle_fog"] = "Battle fog",

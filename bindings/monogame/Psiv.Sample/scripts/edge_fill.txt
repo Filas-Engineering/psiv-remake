@@ -1,0 +1,18 @@
+# The extend-map-edges setting (Options > Extend map edges, off by default) with fill window on: Tidewater is narrower
+# than a 2560x1080 frame, so its sides are the dark backdrop until the edge tiles are repeated past the map's borders.
+
+cmd set text instant
+expect screen Title
+press Enter
+pressuntil Enter Field 400
+dev encounters off
+window 2560 1080
+fillwindow on
+wait 4
+expect statehas pixel.2.540 0e101a
+edgefill on
+wait 2
+expect statenot pixel.2.540 0e101a
+edgefill off
+wait 2
+expect statehas pixel.2.540 0e101a
