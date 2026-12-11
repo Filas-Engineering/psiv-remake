@@ -20,8 +20,10 @@ public readonly struct LinkFrame(int down, int pressed, int clickX, int clickY, 
 }
 public sealed class PartyLink : IDisposable
 {
-	private readonly TcpClient _client;
-	private readonly NetworkStream _stream;
+	private readonly TcpClient? _client;
+	private readonly Stream _stream;
+	// Set for a link over a page's socket, which never waits: what is buffered says what can be read.
+	private readonly QueueStream? _queue;
 	private readonly object _gate = new();
 
 	public bool IsHost { get; }
@@ -42,6 +44,133 @@ public sealed class PartyLink : IDisposable
 		_client.NoDelay = true;
 		IsHost = host;
 		Seed = seed;
+	}
+
+	private PartyLink(QueueStream queue, bool host, ulong seed)
+	{
+		_queue = queue;
+		_stream = queue;
+		IsHost = host;
+		Seed = seed;
+	}
+
+	// A link over a page's socket, which the browser fills (`QueueStream.Push`) and which sends through `Sent`.
+	public static PartyLink OverQueue(QueueStream queue, bool host, ulong seed) => new(queue, host, seed);
+
+	// The relay's side of the handshake without waiting, for a page: send the request, then ask each Try until it says yes.
+	public void BeginHost(string? room = null, string? secret = null)
+	{
+		string kept = room?.Trim().ToUpperInvariant() ?? "";
+		WriteAscii(kept.Length > 0 ? "host " + kept + (string.IsNullOrEmpty(secret) ? "" : " " + secret) + "\n" : "host\n");
+	}
+
+	public bool TryReadCode()
+	{
+		if (!LineReady())
+		{
+			return false;
+		}
+		string answer = ReadAsciiLine();
+		if (!answer.StartsWith("code ", StringComparison.Ordinal) || answer.Length < 6)
+		{
+			throw new IOException("the relay did not give a room");
+		}
+		string[] given = answer[5..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		RoomCode = given[0].ToUpperInvariant();
+		RoomSecret = given.Length > 1 ? given[1] : null;
+		return true;
+	}
+
+	public bool TryReadJoined()
+	{
+		if (!LineReady())
+		{
+			return false;
+		}
+		if (ReadAsciiLine() != "joined")
+		{
+			throw new IOException("the other player did not join");
+		}
+		return true;
+	}
+
+	public void BeginJoin(string code)
+	{
+		RoomCode = code.Trim().ToUpperInvariant();
+		WriteAscii("join " + RoomCode + "\n");
+	}
+
+	public bool TryReadOk()
+	{
+		if (!LineReady())
+		{
+			return false;
+		}
+		if (ReadAsciiLine() != "ok")
+		{
+			throw new IOException("there is no room " + RoomCode);
+		}
+		return true;
+	}
+
+	public bool TryReadHello()
+	{
+		if (!HelloReady())
+		{
+			return false;
+		}
+		ReadHello();
+		return true;
+	}
+
+	// Whether the frame the other player sent is all here.
+	public bool FrameReady()
+	{
+		QueueStream q = _queue ?? throw new InvalidOperationException("a link over a socket waits on it");
+		if (q.Buffered < 22)
+		{
+			return false;
+		}
+		int keys = q.At(20) | q.At(21) << 8;
+		int at = 22 + 4 * keys;
+		if (q.Buffered < at + 2)
+		{
+			return false;
+		}
+		int buttons = q.At(at) | q.At(at + 1) << 8;
+		return q.Buffered >= at + 2 + 4 * buttons;
+	}
+
+	private bool LineReady()
+	{
+		QueueStream q = _queue ?? throw new InvalidOperationException("a link over a socket waits on it");
+		for (int i = 0; i < q.Buffered && i < 80; i++)
+		{
+			if (q.At(i) == (byte)'\n')
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private bool HelloReady()
+	{
+		QueueStream q = _queue ?? throw new InvalidOperationException("a link over a socket waits on it");
+		if (q.Buffered < 11)
+		{
+			return false;
+		}
+		if (q.At(10) != 1)
+		{
+			return true;
+		}
+		if (q.Buffered < 15)
+		{
+			return false;
+		}
+		long count = (uint)(q.At(11) | q.At(12) << 8 | q.At(13) << 16 | q.At(14) << 24);
+		return count > MaxResume || q.Buffered >= 15 + count;
 	}
 
 	// Accepts one guest and returns before the hello, so the host can save at that moment and send the text.
@@ -189,14 +318,20 @@ public sealed class PartyLink : IDisposable
 	{
 		lock (_gate)
 		{
-			_client.ReceiveTimeout = 3000;
+			if (_client is not null)
+			{
+				_client.ReceiveTimeout = 3000;
+			}
 			try
 			{
 				return ReadFrame();
 			}
 			finally
 			{
-				_client.ReceiveTimeout = 0;
+				if (_client is not null)
+				{
+					_client.ReceiveTimeout = 0;
+				}
 			}
 		}
 	}
@@ -206,7 +341,7 @@ public sealed class PartyLink : IDisposable
 		lock (_gate)
 		{
 			WriteFrame(frame);
-			_client.ReceiveTimeout = 3000;
+			_client!.ReceiveTimeout = 3000;
 			try
 			{
 				return ReadFrame();
@@ -265,7 +400,7 @@ public sealed class PartyLink : IDisposable
 	public void Dispose()
 	{
 		_stream.Dispose();
-		_client.Dispose();
+		_client?.Dispose();
 	}
 
 	private static (string Host, int Port) Split(string address)

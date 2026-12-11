@@ -18,7 +18,7 @@ public static class Program
 		"              [--assets DIR] [--watch-assets] [--dev] [--battle-layout front|side] [--language CODE]\n" +
 		"              [--host PORT]   wait for one other player, then play the same game from the same seed\n" +
 		"              [--join HOST:PORT]   connect to a host and play; the host's seed is used\n" +
-		"              [--serve PORT]   pair two players who both connect out; prints a room code to the host\n" +
+		"              [--serve PORT [--serve-ws PORT]]   pair two players who both connect out; prints a room code to the host; --serve-ws also takes WebSockets for a page\n" +
 		"              [--check-link]   trade one frame between two local sockets and exit\n" +
 		"              [--host-at HOST:PORT]   connect out to a relay and wait; the room code is printed\n" +
 		"              [--join-at HOST:PORT CODE]   connect out to a relay's room; the host's seed is used\n" +
@@ -87,6 +87,7 @@ public static class Program
 		int? hostPort = null;
 		string? joinAddress = null;
 		int? servePort = null;
+		int webSocketPort = 0;
 		string? hostRelay = null;
 		(string Address, string Code)? joinRelay = null;
 		for (int i = 0; i < args.Length; i++)
@@ -128,6 +129,7 @@ public static class Program
 			case "--host" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int port) && port is > 0 and < 65536: hostPort = port; break;
 			case "--join": joinAddress = Next(); break;
 			case "--serve" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int relayPort) && relayPort is > 0 and < 65536: servePort = relayPort; break;
+			case "--serve-ws" when int.TryParse(Next(), CultureInfo.InvariantCulture, out int socketPort) && socketPort is > 0 and < 65536: webSocketPort = socketPort; break;
 			case "--check-link": return PartyLink.SelfCheck();
 			case "--host-at": hostRelay = Next(); break;
 			case "--join-at" when Next() is string at && Next() is string code: joinRelay = (at, code); break;
@@ -153,8 +155,8 @@ public static class Program
 				Console.Error.WriteLine("--serve does not play");
 				return 2;
 			}
-			Console.WriteLine($"relay on port {serving}");
-			PartyRelay.Serve(serving);
+			Console.WriteLine(webSocketPort > 0 ? $"relay on port {serving}, WebSockets on {webSocketPort}" : $"relay on port {serving}");
+			PartyRelay.Serve(serving, webSocketPort);
 			return 0;
 		}
 		data ??= FindData();

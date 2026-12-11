@@ -17,8 +17,16 @@ public static class PartyRelay
 	private static readonly Dictionary<string, Queue<DateTime>> Attempts = [];
 	private const int AttemptsPerMinute = 30;
 
-	public static void Serve(int port)
+	// With `webSocketPort`, a page can reach the same rooms: each WebSocket is joined to a connection of this relay's own, and
+	// the line protocol and the party link's bytes go through unchanged. A page on https needs wss, so put a TLS
+	// front (a tunnel, a reverse proxy) before that port.
+	public static void Serve(int port, int webSocketPort = 0)
 	{
+		if (webSocketPort > 0)
+		{
+			var thread = new Thread(() => ServeWebSockets(webSocketPort, port)) { IsBackground = true };
+			thread.Start();
+		}
 		var listener = new TcpListener(IPAddress.Any, port);
 		listener.Start();
 		while (true)
@@ -26,6 +34,71 @@ public static class PartyRelay
 			TcpClient client = listener.AcceptTcpClient();
 			client.NoDelay = true;
 			ThreadPool.QueueUserWorkItem(_ => Welcome(client));
+		}
+	}
+
+	private static void ServeWebSockets(int webSocketPort, int port)
+	{
+		var listener = new HttpListener();
+		listener.Prefixes.Add($"http://+:{webSocketPort}/");
+		listener.Start();
+		while (true)
+		{
+			HttpListenerContext context = listener.GetContext();
+			_ = Task.Run(() => Bridge(context, port));
+		}
+	}
+
+	private static async Task Bridge(HttpListenerContext context, int port)
+	{
+		try
+		{
+			if (!context.Request.IsWebSocketRequest)
+			{
+				context.Response.StatusCode = 426;
+				context.Response.Close();
+				return;
+			}
+			string who = context.Request.Headers["X-Forwarded-For"]?.Split(',')[0].Trim() is { Length: > 0 } forwarded ? forwarded
+				: context.Request.RemoteEndPoint?.Address.ToString() ?? "";
+			if (TooMany(who))
+			{
+				context.Response.StatusCode = 429;
+				context.Response.Close();
+				return;
+			}
+			System.Net.WebSockets.WebSocket socket = (await context.AcceptWebSocketAsync(null)).WebSocket;
+			using var tcp = new TcpClient { NoDelay = true };
+			await tcp.ConnectAsync(IPAddress.Loopback, port);
+			NetworkStream stream = tcp.GetStream();
+			Task up = Task.Run(async () =>
+			{
+				var buffer = new byte[8192];
+				while (socket.State == System.Net.WebSockets.WebSocketState.Open)
+				{
+					System.Net.WebSockets.WebSocketReceiveResult got = await socket.ReceiveAsync(buffer, CancellationToken.None);
+					if (got.MessageType == System.Net.WebSockets.WebSocketMessageType.Close)
+					{
+						return;
+					}
+					await stream.WriteAsync(buffer.AsMemory(0, got.Count));
+				}
+			});
+			Task down = Task.Run(async () =>
+			{
+				var buffer = new byte[8192];
+				int n;
+				while ((n = await stream.ReadAsync(buffer)) > 0)
+				{
+					await socket.SendAsync(buffer.AsMemory(0, n), System.Net.WebSockets.WebSocketMessageType.Binary, true, CancellationToken.None);
+				}
+			});
+			await Task.WhenAny(up, down);
+			tcp.Close();
+			socket.Abort();
+		}
+		catch (Exception e) when (e is IOException or SocketException or System.Net.WebSockets.WebSocketException or HttpListenerException or ObjectDisposedException or InvalidOperationException)
+		{
 		}
 	}
 
@@ -43,7 +116,7 @@ public static class PartyRelay
 				return;
 			}
 			string[] parts = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-			if (TooMany(client))
+			if (client.Client.RemoteEndPoint is IPEndPoint { Address: var peer } && !IPAddress.IsLoopback(peer) && TooMany(peer.ToString()))
 			{
 				client.Close();
 				return;
@@ -127,9 +200,8 @@ public static class PartyRelay
 	}
 
 	// Each address gets a few tries a minute, so a room code cannot be guessed by trying them all.
-	private static bool TooMany(TcpClient client)
+	private static bool TooMany(string who)
 	{
-		string who = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
 		lock (Gate)
 		{
 			if (!Attempts.TryGetValue(who, out Queue<DateTime>? times))
