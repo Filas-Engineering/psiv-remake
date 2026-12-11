@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Psiv.Sample;
 
 // How the window presents the frame. The logical picture is unchanged; this only runs on the blit to the window.
-public enum DisplayLook { Auto, Off, Soft, Crt, Lcd, Smooth }
+public enum DisplayLook { Auto, Off, Soft, Crt, Lcd, Smooth, Curved }
 
 // Auto picks from the machine: a television look on a handheld, sharp pixels on a desktop or a phone.
 public static class DisplayDevices
@@ -40,6 +40,7 @@ public static class DisplayDevices
 		DisplayLook.Crt => "crt",
 		DisplayLook.Lcd => "lcd",
 		DisplayLook.Smooth => "smooth",
+		DisplayLook.Curved => "curved",
 		_ => throw new ArgumentOutOfRangeException(nameof(look), look, null),
 	};
 }
@@ -54,6 +55,8 @@ internal static class DisplayPresenter
 
 	private static BasicEffect? _effect;
 	private static RenderTarget2D? _pre;
+	private static Effect? _crt;
+	private static bool _crtTried;
 	private static Texture2D? _scan;
 	private static Texture2D? _mask;
 	private static int _scanKey;
@@ -88,6 +91,11 @@ internal static class DisplayPresenter
 				Soft(batch, frame, dest, tint, amount);
 				break;
 			case DisplayLook.Crt:
+			case DisplayLook.Curved:
+				if (Tube(device, batch, frame, dest, tint, amount, look == DisplayLook.Curved))
+				{
+					break;
+				}
 				Curve(device, Prescale(device, batch, frame, dest.Width / (float)frame.Width, ceiling: true, 1f), dest, tint, amount);
 				Scanlines(device, batch, dest, frame.Height, amount);
 				break;
@@ -108,6 +116,9 @@ internal static class DisplayPresenter
 		_effect?.Dispose();
 		_pre?.Dispose();
 		_pre = null;
+		_crt?.Dispose();
+		_crt = null;
+		_crtTried = false;
 		_scan?.Dispose();
 		_mask?.Dispose();
 		_effect = null;
@@ -120,6 +131,41 @@ internal static class DisplayPresenter
 		batch.Begin(samplerState: point ? SamplerState.PointClamp : SamplerState.LinearClamp);
 		batch.Draw(frame, dest, tint);
 		batch.End();
+	}
+
+	// The television look through its pixel shader (Shaders/Crt.fx); false where the shader will not load, and the
+	// fallback below draws an approximation from plain draws.
+	private static bool Tube(GraphicsDevice device, SpriteBatch batch, Texture2D frame, Rectangle dest, Color tint, float amount, bool curved)
+	{
+		if (!_crtTried)
+		{
+			_crtTried = true;
+			try
+			{
+				using Stream? stream = typeof(DisplayPresenter).Assembly.GetManifestResourceStream("Shaders/Crt.mgfx");
+				if (stream is not null)
+				{
+					using var bytes = new MemoryStream();
+					stream.CopyTo(bytes);
+					_crt = new Effect(device, bytes.ToArray());
+				}
+			}
+			catch (Exception e) when (e is InvalidOperationException or NotSupportedException or IOException or ArgumentException)
+			{
+				Console.WriteLine("the television shader did not load: " + e.Message);
+				_crt = null;
+			}
+		}
+		if (_crt is null)
+		{
+			return false;
+		}
+		_crt.Parameters["Sizes"]?.SetValue(new Vector4(frame.Width, frame.Height, dest.Width, dest.Height));
+		_crt.Parameters["Look"]?.SetValue(new Vector4(amount, curved ? 1f : 0f, 1f, curved ? 1f : 0.5f));
+		batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.Opaque, effect: _crt);
+		batch.Draw(frame, dest, tint);
+		batch.End();
+		return true;
 	}
 
 	// Edges smoothed to a fraction of a window pixel at any size: the strength sets how many window pixels an edge spans,

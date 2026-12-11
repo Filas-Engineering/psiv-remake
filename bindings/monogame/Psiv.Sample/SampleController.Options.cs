@@ -353,7 +353,7 @@ public sealed partial class SampleController
 
 	private OptionRow DisplayLookRow()
 	{
-		DisplayLook[] looks = [DisplayLook.Auto, DisplayLook.Off, DisplayLook.Smooth, DisplayLook.Soft, DisplayLook.Crt, DisplayLook.Lcd];
+		DisplayLook[] looks = [DisplayLook.Auto, DisplayLook.Off, DisplayLook.Smooth, DisplayLook.Soft, DisplayLook.Crt, DisplayLook.Curved, DisplayLook.Lcd];
 		DisplayLook chosen = _bindings.DisplayLook;
 		int at = Math.Max(0, Array.IndexOf(looks, chosen));
 		string value = chosen == DisplayLook.Auto

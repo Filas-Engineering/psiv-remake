@@ -493,6 +493,7 @@ public sealed class Bindings
 		"crt" => DisplayLook.Crt,
 		"lcd" => DisplayLook.Lcd,
 		"smooth" => DisplayLook.Smooth,
+		"curved" => DisplayLook.Curved,
 		_ => throw new FormatException($"unknown display look {name}"),
 	};
 

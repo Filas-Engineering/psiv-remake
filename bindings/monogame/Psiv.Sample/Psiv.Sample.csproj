@@ -18,6 +18,7 @@
 	<ItemGroup>
 		<EmbeddedResource Include="ui/*.json" LogicalName="ui/%(Filename)%(Extension)" />
 		<EmbeddedResource Include="battle/animation.json" LogicalName="battle/animation.json" />
+		<EmbeddedResource Include="Shaders/Crt.mgfx" LogicalName="Shaders/Crt.mgfx" />
 	</ItemGroup>
 
 	<ItemGroup>

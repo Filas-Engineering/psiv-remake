@@ -185,6 +185,7 @@ public sealed partial class SampleController
 		["ui.options.display"] = "Picture",
 		["ui.options.display.auto"] = "Auto",
 		["ui.options.display.crt"] = "Television",
+		["ui.options.display.curved"] = "Curved TV",
 		["ui.options.display.lcd"] = "Screen",
 		["ui.options.display.off"] = "Sharp",
 		["ui.options.display.smooth"] = "Smooth",
