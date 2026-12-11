@@ -23,29 +23,30 @@ public sealed class FieldRenderer
 
 	// A 16-pixel cell takes eight frames at two pixels each. The walk list is stand, one foot, the other foot;
 	// the original plays stand, one foot, stand, the other foot across that cell.
-	private static float StepAlong(float t)
+	// A run of `cells` cells is that many steps end to end. A frame's time is a little under a place's (133.5 ms a cell
+	// against 8 frames of 16.67), so a place counts a hair early, and a run does not hold a place for a frame now and then.
+	private static float StepAlong(float t, int cells = 1)
 	{
 		if (t >= 1f)
 		{
 			return 1f;
 		}
-		int step = Math.Clamp((int)(t * 8f), 0, 7);
-		return (step + 1) / 8f;
+		int places = 8 * cells;
+		int step = Math.Clamp((int)(t * places + 0.05f), 0, places - 1);
+		return (step + 1) / (float)places;
 	}
 
-	private static int WalkFrame(float t)
+	// The feet change a cell at a time: a cell stands for its first half and puts one foot forward for its second, the foot
+	// alternating from one cell to the next, so a stride is two cells and a pose is held four frames, not two.
+	private static int WalkFrame(float t, int cells = 1, int first = 0)
 	{
 		if (t >= 1f)
 		{
 			return 0;
 		}
-		return Math.Clamp((int)(t * 4f), 0, 3) switch
-		{
-			0 => 0,
-			1 => 1,
-			2 => 0,
-			_ => 2,
-		};
+		float along = t * cells;
+		int cell = Math.Clamp((int)(along + 0.025f), 0, cells - 1);
+		return along - cell + 0.025f < 0.5f ? 0 : ((first + cell) % 2 + 2) % 2 == 0 ? 1 : 2;
 	}
 
 	// A position that slides from where it was drawn to the cell the game reports.
@@ -55,6 +56,9 @@ public sealed class FieldRenderer
 		private float _fromY;
 		private int _elapsedMs;
 		private int _lengthMs;
+		// How many cells the move under way covers: a step into the next cell before this one is over joins it, so the
+		// sprite goes on at two pixels a place instead of starting over from where it is drawn.
+		private int _cells = 1;
 
 		public int X { get; private set; }
 		public int Y { get; private set; }
@@ -63,11 +67,11 @@ public sealed class FieldRenderer
 		public Direction Facing { get; set; } = Direction.South;
 
 		public float Progress => _lengthMs <= 0 ? 1f : Math.Clamp(_elapsedMs / (float)_lengthMs, 0f, 1f);
-		public float PX => _fromX + (X - _fromX) * StepAlong(Progress);
-		public float PY => _fromY + (Y - _fromY) * StepAlong(Progress);
+		public float PX => _fromX + (X - _fromX) * StepAlong(Progress, _cells);
+		public float PY => _fromY + (Y - _fromY) * StepAlong(Progress, _cells);
 
 		// The original cell: stand, one foot, stand, the other foot, while the sprite steps two pixels at a time.
-		public int Frame => WalkFrame(Progress);
+		public int Frame => WalkFrame(Progress, _cells, Steps - _cells);
 
 		public void Snap(int x, int y)
 		{
@@ -76,6 +80,7 @@ public sealed class FieldRenderer
 			_fromX = x;
 			_fromY = y;
 			_lengthMs = 0;
+			_cells = 1;
 			IdleMs = 1000;
 		}
 
@@ -91,11 +96,29 @@ public sealed class FieldRenderer
 				Snap(x, y);
 				return false;
 			}
-			Facing = x > X ? Direction.East : x < X ? Direction.West : y > Y ? Direction.South : Direction.North;
+			Direction heading = x > X ? Direction.East : x < X ? Direction.West : y > Y ? Direction.South : Direction.North;
+			if (Progress < 1f && heading == Facing && _lengthMs > 0 && lengthMs == _lengthMs / _cells)
+			{
+				// The cells already walked drop off the front, and the new one joins the end.
+				float cellMs = _lengthMs / (float)_cells;
+				int done = Math.Min((int)(_elapsedMs / cellMs), _cells - 1);
+				_fromX += (X - _fromX) * done / _cells;
+				_fromY += (Y - _fromY) * done / _cells;
+				_elapsedMs -= (int)(done * cellMs);
+				_cells -= done - 1;
+				_lengthMs = _cells * lengthMs;
+				X = x;
+				Y = y;
+				IdleMs = 0;
+				Steps++;
+				return true;
+			}
+			Facing = heading;
 			_fromX = PX;
 			_fromY = PY;
 			X = x;
 			Y = y;
+			_cells = 1;
 			_elapsedMs = elapsedMs;
 			_lengthMs = lengthMs;
 			IdleMs = 0;
@@ -114,7 +137,8 @@ public sealed class FieldRenderer
 			_fromX = x;
 			_fromY = y;
 			_elapsedMs = 0;
-			_lengthMs = stepMs * Math.Max(1, (int)MathF.Ceiling(Math.Abs(dx) + Math.Abs(dy)));
+			_cells = Math.Max(1, (int)MathF.Ceiling(Math.Abs(dx) + Math.Abs(dy)));
+			_lengthMs = stepMs * _cells;
 			IdleMs = 0;
 			Steps++;
 		}
@@ -238,7 +262,7 @@ public sealed class FieldRenderer
 			PX = ax + (bx - ax) * along + nx;
 			PY = ay + (by - ay) * along + ny;
 			Facing = bx > ax ? Direction.East : bx < ax ? Direction.West : by > ay ? Direction.South : Direction.North;
-			Frame = WalkFrame(t);
+			Frame = WalkFrame(t, 1, segment);
 		}
 	}
 
