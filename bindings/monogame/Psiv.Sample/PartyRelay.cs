@@ -300,7 +300,7 @@ public static class PartyRelay
 				chars[i] = Alphabet[Random.Shared.Next(Alphabet.Length)];
 			}
 		}
-		while (Rooms.ContainsKey(new string(chars)));
+		while (Rooms.ContainsKey(new string(chars)) || Secrets.ContainsKey(new string(chars)));
 		return new string(chars);
 	}
 
