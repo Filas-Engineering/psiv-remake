@@ -1429,9 +1429,11 @@ class Builder:
 		# 64, 256), rows 15 to 20, so the feet stand on the panel's top. The sections under them are 56 apart, the bodies 48.
 		bodies = b["facts"]["layering.party_bodies"]["value"]
 		for i in range(5):
-			params[f"party_slot_{i}_x"] = bodies["slot_x_screen_centre"][f"slot{i}"] * k
-			params[f"party_slot_{i}_foot"] = (bodies["row"] + bodies["rect_tiles_each"]["h"]) * 8 * k
-		assert params["party_slot_0_foot"] == py * k
+			# Beside the frame's middle, and up from its bottom, so a wider or taller frame (fill window) keeps them there.
+			offset = (bodies["slot_x_screen_centre"][f"slot{i}"] - 160) * k
+			params[f"party_slot_{i}_x"] = "W / 2" if offset == 0 else f"W / 2 {'+' if offset > 0 else '-'} {abs(offset)}"
+			params[f"party_slot_{i}_foot"] = f"H - {224 * k - (bodies['row'] + bodies['rect_tiles_each']['h']) * 8 * k}"
+		assert params["party_slot_0_foot"] == f"H - {224 * k - py * k}"
 		# Battle_DrawCommandIcons: a member's name, labels and numbers take its status's palette line (poisoned, then
 		# paralyzed or asleep, then fallen); the command slot shows the command chosen, "?" before, or the paralyzed,
 		# asleep and fallen marks. The statuses table names the colours, so `status_color` tells the marks apart. The
@@ -1675,6 +1677,26 @@ class Builder:
 			"option_states": {"empty": "fallen", "set": "text"}, "statuses": statuses, "result_sequence": result_sequence, "windows": windows}
 
 
+def anchor_battle_windows(data: dict, k: int) -> None:
+	"""Anchors a battle layout's windows to the middle and the bottom of the frame (the top ones to the top), so a wider
+	or taller frame (fill window) keeps them where the original had them. At 320x224 every window lands where it did."""
+	top_left = {"enemies", "top"}
+	top = {"log"}
+	for w in data.get("windows", []):
+		x, y, wd, ht = w.get("x"), w.get("y"), w.get("w"), w.get("h")
+		if w.get("name") in top_left or x is None or y is None or wd is None or ht is None:
+			continue
+		if w["name"] == "enemies_2":
+			w["anchor"] = "top_right"
+			w["x"] = 320 * k - x - wd if all(isinstance(v, int) for v in (x, wd)) else f"{320 * k} - ({x}) - w"
+			continue
+		top_anchored = w["name"] in top
+		w["anchor"] = "top" if top_anchored else "bottom"
+		w["x"] = x - (320 * k - wd) // 2 if all(isinstance(v, int) for v in (x, wd)) else f"({x}) - ({320 * k} - w) / 2"
+		if not top_anchored:
+			w["y"] = 224 * k - y - ht if all(isinstance(v, int) for v in (y, ht)) else f"{224 * k} - ({y}) - h"
+
+
 def vehicle_battle(front: dict, k: int) -> dict:
 	"""A vehicle battle's layout: the battle's windows in the vehicles' green (loc_7634's line 3 for a vehicle), opening
 	on the vehicle's own menu in the main options' place (attack, OPTIN, run: no COMD / MACR step); OPTIN opens the
@@ -1856,6 +1878,7 @@ def main() -> int:
 	files["battle_side"] = json.loads(json.dumps(front))
 	files["battle_front_vehicle"] = vehicle_battle(front, args.scale)
 	files["battle_side_vehicle"] = vehicle_battle(front, args.scale)
+	anchor_battle_windows(files["battle_front"], args.scale)
 	# The original's windows open over the field as it is: no screen dims it, and none shows the sample's notices.
 	for data in files.values():
 		if any(e.get("slot") == "backdrop" for w in data.get("windows", []) for e in w.get("elements", [])):

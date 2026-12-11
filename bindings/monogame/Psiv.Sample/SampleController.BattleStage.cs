@@ -198,7 +198,10 @@ public sealed partial class SampleController
 				if (Placement(info?.Encounter ?? "", enemyCount, shown[i].Position, front) is { } placed && Ui.Param(screen, $"enemy_slot_{shown[i].Position}_x", ui, -1) < 0)
 				{
 					int size = placed.Rank is null ? f.Size : Ui.Param(screen, "enemy_size", new UiContext(ui).Set("enemy_count", enemyCount).Set("enemy_back", placed.Rank == "back"), 0);
-					f = enemyPlaces[shown[i].Position] = (placed.X, placed.Foot, size);
+					// The presentation table's places are in the layout's own frame; a fill-window frame is wider and taller, so
+					// they move to the middle of its width and the foot of its height.
+					UiStyles frame = Layout.Styles;
+					f = enemyPlaces[shown[i].Position] = (placed.X + (frame.FrameWidth - frame.Width) / 2, placed.Foot + frame.FrameHeight - frame.Height, size);
 				}
 			}
 			return centers.TryGetValue(i, out int cx) ? (cx, f.Foot, f.Size) : f;

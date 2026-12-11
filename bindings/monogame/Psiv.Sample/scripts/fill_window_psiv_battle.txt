@@ -1,0 +1,22 @@
+# One battle on the real imported PSIV in a window of the size on the `window` line, with fill window on. By hand from
+# bindings/, not in the Makefile (the data is not in git): save the start of a new game with game_cli (`new`, `menu`,
+# `save manual_0`, `close`), then
+#   dotnet run --no-build --project monogame/Psiv.Sample -- --window --data ../source-material/import/game_full \
+#     --assets ../source-material/import/assets_full --dev --saves SAVES --script this-file --frames 600
+# The party and the enemies stand around the frame's middle.
+
+cmd set text instant
+expect screen Title
+cmd load manual_0
+wait 4
+expect screen Field
+dev encounters off
+window WIDTH HEIGHT
+fillwindow on
+wait 4
+dev battle formation_135
+wait 200
+trace partyplaces,enemyplaces,logical
+wait 1
+trace off
+shot SHOT
