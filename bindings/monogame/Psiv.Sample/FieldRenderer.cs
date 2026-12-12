@@ -1202,6 +1202,19 @@ public sealed class FieldRenderer
 		{
 			_pullCamera = pull ? _pullCamera : null;
 			(cameraX, cameraY) = pull ? Pull(focus, tile, viewport, cameraX, cameraY) : (cameraX, cameraY);
+			if (pull)
+			{
+				// A window resized or switched to fullscreen since the camera last moved leaves it past the new view's edge.
+				if (f.Width * tile > viewport.Width)
+				{
+					cameraX = Math.Clamp(cameraX, 0, f.Width * tile - viewport.Width);
+				}
+				if (f.Height * tile > viewport.Height)
+				{
+					cameraY = Math.Clamp(cameraY, 0, f.Height * tile - viewport.Height);
+				}
+				_pullCamera = (cameraX, cameraY);
+			}
 			PulledFocus = pull ? ((cameraX + viewport.Width / 2f - tile / 2f) / tile, (cameraY + viewport.Height / 2f - tile / 2f) / tile) : null;
 		}
 		if (record && _guestOn)
