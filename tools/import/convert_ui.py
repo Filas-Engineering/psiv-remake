@@ -387,6 +387,8 @@ class Builder:
 				{"type": "text", "value": "text", "x": self.n(16), "size": self.size, "color": "state_color != '' ? state_color : 'text'"}]}])
 		# convert_assets.py's story panels are whole-screen pictures, each clear but for its own cells: the stack of
 		# those up, bottom first, at the origin under the windows, as the original's planes are.
+		# The intro's narration picture is opaque: in a frame larger than the screen it takes the whole frame in black.
+		backdrop = {"name": "picture_backdrop", "visible": "picture_top == 'prologue_bg'", "frame": "none", "elements": [{"type": "fill", "w": "W", "h": "H", "color": "black"}]}
 		picture = {"name": "picture", "visible": "len(pictures) > 0", "x": self.e(ox), "y": self.e(oy), "w": self.n(320), "h": self.n(224), "frame": "none", "elements": [
 			{"type": "repeater", "items": "pictures", "dx": 0, "template": [
 				{"type": "image", "image": "picture", "w": "picture_w", "h": "picture_h"}]}]}
@@ -420,7 +422,7 @@ class Builder:
 		# sound (loc_6A32E).
 		params.update({"back_advances": 1, "yes_no_back": 1})
 		return {"version": 1, "params": params, "tags": self.dialogue_tags(), "option_states": {"done": "done", "pending": "pending"},
-			"windows": [picture, placename, board, box, portrait, portrait_panels, choice, self.narration_window()]}
+			"windows": [backdrop, picture, placename, board, box, portrait, portrait_panels, choice, self.narration_window()]}
 
 	def narration_window(self) -> dict:
 		"""The boxless text (screens.narration): four 8x16 lines straight on plane A, three rows apart from row 8, 32
