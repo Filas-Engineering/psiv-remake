@@ -638,7 +638,7 @@ public sealed partial class SampleController
 			.Set("entry_label", T(MenuLabel(MenuTab)))
 			.Set("entry_page", MenuTab)
 			.Set("hint", MenuHint())
-			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(s, s.Width - x - w, y + h, right: true)))
+			.Set("toasts", (UiSlot)((x, y, w, h) => DrawSlotToasts(s, x, y, w, h)))
 			.Set("money_value", _s.WorldInfo().Money)
 			.Set("item_count", _s.Inventory(ItemSort.Id).Count(i => ItemPieces || !i.IsEquipment))
 			.Set("macro_count", _s.Macros().Count)

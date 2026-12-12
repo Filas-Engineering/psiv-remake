@@ -501,7 +501,10 @@ public sealed partial class SampleController
 				}
 				else
 				{
-					s.Image(backdrop, shifted.X - 8, shifted.Y - 8, s.Width + 16, stageBottom + 8, Color.White);
+					if (!DrawExtendedBackdrop(s, backdrop, shifted, stageBottom + 8))
+					{
+						s.Image(backdrop, shifted.X - 8, shifted.Y - 8, s.Width + 16, stageBottom + 8, Color.White);
+					}
 				}
 			}
 			if (_bindings.BattleWeather)

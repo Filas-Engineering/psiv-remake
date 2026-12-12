@@ -697,6 +697,17 @@ public sealed partial class SampleController
 		}
 	}
 
+	// The notices of a screen whose layout puts them in the slot (x, y, w, h) of its own frame, right-aligned to its right edge.
+	// Free windows span the whole frame, so in a larger one the slot moves with the layout's design area: to the middle of
+	// the frame's width and the foot of its height.
+	private void DrawSlotToasts(IDrawSurface s, int x, int y, int w, int h)
+	{
+		IDrawSurface frame = s is ScaledSurface scaled ? scaled.Inner : s;
+		UiStyles st = Layout.Styles;
+		int shiftX = Math.Max(0, (frame.Width - st.Width) / 2), shiftY = Math.Max(0, frame.Height - st.Height);
+		DrawToasts(frame, frame.Width - (x + shiftX + w), y + h + shiftY, right: true);
+	}
+
 	// The styles' `small` text size: the notices' text on every screen, as the field's layout draws it.
 	private int ToastTextSize() =>
 		Layout.Styles.TextStyles.TryGetValue("small", out UiTextStyle? ts) && ts.Size is not null ? ts.Size.Int(new StylesScope(Layout.Styles)) : Style.Small;

@@ -170,7 +170,7 @@ public sealed partial class SampleController
 			.Set("description", description)
 			.Set("in_battle", _battle.Active)
 			.Set("on_title", _s.Mode == Mode.Title)
-			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(t, t.Width - x - w, y + h, right: true)))
+			.Set("toasts", (UiSlot)((x, y, w, h) => DrawSlotToasts(t, x, y, w, h)))
 			.Set("hint", _extrasNotice ? T("ui.menu.hint.back", Hint(GameAction.Back))
 				: T("ui.options.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Left), Hint(GameAction.Right), Hint(GameAction.Confirm), Hint(GameAction.Back))));
 	}

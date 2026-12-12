@@ -438,7 +438,7 @@ public sealed partial class SampleController
 			.Set("navigation", Ui.ParamText("load_game", "navigation", data, "list"))
 			.Set("columns", Math.Max(1, Ui.Param("load_game", "columns", data, 1)))
 			.Set("slot_list", (UiSlot)((x, y, w, h) => DrawSlots(t, _list, x, y, w, h, slots, saves)))
-			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(t, t.Width - x - w, y + h, right: true)))
+			.Set("toasts", (UiSlot)((x, y, w, h) => DrawSlotToasts(t, x, y, w, h)))
 			.Set("hint", LoadHint(data)));
 	}
 }

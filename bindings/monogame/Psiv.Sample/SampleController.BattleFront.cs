@@ -66,8 +66,12 @@ public sealed partial class SampleController
 
 	// The backdrop over the stage, `height` tall, its ground (below 62% of its height, past the generated horizon's shadow)
 	// drawn again, `ground` tall, under it down to the screen's bottom, so the members stand on ground.
-	private static void DrawFrontBackdrop(IDrawSurface s, int backdrop, Point jolt, int height, int ground)
+	private void DrawFrontBackdrop(IDrawSurface s, int backdrop, Point jolt, int height, int ground)
 	{
+		if (DrawExtendedBackdrop(s, backdrop, jolt, height))
+		{
+			return;
+		}
 		s.Image(backdrop, jolt.X - 8, jolt.Y - 8, s.Width + 16, height, Color.White);
 		int bottom = height - 8;
 		// A logical screen no taller than the backdrop has no ground left to draw under it.
@@ -78,6 +82,33 @@ public sealed partial class SampleController
 		s.Clip(0, bottom, s.Width, s.Height - bottom);
 		s.Image(backdrop, jolt.X - 8, jolt.Y + bottom - ground * 62 / 100, s.Width + 16, ground, Color.White);
 		s.Unclip();
+	}
+
+	// In a frame larger than the layout's own (fill window) the backdrop keeps the size it has in that layout, at the
+	// frame's bottom, instead of stretching with the window: the frame's extra width takes mirrored copies of it, so the
+	// bricks and floor tiles meet, and its extra height takes the wall's bright rows repeated. False in a frame no larger.
+	private bool DrawExtendedBackdrop(IDrawSurface s, int backdrop, Point jolt, int height)
+	{
+		UiStyles st = Layout.Styles;
+		int extraW = Math.Max(0, s.Width - st.Width), extraH = Math.Max(0, s.Height - st.Height);
+		if (extraW == 0 && extraH == 0)
+		{
+			return false;
+		}
+		int bandW = st.Width + 16, bandH = height - extraH;
+		int top = jolt.Y - 8 + extraH, left = jolt.X - 8 + extraW / 2;
+		// The wall's bright rows, past the picture's dark top and short of the horizon's shade, stacked up to the frame's top.
+		(int sourceW, int sourceH) = s.ImageSize(backdrop);
+		int wallSource = Math.Max(1, sourceH * 19 / 100), wallFrom = sourceH * 8 / 100, wallH = Math.Max(1, bandH * wallSource / sourceH);
+		for (int y = top - wallH; y > -wallH; y -= wallH)
+		{
+			s.ImagePart(backdrop, 0, wallFrom, sourceW, wallSource, jolt.X - 8, y, s.Width + 16, wallH, Color.White);
+		}
+		for (int k = -(left + bandW - 1) / bandW; left + k * bandW < s.Width; k++)
+		{
+			s.ImageEx(backdrop, left + k * bandW, top, bandW, bandH, Color.White, flipX: k % 2 != 0);
+		}
+		return true;
 	}
 
 	// The strip's slots in marching order, `-` for one without a member, and the vehicle's plate.

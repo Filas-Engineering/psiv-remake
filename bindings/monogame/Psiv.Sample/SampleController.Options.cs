@@ -588,7 +588,7 @@ public sealed partial class SampleController
 			.Set("tab_name", OptionPageName(OptPage))
 			.Set("on_tabs", OptionsPaged && _optOnTabs)
 			.Set("controls", (UiSlot)((x, y, w, h) => DrawControlsPage(s, t, x, y, w, h)))
-			.Set("toasts", (UiSlot)((x, y, w, h) => DrawToasts(t, t.Width - x - w, y + h, right: true)))
+			.Set("toasts", (UiSlot)((x, y, w, h) => DrawSlotToasts(t, x, y, w, h)))
 			.Set("hint", _controlsPage
 				? T("ui.options.hint_controls", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Confirm), Hint(GameAction.Back))
 				: !OptionsPaged ? T("ui.options.hint", Hint(GameAction.Up), Hint(GameAction.Down), Hint(GameAction.Left), Hint(GameAction.Right), Hint(GameAction.Confirm), Hint(GameAction.Back))

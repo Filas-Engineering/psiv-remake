@@ -1897,7 +1897,8 @@ def main() -> int:
 	files["battle_side"] = json.loads(json.dumps(front))
 	files["battle_front_vehicle"] = vehicle_battle(front, args.scale)
 	files["battle_side_vehicle"] = vehicle_battle(front, args.scale)
-	anchor_battle_windows(files["battle_front"], args.scale)
+	for layout in ("battle_front", "battle_side", "battle_front_vehicle", "battle_side_vehicle"):
+		anchor_battle_windows(files[layout], args.scale)
 	# The original's windows open over the field as it is: no screen dims it, and none shows the sample's notices.
 	for data in files.values():
 		if any(e.get("slot") == "backdrop" for w in data.get("windows", []) for e in w.get("elements", [])):
