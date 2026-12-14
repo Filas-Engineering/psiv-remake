@@ -561,6 +561,9 @@ public sealed class ScriptPlayer
 			case "fillwindow" when w.Length == 2 && w[1] is "on" or "off":
 				_controller.FillWindow = w[1] == "on";
 				break;
+			case "look" when w.Length is 2 or 3 && Enum.TryParse(w[1], ignoreCase: true, out DisplayLook look) && int.TryParse(w.Length == 3 ? w[2] : "70", CultureInfo.InvariantCulture, out int lookStrength):
+				_controller.ChooseDisplay(look, lookStrength);
+				break;
 			case "fillzoom" when w.Length == 2 && int.TryParse(w[1], CultureInfo.InvariantCulture, out int zoomOut):
 				_controller.FillZoomOut = zoomOut;
 				break;

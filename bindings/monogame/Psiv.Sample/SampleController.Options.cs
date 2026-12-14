@@ -335,6 +335,12 @@ public sealed partial class SampleController
 
 	public int DisplayStrength => _bindings.DisplayStrength;
 
+	public void ChooseDisplay(DisplayLook look, int strength)
+	{
+		SetDisplayLook(look);
+		SetDisplayStrength(strength);
+	}
+
 	private string LookText(DisplayLook look) => T("ui.options.display." + DisplayDevices.Name(look));
 
 	private PsivResult SetDisplayLook(DisplayLook look)
@@ -353,7 +359,7 @@ public sealed partial class SampleController
 
 	private OptionRow DisplayLookRow()
 	{
-		DisplayLook[] looks = [DisplayLook.Auto, DisplayLook.Off, DisplayLook.Smooth, DisplayLook.Soft, DisplayLook.Crt, DisplayLook.Curved, DisplayLook.Lcd];
+		DisplayLook[] looks = [DisplayLook.Auto, DisplayLook.Off, DisplayLook.Smooth, DisplayLook.Soft, DisplayLook.Crt, DisplayLook.Curved, DisplayLook.Monitor, DisplayLook.Console, DisplayLook.Lcd];
 		DisplayLook chosen = _bindings.DisplayLook;
 		int at = Math.Max(0, Array.IndexOf(looks, chosen));
 		string value = chosen == DisplayLook.Auto

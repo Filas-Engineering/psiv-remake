@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Psiv.Sample;
 
 // How the window presents the frame. The logical picture is unchanged; this only runs on the blit to the window.
-public enum DisplayLook { Auto, Off, Soft, Crt, Lcd, Smooth, Curved }
+public enum DisplayLook { Auto, Off, Soft, Crt, Lcd, Smooth, Curved, Monitor, Console }
 
 // Auto picks from the machine: a television look on a handheld, sharp pixels on a desktop or a phone.
 public static class DisplayDevices
@@ -41,6 +41,8 @@ public static class DisplayDevices
 		DisplayLook.Lcd => "lcd",
 		DisplayLook.Smooth => "smooth",
 		DisplayLook.Curved => "curved",
+		DisplayLook.Monitor => "monitor",
+		DisplayLook.Console => "console",
 		_ => throw new ArgumentOutOfRangeException(nameof(look), look, null),
 	};
 }
@@ -55,8 +57,8 @@ internal static class DisplayPresenter
 
 	private static BasicEffect? _effect;
 	private static RenderTarget2D? _pre;
-	private static Effect? _crt;
-	private static bool _crtTried;
+	private static Effect? _looks;
+	private static bool _looksTried;
 	private static Texture2D? _scan;
 	private static Texture2D? _mask;
 	private static int _scanKey;
@@ -92,7 +94,9 @@ internal static class DisplayPresenter
 				break;
 			case DisplayLook.Crt:
 			case DisplayLook.Curved:
-				if (Tube(device, batch, frame, dest, tint, amount, look == DisplayLook.Curved))
+			case DisplayLook.Monitor:
+			case DisplayLook.Console:
+				if (Shaded(device, batch, frame, dest, tint, amount, look))
 				{
 					break;
 				}
@@ -100,6 +104,10 @@ internal static class DisplayPresenter
 				Scanlines(device, batch, dest, frame.Height, amount);
 				break;
 			case DisplayLook.Lcd:
+				if (Shaded(device, batch, frame, dest, tint, amount, look))
+				{
+					break;
+				}
 				Plain(batch, frame, dest, tint, point: true);
 				Mask(device, batch, dest, amount);
 				break;
@@ -116,9 +124,9 @@ internal static class DisplayPresenter
 		_effect?.Dispose();
 		_pre?.Dispose();
 		_pre = null;
-		_crt?.Dispose();
-		_crt = null;
-		_crtTried = false;
+		_looks?.Dispose();
+		_looks = null;
+		_looksTried = false;
 		_scan?.Dispose();
 		_mask?.Dispose();
 		_effect = null;
@@ -133,36 +141,45 @@ internal static class DisplayPresenter
 		batch.End();
 	}
 
-	// The television look through its pixel shader (Shaders/Crt.fx); false where the shader will not load, and the
-	// fallback below draws an approximation from plain draws.
-	private static bool Tube(GraphicsDevice device, SpriteBatch batch, Texture2D frame, Rectangle dest, Color tint, float amount, bool curved)
+	// The looks drawn through their pixel shaders (Shaders/Looks.fx, one technique each); false where the shader will not
+	// load, and the fallbacks draw an approximation from plain draws.
+	private static bool Shaded(GraphicsDevice device, SpriteBatch batch, Texture2D frame, Rectangle dest, Color tint, float amount, DisplayLook look)
 	{
-		if (!_crtTried)
+		if (!_looksTried)
 		{
-			_crtTried = true;
+			_looksTried = true;
 			try
 			{
-				using Stream? stream = typeof(DisplayPresenter).Assembly.GetManifestResourceStream("Shaders/Crt.mgfx");
+				using Stream? stream = typeof(DisplayPresenter).Assembly.GetManifestResourceStream("Shaders/Looks.mgfx");
 				if (stream is not null)
 				{
 					using var bytes = new MemoryStream();
 					stream.CopyTo(bytes);
-					_crt = new Effect(device, bytes.ToArray());
+					_looks = new Effect(device, bytes.ToArray());
 				}
 			}
 			catch (Exception e) when (e is InvalidOperationException or NotSupportedException or IOException or ArgumentException)
 			{
-				Console.WriteLine("the television shader did not load: " + e.Message);
-				_crt = null;
+				Console.WriteLine("the picture shaders did not load: " + e.Message);
+				_looks = null;
 			}
 		}
-		if (_crt is null)
+		if (_looks is null)
 		{
 			return false;
 		}
-		_crt.Parameters["Sizes"]?.SetValue(new Vector4(frame.Width, frame.Height, dest.Width, dest.Height));
-		_crt.Parameters["Look"]?.SetValue(new Vector4(amount, curved ? 1f : 0f, 1f, curved ? 1f : 0.5f));
-		batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.Opaque, effect: _crt);
+		string technique = look switch
+		{
+			DisplayLook.Monitor => "Monitor",
+			DisplayLook.Console => "Console",
+			DisplayLook.Lcd => "Lcd",
+			_ => "Tv",
+		};
+		bool curved = look == DisplayLook.Curved;
+		_looks.CurrentTechnique = _looks.Techniques[technique];
+		_looks.Parameters["Sizes"]?.SetValue(new Vector4(frame.Width, frame.Height, dest.Width, dest.Height));
+		_looks.Parameters["Look"]?.SetValue(new Vector4(amount, curved ? 1f : 0f, 1f, curved ? 1f : 0.5f));
+		batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.Opaque, effect: _looks);
 		batch.Draw(frame, dest, tint);
 		batch.End();
 		return true;
